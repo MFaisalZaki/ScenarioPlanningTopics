@@ -1,8 +1,7 @@
 (define (problem v1) (:domain aladdin_sabre)
 (:objects 
  Aladdin Jafar Jasmine - human
- Dragon Genie - monster
- Lamp - item
+ 
  Castle Mountain - place
 )
 
