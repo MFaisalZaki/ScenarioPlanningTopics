@@ -179,107 +179,137 @@
   :observing ()
 )
 
-(:trigger see_place_status
+(:trigger see-place-status
   :parameters (?character - character ?place - place ?status - land_status)
   :precondition (and
       (not (character-status ?character dead))
       (at ?character ?place)
       (place-status ?place ?status)
-      (believes ?character (not (place-status ?place ?status))))
-  :effect (and (believes ?character (place-status ?place ?status))))
-
-; (:event see_character_status
-;   :parameters (?character - character ?other - character ?status - character_status ?place - place)
-;   :precondition (and
-;       (not (character-status ?character dead))
-;       (at ?character ?place)
-;       (at ?other ?place)
-;       (character-status ?other ?status)
-;       (believes ?character (not (character-status ?other ?status))))
-;   :effect (believes ?character (character-status ?other ?status)))
-
-; (:event die
-;   :parameters (?character - character ?place - landform)
-;   :precondition (and
-;       (not (character-status ?character dead))
-;       (at ?character ?place)
-;       (place-status ?place uninhabitable))
-;   :effect (character-status ?character dead))
-
-; (:event see_at
-;   :parameters (?character - character ?other - character ?place - place)
-;   :precondition (and
-;       (not (character-status ?character dead))
-;       (at ?character ?place)
-;       (at ?other ?place)
-;       (believes ?character (not (at ?other ?place))))
-;   :effect (believes ?character (at ?other ?place)))
-
-; (:event see_not_at
-;   :parameters (?character - character ?other - character ?place - place)
-;   :precondition (and
-;       (not (character-status ?character dead))
-;       (at ?character ?place)
-;       (not (at ?other ?place))
-;       (believes ?character (at ?other ?place)))
-;   :effect (believes ?character (not (at ?other ?place))))
-
-; (:event safe
-;     :parameters (?character - character ?place - place)
-;     :precondition (and
-;         (not (character-status ?character dead))
-;         (at ?character ?place)
-;         (place-status ?place safe)
-;         (not (safe ?character))
-;     )
-;     :effect (safe ?character))
-
-; (:event unsafe
-;     :parameters (?character - character ?place - place)
-;     :precondition (and
-;         (at ?character ?place)
-;         (not (place-status ?place safe))
-;         (safe ?character)
-;     )
-;     :effect (not (safe ?character)))
-
-; (:event end-fight
-;     :parameters (?character - character ?other - character)
-;     :precondition (and
-;         (fighting ?character ?other)
-;         (or 
-;           (not (character-status ?character healthy)) 
-;           (not (character-status ?other healthy)) 
-;           (exists (?l - place) (and (at ?character ?l) (not (at ?other ?l)))))
-;     )
-;     :effect (and
-;         (not (fighting ?character ?other))
-;         (not (fighting ?other ?character))
-;     ))
-
-; (:event anger-guardian
-;   :parameters (?character - character ?guardian - character ?place - landform)
-;   :precondition (and
-;    (not (= ?character ?guardian))
-;    (not (guardian ?character ?place))
-;    (not (character-status ?character dead))
-;    (at ?character ?place)
-;    (guardian ?guardian ?place)
-;    (not (character-status ?character dead))
-;    (relationship ?character ?guardian neutral)
-;   )
-;   :effect (and 
-;    (relationship ?character ?guardian dislike)
-;    (relationship ?guardian ?character dislike)))
-
-; (:event end-relationship
-;     :parameters (?character - character ?other - character)
-;     :precondition (and
-;         (character-status ?character dead)
-;         (not (relationship ?character ?other neutral))
-;     )
-;     :effect (relationship ?character ?other neutral)
-; )
-
+      (believes ?character (not (place-status ?place ?status)))
+    )
+  :effect (and 
+    (believes ?character (place-status ?place ?status))
+  )
 )
 
+(:trigger see-character-status
+  :parameters (?character - character ?other - character ?status - character_status ?place - place)
+  :precondition (and
+      (not (character-status ?character dead))
+      (at ?character ?place)
+      (at ?other ?place)
+      (character-status ?other ?status)
+      (believes ?character (not (character-status ?other ?status)))
+    )
+  :effect (and 
+    (believes ?character (character-status ?other ?status))
+  )
+)
+
+(:trigger die
+  :parameters (?character - character ?place - landform)
+  :precondition (and
+      (not (character-status ?character dead))
+      (at ?character ?place)
+      (place-status ?place uninhabitable)
+    )
+  :effect (and 
+    (character-status ?character dead)
+  )
+)
+
+(:trigger see-at
+  :parameters (?character - character ?other - character ?place - place)
+  :precondition (and
+      (not (character-status ?character dead))
+      (at ?character ?place)
+      (at ?other ?place)
+      (believes ?character (not (at ?other ?place)))
+    )
+  :effect (and 
+    (believes ?character (at ?other ?place))
+  )
+)
+
+(:trigger see-not-at
+  :parameters (?character - character ?other - character ?place - place)
+  :precondition (and
+      (not (character-status ?character dead))
+      (at ?character ?place)
+      (not (at ?other ?place))
+      (believes ?character (at ?other ?place))
+    )
+  :effect (and 
+    (believes ?character (not (at ?other ?place)))
+  )
+)
+
+(:trigger character-safe-update
+  :parameters (?character - character ?place - place)
+  :precondition (and
+      (not (character-status ?character dead))
+      (at ?character ?place)
+      (place-status ?place safeland)
+      (not (safe ?character))
+  )
+  :effect (and 
+    (safe ?character)
+  )
+)
+
+(:trigger unsafe
+  :parameters (?character - character ?place - place)
+  :precondition (and
+      (at ?character ?place)
+      (not (place-status ?place safeland))
+      (safe ?character)
+  )
+  :effect (and 
+    (not (safe ?character))
+  )
+)
+
+(:trigger end-fight
+  :parameters (?character - character ?other - character)
+  :precondition (and
+      (fighting ?character ?other)
+      (or 
+        (not (character-status ?character healthy)) 
+        (not (character-status ?other healthy)) 
+        (exists (?l - place) (and (at ?character ?l) (not (at ?other ?l)))))
+  )
+  :effect (and
+      (not (fighting ?character ?other))
+      (not (fighting ?other ?character))
+  )
+)
+
+(:trigger anger-guardian
+  :parameters (?character - character ?guardian - character ?place - landform)
+  :precondition (and
+   (not (= ?character ?guardian))
+   (not (guardian ?character ?place))
+   (not (character-status ?character dead))
+   (at ?character ?place)
+   (guardian ?guardian ?place)
+   (not (character-status ?character dead))
+   (relationship ?character ?guardian neutral)
+  )
+  :effect (and 
+   (relationship ?character ?guardian dislike)
+   (relationship ?guardian ?character dislike)
+  )
+)
+
+(:trigger end-relationship
+  :parameters (?character - character ?other - character)
+  :precondition (and
+      (character-status ?character dead)
+      (not (relationship ?character ?other neutral))
+  )
+  :effect (and 
+    (relationship ?character ?other neutral)
+  )
+)
+
+)
