@@ -118,7 +118,7 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
 
     @staticmethod
     def supports(problem_kind):
-        return problem_kind <= Grounder.supported_kind()
+        return problem_kind <= NarrativeGrounder.supported_kind()
 
     @staticmethod
     def supports_compilation(compilation_kind: CompilationKind) -> bool:
@@ -153,7 +153,7 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
         trace_back_map: Dict[Action, Tuple[Action, List[FNode]]] = {}
 
         new_problem = problem.clone()
-        new_problem.name = f"{self.name}_{problem.name}"
+        new_problem.name = f"{problem.name}-{self.name}"
         new_problem.clear_actions()
         for (
             old_action,
