@@ -81,6 +81,8 @@ def clone(self):
 
 setattr(InstantaneousAction, 'add_agent', _instantaneous_add_agent)
 setattr(InstantaneousAction, 'add_observing', add_observing)
+setattr(InstantaneousAction, 'clear_observing', lambda self: self._observing_preconditions.clear())
+setattr(InstantaneousAction, 'observing_preconditions', property(lambda self: self._observing_preconditions))
 setattr(InstantaneousAction, '__init__', __init_narrative_action_ext__)
 setattr(InstantaneousAction, 'clear_actors', lambda self: self._consenting_actors.clear())
 setattr(InstantaneousAction, 'actors', property(lambda self: self._consenting_actors))

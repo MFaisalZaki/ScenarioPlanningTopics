@@ -4,7 +4,7 @@ from unified_planning.shortcuts import Compiler, CompilationKind, OneshotPlanner
 
 
 from narrative_problem import PDDLReader, PDDLWriter
-from narrative_compilers import TheoryOfMindCompiler, FlatternExpressionsCompiler
+from narrative_compilers import TheoryOfMindCompiler, FlatternExpressionsCompiler, ObservingRemoverCompiler
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -16,6 +16,7 @@ task = PDDLReader().parse_problem(domain, problem)
 
 compilationlist = []
 compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
+compilationlist.append(['observing-remover', CompilationKind.GROUNDING])
 compilationlist.append(['flattern-expressions', CompilationKind.GROUNDING])
 
 names = [name for name, _ in compilationlist]

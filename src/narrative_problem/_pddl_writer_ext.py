@@ -416,8 +416,8 @@ def _write_untimed_consenting(self, item, converter, out):
         for idx, (argpos, actor) in enumerate(item._consenting_actors):
             precond_str.append(f'?{actor.name}')
         out.write(f'\n  :consenting ({" ".join(precond_str)})')
-    else:
-        out.write(f"\n  :consenting ()")
+    # else:
+    #     out.write(f"\n  :consenting ()")
 
 def _write_untimed_observing(self, item, converter, out):
     if len(item._observing_preconditions) > 0:
@@ -429,8 +429,8 @@ def _write_untimed_observing(self, item, converter, out):
                 else:
                     precond_str.append(converter.convert(p))
         out.write(f'\n  :observing (and {" ".join(precond_str)})')
-    else:
-        out.write(f"\n  :observing ()")
+    # else:
+    #     out.write(f"\n  :observing ()")
 
 
 setattr(PDDLWriter, '_write_domain', _narrative_write_domain)

@@ -50,6 +50,7 @@
   :effect(and 
     (at ?character ?to) 
     (not (at ?character ?from))
+    ; (forall (?c - character) (when (and (or (at ?c ?to) (at ?c ?from) (guardian ?c ?to)) (not (character-status ?c dead))) (and (believes ?c (at ?character ?to)) (not (believes ?c (not (at ?character ?from)))))) )
   )
   :consenting (?character)
   :observing (forall (?c - character) (and (or (at ?c ?to) (at ?c ?from) (guardian ?c ?to)) (not (character-status ?c dead))))
