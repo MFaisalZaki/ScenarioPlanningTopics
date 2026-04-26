@@ -131,7 +131,7 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         self.trace_back_map: Dict[Action, Tuple[Action, List[FNode]]] = {}
         # new_problem = new_p = Problem(f"{problem.name}-tom", problem._env)
         new_problem = problem.clone()  # clone the problem to keep the same environment and types.
-        new_problem.name = f"{problem.name}-tom"
+        new_problem.name = f"{problem.name}-flattern"
         new_problem.clear_actions()
         new_problem.clear_events()
         new_problem.clear_fluents()
@@ -196,8 +196,15 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         for eff in action.effects:
             if eff.fluent._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
                 _flattern_fluent = self._flattern_expr(eff.fluent, problem)
-                _value = self._em.FALSE() if _flattern_fluent.is_not() else self._em.TRUE()
-                _flattern_fluent = _flattern_fluent.args[0] if _flattern_fluent.is_not() else _flattern_fluent
+                # The flattened expression may carry an outer Not (when the inner fact
+                # was negated, e.g. believes(c, not P) -> Not(believes-P(c))). That
+                # structural negation flips eff.value: assigning Not(X) := v is the
+                # same as assigning X := !v.
+                if _flattern_fluent.is_not():
+                    _flattern_fluent = _flattern_fluent.args[0]
+                    _value = self._em.FALSE() if eff.value.is_true() else self._em.TRUE()
+                else:
+                    _value = eff.value
                 _conditional_effect = self._flattern_expr(eff.condition, problem)
                 updated_action.add_effect(_flattern_fluent, _value, _conditional_effect, forall=eff.forall)
             else:
