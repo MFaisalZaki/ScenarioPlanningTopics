@@ -24,6 +24,10 @@ def __init_narrative_action_ext__(self,
         UntimedEffectMixin.__init__(self, _env)
         self._consenting_actors = list()
         self._observing_preconditions = list()
+        # Set by ConsentingRemoverCompiler to record which Object(s) consent to
+        # this (partially-grounded) action. None means "not yet processed by
+        # the consenting compiler"; () means "environmental, no consenting actor".
+        self._consenting_actors_grounded = None
 
 def _instantaneous_add_agent(self,
     agent: Union[
@@ -77,6 +81,7 @@ def clone(self):
     new_instantaneous_action._simulated_effect = self._simulated_effect
     new_instantaneous_action._consenting_actors = self._consenting_actors[:]
     new_instantaneous_action._observing_preconditions = self._observing_preconditions[:]
+    new_instantaneous_action._consenting_actors_grounded = self._consenting_actors_grounded
     return new_instantaneous_action
 
 setattr(InstantaneousAction, 'add_agent', _instantaneous_add_agent)
