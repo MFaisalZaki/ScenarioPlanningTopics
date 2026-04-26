@@ -192,10 +192,18 @@ class ConsentingRemoverCompiler(engines.engine.Engine, CompilerMixin):
 
             new_action._consenting_actors_grounded = tuple(combo)
 
-            self.trace_back_map[new_action] = (
-                action,
-                [self._em.ObjectExp(o) for o in combo],
-            )
+            # Build a template indexed by the ORIGINAL action's parameters:
+            # consenting positions get the grounded ObjectExp, remaining
+            # positions get a ParameterExp to the variant's same-named param
+            # so the lifter can fill them from action_instance.actual_parameters.
+            template: List[FNode] = []
+            for i, p in enumerate(action.parameters):
+                if i in consenting_idx_set:
+                    obj = combo[consenting_param_idxs.index(i)]
+                    template.append(self._em.ObjectExp(obj))
+                else:
+                    template.append(self._em.ParameterExp(new_action.parameter(p.name)))
+            self.trace_back_map[new_action] = (action, template)
             out.append(new_action)
         return out
 

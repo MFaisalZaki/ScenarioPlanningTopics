@@ -154,7 +154,16 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         
         # Actions
         for action in problem.actions:
-            new_problem.add_action(self._adapt_action(action, new_problem))
+            new_action = self._adapt_action(action, new_problem)
+            new_problem.add_action(new_action)
+            # Flattening rewrites believes(c, P) into believes-P(c, args)
+            # inside expressions, but action names and parameters are
+            # preserved -- so the trace template is identity.
+            template = [
+                self._em.ParameterExp(new_action.parameter(p.name))
+                for p in action.parameters
+            ]
+            self.trace_back_map[new_action] = (action, template)
         
         _p2 = new_problem.initial_values.copy()
         
@@ -179,8 +188,6 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
             
         _p5 = new_problem.initial_values.copy()
         
-        # TODO: I'll need to add the traceback map for the actions.        
-        pass
         return CompilerResult(
             new_problem,
             partial(lift_action_instance, map=self.trace_back_map),

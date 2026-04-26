@@ -145,14 +145,21 @@ class ObservingRemoverCompiler(engines.engine.Engine, CompilerMixin):
         for action in problem.actions:
             new_action = self._compile_action(action, problem)
             new_problem.add_action(new_action)
+            # The observing-remover only rewrites :observing into conditional
+            # belief-update effects. The compiled action keeps the same name
+            # and parameters, so the trace template is identity.
+            template = [
+                self._em.ParameterExp(new_action.parameter(p.name))
+                for p in action.parameters
+            ]
+            self.trace_back_map[new_action] = (action, template)
 
-        # new_problem.clear_triggers()        
+        # new_problem.clear_triggers()
         # for trigger in problem.triggers:
         #     new_trigger = self._compile_trigger(trigger, problem)
         #     if new_trigger is None: continue
         #     new_problem.add_trigger(new_trigger)
-        
-        # TODO: I'll need to add the traceback map for the actions.
+
         return CompilerResult(
             new_problem,
             partial(lift_action_instance, map=self.trace_back_map),

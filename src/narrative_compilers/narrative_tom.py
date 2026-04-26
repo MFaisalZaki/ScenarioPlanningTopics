@@ -154,8 +154,20 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         
         assert len(new_problem.fluents) == len(set(new_problem.fluents)), "There should be no duplicate fluents in the new problem."
 
-        # TODO: I'll need to add the traceback map for the actions.        
-        pass
+        # The TOM compiler only adds believes-* fluents; action shapes are
+        # unchanged. For each cloned action we record the original lifted
+        # action with an identity parameter template -- the lifter just swaps
+        # the action object and passes actual_parameters through.
+        for new_action in new_problem.actions:
+            original_action = next(
+                a for a in problem.actions if a.name == new_action.name
+            )
+            template = [
+                self._em.ParameterExp(new_action.parameter(p.name))
+                for p in original_action.parameters
+            ]
+            self.trace_back_map[new_action] = (original_action, template)
+
         return CompilerResult(
             new_problem,
             partial(lift_action_instance, map=self.trace_back_map),
