@@ -406,14 +406,6 @@ def _parse_problem_narrative_ext(
         task = htn.Task(name, task_params)
         problem.add_task(task)
 
-    for intend in domain_res.get("intendable", []):
-        for fluentname in [p for p in intend.value[0]]:
-            problem.add_intendable_fluent(fluentname)
-
-    for delegate in domain_res.get("delegatable", []):
-        for fluentname in [p for p in delegate.value[0]]:
-            problem.add_delegatable_fluent(fluentname)
-
     for a in domain_res.get("actions", []):
         n = a["name"]
         a_params = OrderedDict()
@@ -526,8 +518,6 @@ def _parse_problem_narrative_ext(
                     domain_str,
                 )
 
-            pass
-            
             if "cons" in a and len(a["cons"]) > 0:
                 self._add_consenting(
                     problem,
@@ -857,7 +847,19 @@ def _parse_problem_narrative_ext(
                 exp = self._parse_exp(
                     problem, None, types_map, {}, init, problem_str
                 )
-                if not exp.is_not():
+                _exp_fluent = exp._content.payload
+                if _exp_fluent.name in ['believes']:
+                    _init_value_ = self._em.FALSE() if exp.args[-1].is_not() else self._em.TRUE()
+                    _actor = exp.args[0]
+                    _content = exp.args[-1].args[0] if exp.args[-1].is_not() else exp.args[1]
+                    _new_exp = self._em.FluentExp(_exp_fluent, (_actor, _content))
+                    # check if the fluent is not, the the initial value is false, otherwise true.
+                    # also, we will need to remove the not.
+                    problem.set_initial_value(
+                        _new_exp,
+                        _init_value_
+                    )
+                elif not exp.is_not():
                     if not exp.is_fluent_exp():
                         raise SyntaxError(
                             f"In init expected predicate, found {exp}\n"

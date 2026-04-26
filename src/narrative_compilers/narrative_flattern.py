@@ -1,0 +1,1 @@
+# This compiler flatterns the believes fluents.

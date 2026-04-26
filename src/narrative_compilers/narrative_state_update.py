@@ -1,0 +1,1 @@
+# This compiler should create a copy for the state variables for each character.
