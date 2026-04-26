@@ -266,6 +266,8 @@ def _narrative_write_domain(self, out: IO[str]):
                 out.write(")")
                 self._write_untimed_preconditions(a, converter, out)
                 self._write_untimed_effects(a, converter, out, costs)
+                self._write_untimed_consenting(a, converter, out)
+                self._write_untimed_observing(a, converter, out)
                 out.write(")\n")
             elif isinstance(a, DurativeAction):
                 if any(
@@ -357,7 +359,6 @@ def _narrative_write_domain(self, out: IO[str]):
                                 )
                     out.write(f"\n          )")
                 out.write("\n )\n")
-
             else:
                 raise NotImplementedError
         
@@ -409,5 +410,29 @@ def _narrative_write_domain(self, out: IO[str]):
         out.write(")\n")
 
 
+def _write_untimed_consenting(self, item, converter, out):
+    if len(item._consenting_actors) > 0:
+        precond_str: list[str] = []
+        for idx, (argpos, actor) in enumerate(item._consenting_actors):
+            precond_str.append(f'?{actor.name}')
+        out.write(f'\n  :consenting ({" ".join(precond_str)})')
+    else:
+        out.write(f"\n  :consenting ()")
+
+def _write_untimed_observing(self, item, converter, out):
+    if len(item._observing_preconditions) > 0:
+        precond_str: list[str] = []
+        for p in (c.simplify() for c in item._observing_preconditions):
+            if not p.is_true():
+                if p.is_and():
+                    precond_str.extend(map(converter.convert, p.args))
+                else:
+                    precond_str.append(converter.convert(p))
+        out.write(f'\n  :observing (and {" ".join(precond_str)})')
+    else:
+        out.write(f"\n  :observing ()")
+
 
 setattr(PDDLWriter, '_write_domain', _narrative_write_domain)
+setattr(PDDLWriter, '_write_untimed_consenting', _write_untimed_consenting)
+setattr(PDDLWriter, '_write_untimed_observing', _write_untimed_observing)

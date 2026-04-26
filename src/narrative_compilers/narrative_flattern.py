@@ -13,7 +13,8 @@ from unified_planning.engines.compilers.utils import (
     lift_action_instance,
     create_action_with_given_subs,
 )
-
+# from unified_planning.shortcuts import Fraction
+from fractions import Fraction
 from unified_planning.engines.results import CompilerResult
 from unified_planning.model import (
     AbstractProblem,
@@ -34,6 +35,7 @@ from unified_planning.model import (
     generate_causal_graph,
     types
 )
+from unified_planning.model.fluent import get_all_fluent_exp
 from unified_planning.model.variable import Variable
 from unified_planning.model.problem_kind_versioning import LATEST_PROBLEM_KIND_VERSION
 from unified_planning.model.walkers.dag import DagWalker
@@ -127,12 +129,13 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         assert isinstance(problem, Problem)
 
         self.trace_back_map: Dict[Action, Tuple[Action, List[FNode]]] = {}
-        new_problem = problem.clone()
+        # new_problem = new_p = Problem(f"{problem.name}-tom", problem._env)
+        new_problem = problem.clone()  # clone the problem to keep the same environment and types.
         new_problem.name = f"{problem.name}-tom"
-        # clear everything in this new problem.
         new_problem.clear_actions()
         new_problem.clear_events()
         new_problem.clear_fluents()
+        new_problem._initial_value.clear()
         new_problem.clear_goals()
         new_problem.clear_processes()
         new_problem.clear_triggers()
@@ -141,17 +144,25 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         self._tm  = new_problem.environment.type_manager
         self._em  = new_problem.environment.expression_manager
         
+        _p0 = new_problem.initial_values.copy()
+        
         # Fluents
         for fluent in problem.fluents:
             new_problem.add_fluent(self._flattern_fluent(fluent, new_problem))
+        
+        _p1 = new_problem.initial_values.copy()
         
         # Actions
         for action in problem.actions:
             new_problem.add_action(self._adapt_action(action, new_problem))
         
+        _p2 = new_problem.initial_values.copy()
+        
         # Triggers
         for trigger in problem.triggers:
             new_problem.add_trigger(self._adapt_action(trigger, new_problem))
+        
+        _p3 = new_problem.initial_values.copy()
         
         # Initial state
         for fluent_expr, value in problem.initial_values.items():
@@ -159,10 +170,14 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
             _flattern_fluent = self._flattern_expr(fluent_expr, new_problem)
             new_problem.set_initial_value(_flattern_fluent.args[0] if _flattern_fluent.is_not() else _flattern_fluent, value)
         
+        _p4 = new_problem.initial_values.copy()
+        
         # Goals
         for goal in problem.goals:
             flattened_goal = self._flattern_expr(goal, new_problem)
             new_problem.add_goal(flattened_goal)
+            
+        _p5 = new_problem.initial_values.copy()
         
         # TODO: I'll need to add the traceback map for the actions.        
         pass
@@ -256,3 +271,29 @@ class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
         args_list = [fluent.signature[0]] + _current_fluent.signature
         _params = [Parameter(f'arg{idx}', ptype, self._env)for idx, ptype in enumerate([p.type for p in args_list])]
         return up.model.Fluent(flattened_name, self._tm.BoolType(), _params, self._env)
+    
+    def _initialise_fluents(self, task:Problem):
+        """
+        Initialize the int and real fluents of a given task with a default value of 0.
+        Any Boolean fluent is initialized with a default value of False.
+        Args:
+            task (Problem): The UP task object
+        Updates:
+            task.initial_defaults: Adds default values for real and integer types.
+            task.explicit_initial_values: Sets initial values for uninitialized fluents.
+        """
+        # update the initial defaults to account for real and integer types.
+        
+        
+        task.initial_defaults.update({self._tm.RealType() : self._em.Real(Fraction(0))})
+        task.initial_defaults.update({self._tm.IntType()  : self._em.Int(0)})
+        task.initial_defaults.update({self._tm.BoolType() : self._em.Bool(False)})
+
+        # list unitialized fluents.
+        fluentslist = list(chain.from_iterable([list(get_all_fluent_exp(task, f)) for f in task.fluents]))
+        initialized_fluents  = list(task.explicit_initial_values.keys())
+        unintialized_fluents = list(filter(lambda x: not x in initialized_fluents, fluentslist))
+        
+        # update the initial values for the fluents that are not initialized.
+        for fe in unintialized_fluents:
+            task.set_initial_value(fe, task.initial_defaults[fe.type]) 
