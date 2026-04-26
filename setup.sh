@@ -9,3 +9,6 @@ pip install seaborn
 # pip uninstall unified-planning -y
 pip install unified_planning==1.3.0
 # pip install aenum
+pip install z3-solver=="4.11.0.0"
+pip install networkx=="3.0"
+pip install numpy=="2.4.4"
