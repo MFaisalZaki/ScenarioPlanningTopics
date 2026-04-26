@@ -3,8 +3,8 @@ import os
 from unified_planning.shortcuts import Compiler, CompilationKind, OneshotPlanner
 
 
-from narrative_problem import PDDLReader
-from narrative_compilers import TheoryOfMindCompiler
+from narrative_problem import PDDLReader, PDDLWriter
+from narrative_compilers import TheoryOfMindCompiler, FlatternExpressionsCompiler
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -16,6 +16,7 @@ task = PDDLReader().parse_problem(domain, problem)
 
 compilationlist = []
 compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
+compilationlist.append(['flattern-expressions', CompilationKind.GROUNDING])
 
 names = [name for name, _ in compilationlist]
 compilationkinds = [kind for _, kind in compilationlist]
@@ -23,5 +24,10 @@ compilationkinds = [kind for _, kind in compilationlist]
 with Compiler(names=names, compilation_kinds=compilationkinds) as compiler:
     compiled_task = compiler.compile(task)
 
+task_writer = PDDLWriter(compiled_task.problem)
 
+sandbox = os.path.join(current_dir, 'sandbox')
+os.makedirs(sandbox, exist_ok=True)
+task_writer.write_domain(os.path.join(sandbox, f'compiled-{domainname}.pddl'))
+task_writer.write_problem(os.path.join(sandbox, f'compiled-{domainname}-problem.pddl'))
 pass

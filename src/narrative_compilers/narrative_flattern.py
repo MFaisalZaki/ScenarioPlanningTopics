@@ -1,1 +1,258 @@
-# This compiler flatterns the believes fluents.
+# This compiler flatterns the believes fluents.# This compiler should create a copy for the state variables for each character.
+"""This module defines the dnf remover class."""
+
+from collections import OrderedDict, defaultdict
+from copy import deepcopy
+from itertools import chain
+
+import unified_planning as up
+import unified_planning.engines as engines
+from unified_planning.engines.mixins.compiler import CompilationKind, CompilerMixin
+from unified_planning.shortcuts import OperatorKind
+from unified_planning.engines.compilers.utils import (
+    lift_action_instance,
+    create_action_with_given_subs,
+)
+
+from unified_planning.engines.results import CompilerResult
+from unified_planning.model import (
+    AbstractProblem,
+    FNode,
+    Fluent,
+    Effect,
+    Problem,
+    BoolExpression,
+    NumericConstant,
+    InstantaneousAction,
+    DurativeAction,
+    TimeInterval,
+    Timing,
+    Action,
+    ProblemKind,
+    Oversubscription,
+    TemporalOversubscription,
+    generate_causal_graph,
+    types
+)
+from unified_planning.model.variable import Variable
+from unified_planning.model.problem_kind_versioning import LATEST_PROBLEM_KIND_VERSION
+from unified_planning.model.walkers.dag import DagWalker
+from typing import Iterator, List, Optional, Tuple, Dict, cast
+from itertools import product
+from functools import partial
+from unified_planning.model.parameter import Parameter
+
+from enum import Enum
+
+class FlatternExpressionsCompiler(engines.engine.Engine, CompilerMixin):
+    """
+    This compiler creates a fresh fluents that flatterns the believes fluents and updates the expressions using them. 
+    For example, if we have a fluent like (believes ?a ?f), then we will create a new fluent like (believes-?f ?a ?fargs).
+    """
+
+    def __init__(self):
+        engines.engine.Engine.__init__(self)
+        CompilerMixin.__init__(self, None)
+
+    @property
+    def name(self):
+        return "FlatternExpressionsCompiler"
+
+    @staticmethod
+    def supported_kind() -> ProblemKind:
+        supported_kind = ProblemKind(version=LATEST_PROBLEM_KIND_VERSION)
+        supported_kind.set_problem_class("ACTION_BASED")
+        supported_kind.set_typing("FLAT_TYPING")
+        supported_kind.set_typing("HIERARCHICAL_TYPING")
+        supported_kind.set_parameters("BOOL_FLUENT_PARAMETERS")
+        supported_kind.set_parameters("BOUNDED_INT_FLUENT_PARAMETERS")
+        supported_kind.set_parameters("BOOL_ACTION_PARAMETERS")
+        supported_kind.set_parameters("BOUNDED_INT_ACTION_PARAMETERS")
+        supported_kind.set_parameters("UNBOUNDED_INT_ACTION_PARAMETERS")
+        supported_kind.set_parameters("REAL_ACTION_PARAMETERS")
+        supported_kind.set_numbers("BOUNDED_TYPES")
+        supported_kind.set_problem_type("SIMPLE_NUMERIC_PLANNING")
+        supported_kind.set_problem_type("GENERAL_NUMERIC_PLANNING")
+        supported_kind.set_fluents_type("INT_FLUENTS")
+        supported_kind.set_fluents_type("REAL_FLUENTS")
+        supported_kind.set_fluents_type("OBJECT_FLUENTS")
+        supported_kind.set_conditions_kind("NEGATIVE_CONDITIONS")
+        supported_kind.set_conditions_kind("DISJUNCTIVE_CONDITIONS")
+        supported_kind.set_conditions_kind("EQUALITIES")
+        supported_kind.set_conditions_kind("EXISTENTIAL_CONDITIONS")
+        supported_kind.set_conditions_kind("UNIVERSAL_CONDITIONS")
+        supported_kind.set_effects_kind("CONDITIONAL_EFFECTS")
+        supported_kind.set_effects_kind("INCREASE_EFFECTS")
+        supported_kind.set_effects_kind("DECREASE_EFFECTS")
+        supported_kind.set_effects_kind("STATIC_FLUENTS_IN_BOOLEAN_ASSIGNMENTS")
+        supported_kind.set_effects_kind("STATIC_FLUENTS_IN_NUMERIC_ASSIGNMENTS")
+        supported_kind.set_effects_kind("STATIC_FLUENTS_IN_OBJECT_ASSIGNMENTS")
+        supported_kind.set_effects_kind("FLUENTS_IN_BOOLEAN_ASSIGNMENTS")
+        supported_kind.set_effects_kind("FLUENTS_IN_NUMERIC_ASSIGNMENTS")
+        supported_kind.set_effects_kind("FLUENTS_IN_OBJECT_ASSIGNMENTS")
+        supported_kind.set_effects_kind("FORALL_EFFECTS")
+        supported_kind.set_simulated_entities("SIMULATED_EFFECTS")
+        supported_kind.set_quality_metrics("ACTIONS_COST")
+        supported_kind.set_actions_cost_kind("STATIC_FLUENTS_IN_ACTIONS_COST")
+        supported_kind.set_actions_cost_kind("FLUENTS_IN_ACTIONS_COST")
+        supported_kind.set_quality_metrics("PLAN_LENGTH")
+        supported_kind.set_quality_metrics("MAKESPAN")
+        supported_kind.set_quality_metrics("FINAL_VALUE")
+        supported_kind.set_actions_cost_kind("INT_NUMBERS_IN_ACTIONS_COST")
+        supported_kind.set_actions_cost_kind("REAL_NUMBERS_IN_ACTIONS_COST")
+        supported_kind.set_oversubscription_kind("INT_NUMBERS_IN_OVERSUBSCRIPTION")
+        supported_kind.set_oversubscription_kind("REAL_NUMBERS_IN_OVERSUBSCRIPTION")
+        return supported_kind
+
+    @staticmethod
+    def supports(problem_kind):
+        return problem_kind <= FlatternExpressionsCompiler.supported_kind()
+
+    @staticmethod
+    def supports_compilation(compilation_kind: CompilationKind) -> bool:
+        return True
+
+    @staticmethod
+    def resulting_problem_kind(
+        problem_kind: ProblemKind, compilation_kind: Optional[CompilationKind] = None
+    ) -> ProblemKind:
+        new_kind = problem_kind.clone()
+        return new_kind
+
+    def _compile(
+        self,
+        problem: "up.model.AbstractProblem",
+        compilation_kind: Optional[CompilationKind] = None,
+    ) -> CompilerResult:
+        assert isinstance(problem, Problem)
+
+        self.trace_back_map: Dict[Action, Tuple[Action, List[FNode]]] = {}
+        new_problem = problem.clone()
+        new_problem.name = f"{problem.name}-tom"
+        # clear everything in this new problem.
+        new_problem.clear_actions()
+        new_problem.clear_events()
+        new_problem.clear_fluents()
+        new_problem.clear_goals()
+        new_problem.clear_processes()
+        new_problem.clear_triggers()
+        
+        self._env = new_problem.environment
+        self._tm  = new_problem.environment.type_manager
+        self._em  = new_problem.environment.expression_manager
+        
+        # Fluents
+        for fluent in problem.fluents:
+            new_problem.add_fluent(self._flattern_fluent(fluent, new_problem))
+        
+        # Actions
+        for action in problem.actions:
+            new_problem.add_action(self._adapt_action(action, new_problem))
+        
+        # Triggers
+        for trigger in problem.triggers:
+            new_problem.add_trigger(self._adapt_action(trigger, new_problem))
+        
+        # Initial state
+        for fluent_expr, value in problem.initial_values.items():
+            # if not value.bool_constant_value(): continue  # skip false fluents in initial state
+            _flattern_fluent = self._flattern_expr(fluent_expr, new_problem)
+            new_problem.set_initial_value(_flattern_fluent.args[0] if _flattern_fluent.is_not() else _flattern_fluent, value)
+        
+        # Goals
+        for goal in problem.goals:
+            flattened_goal = self._flattern_expr(goal, new_problem)
+            new_problem.add_goal(flattened_goal)
+        
+        # TODO: I'll need to add the traceback map for the actions.        
+        pass
+        return CompilerResult(
+            new_problem,
+            partial(lift_action_instance, map=self.trace_back_map),
+            engine_name=self.name,
+        )
+
+    def _adapt_action(self, action, problem):
+        updated_action = action.clone()
+        updated_action.clear_preconditions()
+        updated_action.clear_effects()
+        for pre in action.preconditions:
+            updated_action.add_precondition(self._flattern_expr(pre, problem))
+        for eff in action.effects:
+            if eff.fluent._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+                _flattern_fluent = self._flattern_expr(eff.fluent, problem)
+                _value = self._em.FALSE() if _flattern_fluent.is_not() else self._em.TRUE()
+                _flattern_fluent = _flattern_fluent.args[0] if _flattern_fluent.is_not() else _flattern_fluent
+                _conditional_effect = self._flattern_expr(eff.condition, problem)
+                updated_action.add_effect(_flattern_fluent, _value, _conditional_effect, forall=eff.forall)
+            else:
+                updated_action.add_effect(self._flattern_expr(eff.fluent, problem), eff.value, self._flattern_expr(eff.condition, problem), forall=eff.forall)
+        return updated_action
+
+    def _flattern_names(self, expr):
+        if expr.node_type == OperatorKind.BOOL_CONSTANT:
+            return str(expr)
+        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+            _name = self._flattern_names(expr.args[-1].args[0] if expr.args[-1].is_not() else  expr.args[-1])  
+            return expr._content.payload.name + '-' + _name
+        else:
+            return expr._content.payload.name
+    
+    def _get_args(self, expr):
+        if expr.node_type == OperatorKind.BOOL_CONSTANT:
+            return [expr]
+        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+            return [expr.args[0]] + self._get_args(expr.args[-1].args[0] if expr.args[-1].is_not() else  expr.args[-1])
+        else:
+            return list(expr.args)
+
+    def _flattern_expr(self, expr, problem):
+        if expr.node_type == OperatorKind.NOT:
+            return self._em.Not(self._flattern_expr(expr.args[0], problem))
+        elif expr.node_type == OperatorKind.FLUENT_EXP:
+            if expr._content.payload.name not in ['intends', 'delegates', 'justifies', 'believes']: return expr
+            args_list = self._get_args(expr)
+            flattened_name = self._flattern_names(expr)
+            existing_fluent = next(filter(lambda f: f.name == flattened_name, problem.fluents), None)
+            if existing_fluent is not None:
+                return self._em.Not(self._em.FluentExp(existing_fluent, args_list)) if expr.args[-1].is_not() else self._em.FluentExp(existing_fluent, args_list)
+            # create a new fluent with the same parameters types.
+            _params = [Parameter(f'arg{idx}', ptype, self._env)for idx, ptype in enumerate([p.type for p in args_list])]
+            new_fluent = up.model.Fluent(flattened_name, self._tm.BoolType(), _params, self._env)
+            problem.add_fluent(new_fluent)
+            return self._em.Not(self._em.FluentExp(new_fluent, args_list)) if expr.args[-1].is_not() else self._em.FluentExp(new_fluent, args_list)
+        elif expr.node_type == OperatorKind.EQUALS:
+            return self._em.Equals(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
+        elif expr.node_type in [OperatorKind.PARAM_EXP, OperatorKind.VARIABLE_EXP, OperatorKind.OBJECT_EXP, OperatorKind.BOOL_CONSTANT, OperatorKind.INT_CONSTANT, OperatorKind.REAL_CONSTANT]:
+            return expr
+        elif expr.node_type in [OperatorKind.AND, OperatorKind.OR]:
+            _updated_args = list(map(lambda arg: self._flattern_expr(arg, problem), expr.args))
+            _operation = self._em.And if expr.node_type == OperatorKind.AND else self._em.Or
+            return _operation(_updated_args)
+        elif expr.node_type == OperatorKind.IMPLIES:
+            lhs = expr.args[0]
+            rhs = expr.args[1]
+            return self._em.Implies(self._flattern_expr(lhs, problem), self._flattern_expr(rhs, problem))
+        elif expr.node_type == OperatorKind.IFF:
+            pass
+        elif expr.node_type == OperatorKind.EXISTS:
+            return self._em.Exists(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
+        elif expr.node_type == OperatorKind.FORALL:
+            return self._em.Forall(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
+        else:
+            assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
+        assert False, f"Expression flattening is not implemented yet for intention compilation."
+
+    def _flattern_fluent(self, fluent, problem):
+        if fluent.name not in ['intends', 'delegates', 'justifies', 'believes']: return fluent
+        
+        flattened_name = f'{fluent.name}-{fluent.signature[1].name}'
+        existing_fluent = next(filter(lambda f: f.name == flattened_name, problem.fluents), None)
+        if existing_fluent is not None: return existing_fluent
+        
+        _current_fluent = next(filter(lambda f: f.name == fluent.signature[1].name, problem.fluents), None)
+        assert _current_fluent is not None, f"The fluent {fluent.signature[1].name} should be defined in the problem"
+        
+        args_list = [fluent.signature[0]] + _current_fluent.signature
+        _params = [Parameter(f'arg{idx}', ptype, self._env)for idx, ptype in enumerate([p.type for p in args_list])]
+        return up.model.Fluent(flattened_name, self._tm.BoolType(), _params, self._env)

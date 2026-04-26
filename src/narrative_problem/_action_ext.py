@@ -63,13 +63,28 @@ def add_observing(
     if precondition_exp not in self._observing_preconditions:
         self._observing_preconditions.append(precondition_exp)
 
-
+def clone(self):
+    new_params = OrderedDict(
+        (param_name, param.type) for param_name, param in self._parameters.items()
+    )
+    new_instantaneous_action = InstantaneousAction(
+        self._name, new_params, self._environment
+    )
+    new_instantaneous_action._preconditions = self._preconditions[:]
+    new_instantaneous_action._effects = [e.clone() for e in self._effects]
+    new_instantaneous_action._fluents_assigned = self._fluents_assigned.copy()
+    new_instantaneous_action._fluents_inc_dec = self._fluents_inc_dec.copy()
+    new_instantaneous_action._simulated_effect = self._simulated_effect
+    new_instantaneous_action._consenting_actors = self._consenting_actors[:]
+    new_instantaneous_action._observing_preconditions = self._observing_preconditions[:]
+    return new_instantaneous_action
 
 setattr(InstantaneousAction, 'add_agent', _instantaneous_add_agent)
 setattr(InstantaneousAction, 'add_observing', add_observing)
 setattr(InstantaneousAction, '__init__', __init_narrative_action_ext__)
 setattr(InstantaneousAction, 'clear_actors', lambda self: self._consenting_actors.clear())
 setattr(InstantaneousAction, 'actors', property(lambda self: self._consenting_actors))
+setattr(InstantaneousAction, 'clone', clone)
 
 from unified_planning.model.mixins.agents_set import (
     AgentsSetMixin,
