@@ -11,7 +11,6 @@
 (character-status lizard healthy)
 (at lizard cave)
 (believes zoe (not (guardian lizard surface)))
-(believes lizard (guardian lizard surface))
 )
 
 (:goal (and

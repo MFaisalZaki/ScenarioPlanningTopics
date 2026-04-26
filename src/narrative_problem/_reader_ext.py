@@ -1,9 +1,12 @@
 import unified_planning as up
+from unified_planning.shortcuts import (
+    OperatorKind
+)
 from unified_planning.io.pddl_reader import (
     PDDLGrammar, 
     PDDLReader, 
     nested_expr, 
-    CustomParseResults, 
+    CustomParseResults,
     TypesMap,
     Suppress, 
     Group, 
@@ -103,18 +106,24 @@ def _parse_exp_narrative_(
                     for i in range(1, len(exp)):
                         stack.append((var, exp[i], False))
                 elif exp[0].value in ["intends", "delegated", "believes"]:
+                    params  = []
                     parameter_obj = up.model.parameter.Parameter #(param_name, param_type, self._env)
+                    
                     actor   = self._parse_exp(problem, act, types_map, var, exp[1], complete_str)
+                    # Check if the actor is OBJECT_EXP then we need to handle this differently.
+                    if actor.node_type == OperatorKind.OBJECT_EXP: params += [parameter_obj(f'actor-{actor.type.name}', actor.type, self._env)]
+                    else: params += [parameter_obj(f'actor-{str(actor)}', actor.type, self._env)]
+                    
                     fact    = self._parse_exp(problem, act, types_map, var, exp[2], complete_str)
-                    params  = [parameter_obj(f'actor-{str(actor)}', actor.type, self._env)]
-                    if fact.is_not():
-                        params += [parameter_obj(fact.args[0]._content.payload.name, fact.type, self._env)]
-                    else:
-                        params += [parameter_obj(fact._content.payload.name, fact.type, self._env)]
+                    if fact.is_not(): params += [parameter_obj(fact.args[0]._content.payload.name, fact.type, self._env)]
+                    else: params += [parameter_obj(fact._content.payload.name, fact.type, self._env)]
+                        
                     # I think this is a problem. 
                     # So we need to have a fluent as intends(target, F)
                     fluent  = up.model.Fluent(exp[0].value, self._tm.BoolType(), params, self._env)
-                    problem.add_fluent(fluent)
+                    _new_fluent_key = (fluent.name, fluent.signature[1].name)
+                    if not _new_fluent_key in list(map(lambda f: (f.name, f.signature[1].name), filter(lambda f: f.name in ['believes'], problem.fluents))):
+                        problem.add_fluent(fluent)
                     solved.append(self._em.FluentExp(fluent, (actor, fact)))
                 elif exp[0].value in ["justified"]:
                     assert False, "The justified operator is not supported in the current version of the narrative extension."
