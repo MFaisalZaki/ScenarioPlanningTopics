@@ -4,7 +4,13 @@ from unified_planning.shortcuts import Compiler, CompilationKind, OneshotPlanner
 
 
 from narrative_problem import PDDLReader, PDDLWriter
-from narrative_compilers import TheoryOfMindCompiler, FlatternExpressionsCompiler, ObservingRemoverCompiler, ConsentingRemoverCompiler
+from narrative_compilers import (
+    TheoryOfMindCompiler, 
+    FlatternExpressionsCompiler, 
+    ObservingRemoverCompiler, 
+    ConsentingRemoverCompiler,
+    NarrativeGrounder,
+)
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
@@ -19,6 +25,9 @@ compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
 compilationlist.append(['observing-remover', CompilationKind.GROUNDING])
 compilationlist.append(['flattern-expressions', CompilationKind.GROUNDING])
 compilationlist.append(['consenting-remover', CompilationKind.GROUNDING])
+compilationlist.append(['up_quantifiers_remover', CompilationKind.QUANTIFIERS_REMOVING])
+compilationlist.append(['narrative-grounder', CompilationKind.GROUNDING])
+
 
 names = [name for name, _ in compilationlist]
 compilationkinds = [kind for _, kind in compilationlist]
