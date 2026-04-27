@@ -271,13 +271,13 @@
 )
 
 (:trigger end-fight
-  :parameters (?character - character ?other - character)
+  :parameters (?character - character ?other - character ?l - place)
   :precondition (and
       (fighting ?character ?other)
       (or 
         (not (character-status ?character healthy)) 
         (not (character-status ?other healthy)) 
-        (exists (?l - place) (and (at ?character ?l) (not (at ?other ?l)))))
+        (and (at ?character ?l) (not (at ?other ?l))))
   )
   :effect (and
       (not (fighting ?character ?other))

@@ -41,6 +41,3 @@ def varstr_repr(var):
     """
     varname = str(var)
     return varname[:varname.rfind('_')]
-
-def flattern_list(list_of_lists):
-    return sum((flattern_list(sub) if isinstance(sub, list) else [sub] for sub in list_of_lists), [])

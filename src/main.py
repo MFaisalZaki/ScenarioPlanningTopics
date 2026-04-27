@@ -36,9 +36,17 @@ with Compiler(names=names, compilation_kinds=compilationkinds) as compiler:
     compiled_task = compiler.compile(task)
 
 task_writer = PDDLWriter(compiled_task.problem)
-
 sandbox = os.path.join(current_dir, 'sandbox')
 os.makedirs(sandbox, exist_ok=True)
 task_writer.write_domain(os.path.join(sandbox, f'compiled-{domainname}.pddl'))
 task_writer.write_problem(os.path.join(sandbox, f'compiled-{domainname}-problem.pddl'))
+
+
+
+from narrative_planner.basic import EncoderSequential
+
+encoder = EncoderSequential(compiled_task.problem)
+f = encoder.encode(0)
+
+
 pass
