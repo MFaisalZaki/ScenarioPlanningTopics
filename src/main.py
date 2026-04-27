@@ -46,13 +46,19 @@ import z3
 from narrative_planner.basic import EncoderSequential
 
 encoder = EncoderSequential(compiled_task.problem)
-f = encoder.encode(0)
-
 solver = z3.Solver(ctx=encoder.ctx)
-for k, v in f.items():
-    if k in ['goal']: continue
-    if v is not None:
-        solver.add(v)
+
+for i in range(3):
+
+    f = encoder.encode(i)
+
+    if i > 0:
+        del f['initial']
+
+    for k, v in f.items():
+        if k in ['goal']: continue
+        if v is not None:
+            solver.add(v)
 
 encoder.dumpProblem(solver, os.path.join(sandbox, f'{domainname}-encoded.smt2'))
 

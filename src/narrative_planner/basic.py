@@ -200,12 +200,17 @@ class EncoderGrounded(Encoder):
         planning of the original work in Kautz & Selman 1996 
     """
 
-    def __init__(self, name, task, modifier, parallel):
+    def __init__(self, name, task, modifier, parallel, cascade_bound=2):
         self.task = task # The UP problem
         self.name = name
         self.modifier = modifier
         self.ctx = z3.Context() # The context where we will store the problem
         self.parallel = parallel
+        # cascade depth for trigger/event firing within a single happening.
+        # B == 2 means one trigger layer between (t, 0) and (t, 1); B == n
+        # allows up to n-1 triggers to chain inside one step. Mirrors the
+        # cascade_bound parameter in SMTPlan+ (-c flag).
+        self.cascade_bound = cascade_bound if cascade_bound >= 2 else 2
         # cache all fluents in the problem.
         self.all_fluents = list(chain.from_iterable([list(get_all_fluent_exp(task, f)) for f in task.fluents]))
 
@@ -216,13 +221,22 @@ class EncoderGrounded(Encoder):
         self.z3_actions_to_up = dict() # multiple z3 vars point to one grounded fluent
         self.up_actions_to_z3 = defaultdict(list)
 
-        # mapping from up fluent to Z3 var
+        # mapping from up trigger to Z3 vars: [t][b] for b in 0..B-2
+        self.up_triggers_to_z3 = defaultdict(list)
+
+        # mapping from up fluent to Z3 vars: [t][b] for b in 0..B-1
         self.up_fluent_to_z3 = defaultdict(list)
 
         # frame index, indexing what actions can modify which fluent
         self.frame_add = defaultdict(list)
         self.frame_del = defaultdict(list)
         self.frame_num = defaultdict(list)
+
+        # frame index for triggers (separate so we can wire them into the
+        # within-step cascade frame at every slot, not just at the boundary)
+        self.frame_trigger_add = defaultdict(list)
+        self.frame_trigger_del = defaultdict(list)
+        self.frame_trigger_num = defaultdict(list)
 
         # Store the "raw" formula that we will later instantiate
         self.formula  = defaultdict(list)
@@ -260,8 +274,8 @@ class EncoderGrounded(Encoder):
 
     def _populate_modifiers(self):
         """!
-        Populates an index on which grounded actions can modify which fluents.
-        These are used afterwards for encoding the frame.
+        Populates an index on which grounded actions / triggers can modify
+        which fluents. These are used afterwards for encoding the frame.
         """
         for action in self.task.actions:
             str_action = str_repr(action)
@@ -274,6 +288,18 @@ class EncoderGrounded(Encoder):
                    self.frame_del[var_modified].append((condition, str_action))
                else: # is a numeric or complex expression
                    self.frame_num[var_modified].append((condition, str_action))
+
+        for trigger in self.task.triggers:
+            str_trigger = str_repr(trigger)
+            for effect in trigger.effects:
+                var_modified = str_repr(effect.fluent)
+                condition = effect.condition
+                if effect.value.is_true():
+                    self.frame_trigger_add[var_modified].append((condition, str_trigger))
+                elif effect.value.is_false():
+                    self.frame_trigger_del[var_modified].append((condition, str_trigger))
+                else:
+                    self.frame_trigger_num[var_modified].append((condition, str_trigger))
 
     def extract_plan(self, model, horizon):
         """!
@@ -317,25 +343,37 @@ class EncoderGrounded(Encoder):
 
         self.create_variables(t+1) # we create another layer
 
+        B = self.cascade_bound
         list_substitutions_actions = []
+        list_substitutions_triggers = []
         list_substitutions_fluents = []
         for key in self.up_actions_to_z3.keys():
             list_substitutions_actions.append(
                 (self.up_actions_to_z3[key][0],
                  self.up_actions_to_z3[key][t]))
+        for key in self.up_triggers_to_z3.keys():
+            for b in range(B - 1):
+                list_substitutions_triggers.append(
+                    (self.up_triggers_to_z3[key][0][b],
+                     self.up_triggers_to_z3[key][t][b]))
         for key in self.up_fluent_to_z3.keys():
-            list_substitutions_fluents.append(
-                (self.up_fluent_to_z3[key][0],
-                 self.up_fluent_to_z3[key][t]))
-            list_substitutions_fluents.append(
-                (self.up_fluent_to_z3[key][1],
-                 self.up_fluent_to_z3[key][t + 1]))
- 
+            for b in range(B):
+                list_substitutions_fluents.append(
+                    (self.up_fluent_to_z3[key][0][b],
+                     self.up_fluent_to_z3[key][t][b]))
+                list_substitutions_fluents.append(
+                    (self.up_fluent_to_z3[key][1][b],
+                     self.up_fluent_to_z3[key][t + 1][b]))
+
+        op_subs = list_substitutions_fluents + list_substitutions_actions + list_substitutions_triggers
+
         encoded_formula = dict()
         encoded_formula['initial'] = self.formula['initial']
         encoded_formula['goal']    = z3.substitute(self.formula['goal'], list_substitutions_fluents)
-        encoded_formula['actions'] = z3.substitute(self.formula['actions'], list_substitutions_fluents + list_substitutions_actions)
-        encoded_formula['frame']   = z3.substitute(self.formula['frame'], list_substitutions_fluents + list_substitutions_actions)
+        encoded_formula['actions'] = z3.substitute(self.formula['actions'], op_subs)
+        encoded_formula['frame']   = z3.substitute(self.formula['frame'], op_subs)
+        if 'triggers' in self.formula.keys():
+            encoded_formula['triggers'] = z3.substitute(self.formula['triggers'], op_subs)
         if 'sem' in self.formula.keys():
             encoded_formula['sem'] = z3.substitute(self.formula['sem'], list_substitutions_actions)
         return encoded_formula
@@ -343,7 +381,7 @@ class EncoderGrounded(Encoder):
     def base_encode(self):
         """!
         Builds the encoding. Populates the formula dictionary class attribute,
-        where all the "raw" formulas are stored. Those will later be used by 
+        where all the "raw" formulas are stored. Those will later be used by
         the encode function.
         """
         # create vars for first transition
@@ -354,6 +392,9 @@ class EncoderGrounded(Encoder):
         self.formula['initial'] = z3.And(self.encode_initial_state())  # Encode initial state axioms
         self.formula['goal']    = z3.And(self.encode_goal_state(0))  # Encode goal state axioms
         self.formula['actions'] = z3.And(self.encode_actions(0))  # Encode universal axioms
+        triggers = self.encode_triggers(0)
+        if len(triggers) > 0:
+            self.formula['triggers'] = z3.And(triggers)  # Encode trigger cascade
         self.formula['frame']   = z3.And(self.encode_frame(0))  # Encode explanatory frame axioms
         execution_semantics = self.encode_execution_semantics()
         if len(execution_semantics) > 0:
@@ -372,12 +413,18 @@ class EncoderGrounded(Encoder):
         """!
         Creates state variables needed in the encoding for step t.
 
+        Each fluent has B = self.cascade_bound copies per step indexed by a
+        cascade slot b in 0..B-1. Each trigger has B-1 booleans per step,
+        one per cascade slot at which it can fire.
+
         @param t: the timestep
         """
+        B = self.cascade_bound
+
         # increment the formula lenght
         self.formula_length += 1
 
-        # for actions
+        # for actions (one Bool per step)
         for grounded_action in self.task.actions:
             key   = str_repr(grounded_action)
             keyt  = str_repr(grounded_action, t)
@@ -385,56 +432,75 @@ class EncoderGrounded(Encoder):
             self.up_actions_to_z3[key].append(act_var)
             self.z3_actions_to_up[act_var] = key
 
-        # for fluents
+        # for triggers (one Bool per cascade slot per step, slots 0..B-2)
+        for grounded_trigger in self.task.triggers:
+            key  = str_repr(grounded_trigger)
+            keyt = str_repr(grounded_trigger, t)
+            slot_vars = [
+                z3.Bool(f"{keyt}_b{b}", ctx=self.ctx) for b in range(B - 1)
+            ]
+            self.up_triggers_to_z3[key].append(slot_vars)
+
+        # for fluents (B vars per step, one per cascade slot)
         for fe in self.all_fluents:
             key  = str_repr(fe)
             keyt = str_repr(fe, t)
-            if fe.type.is_real_type():
-                self.up_fluent_to_z3[key].append(z3.Real(keyt, ctx=self.ctx))
-            elif fe.type.is_int_type():
-                self.up_fluent_to_z3[key].append(z3.Int(keyt, ctx=self.ctx))
-            elif fe.type.is_bool_type():
-                self.up_fluent_to_z3[key].append(z3.Bool(keyt, ctx=self.ctx))
-            else:
-                raise TypeError
+            slot_vars = []
+            for b in range(B):
+                vname = f"{keyt}_b{b}"
+                if fe.type.is_real_type():
+                    slot_vars.append(z3.Real(vname, ctx=self.ctx))
+                elif fe.type.is_int_type():
+                    slot_vars.append(z3.Int(vname, ctx=self.ctx))
+                elif fe.type.is_bool_type():
+                    slot_vars.append(z3.Bool(vname, ctx=self.ctx))
+                else:
+                    raise TypeError
+            self.up_fluent_to_z3[key].append(slot_vars)
 
     def encode_initial_state(self):
         """!
-        Encodes formula defining initial state
+        Encodes formula defining initial state. The initial state lives at
+        cascade slot 0 of step 0; it is propagated forward by the cross-step
+        frame and the within-step cascade.
         @returns: Z3 formula asserting initial state
         """
         t = 0
         initial = []
         for FNode, initial_value in self.task.initial_values.items():
-            fluent = self._expr_to_z3(FNode, t)
-            value  = self._expr_to_z3(initial_value, t)
+            fluent = self._expr_to_z3(FNode, t, b=0)
+            value  = self._expr_to_z3(initial_value, t, b=0)
             initial.append(fluent == value)
-        
+
         return initial
 
     # TODO: remove t, as it is not needed
     def encode_goal_state(self, t):
         """!
-        Encodes formula defining goal state
+        Encodes formula defining goal state. The goal is read at slot 0 of
+        step t+1, which is tied to (t, B-1) by the cross-step frame.
 
         @param t: the timestep
         @returns: Z3 formula asserting propositional and numeric subgoals
         """
         goal = []
         for goal_pred in self.task.goals:
-            goal.append(self._expr_to_z3(goal_pred, t + 1))
+            goal.append(self._expr_to_z3(goal_pred, t + 1, b=0))
         return goal
 
     # TODO: remove t, as it is not needed
     def encode_actions(self, t):
         """!
-        Encodes the transition function. That is, the actions.
-        a -> Pre
-        a -> Eff
+        Encodes the transition function for choice actions:
+            a -> Pre  (read at slot B-2: post-cascade state)
+            a -> Eff  (read at B-2, write at B-1: action boundary)
 
         @param t: the timestep
         @returns: list of Z3 formulas asserting the actions
         """
+        B = self.cascade_bound
+        b_pre  = B - 2
+        b_post = B - 1
         actions = []
         for grounded_action in self.task.actions:
             key = str_repr(grounded_action)
@@ -443,11 +509,11 @@ class EncoderGrounded(Encoder):
             # translate the action precondition
             action_pre = []
             for pre in grounded_action.preconditions:
-                action_pre.append(self._expr_to_z3(pre, t))
+                action_pre.append(self._expr_to_z3(pre, t, b=b_pre))
             # translate the action effect
             action_eff = []
             for eff in grounded_action.effects:
-               action_eff.append(self._expr_to_z3(eff, t))
+               action_eff.append(self._expr_to_z3(eff, t, b=b_pre, b_write=b_post))
 
             # the proper encoding
             action_pre = z3.And(action_pre) if len(action_pre) > 0 else z3.BoolVal(True, ctx=self.ctx)
@@ -456,67 +522,129 @@ class EncoderGrounded(Encoder):
             actions.append(z3.Implies(action_var, action_eff, ctx=self.ctx))
         return z3.And(actions)
 
+    def encode_triggers(self, t):
+        """!
+        Encodes the trigger (event) cascade for step t. For each trigger and
+        each cascade slot b in 0..B-2:
+            trig[t][b]  ==  Pre(read at b)              (BICONDITIONAL — auto-fire)
+            trig[t][b]  =>  Eff(read at b, write b+1)   (effects ride the cascade)
+
+        @param t: the timestep
+        @returns: list of Z3 formulas asserting the trigger semantics
+        """
+        B = self.cascade_bound
+        triggers = []
+        for grounded_trigger in self.task.triggers:
+            key = str_repr(grounded_trigger)
+            for b in range(B - 1):
+                trig_var = self.up_triggers_to_z3[key][t][b]
+
+                pre_z3 = [self._expr_to_z3(p, t, b=b) for p in grounded_trigger.preconditions]
+                pre_expr = z3.And(pre_z3) if len(pre_z3) > 0 else z3.BoolVal(True, ctx=self.ctx)
+                # biconditional — the defining feature of an event/trigger
+                triggers.append(trig_var == pre_expr)
+
+                eff_z3 = [self._expr_to_z3(e, t, b=b, b_write=b + 1) for e in grounded_trigger.effects]
+                eff_expr = z3.And(eff_z3) if len(eff_z3) > 0 else z3.BoolVal(True, ctx=self.ctx)
+                triggers.append(z3.Implies(trig_var, eff_expr, ctx=self.ctx))
+        return triggers
+
     # TODO: remove t, as it is not needed
     def encode_frame(self, t):
         """!
-        Encodes the explanatory frame axiom
+        Encodes the explanatory frame axiom over the cascade.
 
-        basically for each fluent, to change in value it means
-        that some action that can make it change has been executed
-        f(x,y,z, t) != f(x,y,z, t+1) -> (a /\\ g(y)) \\/ b \\/ (c /\\ (x > 3))
-        Note conditional effects are embedded in the action. 
+        Within step t, for each transition (t, b-1) -> (t, b) where b in 1..B-1:
+            f[t][b-1] != f[t][b]  ->  some trigger at slot b-1 (or some action
+            at b == B-1) that can change f has fired, and its conditional
+            guard held at slot b-1.
+
+        Across steps, (t, B-1) and (t+1, 0) are tied by identity (no TILs).
         """
-        frame = [] # the whole frame
+        B = self.cascade_bound
+        frame = []
 
-        # for each grounded fluent, we say its different from t to t + 1
         grounded_up_fluents = [f for f, _ in self.task.initial_values.items()]
         for grounded_fluent in grounded_up_fluents:
-            key    = str_repr(grounded_fluent)
-            var_t  = self.up_fluent_to_z3[key][t]
-            var_t1 = self.up_fluent_to_z3[key][t + 1]
+            key = str_repr(grounded_fluent)
 
-            # for each possible modification
-            or_actions = []
-            or_actions.extend(self.frame_add[key])
-            or_actions.extend(self.frame_del[key])
-            or_actions.extend(self.frame_num[key])
+            # within-step cascade frames
+            for b in range(1, B):
+                var_prev = self.up_fluent_to_z3[key][t][b - 1]
+                var_curr = self.up_fluent_to_z3[key][t][b]
 
-            # simplify the list in case its empty
-            if len(or_actions) == 0:
-                who_can_change_fluent = z3.BoolVal(False, ctx=self.ctx)
-            else:
-                who_can_change_fluent = z3.Or([
-                     z3.And(self._expr_to_z3(cond, t), self.up_actions_to_z3[x][t]) for (cond, x) in or_actions
-                     ])
+                changers = []
 
-            frame.append(z3.Implies(var_t != var_t1, who_can_change_fluent, ctx=self.ctx))
+                # triggers at slot b-1 can flip the fluent at slot b
+                trigger_or = []
+                trigger_or.extend(self.frame_trigger_add[key])
+                trigger_or.extend(self.frame_trigger_del[key])
+                trigger_or.extend(self.frame_trigger_num[key])
+                for (cond, trig_key) in trigger_or:
+                    trig_var = self.up_triggers_to_z3[trig_key][t][b - 1]
+                    changers.append(z3.And(self._expr_to_z3(cond, t, b=b - 1), trig_var))
+
+                # actions only land at the action boundary b == B-1, with
+                # their conditional guard read at the action's pre slot (B-2)
+                if b == B - 1:
+                    action_or = []
+                    action_or.extend(self.frame_add[key])
+                    action_or.extend(self.frame_del[key])
+                    action_or.extend(self.frame_num[key])
+                    for (cond, act_key) in action_or:
+                        act_var = self.up_actions_to_z3[act_key][t]
+                        changers.append(z3.And(self._expr_to_z3(cond, t, b=B - 2), act_var))
+
+                if len(changers) == 0:
+                    who_can_change_fluent = z3.BoolVal(False, ctx=self.ctx)
+                else:
+                    who_can_change_fluent = z3.Or(changers)
+
+                frame.append(z3.Implies(var_prev != var_curr, who_can_change_fluent, ctx=self.ctx))
+
+            # cross-step frame: state at end of step t equals state at start of step t+1
+            var_end_t   = self.up_fluent_to_z3[key][t][B - 1]
+            var_start_t1 = self.up_fluent_to_z3[key][t + 1][0]
+            frame.append(var_end_t == var_start_t1)
+
         return frame
 
-    def _expr_to_z3(self, expr, t, c=None):
+    def _expr_to_z3(self, expr, t, c=None, b=None, b_write=None):
         """!
         Traverses a UP AST in in-order and converts it to a Z3 expression.
-        @param expr: The tree expression node. (Can be a value, variable name, or operator)
-        @param t: The timestep for the Fluents to be considered 
-        @param c: The context, which can be used to take into account free params
+
+        @param expr: The tree expression node.
+        @param t: The timestep for the Fluents to be considered.
+        @param c: The context, which can be used to take into account free params.
+        @param b: The cascade slot at which fluents are read (defaults to the
+            last slot, B-1, so callers that don't care about cascade still
+            see the post-step state).
+        @param b_write: For Effects only — the cascade slot at which the
+            target fluent is written. Defaults to B-1 (the action boundary).
+            Triggers pass b_write=b+1 to chain effects up the cascade.
         @returns: An equivalent Z3 expression
         """
+        if b is None:
+            b = self.cascade_bound - 1
+
         if isinstance(expr, int): # A python Integer
             return z3.IntVal(expr, ctx=self.ctx)
         elif isinstance(expr, bool): # A python Boolean
             return z3.BoolVal(expr, ctx=self.ctx)
-        elif isinstance(expr, float): 
+        elif isinstance(expr, float):
             return z3.RealVal(expr, ctx=self.ctx)
 
         elif isinstance(expr, Effect): # A UP Effect
+            bw = b_write if b_write is not None else self.cascade_bound - 1
             eff = None
             if expr.kind == EffectKind.ASSIGN:
-                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.value, t, c)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.value, t, c, b=b)
             if expr.kind == EffectKind.DECREASE:
-                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.fluent, t, c) - self._expr_to_z3(expr.value, t, c)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.fluent, t, c, b=b) - self._expr_to_z3(expr.value, t, c, b=b)
             if expr.kind == EffectKind.INCREASE:
-                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.fluent, t, c) + self._expr_to_z3(expr.value, t, c)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.fluent, t, c, b=b) + self._expr_to_z3(expr.value, t, c, b=b)
             if expr.is_conditional():
-                return z3.Implies(self._expr_to_z3(expr.condition, t, c) , eff, ctx=self.ctx)
+                return z3.Implies(self._expr_to_z3(expr.condition, t, c, b=b), eff, ctx=self.ctx)
             else:
                 return eff
 
@@ -526,31 +654,31 @@ class EncoderGrounded(Encoder):
             elif expr.is_constant(): # A UP constant
                 return expr.constant_value()
             elif expr.is_or():  # A UP or
-                return z3.Or([self._expr_to_z3(x, t, c) for x in expr.args])
+                return z3.Or([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
             elif expr.is_and():  # A UP and
-                return z3.And([self._expr_to_z3(x, t, c) for x in expr.args])
+                return z3.And([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
             elif expr.is_fluent_exp(): # A UP fluent
-                return self.up_fluent_to_z3[str_repr(expr)][t]
+                return self.up_fluent_to_z3[str_repr(expr)][t][b]
             elif expr.is_parameter_exp():
                 raise ValueError(f"{expr} should not be evaluated")
             elif expr.is_lt():
-                return self._expr_to_z3(expr.args[0], t, c) < self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) < self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_le():
-                return self._expr_to_z3(expr.args[0], t, c) <= self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) <= self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_times():
-                return self._expr_to_z3(expr.args[0], t, c) * self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) * self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_div():
-                return self._expr_to_z3(expr.args[0], t, c) / self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) / self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_plus():
-                return z3.Sum([self._expr_to_z3(x, t, c) for x in expr.args])
+                return z3.Sum([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
             elif expr.is_minus():
-                return self._expr_to_z3(expr.args[0], t, c) - self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) - self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_not():
-                return z3.Not(self._expr_to_z3(expr.args[0], t, c))
+                return z3.Not(self._expr_to_z3(expr.args[0], t, c, b=b))
             elif expr.is_equals():
-                return self._expr_to_z3(expr.args[0], t, c) == self._expr_to_z3(expr.args[1], t, c)
+                return self._expr_to_z3(expr.args[0], t, c, b=b) == self._expr_to_z3(expr.args[1], t, c, b=b)
             elif expr.is_implies():
-                return z3.Implies(self._expr_to_z3(expr.args[0], t, c), self._expr_to_z3(expr.args[1], t, c))
+                return z3.Implies(self._expr_to_z3(expr.args[0], t, c, b=b), self._expr_to_z3(expr.args[1], t, c, b=b))
             else:
                 raise TypeError(f"Unsupported expression: {expr} of type {type(expr)}")
         elif isinstance(expr, Fraction):
@@ -564,8 +692,9 @@ class EncoderSequential(EncoderGrounded):
     Implementation of the classical sequential encoding of Kautz & Selman 1992
     where each timestep can have exactly one action.
     """
-    def __init__(self, task):
-        super().__init__("seq", task, LinearModifier(), parallel=False)
+    def __init__(self, task, cascade_bound=2):
+        super().__init__("seq", task, LinearModifier(), parallel=False,
+                         cascade_bound=cascade_bound)
 
 
 class EncoderForall(EncoderGrounded):
@@ -573,32 +702,36 @@ class EncoderForall(EncoderGrounded):
     Forall-step encoding, allowing parallelisation in a real-world manner by permitting multiple
     actions per step.
     """
-    def __init__(self, task):
-        super().__init__("parForall", task, 
-                         ParallelModifier(MutexSemantics.FORALL, lazy=False), parallel=True)
+    def __init__(self, task, cascade_bound=2):
+        super().__init__("parForall", task,
+                         ParallelModifier(MutexSemantics.FORALL, lazy=False), parallel=True,
+                         cascade_bound=cascade_bound)
 
 class EncoderExists(EncoderGrounded):
     """
     Exists-step encoding allowing a more relaxed parallelisation than forall.
     """
-    def __init__(self, task):
-        super().__init__("parExists", task, 
-                         ParallelModifier(MutexSemantics.EXISTS, lazy=False), parallel=True)
+    def __init__(self, task, cascade_bound=2):
+        super().__init__("parExists", task,
+                         ParallelModifier(MutexSemantics.EXISTS, lazy=False), parallel=True,
+                         cascade_bound=cascade_bound)
 
 class EncoderForallLazy(EncoderGrounded):
     """
     Lazy Forall-step encoding, initially adds no interference mutexes and determines
     when to add them lazily
     """
-    def __init__(self, task):
-        super().__init__("parLazyForall", task, 
-                         ParallelModifier(MutexSemantics.FORALL, lazy=True), parallel=True)
+    def __init__(self, task, cascade_bound=2):
+        super().__init__("parLazyForall", task,
+                         ParallelModifier(MutexSemantics.FORALL, lazy=True), parallel=True,
+                         cascade_bound=cascade_bound)
 
 class EncoderExistsLazy(EncoderGrounded):
     """
     Lazy Exists-step encoding, initially adds no interference mutexes and determines
     when to add them lazily
     """
-    def __init__(self, task):
+    def __init__(self, task, cascade_bound=2):
         super().__init__("parLazyExists", task,
-                         ParallelModifier(MutexSemantics.EXISTS, lazy=True), parallel=True)
+                         ParallelModifier(MutexSemantics.EXISTS, lazy=True), parallel=True,
+                         cascade_bound=cascade_bound)
