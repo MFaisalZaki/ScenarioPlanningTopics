@@ -200,18 +200,14 @@ class EncoderGrounded(Encoder):
         planning of the original work in Kautz & Selman 1996 
     """
 
-    def __init__(self, name, task, modifier, parallel, cascade_bound=2):
+    def __init__(self, name, task, modifier, parallel):
         self.task = task # The UP problem
         self.name = name
         self.modifier = modifier
         self.ctx = z3.Context() # The context where we will store the problem
         self.parallel = parallel
-        self.cascade_bound = cascade_bound
-        # TODO: Add a check that there are no trigger mutexes. (I'll need to work on the definition for it also).
-        assert (len(self.task.triggers) == 0) or (len(self.task.triggers) > 0 and self.cascade_bound > 1), "This encoding is only useful for problems with triggers and cascade_bound > 1"        
-        
         # cache all fluents in the problem.
-        self.all_fluents = list(chain.from_iterable([list(get_all_fluent_exp(task, f)) for f in task.fluents])) 
+        self.all_fluents = list(chain.from_iterable([list(get_all_fluent_exp(task, f)) for f in task.fluents]))
 
         # The main idea here is that we have lists representing
         # the layers (steps) containing the respective variables
@@ -219,28 +215,14 @@ class EncoderGrounded(Encoder):
         # this is a mapping from the UP ground actions to z3 and back
         self.z3_actions_to_up = dict() # multiple z3 vars point to one grounded fluent
         self.up_actions_to_z3 = defaultdict(list)
-        
-        self.z3_triggers_to_up = dict() # multiple z3 vars point to one grounded fluent
-        self.up_triggers_to_z3 = defaultdict(list)
 
         # mapping from up fluent to Z3 var
         self.up_fluent_to_z3 = defaultdict(list)
-        
-        # auxiliary fluent layer: post-action / pre-trigger state, only
-        # populated when the task has triggers. up_fluent_aux_to_z3[key][t]
-        # is the value of the fluent immediately after action a_t and before
-        # any trigger fires at step t.
-        self.up_fluent_aux_to_z3 = defaultdict(list)
 
         # frame index, indexing what actions can modify which fluent
         self.frame_add = defaultdict(list)
         self.frame_del = defaultdict(list)
         self.frame_num = defaultdict(list)
-
-        # frame index, indexing what triggers can modify which fluent
-        self.trigger_frame_add = defaultdict(list)
-        self.trigger_frame_del = defaultdict(list)
-        self.trigger_frame_num = defaultdict(list)
 
         # Store the "raw" formula that we will later instantiate
         self.formula  = defaultdict(list)
@@ -253,7 +235,7 @@ class EncoderGrounded(Encoder):
 
     def __len__(self):
         return self.formula_length
-    
+
     def _initialize_fluents(self, _task, _fluentslist):
         initialized_fluents  = list(_task.explicit_initial_values.keys())
         unintialized_fluents = list(filter(lambda x: not x in initialized_fluents, _fluentslist))
@@ -275,17 +257,6 @@ class EncoderGrounded(Encoder):
         @returns: the corresponding Z3 variable
         """
         return self.up_actions_to_z3[name][t]
-    
-    def get_trigger_var(self, name, t):
-        """!
-        Given a str representation of a trigger and a timestep,
-        returns the respective Z3 var.
-
-        @param name: str representation of a trigger
-        @param t: the timestep we are interested in
-        @returns: the corresponding Z3 variable
-        """
-        return self.up_triggers_to_z3[name][t]
 
     def _populate_modifiers(self):
         """!
@@ -298,24 +269,11 @@ class EncoderGrounded(Encoder):
                var_modified = str_repr(effect.fluent)
                condition = effect.condition # get the condition of the effect
                if effect.value.is_true(): # boolean effect
-                   self.frame_add[var_modified].append((condition, str_action))
+                   self.frame_add[var_modified].append((condition,str_action))
                elif effect.value.is_false():
                    self.frame_del[var_modified].append((condition, str_action))
                else: # is a numeric or complex expression
                    self.frame_num[var_modified].append((condition, str_action))
-        
-        # same indexing for triggers
-        for trigger in self.task.triggers:
-            str_trigger = str_repr(trigger)
-            for effect in trigger.effects:
-               var_modified = str_repr(effect.fluent)
-               condition = effect.condition # get the condition of the effect
-               if effect.value.is_true(): # boolean effect
-                   self.trigger_frame_add[var_modified].append((condition, str_trigger))
-               elif effect.value.is_false():
-                   self.trigger_frame_del[var_modified].append((condition, str_trigger))
-               else: # is a numeric or complex expression
-                   self.trigger_frame_num[var_modified].append((condition, str_trigger))
 
     def extract_plan(self, model, horizon):
         """!
@@ -359,21 +317,12 @@ class EncoderGrounded(Encoder):
 
         self.create_variables(t+1) # we create another layer
 
-        list_substitutions_actions  = []
-        list_substitutions_triggers = []
-        list_substitutions_fluents  = []
-        
+        list_substitutions_actions = []
+        list_substitutions_fluents = []
         for key in self.up_actions_to_z3.keys():
             list_substitutions_actions.append(
                 (self.up_actions_to_z3[key][0],
                  self.up_actions_to_z3[key][t]))
-        
-        for key in self.up_triggers_to_z3.keys():
-            for r_idx in range(self.cascade_bound):
-                list_substitutions_triggers.append(
-                    (self.up_triggers_to_z3[key][0][r_idx],
-                     self.up_triggers_to_z3[key][t][r_idx]))
-        
         for key in self.up_fluent_to_z3.keys():
             list_substitutions_fluents.append(
                 (self.up_fluent_to_z3[key][0],
@@ -381,21 +330,12 @@ class EncoderGrounded(Encoder):
             list_substitutions_fluents.append(
                 (self.up_fluent_to_z3[key][1],
                  self.up_fluent_to_z3[key][t + 1]))
-        
-        # aux fluents: each step holds a list of cascade_bound-1 layers
-        for key in self.up_fluent_aux_to_z3.keys():
-            for r_idx in range(self.cascade_bound - 1):
-                list_substitutions_fluents.append(
-                    (self.up_fluent_aux_to_z3[key][0][r_idx],
-                     self.up_fluent_aux_to_z3[key][t][r_idx]))
  
         encoded_formula = dict()
         encoded_formula['initial'] = self.formula['initial']
         encoded_formula['goal']    = z3.substitute(self.formula['goal'], list_substitutions_fluents)
         encoded_formula['actions'] = z3.substitute(self.formula['actions'], list_substitutions_fluents + list_substitutions_actions)
         encoded_formula['frame']   = z3.substitute(self.formula['frame'], list_substitutions_fluents + list_substitutions_actions)
-        if 'triggers' in self.formula.keys():
-            encoded_formula['triggers'] = z3.substitute(self.formula['triggers'], list_substitutions_fluents + list_substitutions_triggers)
         if 'sem' in self.formula.keys():
             encoded_formula['sem'] = z3.substitute(self.formula['sem'], list_substitutions_actions)
         return encoded_formula
@@ -415,12 +355,7 @@ class EncoderGrounded(Encoder):
         self.formula['goal']    = z3.And(self.encode_goal_state(0))  # Encode goal state axioms
         self.formula['actions'] = z3.And(self.encode_actions(0))  # Encode universal axioms
         self.formula['frame']   = z3.And(self.encode_frame(0))  # Encode explanatory frame axioms
-        
-        trigger_axioms = self.encode_triggers(0) # Encode trigger axioms
-        if len(trigger_axioms) > 0:
-            self.formula['triggers'] = z3.And(trigger_axioms)
-        
-        execution_semantics     = self.encode_execution_semantics()
+        execution_semantics = self.encode_execution_semantics()
         if len(execution_semantics) > 0:
             self.formula['sem'] = z3.And(execution_semantics)  # Encode execution semantics (lin/par)
 
@@ -449,19 +384,6 @@ class EncoderGrounded(Encoder):
             act_var = z3.Bool(keyt, ctx=self.ctx)
             self.up_actions_to_z3[key].append(act_var)
             self.z3_actions_to_up[act_var] = key
-        
-        # for triggers: one boolean per round per step
-        # round_idx ranges 1..cascade_bound-1 ; we store them in a list of
-        # length (cascade_bound - 1), where index r-1 corresponds to round r.
-        for grounded_trigger in self.task.triggers:
-            key  = str_repr(grounded_trigger)
-            round_vars = []
-            for round_idx in range(1, self.cascade_bound):
-                keyt = f"tr_{str_repr(grounded_trigger, t)}_r{round_idx}"
-                tr_var = z3.Bool(keyt, ctx=self.ctx)
-                round_vars.append(tr_var)
-                self.z3_triggers_to_up[tr_var] = key
-            self.up_triggers_to_z3[key].append(round_vars)
 
         # for fluents
         for fe in self.all_fluents:
@@ -475,27 +397,6 @@ class EncoderGrounded(Encoder):
                 self.up_fluent_to_z3[key].append(z3.Bool(keyt, ctx=self.ctx))
             else:
                 raise TypeError
-        
-        # auxiliary fluent layers: one per layer 1..cascade_bound-1, only when
-        # the task has triggers. Stored as a list of length (cascade_bound - 1)
-        # per (fluent, step), where index l-1 corresponds to layer l.
-        if len(self.task.triggers) > 0:
-            for fe in self.all_fluents:
-                key = str_repr(fe)
-                layer_vars = []
-                for layer in range(1, self.cascade_bound):
-                    keyt = f"aux_{str_repr(fe, t)}_l{layer}"
-                    if fe.type.is_real_type():
-                        layer_vars.append(z3.Real(keyt, ctx=self.ctx))
-                    elif fe.type.is_int_type():
-                        layer_vars.append(z3.Int(keyt, ctx=self.ctx))
-                    elif fe.type.is_bool_type():
-                        layer_vars.append(z3.Bool(keyt, ctx=self.ctx))
-                    else:
-                        raise TypeError
-                self.up_fluent_aux_to_z3[key].append(layer_vars)
-        
-        pass
 
     def encode_initial_state(self):
         """!
@@ -555,50 +456,6 @@ class EncoderGrounded(Encoder):
             actions.append(z3.Implies(action_var, action_eff, ctx=self.ctx))
         return z3.And(actions)
 
-    def encode_triggers(self, t):
-        """!
-        Encodes triggers (read from `task.triggers`) at timestep t.
-
-        With cascade_bound = c, there are c-1 trigger rounds per step, each
-        going from layer r to layer r+1 for r = 1 ... c-1. In every round,
-        each trigger's boolean is biconditional with its precondition
-        evaluated at the round's input layer; the trigger's effects, if it
-        fires, are written to the round's output layer.
-
-        For each grounded trigger e and round r:
-            e_{t,r}  <->  pre(e)[layer r]
-            e_{t,r}   ->  eff(e) reading from layer r and writing to layer r+1
-
-        @param t: the timestep
-        @returns: list of Z3 formulas (empty if the task has no triggers)
-        """
-        formulas = []
-        if len(self.task.triggers) == 0: return formulas
-
-        for round_idx in range(1, self.cascade_bound):  # rounds 1..c-1
-            for grounded_trigger in self.task.triggers:
-                key = str_repr(grounded_trigger)
-                trigger_var = self._trigger_var_at(key, t, round_idx)
-
-                # precondition: evaluated at layer round_idx
-                trigger_pre = []
-                for pre in grounded_trigger.preconditions:
-                    trigger_pre.append(self._expr_to_z3(pre, t, read_layer=round_idx))
-                trigger_pre = z3.And(trigger_pre) if len(trigger_pre) > 0 else z3.BoolVal(True, ctx=self.ctx)
-
-                # biconditional: triggers fire iff their precondition holds.
-                formulas.append(trigger_var == trigger_pre)
-
-                # effects: read from layer round_idx, write to layer round_idx+1
-                trigger_eff = []
-                for eff in grounded_trigger.effects:
-                    trigger_eff.append(self._expr_to_z3(eff, t, read_layer=round_idx, write_layer=round_idx + 1))
-                    
-                if len(trigger_eff) > 0:
-                    trigger_eff = z3.And(trigger_eff)
-                    formulas.append(z3.Implies(trigger_var, trigger_eff, ctx=self.ctx))
-        return formulas
-
     # TODO: remove t, as it is not needed
     def encode_frame(self, t):
         """!
@@ -633,159 +490,74 @@ class EncoderGrounded(Encoder):
                      ])
 
             frame.append(z3.Implies(var_t != var_t1, who_can_change_fluent, ctx=self.ctx))
-            
-            # ---- trigger sub-frames: one per round r = 1..c-1 ----
-            if len(self.task.triggers) == 0:
-                continue
-
-            or_triggers = []
-            or_triggers.extend(self.trigger_frame_add[key])
-            or_triggers.extend(self.trigger_frame_del[key])
-            or_triggers.extend(self.trigger_frame_num[key])
-
-            for round_idx in range(1, self.cascade_bound):
-                var_r  = self._fluent_var_at(key, t, round_idx)
-                var_r1 = self._fluent_var_at(key, t, round_idx + 1)
-
-                trigger_explanations = [
-                    z3.And(self._expr_to_z3(cond, t, read_layer=round_idx),
-                           self._trigger_var_at(x, t, round_idx))
-                    for (cond, x) in or_triggers
-                ]
-                if len(trigger_explanations) == 0:
-                    trigger_who = z3.BoolVal(False, ctx=self.ctx)
-                else:
-                    trigger_who = z3.Or(trigger_explanations)
-                frame.append(z3.Implies(var_r != var_r1, trigger_who, ctx=self.ctx))
         return frame
 
-    def _fluent_var_at(self, key, t, layer):
-        """!
-        Returns the Z3 variable for fluent `key` at step `t`, layer `layer`.
-
-        Layer indexing within a step:
-          0                 = pre-action state f[t]
-          1, ..., c-1       = aux layers (only exist if has_triggers)
-          c (= cascade_bound) = post-cascade state f[t+1]
-          (when has_triggers is False, only layers 0 and 1 exist; layer 1 is
-           f[t+1] directly.)
-        """
-        if layer == 0:
-            return self.up_fluent_to_z3[key][t]
-        if len(self.task.triggers) == 0:
-            if layer == 1:
-                return self.up_fluent_to_z3[key][t + 1]
-            raise ValueError(
-                f"layer {layer} is invalid when has_triggers is False")
-        if layer == self.cascade_bound:
-            return self.up_fluent_to_z3[key][t + 1]
-        if 1 <= layer < self.cascade_bound:
-            return self.up_fluent_aux_to_z3[key][t][layer - 1]
-        raise ValueError(
-            f"layer {layer} out of range [0, {self.cascade_bound}]")
-
-    def _trigger_var_at(self, key, t, round_idx):
-        """!
-        Returns the Z3 boolean for trigger `key` in round `round_idx` of
-        step `t`. round_idx ranges 1..cascade_bound-1 (round 0 is the action
-        round, which has no trigger boolean).
-        """
-        if not (1 <= round_idx < self.cascade_bound):
-            raise ValueError(
-                f"round_idx {round_idx} out of range [1, {self.cascade_bound - 1}]")
-        return self.up_triggers_to_z3[key][t][round_idx - 1]
-
-    def _expr_to_z3(self, expr, t, c=None, read_layer=0, write_layer=None):
+    def _expr_to_z3(self, expr, t, c=None):
         """!
         Traverses a UP AST in in-order and converts it to a Z3 expression.
-
         @param expr: The tree expression node. (Can be a value, variable name, or operator)
         @param t: The timestep for the Fluents to be considered 
         @param c: The context, which can be used to take into account free params
-        @param read_layer: Integer in [0, cascade_bound]. Which layer of step t
-            to read fluent values from. Default 0 = the pre-action state f[t].
-            Used by: action preconditions/effect-RHS (read_layer=0); trigger
-            preconditions/effect-RHS in round r (read_layer=r). Propagated
-            through every recursive call.
-        @param write_layer: Integer in [1, cascade_bound] or None. Only
-            meaningful for Effect nodes -- determines where the LHS is
-            written. None defaults to cascade_bound (= f[t+1]). Action
-            effects pass write_layer=1; trigger round-r effects pass r+1.
         @returns: An equivalent Z3 expression
         """
-        if isinstance(expr, int):
+        if isinstance(expr, int): # A python Integer
             return z3.IntVal(expr, ctx=self.ctx)
-        elif isinstance(expr, bool):
+        elif isinstance(expr, bool): # A python Boolean
             return z3.BoolVal(expr, ctx=self.ctx)
-        elif isinstance(expr, float):
+        elif isinstance(expr, float): 
             return z3.RealVal(expr, ctx=self.ctx)
 
-        elif isinstance(expr, Effect):
-            fluent_key = str_repr(expr.fluent)
-            wl = write_layer if write_layer is not None else self.cascade_bound
-
-            # LHS of the effect: where the new value is written
-            lhs_var = self._fluent_var_at(fluent_key, t, wl)
-
-            # pre-state value of the same fluent (used for INCREASE / DECREASE)
-            pre_var = self._fluent_var_at(fluent_key, t, read_layer)
-
-            # RHS expression: read from the read layer
-            rhs = self._expr_to_z3(expr.value, t, c,
-                                   read_layer=read_layer,
-                                   write_layer=write_layer)
-
+        elif isinstance(expr, Effect): # A UP Effect
             eff = None
             if expr.kind == EffectKind.ASSIGN:
-                eff = lhs_var == rhs
-            elif expr.kind == EffectKind.INCREASE:
-                eff = lhs_var == pre_var + rhs
-            elif expr.kind == EffectKind.DECREASE:
-                eff = lhs_var == pre_var - rhs
-
+                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.value, t, c)
+            if expr.kind == EffectKind.DECREASE:
+                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.fluent, t, c) - self._expr_to_z3(expr.value, t, c)
+            if expr.kind == EffectKind.INCREASE:
+                eff = self._expr_to_z3(expr.fluent, t + 1, c) == self._expr_to_z3(expr.fluent, t, c) + self._expr_to_z3(expr.value, t, c)
             if expr.is_conditional():
-                cond = self._expr_to_z3(expr.condition, t, c, read_layer=read_layer)
-                return z3.Implies(cond, eff, ctx=self.ctx)
+                return z3.Implies(self._expr_to_z3(expr.condition, t, c) , eff, ctx=self.ctx)
             else:
                 return eff
 
-        elif isinstance(expr, FNode):
-            if expr.is_object_exp():
+        elif isinstance(expr, FNode): # A UP FNode ( can be anything really )
+            if expr.is_object_exp(): # A UP object
                 raise ValueError(f"{expr} should not be evaluated")
-            elif expr.is_constant():
+            elif expr.is_constant(): # A UP constant
                 return expr.constant_value()
-            elif expr.is_or():
-                return z3.Or([self._expr_to_z3(x, t, c, read_layer=read_layer) for x in expr.args])
-            elif expr.is_and():
-                return z3.And([self._expr_to_z3(x, t, c, read_layer=read_layer) for x in expr.args])
-            elif expr.is_fluent_exp():
-                return self._fluent_var_at(str_repr(expr), t, read_layer)
+            elif expr.is_or():  # A UP or
+                return z3.Or([self._expr_to_z3(x, t, c) for x in expr.args])
+            elif expr.is_and():  # A UP and
+                return z3.And([self._expr_to_z3(x, t, c) for x in expr.args])
+            elif expr.is_fluent_exp(): # A UP fluent
+                return self.up_fluent_to_z3[str_repr(expr)][t]
             elif expr.is_parameter_exp():
                 raise ValueError(f"{expr} should not be evaluated")
             elif expr.is_lt():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) < self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) < self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_le():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) <= self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) <= self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_times():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) * self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) * self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_div():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) / self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) / self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_plus():
-                return z3.Sum([self._expr_to_z3(x, t, c, read_layer=read_layer) for x in expr.args])
+                return z3.Sum([self._expr_to_z3(x, t, c) for x in expr.args])
             elif expr.is_minus():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) - self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) - self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_not():
-                return z3.Not(self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer))
+                return z3.Not(self._expr_to_z3(expr.args[0], t, c))
             elif expr.is_equals():
-                return self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer) == self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer)
+                return self._expr_to_z3(expr.args[0], t, c) == self._expr_to_z3(expr.args[1], t, c)
             elif expr.is_implies():
-                return z3.Implies(self._expr_to_z3(expr.args[0], t, c, read_layer=read_layer), self._expr_to_z3(expr.args[1], t, c, read_layer=read_layer))
+                return z3.Implies(self._expr_to_z3(expr.args[0], t, c), self._expr_to_z3(expr.args[1], t, c))
             else:
                 raise TypeError(f"Unsupported expression: {expr} of type {type(expr)}")
         elif isinstance(expr, Fraction):
             return z3.RealVal(f"{expr.numerator}/{expr.denominator}", ctx=self.ctx)
         else:
             raise TypeError(f"Unsupported expression: {expr} of type {type(expr)}")
+
 
 class EncoderSequential(EncoderGrounded):
     """
