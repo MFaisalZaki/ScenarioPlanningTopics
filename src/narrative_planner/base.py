@@ -1,4 +1,7 @@
 
+import os
+import z3
+
 class Encoder:
     """!
     The main role of an Encoder is to receive a Unified Planning task and
@@ -75,6 +78,22 @@ class Encoder:
         @returns the encoded formula/s
         """
         raise NotImplementedError
+    
+    def dumpProblem(self, solver, file_path=None, add_check_sat=True):    
+        """ Dumps the current state of the asserts/vars to a file/stdout """
+        # this is done to avoid printing lots of lets
+        z3.set_option("pp.min_alias_size", 1000000)
+        z3.set_option("pp.max_depth",1000000)
+        content = str(solver.sexpr())
+
+        if add_check_sat:
+            content += "\n(check-sat)\n"
+
+        if file_path:
+            with open(file_path, 'w') as f:
+                f.write(str(content))
+                
+        return content
 
 
 class Modifier:
