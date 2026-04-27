@@ -48,7 +48,8 @@ from narrative_planner.basic import EncoderSequential
 encoder = EncoderSequential(compiled_task.problem)
 solver = z3.Solver(ctx=encoder.ctx)
 
-for i in range(3):
+horizon = 3
+for i in range(horizon):
 
     f = encoder.encode(i)
 
@@ -59,6 +60,12 @@ for i in range(3):
         if k in ['goal']: continue
         if v is not None:
             solver.add(v)
+
+if solver.check() == z3.sat:
+    plan = encoder.extract_plan(solver.model(), horizon)
+    _states = plan.simulate()
+else:
+    plan = None
 
 encoder.dumpProblem(solver, os.path.join(sandbox, f'{domainname}-encoded.smt2'))
 

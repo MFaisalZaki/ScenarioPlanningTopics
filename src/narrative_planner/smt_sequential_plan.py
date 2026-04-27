@@ -45,6 +45,23 @@ class SMTSequentialPlan:
     
     def __eq__(self, value) -> bool:
         return self.__hash__() == value.__hash__()
+    
+    def simulate(self):
+        # First simulate the plan to get the states.
+        _task = self.task.clone()
+        # add triggers as instantaneous actions to the task.
+        for trigger in _task.triggers:
+             _task.add_action(trigger)
+        with SequentialSimulator(problem=_task) as simulator:
+            initial_state = simulator.get_initial_state()
+            current_state = initial_state
+            states = [current_state]
+            for action_instance in self.plan.actions:
+                current_state = simulator.apply(current_state, action_instance)
+                if current_state is None:
+                    assert False, "No cost available since the plan is invalid."
+                states.append(current_state)
+            return states
 
     def cost(self):
         """!
