@@ -8,7 +8,7 @@ from itertools import chain
 import unified_planning as up
 import unified_planning.engines as engines
 from unified_planning.engines.mixins.compiler import CompilationKind, CompilerMixin
-from unified_planning.shortcuts import OperatorKind
+from unified_planning.shortcuts import OperatorKind, UserType, Object
 from unified_planning.engines.compilers.utils import (
     lift_action_instance,
     create_action_with_given_subs,
@@ -158,6 +158,14 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         for action in problem.actions:
             for a in self._compile_action(action, new_problem):
                 new_problem.add_believe_action(a)
+        
+        # now we need to a justified action predicate that will be used for consenting.
+        action_name_type = UserType("action-name")
+        for a in problem.actions:
+            new_problem.add_object(Object(f'action-constant-{a.name}', action_name_type))
+
+        justified_action_fluent = up.model.Fluent('justified-action', self._tm.BoolType(), [parameter_obj('actor', actor_type, self._env), parameter_obj('action-name', action_name_type, self._env)], self._env)
+        new_problem.add_fluent(justified_action_fluent)
 
         # we say that the characters have the same beliefs of the initial state.
         _to_update_fluents = set()
@@ -167,9 +175,10 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 assert believes_fluent is not None, f"There should be a believes fluent for {truefluent._content.payload.name}"
                 _to_update_fluents.add(self._em.FluentExp(believes_fluent, [character, truefluent]))
 
-        # I am not sure that we force this, but let's do it for now and decide later.
-        for fluent in _to_update_fluents:
-            new_problem.set_initial_value(fluent, self._em.TRUE())
+        # # I am not sure that we force this, but let's do it for now and decide later.
+        # # A side note, triggers do run before the actions, so the believes are updated.
+        # for fluent in _to_update_fluents:
+        #     new_problem.set_initial_value(fluent, self._em.TRUE())
 
         # The TOM compiler only adds believes-* fluents; action shapes are
         # unchanged. For each cloned action we record the original lifted
@@ -232,8 +241,4 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         elif expr.is_equals():
             return self._em.Equals(self._substitute_believes(expr.args[0], actor, problem), self._substitute_believes(expr.args[1], actor, problem))
         else:
-            raise NotImplementedError(f"Unsupported expression type: {expr}")
-        
-        
-        pass
-        
+            raise NotImplementedError(f"_substitute_believes: Unsupported expression type: {expr}")
