@@ -328,6 +328,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         new_problem.clear_goals()
         new_problem.clear_processes()
         new_problem.clear_triggers()
+        new_problem.clear_believe_actions()
         
         self._env = new_problem.environment
         self._tm  = new_problem.environment.type_manager
@@ -359,9 +360,15 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         # Triggers
         for trigger in problem.triggers:
             new_problem.add_trigger(self._adapt_action(trigger, new_problem))
-        
+
+        # Believe actions — pre/eff still reference the un-flattened
+        # believes(actor, P) fluent that clear_fluents() above wiped, so
+        # they need the same expression rewrite as actions/triggers.
+        for believe_action in problem.believe_actions:
+            new_problem.add_believe_action(self._adapt_action(believe_action, new_problem))
+
         _p3 = new_problem.initial_values.copy()
-        
+
         # Initial state
         for fluent_expr, value in problem.initial_values.items():
             # if not value.bool_constant_value(): continue  # skip false fluents in initial state
@@ -448,14 +455,13 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             rhs = expr.args[1]
             return self._em.Implies(self._flattern_expr(lhs, problem), self._flattern_expr(rhs, problem))
         elif expr.node_type == OperatorKind.IFF:
-            pass
+            return self._em.Iff(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
         elif expr.node_type == OperatorKind.EXISTS:
             return self._em.Exists(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
         elif expr.node_type == OperatorKind.FORALL:
             return self._em.Forall(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
         else:
             assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
-        assert False, f"Expression flattening is not implemented yet for intention compilation."
 
     def _flattern_fluent(self, fluent, problem):
         if fluent.name not in ['intends', 'delegates', 'justifies', 'believes']: return fluent
