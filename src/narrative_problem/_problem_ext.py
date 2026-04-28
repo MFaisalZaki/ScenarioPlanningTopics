@@ -14,6 +14,9 @@ def add_trigger(self, trigger) -> None:
 def clear_triggers(self) -> None:
     self._triggers.clear()
 
+def add_believe_action(self, action) -> None:
+    self._believe_actions.append(action)
+
 def clone(self):
     new_p = Problem(self._name, self._env)
     UserTypesSetMixin._clone_to(self, new_p)
@@ -35,6 +38,7 @@ def clone(self):
         t: d.copy() for t, d in self._fluents_assigned.items()
     }
     new_p._triggers = [a.clone() for a in self._triggers]
+    new_p._believe_actions = [a.clone() for a in self._believe_actions]
 
     # last as it requires actions to be cloned already
     MetricsMixin._clone_to(self, new_p, new_actions=new_p)
@@ -43,5 +47,8 @@ def clone(self):
 setattr(Problem, 'add_trigger', add_trigger)
 setattr(Problem, 'clear_triggers', clear_triggers)
 setattr(Problem, '_triggers', list())
+setattr(Problem, 'add_believe_action', add_believe_action)
+setattr(Problem, '_believe_actions', list())
 setattr(Problem, 'clone', clone)
 setattr(Problem, 'triggers', property(lambda self: self._triggers))
+setattr(Problem, 'believe_actions', property(lambda self: self._believe_actions))

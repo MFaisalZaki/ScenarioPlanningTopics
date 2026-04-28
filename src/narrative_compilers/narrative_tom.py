@@ -154,6 +154,25 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         
         assert len(new_problem.fluents) == len(set(new_problem.fluents)), "There should be no duplicate fluents in the new problem."
 
+        # now we need to create copy of actions which updates the believes fluents for the actor.
+        for action in problem.actions:
+            for a in self._compile_action(action, new_problem):
+                new_problem.add_believe_action(a)
+
+        # we say that the characters have the same beliefs of the initial state.
+        _to_update_fluents = set()
+        for truefluent, value in filter(lambda e:  not (e[0]._content.payload.name in ['believes']) and e[1].is_true(), new_problem.initial_values.items()):
+            for character in filter(lambda o: o.type == actor_type, new_problem.all_objects):
+                believes_fluent = next(filter(lambda f: f.name == 'believes' and f.signature[1].name == truefluent._content.payload.name, new_problem.fluents), None)
+                assert believes_fluent is not None, f"There should be a believes fluent for {truefluent._content.payload.name}"
+                _to_update_fluents.add(self._em.FluentExp(believes_fluent, [character, truefluent]))
+
+        # I am not sure that we force this, but let's do it for now and decide later.
+        for fluent in _to_update_fluents:
+            new_problem.set_initial_value(fluent, self._em.TRUE())
+
+        pass
+
         # The TOM compiler only adds believes-* fluents; action shapes are
         # unchanged. For each cloned action we record the original lifted
         # action with an identity parameter template -- the lifter just swaps
@@ -174,3 +193,49 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             engine_name=self.name,
         )
 
+    def _compile_action(self, action: Action, problem: Problem) -> List[Action]:
+        ret_actions = []
+        for idx, actor in action.actors:
+            new_a = action.clone()
+            new_a.clear_preconditions()
+            new_a.clear_effects()
+            new_a.clear_actors()
+            new_a.clear_observing()
+            new_a.name = f"{actor.name}-do-on-beleives-{action.name}"
+            for p in action.preconditions:
+                # we need to extract all predicates for a precondition.
+                updated_p = self._substitute_believes(p, actor, problem)
+                new_a.add_precondition(updated_p)
+            
+            for e in action.effects:
+                new_a.add_effect(self._substitute_believes(e.fluent, actor, problem), e.value, e.condition, e.forall)
+            
+            ret_actions.append(new_a)
+        return ret_actions
+    
+    def _substitute_believes(self, expr: FNode, actor: Parameter, problem: Problem) -> FNode:
+        
+        if expr.is_fluent_exp():
+            if expr.fluent().name in ['believes']:
+                return expr
+            expr_believes_fluent = next(filter(lambda f: f.name == 'believes' and f.signature[1].name == expr._content.payload.name, problem.fluents), None)
+            assert expr_believes_fluent is not None, f"There should be a believes fluent for {expr._content.payload.name}"
+            return self._em.FluentExp(expr_believes_fluent, [self._em.ParameterExp(actor), expr])
+        elif expr.is_parameter_exp() or expr.is_object_exp():
+            return expr
+        elif expr.is_and():
+            return self._em.And(*[self._substitute_believes(c, actor, problem) for c in expr.args])
+        elif expr.is_or():
+            return self._em.Or(*[self._substitute_believes(c, actor, problem) for c in expr.args])
+        elif expr.is_not():
+            return self._em.Not(self._substitute_believes(expr.args[0], actor, problem))
+        elif expr.is_implies():
+            return self._em.Implies(self._substitute_believes(expr.args[0], actor, problem), self._substitute_believes(expr.args[1], actor, problem))
+        elif expr.is_equals():
+            return self._em.Equals(self._substitute_believes(expr.args[0], actor, problem), self._substitute_believes(expr.args[1], actor, problem))
+        else:
+            raise NotImplementedError(f"Unsupported expression type: {expr}")
+        
+        
+        pass
+        

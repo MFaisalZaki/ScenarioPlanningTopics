@@ -24,7 +24,7 @@ compilationlist = []
 compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
 compilationlist.append(['observing-remover', CompilationKind.GROUNDING])
 compilationlist.append(['flattern-expressions', CompilationKind.GROUNDING])
-compilationlist.append(['consenting-remover', CompilationKind.GROUNDING])
+# compilationlist.append(['consenting-remover', CompilationKind.GROUNDING]) # This is a bad compiler. 
 compilationlist.append(['up_quantifiers_remover', CompilationKind.QUANTIFIERS_REMOVING])
 compilationlist.append(['narrative-grounder', CompilationKind.GROUNDING])
 
