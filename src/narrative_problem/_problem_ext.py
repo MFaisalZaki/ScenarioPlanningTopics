@@ -17,6 +17,9 @@ def clear_triggers(self) -> None:
 def add_believe_action(self, action) -> None:
     self._believe_actions.append(action)
 
+def clear_believe_actions(self) -> None:
+    self._believe_actions.clear()
+
 def clone(self):
     new_p = Problem(self._name, self._env)
     UserTypesSetMixin._clone_to(self, new_p)
@@ -48,6 +51,7 @@ setattr(Problem, 'add_trigger', add_trigger)
 setattr(Problem, 'clear_triggers', clear_triggers)
 setattr(Problem, '_triggers', list())
 setattr(Problem, 'add_believe_action', add_believe_action)
+setattr(Problem, 'clear_believe_actions', clear_believe_actions)
 setattr(Problem, '_believe_actions', list())
 setattr(Problem, 'clone', clone)
 setattr(Problem, 'triggers', property(lambda self: self._triggers))

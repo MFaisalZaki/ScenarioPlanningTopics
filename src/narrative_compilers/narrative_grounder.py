@@ -174,6 +174,16 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
                 new_problem.add_trigger(new_trigger)
                 # I don't think we need to lift tirggers.
                 # trace_back_map[new_trigger] = (old_trigger, list(parameters))
+        
+        new_problem.clear_believe_actions()
+        for (old_believe_action,
+            parameters,
+            new_believe_action,
+        ) in self.get_grounded_believe_actions(problem):
+            if new_believe_action is not None:
+                new_problem.add_believe_action(new_believe_action)
+                # I don't think we need to lift believe actions.
+                # trace_back_map[new_believe_action] = (old_believe_action, list(parameters))
 
         new_problem.clear_quality_metrics()
         for qm in problem.quality_metrics:
@@ -208,6 +218,27 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             meaningless if it has no `effects` or contradicting `conditions`).
         """
         for old_action in problem.triggers:
+            for grounded_params in self.grounder_helper.get_possible_parameters(old_action):
+                assert isinstance(grounded_params, tuple)
+                new_action = self.grounder_helper.ground_action(old_action, grounded_params)
+                yield (old_action, grounded_params, new_action)
+    
+    def get_grounded_believe_actions(
+        self,
+        problem,
+    ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        """
+        Returns an iterator over all the possible grounded actions of the problem given at construction time.
+        Every resulting tuple is made of 3 elements: ``original_action``, ``parameters``, ``grounded_action`` where:
+
+        * The ``original_action`` is the `Action` of the ``Problem`` that is grounded.
+        * The ``parameters`` is the `Tuple of expressions` used to ground the ``original_action``.
+        * The ``grounded_action`` is the `Action` created by grounding the ``original_action`` with the given ``parameters``;
+            the ``grounded_action`` can be ``None`` if the grounding of the ``original_action`` with the given parameters
+            creates an invalid or meaningless `Action` (invalid if it has conflicting `Effects`,
+            meaningless if it has no `effects` or contradicting `conditions`).
+        """
+        for old_action in problem.believe_actions:
             for grounded_params in self.grounder_helper.get_possible_parameters(old_action):
                 assert isinstance(grounded_params, tuple)
                 new_action = self.grounder_helper.ground_action(old_action, grounded_params)

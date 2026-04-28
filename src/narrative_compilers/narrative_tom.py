@@ -171,8 +171,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         for fluent in _to_update_fluents:
             new_problem.set_initial_value(fluent, self._em.TRUE())
 
-        pass
-
         # The TOM compiler only adds believes-* fluents; action shapes are
         # unchanged. For each cloned action we record the original lifted
         # action with an identity parameter template -- the lifter just swaps
