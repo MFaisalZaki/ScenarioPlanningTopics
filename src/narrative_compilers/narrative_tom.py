@@ -128,6 +128,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         self.trace_back_map: Dict[Action, Tuple[Action, List[FNode]]] = {}
         new_problem = problem.clone()
         new_problem.name = f"{problem.name}-tom"
+        new_problem.clear_actions()
         
         self._env = new_problem.environment
         self._tm  = new_problem.environment.type_manager
@@ -135,7 +136,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 
         defined_in_believes = list(map(lambda f: f.signature[1].name, filter(lambda f: f.name in ['believes'], problem.fluents)))
         not_defined_in_believes = set(f.name for f in problem.fluents) - set(defined_in_believes + ['believes'])
-        
         
         parameter_obj = up.model.parameter.Parameter
         
@@ -154,9 +154,23 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         
         assert len(new_problem.fluents) == len(set(new_problem.fluents)), "There should be no duplicate fluents in the new problem."
 
+        # now we need to compile out the observing conditions by making them effects that update the believes fluents that this action 
+        # touches.
+        for action in problem.actions:
+            new_action = self._compile_observing(action, new_problem)
+            new_problem.add_action(new_action)
+            # The TOM compiler only rewrites :observing into conditional belief-update effects. The compiled action keeps the same name
+            # and parameters, so the trace template is identity.
+            template = [
+                self._em.ParameterExp(new_action.parameter(p.name))
+                for p in action.parameters
+            ]
+            self.trace_back_map[new_action] = (action, template)
+
+
         # now we need to create copy of actions which updates the believes fluents for the actor.
         for action in problem.actions:
-            for a in self._compile_action(action, new_problem):
+            for a in self._create_believe_action(action, new_problem):
                 new_problem.add_believe_action(a)
         
         # now we need to a justified action predicate that will be used for consenting.
@@ -200,7 +214,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             engine_name=self.name,
         )
 
-    def _compile_action(self, action: Action, problem: Problem) -> List[Action]:
+    def _create_believe_action(self, action: Action, problem: Problem) -> List[Action]:
         ret_actions = []
         for idx, actor in action.actors:
             new_a = action.clone()
@@ -242,3 +256,51 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             return self._em.Equals(self._substitute_believes(expr.args[0], actor, problem), self._substitute_believes(expr.args[1], actor, problem))
         else:
             raise NotImplementedError(f"_substitute_believes: Unsupported expression type: {expr}")
+    
+    def _compile_observing(self, action: Action, problem: Problem) -> Action:
+        new_action = action.clone()
+
+        if len(action.observing_preconditions) == 0:
+            return new_action
+
+        assert len(action.observing_preconditions) == 1, (
+            f"Action {action.name} has {len(action.observing_preconditions)} observing "
+            "predicates; only one is supported."
+        )
+
+        condition = next(iter(action.observing_preconditions))
+        assert condition.node_type == OperatorKind.FORALL, (
+            f"Action {action.name} :observing must be a (forall ...) expression; "
+            f"got {condition.node_type}."
+        )
+
+        new_action.clear_observing()
+
+        obs_vars = condition._content.payload
+        obs_var  = obs_vars[0]
+        obs_body = condition.args[0]
+
+        for eff in action.effects:
+            _eff_fluent = eff.fluent._content.payload
+            problem_fluent = next(
+                filter(
+                    lambda f: f.name == 'believes' and f.signature[1].name == _eff_fluent.name,
+                    problem.fluents,
+                ),
+                None,
+            )
+            assert problem_fluent is not None, (
+                f"The believes fluent for {_eff_fluent} should be defined in the problem."
+            )
+
+            new_fluent = self._em.FluentExp(problem_fluent, [obs_var, eff.fluent])
+            new_value  = eff.value
+            new_cond   = (
+                self._em.And(obs_body, eff.condition)
+                if not eff.condition.is_true()
+                else obs_body
+            )
+
+            new_action.add_effect(new_fluent, new_value, new_cond, obs_vars)
+
+        return new_action

@@ -7,8 +7,8 @@ from narrative_problem import PDDLReader, PDDLWriter
 from narrative_compilers import (
     TheoryOfMindCompiler, 
     FlatternExpressionsCompiler, 
-    ObservingRemoverCompiler, 
-    ConsentingRemoverCompiler,
+    # ObservingRemoverCompiler, 
+    # ConsentingRemoverCompiler,
     NarrativeGrounder,
 )
 
@@ -22,7 +22,7 @@ task = PDDLReader().parse_problem(domain, problem)
 
 compilationlist = []
 compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
-compilationlist.append(['observing-remover', CompilationKind.GROUNDING])
+# compilationlist.append(['observing-remover', CompilationKind.GROUNDING]) # I have integrated this into the TOM compiler.
 compilationlist.append(['flattern-expressions', CompilationKind.GROUNDING])
 # compilationlist.append(['consenting-remover', CompilationKind.GROUNDING]) # This is a bad compiler. 
 compilationlist.append(['up_quantifiers_remover', CompilationKind.QUANTIFIERS_REMOVING])

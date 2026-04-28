@@ -54,5 +54,6 @@ setattr(Problem, 'add_believe_action', add_believe_action)
 setattr(Problem, 'clear_believe_actions', clear_believe_actions)
 setattr(Problem, '_believe_actions', list())
 setattr(Problem, 'clone', clone)
+
 setattr(Problem, 'triggers', property(lambda self: self._triggers))
 setattr(Problem, 'believe_actions', property(lambda self: self._believe_actions))
