@@ -12,10 +12,13 @@
 (at lizard cave)
 (believes zoe (not (guardian lizard surface)))
 (believes lizard (guardian lizard surface))
+(= (character-utility zoe) 0)
+(= (character-utility lizard) 0)
 )
 
 (:goal (and
     
 ))
+
 
 )

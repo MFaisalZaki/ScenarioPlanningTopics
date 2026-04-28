@@ -14,7 +14,7 @@ from unified_planning.engines.compilers.utils import (
     lift_action_instance,
     create_action_with_given_subs,
 )
-
+from unified_planning.model.walkers import ExpressionQuantifiersRemover
 from unified_planning.engines.results import CompilerResult
 from unified_planning.model import (
     AbstractProblem,
@@ -150,6 +150,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             params += [parameter_obj(f'actor-{str(actor_type)}', actor_type, self._env)]
             fluent = next(filter(lambda o: o.name == f, new_problem.fluents), None)
             assert fluent is not None, f"The fluent {f} should be defined in the problem"
+            if not fluent.type.is_bool_type(): continue
             params += [parameter_obj(fluent.name, fluent.type, self._env)]
             believes_fluent = up.model.Fluent('believes', self._tm.BoolType(), params, self._env)
             new_problem.add_fluent(believes_fluent)
@@ -182,6 +183,28 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
 
         justified_action_fluent = up.model.Fluent('justified-action', self._tm.BoolType(), [parameter_obj('actor', actor_type, self._env), parameter_obj('action-name', action_name_type, self._env)], self._env)
         new_problem.add_fluent(justified_action_fluent)
+
+        # remove quantifiers from the utility functions.
+        expression_quantifier_remover = ExpressionQuantifiersRemover(
+            problem.environment
+        )
+        new_problem.clear_characters_utility()
+        for utility in problem.characters_utility:
+            _new_utility = utility.clone()
+            _new_utility.clear_effects()
+            for eff in utility.effects:
+                if eff.is_forall():
+                    assert False, f"Utility functions with quantifiers are not supported in the TOM compiler. Found in utility {utility} with effect {eff}"
+                else:
+                    _new_utility.add_effect(eff.fluent, eff.value, eff.condition, eff.forall)
+            new_problem.add_characters_utility(_new_utility)
+        
+        # now we need to add a fluent to represent the characters' belivees utilities.
+        utility_fluent = up.model.Fluent('character-beleives-utility', self._tm.IntType(), [parameter_obj('actor', actor_type, self._env)], self._env)
+        new_problem.add_fluent(utility_fluent)
+        # start the value with 0.
+        for character in filter(lambda o: o.type == actor_type, new_problem.all_objects):
+            new_problem.set_initial_value(self._em.FluentExp(utility_fluent, [character]), self._em.Int(0))
 
         # we say that the characters have the same beliefs of the initial state.
         _to_update_fluents = set()

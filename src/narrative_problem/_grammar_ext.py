@@ -137,10 +137,22 @@ def __narrative_grammar_ext_init__(self):
         + Suppress(")")
         + Optional(":precondition" - set_results_name(nested_expr(), "pre"))
         + Optional(":effect"       - set_results_name(nested_expr(), "eff"))
-        + Optional(":consenting"   - cons)
-        + Optional(":observing"    - set_results_name(nested_expr(), "obsc"))
         + Suppress(")")
     )
+
+    utility_def = Group(
+        Suppress("(")
+        + ":utility"
+        - set_results_name(name, "name")
+        + ":parameters"
+        - Suppress("(")
+        + parameters
+        + Suppress(")")
+        + Optional(":precondition" - set_results_name(nested_expr(), "pre"))
+        + Optional(":effect"       - set_results_name(nested_expr(), "eff"))
+        + Suppress(")")
+    )
+
 
     dur_action_def = Group(
         Suppress("(")
@@ -214,6 +226,9 @@ def __narrative_grammar_ext_init__(self):
         )
         + set_results_name(
             Group(ZeroOrMore(trigger_def)), "triggers"
+        )
+        + set_results_name(
+            Group(ZeroOrMore(utility_def)), "utilities"
         )
         + Suppress(")")
     )

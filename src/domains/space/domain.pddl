@@ -34,10 +34,11 @@
  (relationship ?c1 - character ?c2 - character ?s - relationship_status)
 )
 
-
+(:functions
+  (character-utility ?c - character)
+)
 
 ;define actions here
-
 
 (:action teleport-from-ship
   :parameters (?character - character ?from - ship ?to - landform)
@@ -312,5 +313,28 @@
     (relationship ?character ?other neutral)
   )
 )
+
+
+(:utility zoe-utility
+ :parameters()
+ :precondition()
+ :effect( and 
+ (when (character-status zoe dead) (assign (character-utility zoe) 0))
+ (when (character-status zoe healthy) (increase (character-utility zoe) 1))
+ (when (safe zoe) (increase (character-utility zoe) 1))
+;  (forall (?c - character) (when (relationship zoe ?c like) (increase (character-utility zoe) 1)))
+ )
+)
+
+(:utility lizard-utility
+ :parameters()
+ :precondition()
+ :effect( and 
+ (when (character-status lizard dead) (assign (character-utility lizard) 0))
+ (when (character-status lizard healthy) (increase (character-utility lizard) 1))
+ (when (safe lizard) (increase (character-utility lizard) 1))
+;  (forall (?c - character) (when (relationship lizard ?c like) (increase (character-utility lizard) 1)))
+ ))
+
 
 )

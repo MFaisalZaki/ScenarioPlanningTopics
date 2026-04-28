@@ -8,6 +8,9 @@ from unified_planning.model.problem import (
     MetricsMixin
 )
 
+def add_utility(self, utility) -> None:
+    self._characters_utility.append(utility)
+
 def add_trigger(self, trigger) -> None:
     self._triggers.append(trigger)
 
@@ -42,18 +45,25 @@ def clone(self):
     }
     new_p._triggers = [a.clone() for a in self._triggers]
     new_p._believe_actions = [a.clone() for a in self._believe_actions]
+    new_p._characters_utility = [a.clone() for a in self._characters_utility]
 
     # last as it requires actions to be cloned already
     MetricsMixin._clone_to(self, new_p, new_actions=new_p)
     return new_p
 
-setattr(Problem, 'add_trigger', add_trigger)
-setattr(Problem, 'clear_triggers', clear_triggers)
-setattr(Problem, '_triggers', list())
-setattr(Problem, 'add_believe_action', add_believe_action)
-setattr(Problem, 'clear_believe_actions', clear_believe_actions)
-setattr(Problem, '_believe_actions', list())
 setattr(Problem, 'clone', clone)
 
+setattr(Problem, '_triggers', list())
+setattr(Problem, 'add_trigger', add_trigger)
+setattr(Problem, 'clear_triggers', clear_triggers)
 setattr(Problem, 'triggers', property(lambda self: self._triggers))
+
+setattr(Problem, '_believe_actions', list())
+setattr(Problem, 'add_believe_action', add_believe_action)
+setattr(Problem, 'clear_believe_actions', clear_believe_actions)
 setattr(Problem, 'believe_actions', property(lambda self: self._believe_actions))
+
+setattr(Problem, '_characters_utility', list())
+setattr(Problem, 'add_characters_utility', add_utility)
+setattr(Problem, 'clear_characters_utility', lambda self: self._characters_utility.clear())
+setattr(Problem, 'characters_utility', property(lambda self: self._characters_utility))

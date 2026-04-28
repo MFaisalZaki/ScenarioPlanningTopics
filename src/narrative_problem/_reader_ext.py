@@ -599,6 +599,49 @@ def _parse_problem_narrative_ext(
         has_actions_cost = (
             has_actions_cost and self._instantaneous_action_has_cost(act)
         )
+    
+    for a in domain_res.get("utilities", []):
+        n = a["name"]
+        a_params = OrderedDict()
+        for g in a.get("params", []):
+            try:
+                t = types_map[g.value[1] if len(g.value) > 1 else Object]
+            except KeyError:
+                g_start_line, g_start_col = lineno(g.locn_start, domain_str), col(
+                    g.locn_start, domain_str
+                )
+                g_end_line, g_end_col = lineno(g.locn_end, domain_str), col(
+                    g.locn_end, domain_str
+                )
+                raise SyntaxError(
+                    f"Undefined parameter's type: {g.value[1]}."
+                    + f"\nError from line: {g_start_line}, col: {g_start_col} to line: {g_end_line}, col: {g_end_col}."
+                )
+            for p in g.value[0]:
+                a_params[p] = t
+        
+        act = up.model.InstantaneousAction(n, a_params, self._env)
+        if "pre" in a:
+            act.add_precondition(
+                self._parse_exp(
+                    problem,
+                    act,
+                    types_map,
+                    {},
+                    CustomParseResults(a["pre"][0]),
+                    domain_str,
+                )
+            )
+        if "eff" in a:
+            self._add_effect(
+                problem,
+                act,
+                types_map,
+                CustomParseResults(a["eff"][0]),
+                domain_str,
+            )
+            
+        problem.add_characters_utility(act)
 
     for m in domain_res.get("methods", []):
         assert isinstance(problem, htn.HierarchicalProblem)
