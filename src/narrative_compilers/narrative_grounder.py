@@ -22,6 +22,7 @@ from unified_planning.engines.compilers.grounder import (
     Iterator
 )
 
+from unified_planning.shortcuts import OperatorKind
 
 
 class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
@@ -154,6 +155,12 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
 
         new_problem = problem.clone()
         new_problem.name = f"{problem.name}-{self.name}"
+        
+
+        self._env = new_problem.environment
+        self._tm  = new_problem.environment.type_manager
+        self._em  = new_problem.environment.expression_manager
+
         new_problem.clear_actions()
         for (
             old_action,
@@ -161,6 +168,7 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             new_action,
         ) in self.grounder_helper.get_grounded_actions():
             if new_action is not None:
+                new_action = self._remove_believe_true_false_conditions(new_action)
                 new_problem.add_action(new_action)
                 trace_back_map[new_action] = (old_action, list(parameters))
 
@@ -171,9 +179,8 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             new_trigger,
         ) in self.get_grounded_triggers(problem):
             if new_trigger is not None:
+                new_trigger = self._remove_believe_true_false_conditions(new_trigger)
                 new_problem.add_trigger(new_trigger)
-                # I don't think we need to lift tirggers.
-                # trace_back_map[new_trigger] = (old_trigger, list(parameters))
         
         new_problem.clear_believe_actions()
         for (old_believe_action,
@@ -181,9 +188,8 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             new_believe_action,
         ) in self.get_grounded_believe_actions(problem):
             if new_believe_action is not None:
+                new_believe_action = self._remove_believe_true_false_conditions(new_believe_action)
                 new_problem.add_believe_action(new_believe_action)
-                # I don't think we need to lift believe actions.
-                # trace_back_map[new_believe_action] = (old_believe_action, list(parameters))
 
         new_problem.clear_quality_metrics()
         for qm in problem.quality_metrics:
@@ -202,44 +208,74 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             self.name,
         )
     
-    def get_grounded_triggers(
+    def _remove_believe_true_false_conditions(
         self,
-        problem,
-    ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
-        """
-        Returns an iterator over all the possible grounded actions of the problem given at construction time.
-        Every resulting tuple is made of 3 elements: ``original_action``, ``parameters``, ``grounded_action`` where:
+        action: Action,
+    ) -> Action:
+        new_action = action.clone()
+        new_action.clear_preconditions()
+        new_action.clear_effects()
+        for p in action.preconditions:
+            new_condition = self._detect_expr(p)
+            if new_condition is None: continue
+            new_action.add_precondition(new_condition)
+            pass
+        for eff in action.effects:
+            _new_eff = self._detect_expr(eff.fluent)
+            if _new_eff is None: continue
+            new_action.add_effect(_new_eff, eff.value, eff.condition, eff.forall)
+            pass
+        return new_action
 
-        * The ``original_action`` is the `Action` of the ``Problem`` that is grounded.
-        * The ``parameters`` is the `Tuple of expressions` used to ground the ``original_action``.
-        * The ``grounded_action`` is the `Action` created by grounding the ``original_action`` with the given ``parameters``;
-            the ``grounded_action`` can be ``None`` if the grounding of the ``original_action`` with the given parameters
-            creates an invalid or meaningless `Action` (invalid if it has conflicting `Effects`,
-            meaningless if it has no `effects` or contradicting `conditions`).
-        """
-        for old_action in problem.triggers:
+    
+    def _detect_expr(self, expr: FNode) -> FNode:
+        if expr.node_type == OperatorKind.NOT:
+            _ret_expr = self._detect_expr(expr.args[0])
+            return self._em.Not(_ret_expr) if _ret_expr is not None else None
+        elif expr.node_type == OperatorKind.FLUENT_EXP:
+            if expr._content.payload.name not in ['intends', 'delegates', 'justifies', 'believes']: return expr
+            if expr.args[1].is_true() or expr.args[1].is_false():
+                return None
+            return expr
+        elif expr.node_type == OperatorKind.EQUALS:
+            return self._em.Equals(self._detect_expr(expr.args[0]), self._detect_expr(expr.args[1]))
+        elif expr.node_type in [OperatorKind.PARAM_EXP, OperatorKind.VARIABLE_EXP, OperatorKind.OBJECT_EXP, OperatorKind.BOOL_CONSTANT, OperatorKind.INT_CONSTANT, OperatorKind.REAL_CONSTANT]:
+            return expr
+        elif expr.node_type in [OperatorKind.AND, OperatorKind.OR]:
+            _updated_args = list(map(lambda arg: self._detect_expr(arg), expr.args))
+            _operation = self._em.And if expr.node_type == OperatorKind.AND else self._em.Or
+            return _operation(_updated_args)
+        elif expr.node_type == OperatorKind.IMPLIES:
+            return self._em.Implies(self._detect_expr(expr.args[0]), self._detect_expr(expr.args[1]))
+        elif expr.node_type == OperatorKind.IFF:
+            pass
+        elif expr.node_type == OperatorKind.EXISTS:
+            return self._em.Exists(self._detect_expr(expr.args[0]), *list(expr._content.payload))
+        elif expr.node_type == OperatorKind.FORALL:
+            return self._em.Forall(self._detect_expr(expr.args[0]), *list(expr._content.payload))
+        else:
+            assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
+        assert False, f"Expression flattening is not implemented yet for intention compilation."
+
+
+
+    def _get_grounded_actions_from_list(self,
+        actionslist
+    ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        for old_action in actionslist:
             for grounded_params in self.grounder_helper.get_possible_parameters(old_action):
                 assert isinstance(grounded_params, tuple)
                 new_action = self.grounder_helper.ground_action(old_action, grounded_params)
                 yield (old_action, grounded_params, new_action)
+
+    def get_grounded_triggers(
+        self,
+        problem,
+    ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        return self._get_grounded_actions_from_list(problem.triggers)
     
     def get_grounded_believe_actions(
         self,
         problem,
     ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
-        """
-        Returns an iterator over all the possible grounded actions of the problem given at construction time.
-        Every resulting tuple is made of 3 elements: ``original_action``, ``parameters``, ``grounded_action`` where:
-
-        * The ``original_action`` is the `Action` of the ``Problem`` that is grounded.
-        * The ``parameters`` is the `Tuple of expressions` used to ground the ``original_action``.
-        * The ``grounded_action`` is the `Action` created by grounding the ``original_action`` with the given ``parameters``;
-            the ``grounded_action`` can be ``None`` if the grounding of the ``original_action`` with the given parameters
-            creates an invalid or meaningless `Action` (invalid if it has conflicting `Effects`,
-            meaningless if it has no `effects` or contradicting `conditions`).
-        """
-        for old_action in problem.believe_actions:
-            for grounded_params in self.grounder_helper.get_possible_parameters(old_action):
-                assert isinstance(grounded_params, tuple)
-                new_action = self.grounder_helper.ground_action(old_action, grounded_params)
-                yield (old_action, grounded_params, new_action)
+        return self._get_grounded_actions_from_list(problem.believe_actions)
