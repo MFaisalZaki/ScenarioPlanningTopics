@@ -413,6 +413,8 @@ class EncoderGrounded(Encoder):
         encoded_formula['frame']   = z3.substitute(self.formula['frame'], op_subs)
         if 'triggers' in self.formula.keys():
             encoded_formula['triggers'] = z3.substitute(self.formula['triggers'], op_subs)
+        if 'utilities' in self.formula.keys():
+            encoded_formula['utilities'] = z3.substitute(self.formula['utilities'], list_substitutions_fluents)
         if 'sem' in self.formula.keys():
             encoded_formula['sem'] = z3.substitute(self.formula['sem'], list_substitutions_actions)
         return encoded_formula
@@ -434,6 +436,9 @@ class EncoderGrounded(Encoder):
         triggers = self.encode_triggers(0)
         if len(triggers) > 0:
             self.formula['triggers'] = z3.And(triggers)  # Encode trigger cascade
+        utilities = self.encode_utilities(0)
+        if len(utilities) > 0:
+            self.formula['utilities'] = z3.And(utilities)  # Encode utility derivation
         self.formula['frame']   = z3.And(self.encode_frame(0))  # Encode explanatory frame axioms
         execution_semantics = self.encode_execution_semantics()
         if len(execution_semantics) > 0:
@@ -497,16 +502,27 @@ class EncoderGrounded(Encoder):
                     raise TypeError
             self.up_fluent_to_z3[key].append(slot_vars)
 
+    DERIVED_FLUENT_NAMES = frozenset({'character-utility', 'character-beleives-utility'})
+
     def encode_initial_state(self):
         """!
         Encodes formula defining initial state. The initial state lives at
         cascade slot 0 of step 0; it is propagated forward by the cross-step
         frame and the within-step cascade.
+
+        Initial values for fluents listed in DERIVED_FLUENT_NAMES are skipped:
+        UP keeps them on the Problem so grounding and other UP machinery work,
+        but the encoder pins those values via encode_utilities at every slot,
+        including slot 0 of step 0. Asserting the UP-side initial value here
+        as well would race the derivation (and force UNSAT whenever the
+        derived value is nonzero).
         @returns: Z3 formula asserting initial state
         """
         t = 0
         initial = []
         for FNode, initial_value in self.task.initial_values.items():
+            if FNode.is_fluent_exp() and FNode.fluent().name in self.DERIVED_FLUENT_NAMES:
+                continue
             fluent = self._expr_to_z3(FNode, t, b=0)
             value  = self._expr_to_z3(initial_value, t, b=0)
             initial.append(fluent == value)
@@ -587,6 +603,82 @@ class EncoderGrounded(Encoder):
                 eff_expr = z3.And(eff_z3) if len(eff_z3) > 0 else z3.BoolVal(True, ctx=self.ctx)
                 triggers.append(z3.Implies(trig_var, eff_expr, ctx=self.ctx))
         return triggers
+
+    def encode_utilities(self, t):
+        """!
+        Encodes the utility derivation as a definitional axiom on the real
+        timeline. For each (:utility ...) block the value of the target
+        `character-utility(c)` fluent is recomputed from world state at every
+        cascade slot b in 0..B-1 by walking the block's conditional effects
+        sequentially:
+            value := 0
+            for each (when C (assign|increase|decrease u V)):
+                value := If(C, apply(value, V), value)
+            character-utility(c, t, b) == value
+
+        The believes copy `character-beleives-utility(c)` is a mirror of the
+        real utility on the real timeline -- the character does not commit to
+        previous mental actions and replans from the current actual state, so
+        the believes value is reseeded from the real one every step. The copy
+        only diverges inside the mental forward-planning cascade, which is not
+        encoded here.
+
+        @param t: the timestep
+        @returns: list of Z3 equations defining the utilities at step t
+        """
+        if not self.task.characters_utility:
+            return []
+
+        B = self.cascade_bound
+        believes_fluent = next(
+            (f for f in self.task.fluents if f.name == 'character-beleives-utility'),
+            None,
+        )
+
+        constraints = []
+        for utility in self.task.characters_utility:
+            if not utility.effects:
+                continue
+            # Ownership: every effect in a utility block targets the same
+            # `character-utility(<owner>)` fluent. Read the owner out of arg[0].
+            target_fluent_expr = utility.effects[0].fluent
+            assert target_fluent_expr.is_fluent_exp() and target_fluent_expr.fluent().name == 'character-utility', (
+                f"Utility {utility.name} must target a character-utility fluent; got {target_fluent_expr}"
+            )
+            owner = target_fluent_expr.args[0]
+
+            for b in range(B):
+                if target_fluent_expr.type.is_int_type():
+                    value_expr = z3.IntVal(0, ctx=self.ctx)
+                else:
+                    value_expr = z3.RealVal(0, ctx=self.ctx)
+                for eff in utility.effects:
+                    eff_value = self._expr_to_z3(eff.value, t, b=b)
+                    if eff.kind == EffectKind.ASSIGN:
+                        branch = eff_value
+                    elif eff.kind == EffectKind.INCREASE:
+                        branch = value_expr + eff_value
+                    elif eff.kind == EffectKind.DECREASE:
+                        branch = value_expr - eff_value
+                    else:
+                        raise NotImplementedError(
+                            f"Utility effect kind {eff.kind} not supported in {utility.name}"
+                        )
+                    if eff.is_conditional() and not eff.condition.is_true():
+                        cond = self._expr_to_z3(eff.condition, t, b=b)
+                        value_expr = z3.If(cond, branch, value_expr)
+                    else:
+                        value_expr = branch
+
+                util_var = self._expr_to_z3(target_fluent_expr, t, b=b)
+                constraints.append(util_var == value_expr)
+
+                if believes_fluent is not None:
+                    believes_expr = self._em.FluentExp(believes_fluent, [owner])
+                    believes_var = self._expr_to_z3(believes_expr, t, b=b)
+                    constraints.append(believes_var == util_var)
+
+        return constraints
 
     # TODO: remove t, as it is not needed
     def encode_frame(self, t):
