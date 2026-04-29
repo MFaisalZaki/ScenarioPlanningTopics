@@ -207,6 +207,11 @@ class EncoderGrounded(Encoder):
         self.modifier = modifier
         self.ctx = z3.Context() # The context where we will store the problem
         self.parallel = parallel
+
+        self._env = task.environment
+        self._tm  = self._env.type_manager
+        self._em  = self._env.expression_manager
+
         # cascade depth for trigger/event firing within a single happening.
         # B == 2 means one trigger layer between (t, 0) and (t, 1); B == n
         # allows up to n-1 triggers to chain inside one step. Mirrors the
@@ -697,6 +702,12 @@ class EncoderGrounded(Encoder):
 
         grounded_up_fluents = [f for f, _ in self.task.initial_values.items()]
         for grounded_fluent in grounded_up_fluents:
+            # Derived fluents (utility, believes-utility) are pinned at every
+            # cascade slot by encode_utilities. Frame axioms would say "no
+            # action/trigger writes me, therefore I cannot change", which
+            # contradicts the derivation as soon as state changes.
+            if grounded_fluent.is_fluent_exp() and grounded_fluent.fluent().name in self.DERIVED_FLUENT_NAMES:
+                continue
             key = str_repr(grounded_fluent)
 
             # within-step cascade frames

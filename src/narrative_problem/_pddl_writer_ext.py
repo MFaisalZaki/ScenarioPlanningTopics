@@ -143,7 +143,7 @@ def _narrative_write_domain(self, out: IO[str]):
         predicates = []
         functions = []
         for f in self.problem.fluents:
-            if f.name in ['believes-true', 'believes-false']:
+            if f.name in ['mental-believes-true', 'mental-believes-false', 'believes-true', 'believes-false']:
                 continue
             
             if f.type.is_bool_type():

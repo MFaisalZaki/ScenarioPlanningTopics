@@ -67,6 +67,6 @@ if solver.check() == z3.sat:
 else:
     plan = None
 
-encoder.dumpProblem(solver, os.path.join(sandbox, f'{domainname}-encoded.smt2'))
+encoder.dumpProblem(solver, os.path.join(sandbox, f'{domainname}-encoded.smt2.txt'))
 
 pass

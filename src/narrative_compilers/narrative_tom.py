@@ -152,9 +152,19 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             assert fluent is not None, f"The fluent {f} should be defined in the problem"
             if not fluent.type.is_bool_type(): continue
             params += [parameter_obj(fluent.name, fluent.type, self._env)]
-            believes_fluent = up.model.Fluent('believes', self._tm.BoolType(), params, self._env)
-            new_problem.add_fluent(believes_fluent)
+            new_problem.add_fluent(up.model.Fluent('believes', self._tm.BoolType(), params, self._env))
+            new_problem.add_fluent(up.model.Fluent('mental-believes', self._tm.BoolType(), params, self._env))
         
+        # create the mental-believes fluents for the fluents that are already defined in believes. This is for the believe-actions to operate on the mental copy of the beliefs.
+        for f in defined_in_believes:
+            # we need to change the signature of the believes fluent to add the actor parameter.
+            old_fluent = next(filter(lambda o: o.name == 'believes' and o.signature[1].name == f, new_problem.fluents), None)
+            assert old_fluent is not None, f"The fluent believes with signature {f} should be defined in the problem"
+            params  = []
+            params += [parameter_obj(f'actor-{str(actor_type)}', actor_type, self._env)]
+            params += [parameter_obj(f, old_fluent.type, self._env)]
+            new_problem.add_fluent(up.model.Fluent('mental-believes', self._tm.BoolType(), params, self._env))
+
         assert len(new_problem.fluents) == len(set(new_problem.fluents)), "There should be no duplicate fluents in the new problem."
 
         # now we need to compile out the observing conditions by making them effects that update the believes fluents that this action 
@@ -169,7 +179,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 for p in action.parameters
             ]
             self.trace_back_map[new_action] = (action, template)
-
 
         # now we need to create copy of actions which updates the believes fluents for the actor.
         for action in problem.actions:
@@ -188,6 +197,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         expression_quantifier_remover = ExpressionQuantifiersRemover(
             problem.environment
         )
+
         new_problem.clear_characters_utility()
         for utility in problem.characters_utility:
             _new_utility = utility.clone()
@@ -195,6 +205,13 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             for eff in utility.effects:
                 if eff.is_forall():
                     assert False, f"Utility functions with quantifiers are not supported in the TOM compiler. Found in utility {utility} with effect {eff}"
+                # Dispatch on effect kind: the default add_effect produces an
+                # ASSIGN, which silently drops INCREASE/DECREASE semantics and
+                # collapses utility sums into single-branch picks.
+                if eff.kind == up.model.EffectKind.INCREASE:
+                    _new_utility.add_increase_effect(eff.fluent, eff.value, eff.condition, eff.forall)
+                elif eff.kind == up.model.EffectKind.DECREASE:
+                    _new_utility.add_decrease_effect(eff.fluent, eff.value, eff.condition, eff.forall)
                 else:
                     _new_utility.add_effect(eff.fluent, eff.value, eff.condition, eff.forall)
             new_problem.add_characters_utility(_new_utility)
@@ -213,6 +230,17 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 believes_fluent = next(filter(lambda f: f.name == 'believes' and f.signature[1].name == truefluent._content.payload.name, new_problem.fluents), None)
                 assert believes_fluent is not None, f"There should be a believes fluent for {truefluent._content.payload.name}"
                 _to_update_fluents.add(self._em.FluentExp(believes_fluent, [character, truefluent]))
+
+        # TODO: Check for the believes fluents and set the init state for the mental believes fluents as well. 
+        _to_set_mental_believes_fluents = set()
+        for truefluent, value in filter(lambda e: e[0]._content.payload.name == 'believes' and e[1].is_true(), new_problem.explicit_initial_values.items()):
+            _fluent_name = truefluent.args[1]._content.payload
+            _mental_believes_fluent = next(filter(lambda f: f.name == 'mental-believes' and f.signature[1].name == _fluent_name.name, new_problem.fluents), None)
+            _to_set_mental_believes_fluents.add(self._em.FluentExp(_mental_believes_fluent, list(truefluent.args)))
+        
+        for fluent in _to_set_mental_believes_fluents:
+            new_problem.set_initial_value(fluent, self._em.TRUE())
+
 
         # # I am not sure that we force this, but let's do it for now and decide later.
         # # A side note, triggers do run before the actions, so the believes are updated.
@@ -265,13 +293,24 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         return ret_actions
     
     def _substitute_believes(self, expr: FNode, actor: Parameter, problem: Problem) -> FNode:
-        
+        # Believe-actions operate on the mental copy of the actor's beliefs,
+        # not the real `believes` fluents. Real beliefs are owned by the real
+        # timeline (updated by observing/triggers); the mental layer is the
+        # character's hypothetical scratch space and never writes back to
+        # `believes`. We therefore wrap world facts with `mental-believes`
+        # here -- and pass through anything already wrapped in either kind.
         if expr.is_fluent_exp():
-            if expr.fluent().name in ['believes']:
+            if expr.fluent().name in ['believes', 'mental-believes']:
                 return expr
-            expr_believes_fluent = next(filter(lambda f: f.name == 'believes' and f.signature[1].name == expr._content.payload.name, problem.fluents), None)
-            assert expr_believes_fluent is not None, f"There should be a believes fluent for {expr._content.payload.name}"
-            return self._em.FluentExp(expr_believes_fluent, [self._em.ParameterExp(actor), expr])
+            mental_believes_fluent = next(
+                filter(
+                    lambda f: f.name == 'mental-believes' and f.signature[1].name == expr._content.payload.name,
+                    problem.fluents,
+                ),
+                None,
+            )
+            assert mental_believes_fluent is not None, f"There should be a mental-believes fluent for {expr._content.payload.name}"
+            return self._em.FluentExp(mental_believes_fluent, [self._em.ParameterExp(actor), expr])
         elif expr.is_parameter_exp() or expr.is_object_exp():
             return expr
         elif expr.is_and():
@@ -416,7 +455,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         for pre in action.preconditions:
             updated_action.add_precondition(self._flattern_expr(pre, problem))
         for eff in action.effects:
-            if eff.fluent._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+            if eff.fluent._content.payload.name in ['intends', 'delegates', 'justifies', 'believes', 'mental-believes']:
                 _flattern_fluent = self._flattern_expr(eff.fluent, problem)
                 # The flattened expression may carry an outer Not (when the inner fact
                 # was negated, e.g. believes(c, not P) -> Not(believes-P(c))). That
@@ -436,7 +475,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
     def _flattern_names(self, expr):
         if expr.node_type == OperatorKind.BOOL_CONSTANT:
             return str(expr)
-        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes', 'mental-believes']:
             _name = self._flattern_names(expr.args[-1].args[0] if expr.args[-1].is_not() else  expr.args[-1])  
             return expr._content.payload.name + '-' + _name
         else:
@@ -445,7 +484,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
     def _get_args(self, expr):
         if expr.node_type == OperatorKind.BOOL_CONSTANT:
             return [expr]
-        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes']:
+        elif expr._content.payload.name in ['intends', 'delegates', 'justifies', 'believes', 'mental-believes']:
             return [expr.args[0]] + self._get_args(expr.args[-1].args[0] if expr.args[-1].is_not() else  expr.args[-1])
         else:
             return list(expr.args)
@@ -454,7 +493,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         if expr.node_type == OperatorKind.NOT:
             return self._em.Not(self._flattern_expr(expr.args[0], problem))
         elif expr.node_type == OperatorKind.FLUENT_EXP:
-            if expr._content.payload.name not in ['intends', 'delegates', 'justifies', 'believes']: return expr
+            if expr._content.payload.name not in ['intends', 'delegates', 'justifies', 'believes', 'mental-believes']: return expr
             args_list = self._get_args(expr)
             flattened_name = self._flattern_names(expr)
             existing_fluent = next(filter(lambda f: f.name == flattened_name, problem.fluents), None)
@@ -487,7 +526,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
 
     def _flattern_fluent(self, fluent, problem):
-        if fluent.name not in ['intends', 'delegates', 'justifies', 'believes']: return fluent
+        if fluent.name not in ['intends', 'delegates', 'justifies', 'believes', 'mental-believes']: return fluent
         
         flattened_name = f'{fluent.name}-{fluent.signature[1].name}'
         existing_fluent = next(filter(lambda f: f.name == flattened_name, problem.fluents), None)
@@ -511,8 +550,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             task.explicit_initial_values: Sets initial values for uninitialized fluents.
         """
         # update the initial defaults to account for real and integer types.
-        
-        
         task.initial_defaults.update({self._tm.RealType() : self._em.Real(Fraction(0))})
         task.initial_defaults.update({self._tm.IntType()  : self._em.Int(0)})
         task.initial_defaults.update({self._tm.BoolType() : self._em.Bool(False)})
