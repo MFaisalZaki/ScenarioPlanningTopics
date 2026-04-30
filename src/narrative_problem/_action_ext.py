@@ -27,7 +27,7 @@ def __init_narrative_action_ext__(self,
         # Set by ConsentingRemoverCompiler to record which Object(s) consent to
         # this (partially-grounded) action. None means "not yet processed by
         # the consenting compiler"; () means "environmental, no consenting actor".
-        self._consenting_actors_grounded = None
+        self._consenting_actors_grounded = list()
 
 def _instantaneous_add_agent(self,
     agent: Union[
@@ -91,6 +91,8 @@ setattr(InstantaneousAction, 'observing_preconditions', property(lambda self: se
 setattr(InstantaneousAction, '__init__', __init_narrative_action_ext__)
 setattr(InstantaneousAction, 'clear_actors', lambda self: self._consenting_actors.clear())
 setattr(InstantaneousAction, 'actors', property(lambda self: self._consenting_actors))
+setattr(InstantaneousAction, 'consenting_actors_grounded', property(lambda self: self._consenting_actors_grounded))
+setattr(InstantaneousAction, 'add_consenting_actor_grounded', lambda self, value: self._consenting_actors_grounded.append(value))
 setattr(InstantaneousAction, 'clone', clone)
 
 from unified_planning.model.mixins.agents_set import (

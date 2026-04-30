@@ -1,3 +1,4 @@
+import unified_planning as up
 from unified_planning.model.problem import (
     Problem,
     UserTypesSetMixin,
@@ -52,6 +53,36 @@ def clone(self):
     return new_p
 
 setattr(Problem, 'clone', clone)
+
+_original_get_static_and_unused_fluents = Problem._get_static_and_unused_fluents
+
+def _get_static_and_unused_fluents_narrative_ext(self):
+    # Believe-actions and triggers are narrative-specific action collections
+    # that the upstream pass doesn't know about. Without this, fluents only
+    # written by believe-actions (e.g. mental-believes-*) get classified as
+    # static and the grounder prunes any regular action that reads them.
+    static_fluents, unused_fluents = _original_get_static_and_unused_fluents(self)
+    fve = self._env.free_vars_extractor
+
+    def _walk_instantaneous(a):
+        for pre in a.preconditions:
+            unused_fluents.difference_update(f.fluent() for f in fve.get(pre))
+        for e in a.effects:
+            unused_fluents.difference_update(f.fluent() for f in fve.get(e.fluent))
+            unused_fluents.difference_update(f.fluent() for f in fve.get(e.value))
+            unused_fluents.difference_update(f.fluent() for f in fve.get(e.condition))
+            static_fluents.discard(e.fluent.fluent())
+
+    for a in self._believe_actions:
+        if isinstance(a, up.model.action.InstantaneousAction):
+            _walk_instantaneous(a)
+    for t in self._triggers:
+        if isinstance(t, up.model.action.InstantaneousAction):
+            _walk_instantaneous(t)
+
+    return static_fluents, unused_fluents
+
+setattr(Problem, '_get_static_and_unused_fluents', _get_static_and_unused_fluents_narrative_ext)
 
 setattr(Problem, '_triggers', list())
 setattr(Problem, 'add_trigger', add_trigger)

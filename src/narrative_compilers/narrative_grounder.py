@@ -169,6 +169,7 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
         ) in self.grounder_helper.get_grounded_actions():
             if new_action is not None:
                 new_action = self._remove_believe_true_false_conditions(new_action)
+                self._update_actors(old_action, parameters, new_action)
                 new_problem.add_action(new_action)
                 trace_back_map[new_action] = (old_action, list(parameters))
 
@@ -208,6 +209,10 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             self.name,
         )
     
+    def _update_actors(self, old_action, parameters, new_action) -> None:
+        for a in map(lambda x: parameters[x[0]], old_action.actors):
+            new_action.add_consenting_actor_grounded(a)
+    
     def _remove_believe_true_false_conditions(
         self,
         action: Action,
@@ -226,7 +231,6 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
             new_action.add_effect(_new_eff, eff.value, eff.condition, eff.forall)
             pass
         return new_action
-
     
     def _detect_expr(self, expr: FNode) -> FNode:
         if expr.node_type == OperatorKind.NOT:
@@ -256,8 +260,6 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
         else:
             assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
         assert False, f"Expression flattening is not implemented yet for intention compilation."
-
-
 
     def _get_grounded_actions_from_list(self,
         actionslist

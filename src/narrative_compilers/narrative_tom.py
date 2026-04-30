@@ -300,7 +300,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         # `believes`. We therefore wrap world facts with `mental-believes`
         # here -- and pass through anything already wrapped in either kind.
         if expr.is_fluent_exp():
-            if expr.fluent().name in ['believes', 'mental-believes']:
+            if expr.fluent().name in ['mental-believes']:
                 return expr
             mental_believes_fluent = next(
                 filter(
