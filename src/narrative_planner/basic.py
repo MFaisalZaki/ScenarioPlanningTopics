@@ -201,7 +201,7 @@ class EncoderGrounded(Encoder):
         planning of the original work in Kautz & Selman 1996 
     """
 
-    def __init__(self, name, task, modifier, parallel, cascade_bound=2):
+    def __init__(self, name, task, modifier, parallel, cascade_bound=2, mental_depth=1):
         self.task = task # The UP problem
         self.name = name
         self.modifier = modifier
@@ -217,8 +217,17 @@ class EncoderGrounded(Encoder):
         # allows up to n-1 triggers to chain inside one step. Mirrors the
         # cascade_bound parameter in SMTPlan+ (-c flag).
         self.cascade_bound = cascade_bound if cascade_bound >= 2 else 2
+        # depth of the per-step mental sub-cascade used for SABRE consent
+        # reasoning. M == 1 means one believe-action slot per real step
+        # (depth-1 explanation); larger M permits multi-step mental lookahead.
+        self.mental_depth = mental_depth if mental_depth >= 1 else 1
         # cache all fluents in the problem.
         self.all_fluents = list(chain.from_iterable([list(get_all_fluent_exp(task, f)) for f in task.fluents]))
+        # split fluents into real-side (driven by actions/triggers on the real
+        # timeline) and mental-side (driven by believe-actions on the mental
+        # cascade). The TOM compiler tags mental-side state with the
+        # `mental-believes-` prefix.
+        self.mental_fluents = [f for f in self.all_fluents if f.fluent().name.startswith('mental-believes-')]
 
         # The main idea here is that we have lists representing
         # the layers (steps) containing the respective variables
@@ -230,8 +239,19 @@ class EncoderGrounded(Encoder):
         # mapping from up trigger to Z3 vars: [t][b] for b in 0..B-2
         self.up_triggers_to_z3 = defaultdict(list)
 
+        # mapping from up believe-action to Z3 vars: [t][m] for m in 0..M-1
+        # one Bool per mental cascade slot per real step. Only fires within the
+        # mental sub-cascade rooted at the consent point at real step t.
+        self.up_believe_actions_to_z3 = defaultdict(list)
+
         # mapping from up fluent to Z3 vars: [t][b] for b in 0..B-1
         self.up_fluent_to_z3 = defaultdict(list)
+
+        # mapping from mental-side fluents (mental-believes-*) to Z3 vars on
+        # the mental cascade: [t][m] for m in 0..M. These are independent of
+        # the real cascade slots used by up_fluent_to_z3 and represent the
+        # character's hypothetical scratch space during consent reasoning.
+        self.up_mental_fluent_to_z3 = defaultdict(list)
 
         # frame index, indexing what actions can modify which fluent
         self.frame_add = defaultdict(list)
@@ -243,6 +263,12 @@ class EncoderGrounded(Encoder):
         self.frame_trigger_add = defaultdict(list)
         self.frame_trigger_del = defaultdict(list)
         self.frame_trigger_num = defaultdict(list)
+
+        # frame index for believe-actions on mental fluents. Mental state
+        # only changes via believe-actions (no mental triggers at M=1).
+        self.frame_mental_add = defaultdict(list)
+        self.frame_mental_del = defaultdict(list)
+        self.frame_mental_num = defaultdict(list)
 
         # Store the "raw" formula that we will later instantiate
         self.formula  = defaultdict(list)
@@ -278,6 +304,36 @@ class EncoderGrounded(Encoder):
         """
         return self.up_actions_to_z3[name][t]
 
+    BELIEVE_ACTION_INFIX = "-do-on-beleives-"
+
+    @staticmethod
+    def _believe_action_actor(ba):
+        """!
+        Recover the character (actor) that owns a believe-action by reading
+        the first argument of any of its mental-believes-* effects. The TOM
+        compiler guarantees every believe-action effect targets a
+        mental-believes-* fluent with the actor as arg 0.
+        """
+        for eff in ba.effects:
+            if eff.fluent.is_fluent_exp() and eff.fluent.fluent().name.startswith('mental-believes-'):
+                return eff.fluent.args[0]
+        for pre in ba.preconditions:
+            for sub in pre.args:
+                if sub.is_fluent_exp() and sub.fluent().name.startswith('mental-believes-'):
+                    return sub.args[0]
+        raise ValueError(f"Believe-action {ba.name} has no mental-believes-* effect or precondition; cannot determine actor")
+
+    def _believe_action_real_key(self, ba):
+        """!
+        Recover the str_repr key of the real grounded action that this
+        believe-action shadows. Naming convention from the TOM compiler is
+        <actor_param_name>-do-on-beleives-<real_grounded_action_name>.
+        """
+        parts = ba.name.split(self.BELIEVE_ACTION_INFIX, 1)
+        if len(parts) != 2:
+            raise ValueError(f"Believe-action {ba.name} doesn't match the expected naming convention")
+        return parts[1]
+
     def _populate_modifiers(self):
         """!
         Populates an index on which grounded actions / triggers can modify
@@ -306,6 +362,18 @@ class EncoderGrounded(Encoder):
                     self.frame_trigger_del[var_modified].append((condition, str_trigger))
                 else:
                     self.frame_trigger_num[var_modified].append((condition, str_trigger))
+
+        for ba in self.task.believe_actions:
+            str_ba = str_repr(ba)
+            for effect in ba.effects:
+                var_modified = str_repr(effect.fluent)
+                condition = effect.condition
+                if effect.value.is_true():
+                    self.frame_mental_add[var_modified].append((condition, str_ba))
+                elif effect.value.is_false():
+                    self.frame_mental_del[var_modified].append((condition, str_ba))
+                else:
+                    self.frame_mental_num[var_modified].append((condition, str_ba))
 
     TRIGGER_PREFIX = "_trigger_"
 
@@ -388,9 +456,12 @@ class EncoderGrounded(Encoder):
         self.create_variables(t+1) # we create another layer
 
         B = self.cascade_bound
+        M = self.mental_depth
         list_substitutions_actions = []
         list_substitutions_triggers = []
         list_substitutions_fluents = []
+        list_substitutions_believe_actions = []
+        list_substitutions_mental_fluents = []
         for key in self.up_actions_to_z3.keys():
             list_substitutions_actions.append(
                 (self.up_actions_to_z3[key][0],
@@ -400,6 +471,11 @@ class EncoderGrounded(Encoder):
                 list_substitutions_triggers.append(
                     (self.up_triggers_to_z3[key][0][b],
                      self.up_triggers_to_z3[key][t][b]))
+        for key in self.up_believe_actions_to_z3.keys():
+            for m in range(M):
+                list_substitutions_believe_actions.append(
+                    (self.up_believe_actions_to_z3[key][0][m],
+                     self.up_believe_actions_to_z3[key][t][m]))
         for key in self.up_fluent_to_z3.keys():
             for b in range(B):
                 list_substitutions_fluents.append(
@@ -408,8 +484,14 @@ class EncoderGrounded(Encoder):
                 list_substitutions_fluents.append(
                     (self.up_fluent_to_z3[key][1][b],
                      self.up_fluent_to_z3[key][t + 1][b]))
+        for key in self.up_mental_fluent_to_z3.keys():
+            for m in range(M + 1):
+                list_substitutions_mental_fluents.append(
+                    (self.up_mental_fluent_to_z3[key][0][m],
+                     self.up_mental_fluent_to_z3[key][t][m]))
 
         op_subs = list_substitutions_fluents + list_substitutions_actions + list_substitutions_triggers
+        ba_subs = list_substitutions_mental_fluents + list_substitutions_believe_actions + list_substitutions_fluents
 
         encoded_formula = dict()
         encoded_formula['initial'] = self.formula['initial']
@@ -418,6 +500,10 @@ class EncoderGrounded(Encoder):
         encoded_formula['frame']   = z3.substitute(self.formula['frame'], op_subs)
         if 'triggers' in self.formula.keys():
             encoded_formula['triggers'] = z3.substitute(self.formula['triggers'], op_subs)
+        if 'believe_actions' in self.formula.keys():
+            encoded_formula['believe_actions'] = z3.substitute(self.formula['believe_actions'], ba_subs)
+        if 'mental_frame' in self.formula.keys():
+            encoded_formula['mental_frame'] = z3.substitute(self.formula['mental_frame'], ba_subs)
         if 'utilities' in self.formula.keys():
             encoded_formula['utilities'] = z3.substitute(self.formula['utilities'], list_substitutions_fluents)
         if 'sem' in self.formula.keys():
@@ -441,6 +527,12 @@ class EncoderGrounded(Encoder):
         triggers = self.encode_triggers(0)
         if len(triggers) > 0:
             self.formula['triggers'] = z3.And(triggers)  # Encode trigger cascade
+        believe_actions = self.encode_believe_actions(0)
+        if len(believe_actions) > 0:
+            self.formula['believe_actions'] = z3.And(believe_actions)  # Encode mental cascade
+        mental_frame = self.encode_mental_frame(0)
+        if len(mental_frame) > 0:
+            self.formula['mental_frame'] = z3.And(mental_frame)  # Encode mental frame axioms
         utilities = self.encode_utilities(0)
         if len(utilities) > 0:
             self.formula['utilities'] = z3.And(utilities)  # Encode utility derivation
@@ -462,13 +554,19 @@ class EncoderGrounded(Encoder):
         """!
         Creates state variables needed in the encoding for step t.
 
-        Each fluent has B = self.cascade_bound copies per step indexed by a
-        cascade slot b in 0..B-1. Each trigger has B-1 booleans per step,
-        one per cascade slot at which it can fire.
+        Real timeline: each fluent has B = self.cascade_bound copies per step
+        indexed by a cascade slot b in 0..B-1. Each trigger has B-1 booleans
+        per step, one per cascade slot at which it can fire.
+
+        Mental timeline: each mental-believes-* fluent has M+1 copies per step
+        indexed by a mental slot m in 0..M (M = self.mental_depth). Each
+        believe-action has M booleans per step, one per mental slot at which
+        it can fire (slots 0..M-1, writing into slots 1..M).
 
         @param t: the timestep
         """
         B = self.cascade_bound
+        M = self.mental_depth
 
         # increment the formula lenght
         self.formula_length += 1
@@ -490,6 +588,15 @@ class EncoderGrounded(Encoder):
             ]
             self.up_triggers_to_z3[key].append(slot_vars)
 
+        # for believe-actions (one Bool per mental slot per step, slots 0..M-1)
+        for grounded_believe_action in self.task.believe_actions:
+            key  = str_repr(grounded_believe_action)
+            keyt = str_repr(grounded_believe_action, t)
+            slot_vars = [
+                z3.Bool(f"{keyt}_m{m}", ctx=self.ctx) for m in range(M)
+            ]
+            self.up_believe_actions_to_z3[key].append(slot_vars)
+
         # for fluents (B vars per step, one per cascade slot)
         for fe in self.all_fluents:
             key  = str_repr(fe)
@@ -506,6 +613,23 @@ class EncoderGrounded(Encoder):
                 else:
                     raise TypeError
             self.up_fluent_to_z3[key].append(slot_vars)
+
+        # for mental-side fluents (M+1 vars per step, one per mental slot)
+        for fe in self.mental_fluents:
+            key  = str_repr(fe)
+            keyt = str_repr(fe, t)
+            slot_vars = []
+            for m in range(M + 1):
+                vname = f"{keyt}_mental_m{m}"
+                if fe.type.is_bool_type():
+                    slot_vars.append(z3.Bool(vname, ctx=self.ctx))
+                elif fe.type.is_int_type():
+                    slot_vars.append(z3.Int(vname, ctx=self.ctx))
+                elif fe.type.is_real_type():
+                    slot_vars.append(z3.Real(vname, ctx=self.ctx))
+                else:
+                    raise TypeError
+            self.up_mental_fluent_to_z3[key].append(slot_vars)
 
     DERIVED_FLUENT_NAMES = frozenset({'character-utility', 'character-beleives-utility'})
 
@@ -581,6 +705,41 @@ class EncoderGrounded(Encoder):
             action_eff = z3.And(action_eff) if len(action_eff) > 0 else z3.BoolVal(True, ctx=self.ctx)
             actions.append(z3.Implies(action_var, action_eff, ctx=self.ctx))
         return z3.And(actions)
+
+    def encode_believe_actions(self, t):
+        """!
+        Encodes the mental-cascade transition function for believe-actions:
+            ba[t][m] -> Pre  (read at mental slot m)
+            ba[t][m] -> Eff  (read at mental m, write at mental m+1)
+
+        Believe-actions are choice actions on the mental timeline; they fire
+        only if the solver picks them. There is no auto-fire (those are
+        triggers on the real timeline). With M = self.mental_depth, slots m
+        range over 0..M-1 and effects propagate into 1..M.
+
+        @param t: the timestep
+        @returns: list of Z3 formulas asserting believe-action transitions
+        """
+        M = self.mental_depth
+        constraints = []
+        for grounded_ba in self.task.believe_actions:
+            key = str_repr(grounded_ba)
+            for m in range(M):
+                ba_var = self.up_believe_actions_to_z3[key][t][m]
+
+                ba_pre = []
+                for pre in grounded_ba.preconditions:
+                    ba_pre.append(self._expr_to_z3(pre, t, mental_slot=m))
+
+                ba_eff = []
+                for eff in grounded_ba.effects:
+                    ba_eff.append(self._expr_to_z3(eff, t, mental_slot=m, mental_slot_write=m + 1))
+
+                pre_expr = z3.And(ba_pre) if len(ba_pre) > 0 else z3.BoolVal(True, ctx=self.ctx)
+                eff_expr = z3.And(ba_eff) if len(ba_eff) > 0 else z3.BoolVal(True, ctx=self.ctx)
+                constraints.append(z3.Implies(ba_var, pre_expr, ctx=self.ctx))
+                constraints.append(z3.Implies(ba_var, eff_expr, ctx=self.ctx))
+        return constraints
 
     def encode_triggers(self, t):
         """!
@@ -751,7 +910,48 @@ class EncoderGrounded(Encoder):
 
         return frame
 
-    def _expr_to_z3(self, expr, t, c=None, b=None, b_write=None):
+    def encode_mental_frame(self, t):
+        """!
+        Encodes the explanatory frame axiom over the mental cascade.
+
+        For each mental fluent f and each transition (t, m-1) -> (t, m) where
+        m in 1..M:
+            f[t][m-1] != f[t][m]  ->  some believe-action at slot m-1 that
+            can change f has fired, and its conditional guard held at slot
+            m-1.
+
+        No cross-step mental identity: each step's mental cascade is rooted
+        independently at the actor's beliefs at the consent point. Step 4
+        seeds mental slot 0 from the real-side `believes-*` state.
+        """
+        M = self.mental_depth
+        frame = []
+
+        for grounded_fluent in self.mental_fluents:
+            key = str_repr(grounded_fluent)
+            for m in range(1, M + 1):
+                var_prev = self.up_mental_fluent_to_z3[key][t][m - 1]
+                var_curr = self.up_mental_fluent_to_z3[key][t][m]
+
+                changers = []
+                changer_entries = []
+                changer_entries.extend(self.frame_mental_add[key])
+                changer_entries.extend(self.frame_mental_del[key])
+                changer_entries.extend(self.frame_mental_num[key])
+                for (cond, ba_key) in changer_entries:
+                    ba_var = self.up_believe_actions_to_z3[ba_key][t][m - 1]
+                    changers.append(z3.And(self._expr_to_z3(cond, t, mental_slot=m - 1), ba_var))
+
+                if len(changers) == 0:
+                    who_can_change = z3.BoolVal(False, ctx=self.ctx)
+                else:
+                    who_can_change = z3.Or(changers)
+
+                frame.append(z3.Implies(var_prev != var_curr, who_can_change, ctx=self.ctx))
+
+        return frame
+
+    def _expr_to_z3(self, expr, t, c=None, b=None, b_write=None, mental_slot=None, mental_slot_write=None):
         """!
         Traverses a UP AST in in-order and converts it to a Z3 expression.
 
@@ -764,10 +964,20 @@ class EncoderGrounded(Encoder):
         @param b_write: For Effects only — the cascade slot at which the
             target fluent is written. Defaults to B-1 (the action boundary).
             Triggers pass b_write=b+1 to chain effects up the cascade.
+        @param mental_slot: When set, mental-believes-* fluent reads route to
+            the mental table at this slot instead of the real `b` table. World
+            facts and real `believes-*` still read from the real table at b.
+            This is how believe-action Pre/Eff get encoded against the mental
+            cascade while still seeing world facts (when their conditions
+            reference unsubstituted real fluents).
+        @param mental_slot_write: For Effects only — the mental slot at which
+            mental-believes-* targets are written. Defaults to mental_slot.
         @returns: An equivalent Z3 expression
         """
         if b is None:
             b = self.cascade_bound - 1
+
+        kw = dict(b=b, mental_slot=mental_slot)
 
         if isinstance(expr, int): # A python Integer
             return z3.IntVal(expr, ctx=self.ctx)
@@ -778,15 +988,16 @@ class EncoderGrounded(Encoder):
 
         elif isinstance(expr, Effect): # A UP Effect
             bw = b_write if b_write is not None else self.cascade_bound - 1
+            mw = mental_slot_write if mental_slot_write is not None else mental_slot
             eff = None
             if expr.kind == EffectKind.ASSIGN:
-                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.value, t, c, b=b)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw, mental_slot=mw) == self._expr_to_z3(expr.value, t, c, **kw)
             if expr.kind == EffectKind.DECREASE:
-                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.fluent, t, c, b=b) - self._expr_to_z3(expr.value, t, c, b=b)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw, mental_slot=mw) == self._expr_to_z3(expr.fluent, t, c, **kw) - self._expr_to_z3(expr.value, t, c, **kw)
             if expr.kind == EffectKind.INCREASE:
-                eff = self._expr_to_z3(expr.fluent, t, c, b=bw) == self._expr_to_z3(expr.fluent, t, c, b=b) + self._expr_to_z3(expr.value, t, c, b=b)
+                eff = self._expr_to_z3(expr.fluent, t, c, b=bw, mental_slot=mw) == self._expr_to_z3(expr.fluent, t, c, **kw) + self._expr_to_z3(expr.value, t, c, **kw)
             if expr.is_conditional():
-                return z3.Implies(self._expr_to_z3(expr.condition, t, c, b=b), eff, ctx=self.ctx)
+                return z3.Implies(self._expr_to_z3(expr.condition, t, c, **kw), eff, ctx=self.ctx)
             else:
                 return eff
 
@@ -796,31 +1007,33 @@ class EncoderGrounded(Encoder):
             elif expr.is_constant(): # A UP constant
                 return expr.constant_value()
             elif expr.is_or():  # A UP or
-                return z3.Or([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
+                return z3.Or([self._expr_to_z3(x, t, c, **kw) for x in expr.args])
             elif expr.is_and():  # A UP and
-                return z3.And([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
+                return z3.And([self._expr_to_z3(x, t, c, **kw) for x in expr.args])
             elif expr.is_fluent_exp(): # A UP fluent
+                if mental_slot is not None and expr.fluent().name.startswith('mental-believes-'):
+                    return self.up_mental_fluent_to_z3[str_repr(expr)][t][mental_slot]
                 return self.up_fluent_to_z3[str_repr(expr)][t][b]
             elif expr.is_parameter_exp():
                 raise ValueError(f"{expr} should not be evaluated")
             elif expr.is_lt():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) < self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) < self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_le():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) <= self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) <= self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_times():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) * self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) * self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_div():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) / self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) / self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_plus():
-                return z3.Sum([self._expr_to_z3(x, t, c, b=b) for x in expr.args])
+                return z3.Sum([self._expr_to_z3(x, t, c, **kw) for x in expr.args])
             elif expr.is_minus():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) - self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) - self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_not():
-                return z3.Not(self._expr_to_z3(expr.args[0], t, c, b=b))
+                return z3.Not(self._expr_to_z3(expr.args[0], t, c, **kw))
             elif expr.is_equals():
-                return self._expr_to_z3(expr.args[0], t, c, b=b) == self._expr_to_z3(expr.args[1], t, c, b=b)
+                return self._expr_to_z3(expr.args[0], t, c, **kw) == self._expr_to_z3(expr.args[1], t, c, **kw)
             elif expr.is_implies():
-                return z3.Implies(self._expr_to_z3(expr.args[0], t, c, b=b), self._expr_to_z3(expr.args[1], t, c, b=b))
+                return z3.Implies(self._expr_to_z3(expr.args[0], t, c, **kw), self._expr_to_z3(expr.args[1], t, c, **kw))
             else:
                 raise TypeError(f"Unsupported expression: {expr} of type {type(expr)}")
         elif isinstance(expr, Fraction):
@@ -834,9 +1047,9 @@ class EncoderSequential(EncoderGrounded):
     Implementation of the classical sequential encoding of Kautz & Selman 1992
     where each timestep can have exactly one action.
     """
-    def __init__(self, task, cascade_bound=2):
+    def __init__(self, task, cascade_bound=2, mental_depth=1):
         super().__init__("seq", task, LinearModifier(), parallel=False,
-                         cascade_bound=cascade_bound)
+                         cascade_bound=cascade_bound, mental_depth=mental_depth)
 
 
 class EncoderForall(EncoderGrounded):
