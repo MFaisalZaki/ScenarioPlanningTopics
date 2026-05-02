@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 import unified_planning as up
 from unified_planning.model.problem import (
     Problem,
@@ -18,8 +20,16 @@ def add_trigger(self, trigger) -> None:
 def clear_triggers(self) -> None:
     self._triggers.clear()
 
-def add_believe_action(self, action) -> None:
-    self._believe_actions.append(action)
+def add_believe_trigger(self, trigger) -> None:
+    self._believe_triggers.append(trigger)
+
+def clear_believe_triggers(self) -> None:
+    self._believe_triggers.clear()
+
+def add_believe_action(self, actor, action) -> None:
+    if actor not in self._believe_actions:
+        self._believe_actions[actor] = []
+    self._believe_actions[actor].append(action)
 
 def clear_believe_actions(self) -> None:
     self._believe_actions.clear()
@@ -45,7 +55,7 @@ def clone(self):
         t: d.copy() for t, d in self._fluents_assigned.items()
     }
     new_p._triggers = [a.clone() for a in self._triggers]
-    new_p._believe_actions = [a.clone() for a in self._believe_actions]
+    new_p._believe_actions = {actor: [a.clone() for a in actions] for actor, actions in self._believe_actions.items()}
     new_p._characters_utility = [a.clone() for a in self._characters_utility]
 
     # last as it requires actions to be cloned already
@@ -89,7 +99,13 @@ setattr(Problem, 'add_trigger', add_trigger)
 setattr(Problem, 'clear_triggers', clear_triggers)
 setattr(Problem, 'triggers', property(lambda self: self._triggers))
 
-setattr(Problem, '_believe_actions', list())
+setattr(Problem, '_believe_triggers', list())
+setattr(Problem, 'add_believe_trigger', add_believe_trigger)
+setattr(Problem, 'clear_believe_triggers', clear_believe_triggers)
+setattr(Problem, 'believe_triggers', property(lambda self: self._believe_triggers))
+
+
+setattr(Problem, '_believe_actions', defaultdict(list))
 setattr(Problem, 'add_believe_action', add_believe_action)
 setattr(Problem, 'clear_believe_actions', clear_believe_actions)
 setattr(Problem, 'believe_actions', property(lambda self: self._believe_actions))
