@@ -228,7 +228,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         pass
 
     def _update_init_believes_values(self, problem):
-        # this method matches the same values for beleives fluents in the initial state
+        # this method matches the same values for believes fluents in the initial state
         # to their mental copies.
         _to_update_fluents_values = list()
         for fluent, value in filter(lambda i: i[0]._content.payload.name == 'believes', problem.initial_values.items()):
@@ -241,7 +241,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             problem.set_initial_value(self._em.FluentExp(mental_fluent, fluent.args), value)
         
         # TODO: This is a question that I have no answer to for now.
-        # Do we need to match the initial state to the beleives and don't rely
+        # Do we need to match the initial state to the believes and don't rely
         # on the problem instance to do this for us.
     
     def _create_characters_utility_fluents(self, problem):
@@ -270,9 +270,9 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             problem.add_characters_utility(u)
         
         # now we need to add a fluent to represent the characters' belivees utilities.
-        _character_beleive_utility_fluent = next(filter(lambda f: f.name == 'character-mental-beleives-utility', problem.fluents), None)
-        assert _character_beleive_utility_fluent is None, "There should be no fluent named character-mental-beleives-utility in the problem before creating it."
-        utility_fluent = up.model.Fluent('character-mental-beleives-utility', self._tm.IntType(), [self.parameter_obj('actor', self.actor_type, self._env)], self._env)
+        _character_beleive_utility_fluent = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)
+        assert _character_beleive_utility_fluent is None, "There should be no fluent named character-mental-believes-utility in the problem before creating it."
+        utility_fluent = up.model.Fluent('character-mental-believes-utility', self._tm.IntType(), [self.parameter_obj('actor', self.actor_type, self._env)], self._env)
         problem.add_fluent(utility_fluent)
         
         _character_utility_fluent = next(filter(lambda f: f.name == 'character-utility', problem.fluents), None)
@@ -384,7 +384,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
     def _compile_consenting_actions(self, problem):
         # all what we care about here that we clustered the actors actions togther and partially grounded them.
         _ = list(map(lambda a: self._create_believe_action(a, problem), problem.actions))
-        # TODO: We need to do the same for triggers, 
+        _ = list(map(lambda a: self._create_believe_trigger(a, problem), problem.actions))
         pass
     
     def _create_believe_action(self, action: Action, problem: Problem) -> List[Action]:
@@ -392,12 +392,11 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         # character to plan based on the mental-believes fluents.
         _story_characters = list(filter(lambda o: o.type == self.actor_type, problem.all_objects))
         assert len(_story_characters) > 0, "There should be at least one character defined in the problem to create consenting actions."
-        
         sub = Substituter(self._env)
         for idx, actor in action.actors:
             for character in _story_characters:
-                _new_action_template = self._create_believe_action_on_beleives(actor, action, problem)
-                _new_action_name = f"{character.name}-does-on-beleives-{action.name}"
+                _new_action_template = self._create_believe_action_on_believes(actor, action, problem)
+                _new_action_name = f"{character.name}-does-on-believes-{action.name}"
                 _new_action_parameters = OrderedDict({a.name:a.type for a in list(filter(lambda p: p != actor, _new_action_template.parameters))})
                 _preconditions = list(map(lambda p: sub.substitute(p, {actor: character}), _new_action_template.preconditions))      
                 _effects = list(map(lambda e: Effect(sub.substitute(e.fluent, {actor: character}), sub.substitute(e.value, {actor: character}), sub.substitute(e.condition, {actor: character}), e.forall), _new_action_template.effects))
@@ -407,10 +406,9 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 for e in _effects:
                     character_action._add_effect_instance(e)
                 problem.add_believe_action(character, character_action)
-        
         return None
         
-    def _create_believe_action_on_beleives(self, actor, action, problem):
+    def _create_believe_action_on_believes(self, actor, action, problem):
         new_a = action.clone()
         new_a.clear_preconditions()
         new_a.clear_effects()
@@ -421,6 +419,41 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             updated_p = self._substitute_believes(p, actor, problem)
             new_a.add_precondition(updated_p)
         for e in action.effects:
+            new_a.add_effect(self._substitute_believes(e.fluent, actor, problem), self._substitute_believes(e.value, actor, problem), self._substitute_believes(e.condition, actor, problem), self._substitute_believes(e.forall, actor, problem))
+        return new_a
+    
+    
+    def _create_believe_trigger(self, action: Action, problem: Problem) -> List[Action]:
+        # The aim for this function is to group actions per character and create a new copy for each
+        # character to plan based on the mental-believes fluents.
+        _story_characters = list(filter(lambda o: o.type == self.actor_type, problem.all_objects))
+        assert len(_story_characters) > 0, "There should be at least one character defined in the problem to create consenting actions."
+        sub = Substituter(self._env)
+        for idx, actor in action.actors:
+            for character in _story_characters:
+                _new_action_template = self._create_believe_trigger_on_believes(actor, action, problem)
+                _new_action_name = f"{character.name}-triggers-{action.name}"
+                _new_action_parameters = OrderedDict({a.name:a.type for a in list(filter(lambda p: p != actor, _new_action_template.parameters))})
+                _preconditions = list(map(lambda p: sub.substitute(p, {actor: character}), _new_action_template.preconditions))      
+                _effects = list(map(lambda e: Effect(sub.substitute(e.fluent, {actor: character}), sub.substitute(e.value, {actor: character}), sub.substitute(e.condition, {actor: character}), e.forall), _new_action_template.effects))
+                character_action = InstantaneousAction(_new_action_name, _new_action_parameters, self._env)
+                for p in _preconditions:
+                    character_action.add_precondition(p)
+                for e in _effects:
+                    character_action._add_effect_instance(e)
+                problem.add_believe_trigger(character, character_action)
+        return None
+    
+    
+    def _create_believe_trigger_on_believes(self, actor, trigger, problem):
+        new_a = trigger.clone()
+        new_a.clear_preconditions()
+        new_a.clear_effects()
+        for p in trigger.preconditions:
+            # we need to extract all predicates for a precondition.
+            updated_p = self._substitute_believes(p, actor, problem)
+            new_a.add_precondition(updated_p)
+        for e in trigger.effects:
             new_a.add_effect(self._substitute_believes(e.fluent, actor, problem), self._substitute_believes(e.value, actor, problem), self._substitute_believes(e.condition, actor, problem), self._substitute_believes(e.forall, actor, problem))
         return new_a
     
@@ -438,9 +471,13 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 return expr
             
             if expr.fluent().name in ['believes']:
+                
+                _believe_arg_name = expr.args[1].args[0]._content.payload.name if expr.args[1].is_not() else expr.args[1]._content.payload.name
+                
+                
                 mental_believes_fluent = next(
                     filter(
-                        lambda f: f.name == 'mental-believes' and f.signature[1].name == expr.args[1]._content.payload.name,
+                        lambda f: f.name == 'mental-believes' and f.signature[1].name == _believe_arg_name,
                         problem.fluents,
                     ),
                     None,
@@ -474,7 +511,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         else:
             raise NotImplementedError(f"_substitute_believes: Unsupported expression type: {expr}")
     
-    
     def _flattern(
         self,
         problem: "up.model.AbstractProblem",
@@ -492,6 +528,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         new_problem.clear_processes()
         new_problem.clear_triggers()
         new_problem.clear_believe_actions()
+        new_problem.clear_believe_triggers()
         
         self._env = new_problem.environment
         self._tm  = new_problem.environment.type_manager
@@ -518,11 +555,18 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         for trigger in problem.triggers:
             new_problem.add_trigger(self._adapt_action(trigger, new_problem))
 
+        # believe triggers.
+        for character, triggers in problem.believe_triggers.items():
+            for trigger in triggers:
+                new_problem.add_believe_trigger(character, self._adapt_action(trigger, new_problem))
+
+
         # Believe actions — pre/eff still reference the un-flattened
         # believes(actor, P) fluent that clear_fluents() above wiped, so
         # they need the same expression rewrite as actions/triggers.
-        for believe_action in problem.believe_actions:
-            new_problem.add_believe_action(self._adapt_action(believe_action, new_problem))
+        for character, believe_actions in problem.believe_actions.items():
+            for believe_action in believe_actions:
+                new_problem.add_believe_action(character, self._adapt_action(believe_action, new_problem))
 
         # Initial state
         for fluent_expr, value in problem.initial_values.items():

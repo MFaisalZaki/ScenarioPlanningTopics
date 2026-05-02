@@ -20,8 +20,10 @@ def add_trigger(self, trigger) -> None:
 def clear_triggers(self) -> None:
     self._triggers.clear()
 
-def add_believe_trigger(self, trigger) -> None:
-    self._believe_triggers.append(trigger)
+def add_believe_trigger(self, actor, trigger) -> None:
+    if actor not in self._believe_triggers:
+        self._believe_triggers[actor] = []
+    self._believe_triggers[actor].append(trigger)
 
 def clear_believe_triggers(self) -> None:
     self._believe_triggers.clear()
@@ -55,6 +57,7 @@ def clone(self):
         t: d.copy() for t, d in self._fluents_assigned.items()
     }
     new_p._triggers = [a.clone() for a in self._triggers]
+    new_p._believe_triggers = {actor: [a.clone() for a in triggers] for actor, triggers in self._believe_triggers.items()}
     new_p._believe_actions = {actor: [a.clone() for a in actions] for actor, actions in self._believe_actions.items()}
     new_p._characters_utility = [a.clone() for a in self._characters_utility]
 
@@ -99,7 +102,7 @@ setattr(Problem, 'add_trigger', add_trigger)
 setattr(Problem, 'clear_triggers', clear_triggers)
 setattr(Problem, 'triggers', property(lambda self: self._triggers))
 
-setattr(Problem, '_believe_triggers', list())
+setattr(Problem, '_believe_triggers', defaultdict(list))
 setattr(Problem, 'add_believe_trigger', add_believe_trigger)
 setattr(Problem, 'clear_believe_triggers', clear_believe_triggers)
 setattr(Problem, 'believe_triggers', property(lambda self: self._believe_triggers))
