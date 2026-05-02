@@ -227,7 +227,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 _reset_action.add_effect(_mental_exp, self._em.TRUE(), _believe_exp, [])
                 _reset_action.add_effect(_mental_exp, self._em.FALSE(), self._em.Not(_believe_exp), [])
             
-            elif fluent.name in ['character-utility', 'character-mental-believes-utility']:
+            elif fluent.name in ['character-utility', 'character-mental-believes-utility', 'character-mental-believes-utility-start']:
                 _character_utility_fluent = next(filter(lambda f: f.name == 'character-utility', problem.fluents), None)
                 _character_mental_believes_utility_fluent = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)
                 _reset_action = InstantaneousAction(f'reset-mental-believes-{fluent.name}', OrderedDict({_actor_var.name: _actor_var.type}), self._env)
@@ -275,15 +275,38 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
     def _update_init_believes_values(self, problem):
         # this method matches the same values for believes fluents in the initial state
         # to their mental copies.
-        _to_update_fluents_values = list()
-        for fluent, value in filter(lambda i: i[0]._content.payload.name == 'believes', problem.initial_values.items()):
-            if fluent.args[1].is_bool_constant(): continue  # skip the believes-(true/false) fluents, they don't have a mental copy.
-            mental_fluent = next(filter(lambda f: f.name == 'mental-believes' and f.signature[1].name == fluent.args[1]._content.payload.name, problem.fluents), None)
-            assert mental_fluent is not None, f"The mental-believes fluent for {fluent} should be defined in the problem"
-            _to_update_fluents_values.append((mental_fluent, fluent, value))
+        _to_update_fluents_values = set()
+        for fluent, value in problem.explicit_initial_values.items():
+            if fluent._content.payload.name in ['believes']: continue
+            if fluent.type.is_bool_type():
+                if value.is_false(): continue  # we can skip the false believes, as the default value for the mental copy will be false, so we only need to update the true ones.
+                _believe_fluent = next(filter(lambda f: f.name == 'believes' and f.signature[1].name == fluent._content.payload.name, problem.fluents), None)
+                # _mental_believe_fluent = next(filter(lambda f: f.name == 'mental-believes' and f.signature[1].name == fluent._content.payload.name, problem.fluents), None)
+                assert _believe_fluent is not None, f"The believes fluent for {fluent} should be defined in the problem"
+                # assert _mental_believe_fluent is not None, f"The mental-believes fluent for {fluent} should be defined in the problem"
+                for character in self._story_characters:
+                    _believe_exp = self._em.FluentExp(_believe_fluent, [self._em.ObjectExp(character), fluent])
+                    # _mental_exp  = self._em.FluentExp(_mental_believe_fluent, [self._em.ObjectExp(character), fluent])
+                    _to_update_fluents_values.add(((_believe_exp, value)))
+                    # _to_update_fluents_values.add(((_mental_exp, value)))
+            elif fluent._content.payload.name in ['character-utility']:
+                pass
+        pass
+        for fluent, value in _to_update_fluents_values:
+            if fluent in problem.explicit_initial_values:
+                if value != problem.explicit_initial_values[fluent]:
+                    continue # if there is a conflict between the believes initial value and the computed ones.    
+            problem.set_initial_value(fluent, value)
+        pass
+                
+        # for fluent, value in filter(lambda i: i[0]._content.payload.name == 'believes', problem.explicit_initial_values.items()):
+        #     if fluent.args[1].is_bool_constant(): continue  # skip the believes-(true/false) fluents, they don't have a mental copy.
+        #     mental_fluent = next(filter(lambda f: f.name == 'mental-believes' and f.signature[1].name == fluent.args[1]._content.payload.name, problem.fluents), None)
+        #     assert mental_fluent is not None, f"The mental-believes fluent for {fluent} should be defined in the problem"
+        #     _to_update_fluents_values.append((mental_fluent, fluent, value))
         
-        for mental_fluent, fluent, value in _to_update_fluents_values:
-            problem.set_initial_value(self._em.FluentExp(mental_fluent, fluent.args), value)
+        # for mental_fluent, fluent, value in _to_update_fluents_values:
+        #     problem.set_initial_value(self._em.FluentExp(mental_fluent, fluent.args), value)
         
         # TODO: This is a question that I have no answer to for now.
         # Do we need to match the initial state to the believes and don't rely
@@ -316,17 +339,22 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         
         # now we need to add a fluent to represent the characters' belivees utilities.
         _utility_fluent = next(filter(lambda f: f.name == 'character-utility', problem.fluents), None)
-        _character_beleive_utility_fluent = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)
-        assert _character_beleive_utility_fluent is None, "There should be no fluent named character-mental-believes-utility in the problem before creating it."
-        utility_fluent = up.model.Fluent('character-mental-believes-utility', _utility_fluent.type, [self.parameter_obj('actor', self.actor_type, self._env)], self._env)
-        problem.add_fluent(utility_fluent)
+        
+        _added_new_utility_fluents = []
+        for newfluentnames in ['character-mental-believes-utility', 'character-mental-believes-utility-start']:
+            _character_beleive_utility_fluent = next(filter(lambda f: f.name == newfluentnames, problem.fluents), None)
+            assert _character_beleive_utility_fluent is None, f"There should be no fluent named {newfluentnames} in the problem before creating it."
+            utility_fluent = up.model.Fluent(newfluentnames, _utility_fluent.type, [self.parameter_obj('actor', self.actor_type, self._env)], self._env)
+            problem.add_fluent(utility_fluent)
+            _added_new_utility_fluents.append(utility_fluent)
         
         _character_utility_fluent = next(filter(lambda f: f.name == 'character-utility', problem.fluents), None)
         assert _character_utility_fluent is not None, "There should be a character-utility fluent defined in the problem"
         
         for character in filter(lambda o: o.type == self.actor_type, problem.all_objects):
             _value = problem.initial_values[self._em.FluentExp(_character_utility_fluent, [character])]
-            problem.set_initial_value(self._em.FluentExp(utility_fluent, [character]), _value)
+            for f in _added_new_utility_fluents:
+                problem.set_initial_value(self._em.FluentExp(f, [character]), _value)
     
     def _compile_observing_actions(self, problem):
         
