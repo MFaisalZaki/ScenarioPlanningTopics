@@ -146,32 +146,67 @@ def _narrative_write_domain(self, out: IO[str]):
             if f.name in ['mental-believes-true', 'mental-believes-false', 'believes-true', 'believes-false']:
                 continue
             
-            if f.type.is_bool_type():
+            if f.name in ['believes']:
+                _predicate = next(filter(lambda o: f.signature[1].name == o.name, self.problem.fluents), None)
+                assert _predicate is not None, f"Cannot find the predicate corresponding to the fluent {f.name} with signature {f.signature}"
                 params = []
-                i = 0
-                for param in f.signature:
-                    if param.type.is_user_type():
-                        params.append(
-                            f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
-                        )
-                        i += 1
-                    else:
-                        raise UPTypeError("PDDL supports only user type parameters")
-                predicates.append(f'({self._get_mangled_name(f)}{"".join(params)})')
-            elif f.type.is_int_type() or f.type.is_real_type():
-                params = []
-                i = 0
-                for param in f.signature:
-                    if param.type.is_user_type():
-                        params.append(
-                            f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
-                        )
-                        i += 1
-                    else:
-                        raise UPTypeError("PDDL supports only user type parameters")
-                functions.append(f'({self._get_mangled_name(f)}{"".join(params)})')
+                if _predicate.type.is_bool_type():
+                    i = 0
+                    for param in _predicate.signature:
+                        if param.type.is_user_type():
+                            params.append(
+                                f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
+                            )
+                            i += 1
+                        else:
+                            raise UPTypeError("PDDL supports only user type parameters")
+                    _predicate_str = f'({self._get_mangled_name(_predicate)}{"".join(params)})'
+                    predicates.append(f"(believes {self._get_mangled_name(f.signature[0])} - {self._get_mangled_name(f.signature[0].type)} {_predicate_str})")
+                    
+                elif _predicate.type.is_int_type() or _predicate.type.is_real_type():
+                    params = []
+                    i = 0
+                    for param in _predicate.signature:
+                        if param.type.is_user_type():
+                            params.append(
+                                f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
+                            )
+                            i += 1
+                        else:
+                            raise UPTypeError("PDDL supports only user type parameters")
+                    _predicate_str = f'({self._get_mangled_name(_predicate)}{"".join(params)})'
+                    functions.append(f"(believes {self._get_mangled_name(f.signature[0])} - {self._get_mangled_name(f.signature[0].type)} {_predicate_str})")  
+                else:
+                    raise UPTypeError("PDDL supports only boolean and numerical fluents")
+                
+                pass
             else:
-                raise UPTypeError("PDDL supports only boolean and numerical fluents")
+                if f.type.is_bool_type():
+                    params = []
+                    i = 0
+                    for param in f.signature:
+                        if param.type.is_user_type():
+                            params.append(
+                                f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
+                            )
+                            i += 1
+                        else:
+                            raise UPTypeError("PDDL supports only user type parameters")
+                    predicates.append(f'({self._get_mangled_name(f)}{"".join(params)})')
+                elif f.type.is_int_type() or f.type.is_real_type():
+                    params = []
+                    i = 0
+                    for param in f.signature:
+                        if param.type.is_user_type():
+                            params.append(
+                                f" {self._get_mangled_name(param)} - {self._get_mangled_name(param.type)}"
+                            )
+                            i += 1
+                        else:
+                            raise UPTypeError("PDDL supports only user type parameters")
+                    functions.append(f'({self._get_mangled_name(f)}{"".join(params)})')
+                else:
+                    raise UPTypeError("PDDL supports only boolean and numerical fluents")
         if self.problem.kind.has_actions_cost() or self.problem.kind.has_plan_length():
             functions.append("(total-cost)")
         predicates_string = "\n             ".join(predicates)
@@ -416,8 +451,6 @@ def _write_untimed_consenting(self, item, converter, out):
         for idx, (argpos, actor) in enumerate(item._consenting_actors):
             precond_str.append(f'?{actor.name}')
         out.write(f'\n  :consenting ({" ".join(precond_str)})')
-    # else:
-    #     out.write(f"\n  :consenting ()")
 
 def _write_untimed_observing(self, item, converter, out):
     if len(item._observing_preconditions) > 0:
@@ -429,10 +462,125 @@ def _write_untimed_observing(self, item, converter, out):
                 else:
                     precond_str.append(converter.convert(p))
         out.write(f'\n  :observing (and {" ".join(precond_str)})')
-    # else:
-    #     out.write(f"\n  :observing ()")
+
+def _narrative_write_problem(self, out: IO[str]):
+    if self.problem.name is None:
+        name = "pddl"
+    else:
+        name = _get_pddl_name(self.problem, self.pddl_keywords)
+    out.write(f"(define (problem {name}-problem)\n")
+    out.write(f" (:domain {name}-domain)\n")
+    if self.domain_objects is None:
+        # This method populates the self._domain_objects map
+        self._populate_domain_objects(ObjectsExtractor())
+    assert self.domain_objects is not None
+    if len(self.problem.user_types) > 0:
+        out.write(" (:objects")
+        for t in self.problem.user_types:
+            constants_of_this_type = self.domain_objects.get(
+                cast(_UserType, t), None
+            )
+            if constants_of_this_type is None:
+                objects = [o for o in self.problem.all_objects if o.type == t]
+            else:
+                objects = [
+                    o
+                    for o in self.problem.all_objects
+                    if o.type == t and o not in constants_of_this_type
+                ]
+            if len(objects) > 0:
+                out.write(
+                    f'\n   {" ".join([self._get_mangled_name(o) for o in objects])} - {self._get_mangled_name(t)}'
+                )
+        out.write("\n )\n")
+    converter = ConverterToPDDLString(
+        self.problem.environment, self._get_mangled_name
+    )
+    if isinstance(self.problem, up.model.htn.HierarchicalProblem):
+        out.write(" (:htn")
+        self._write_task_network(self.problem.task_network, out, converter)
+        out.write(")\n")
+    out.write(" (:init")
+    for f, v in self.problem.initial_values.items():
+        
+        if f._content.payload.name in ['believes']:
+            if v.is_true():
+                out.write(f"\n             ")
+                out.write(f"({f._content.payload.name} {converter.convert(f.args[0])} {converter.convert(f.args[1])})")
+            elif v.is_false():
+                pass
+            continue
+        
+        if v.is_true():
+            out.write(f"\n             ")
+            out.write(f" {converter.convert(f)}")
+        elif v.is_false():
+            pass
+        else:
+            out.write(f"\n             ")
+            out.write(f" (= {converter.convert(f)} {converter.convert(v)})")
+    if self.problem.kind.has_actions_cost() or self.problem.kind.has_plan_length():
+        out.write(f"\n             ")
+        out.write(" (= (total-cost) 0)")
+    for tm, le in self.problem.timed_effects.items():
+        for e in le:
+            out.write(f"\n             ")
+            out.write(f" (at {str(converter.convert_fraction(tm.delay))}")
+            _write_effect(
+                e,
+                None,
+                out,
+                converter,
+                self.rewrite_bool_assignments,
+                self._get_mangled_name,
+            )
+            out.write(f")")
+    out.write(f"\n )\n")
+    goals_str: List[str] = []
+    for g in (c.simplify() for c in self.problem.goals):
+        if g.is_and():
+            goals_str.extend(map(converter.convert, g.args))
+        else:
+            goals_str.append(converter.convert(g))
+    goals_string = "\n           ".join(goals_str)
+    out.write(f" (:goal (and \n           {goals_string}\n        )\n )\n")
+    if len(self.problem.trajectory_constraints) > 0:
+        trajectory_constraints_str = "\n             ".join(
+            [converter.convert(c) for c in self.problem.trajectory_constraints]
+        )
+        out.write(f" (:constraints {trajectory_constraints_str})\n")
+    metrics = self.problem.quality_metrics
+    if len(metrics) == 1:
+        metric = metrics[0]
+        out.write(" (:metric ")
+        if metric.is_minimize_expression_on_final_state():
+            assert isinstance(
+                metric, up.model.metrics.MinimizeExpressionOnFinalState
+            )
+            out.write(f"minimize {converter.convert(metric.expression)}")
+        elif metric.is_maximize_expression_on_final_state():
+            assert isinstance(
+                metric, up.model.metrics.MaximizeExpressionOnFinalState
+            )
+            out.write(f"maximize {converter.convert(metric.expression)}")
+        elif (
+            metric.is_minimize_action_costs()
+            or metric.is_minimize_sequential_plan_length()
+        ):
+            out.write(f"minimize (total-cost)")
+        elif metric.is_minimize_makespan():
+            out.write(f"minimize (total-time)")
+        else:
+            raise NotImplementedError
+        out.write(")\n")
+    elif len(metrics) > 1:
+        raise up.exceptions.UPUnsupportedProblemTypeError(
+            "Only one metric is supported!"
+        )
+    out.write(")\n")
 
 
 setattr(PDDLWriter, '_write_domain', _narrative_write_domain)
+setattr(PDDLWriter, '_write_problem', _narrative_write_problem)
 setattr(PDDLWriter, '_write_untimed_consenting', _write_untimed_consenting)
 setattr(PDDLWriter, '_write_untimed_observing', _write_untimed_observing)
