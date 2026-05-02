@@ -350,7 +350,8 @@
  (when (character-status lizard healthy) (increase (character-utility lizard) 1))
  (when (safe lizard) (increase (character-utility lizard) 1))
 ;  (forall (?c - character) (when (relationship lizard ?c like) (increase (character-utility lizard) 1)))
- ))
+ )
+ )
 
 
 )

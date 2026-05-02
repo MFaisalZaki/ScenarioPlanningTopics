@@ -11,6 +11,12 @@ from unified_planning.model.problem import (
     MetricsMixin
 )
 
+def add_must_do_action(self, action) -> None:
+    self._must_do_actions.append(action)
+
+def clear_must_do_actions(self) -> None:
+    self._must_do_actions.clear()
+
 def add_utility(self, utility) -> None:
     self._characters_utility.append(utility)
 
@@ -60,6 +66,7 @@ def clone(self):
     new_p._believe_triggers = {actor: {a.clone() for a in triggers} for actor, triggers in self._believe_triggers.items()}
     new_p._believe_actions = {actor: {a.clone() for a in actions} for actor, actions in self._believe_actions.items()}
     new_p._characters_utility = [a.clone() for a in self._characters_utility]
+    new_p._must_do_actions = [a.clone() for a in self._must_do_actions]
 
     # last as it requires actions to be cloned already
     MetricsMixin._clone_to(self, new_p, new_actions=new_p)
@@ -96,6 +103,11 @@ def _get_static_and_unused_fluents_narrative_ext(self):
     return static_fluents, unused_fluents
 
 setattr(Problem, '_get_static_and_unused_fluents', _get_static_and_unused_fluents_narrative_ext)
+
+setattr(Problem, '_must_do_actions', list())
+setattr(Problem, 'add_must_do_action', add_must_do_action)
+setattr(Problem, 'clear_must_do_actions', clear_must_do_actions)
+setattr(Problem, 'must_do_actions', property(lambda self: self._must_do_actions))
 
 setattr(Problem, '_triggers', list())
 setattr(Problem, 'add_trigger', add_trigger)

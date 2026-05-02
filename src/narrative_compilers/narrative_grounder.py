@@ -216,6 +216,18 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
                 new_believe_trigger = self._remove_believe_true_false_conditions(new_believe_trigger)
                 new_problem.add_believe_trigger(character, new_believe_trigger)
 
+        new_problem.clear_must_do_actions()
+        for (
+            old_must_do_action,
+            parameters,
+            new_must_do_action,
+        ) in self.get_grounded_must_do_actions(problem):
+            if new_must_do_action is not None:
+                new_must_do_action = self._remove_believe_true_false_conditions(new_must_do_action)
+                if new_must_do_action.name in ['reset-mental-believes-path_zoe_sship_sship']:
+                    pass
+                new_problem.add_must_do_action(new_must_do_action)
+
         new_problem.clear_quality_metrics()
         for qm in problem.quality_metrics:
             if qm.is_minimize_action_costs():
@@ -289,6 +301,7 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
         actionslist,
         helper=None,
     ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        
         if helper is None:
             helper = self.grounder_helper
         for old_action in actionslist:
@@ -297,17 +310,25 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
                 new_action = helper.ground_action(old_action, grounded_params)
                 yield (old_action, grounded_params, new_action)
 
+    def get_grounded_must_do_actions(
+        self,
+        problem,
+    ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        self.must_do_actions_grounder_helper = GrounderHelper(problem, None, prune_actions=False)
+        return self._get_grounded_actions_from_list(problem.must_do_actions, helper=self.must_do_actions_grounder_helper)
+
     def get_grounded_triggers(
         self,
         problem,
     ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
+        
         return self._get_grounded_actions_from_list(problem.triggers)
 
     def get_grounded_believe_actions(
         self,
         problem,
     ) -> Iterator[Tuple[Action, Tuple[FNode, ...], Optional[Action]]]:
-        
+
         for character, believe_actions in problem.believe_actions.items():
             for old_action, grounded_params, new_action in self._get_grounded_actions_from_list(believe_actions, helper=self.believe_actions_grounder_helper):
                 yield (character, old_action, grounded_params, new_action)

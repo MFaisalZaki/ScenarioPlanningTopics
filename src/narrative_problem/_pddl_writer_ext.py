@@ -412,6 +412,20 @@ def _narrative_write_domain(self, out: IO[str]):
             else:
                 raise NotImplementedError
         
+        for a in self.problem.must_do_actions:
+            if isinstance(a, up.model.InstantaneousAction):
+                if any(p.simplify().is_false() for p in a.preconditions):
+                    continue
+                out.write(f" (:action {self._get_mangled_name(a)}")
+                out.write(f"\n  :parameters (")
+                self._write_parameters(out, a)
+                out.write(")")
+                self._write_untimed_preconditions(a, converter, out)
+                self._write_untimed_effects(a, converter, out, costs)
+                out.write(")\n")
+            else:
+                raise NotImplementedError
+        
         for character, believe_actions in self.problem.believe_actions.items():
             for a in believe_actions:
                 if isinstance(a, up.model.InstantaneousAction):
