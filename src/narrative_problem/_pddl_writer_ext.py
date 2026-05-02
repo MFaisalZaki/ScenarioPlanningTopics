@@ -412,6 +412,38 @@ def _narrative_write_domain(self, out: IO[str]):
             else:
                 raise NotImplementedError
         
+        for character, believe_actions in self.problem.believe_actions.items():
+            for a in believe_actions:
+                if isinstance(a, up.model.InstantaneousAction):
+                    if any(p.simplify().is_false() for p in a.preconditions):
+                        continue
+                    out.write(f" (:action {character.name}-mental-action-{self._get_mangled_name(a)}")
+                    out.write(f"\n  :parameters (")
+                    self._write_parameters(out, a)
+                    out.write(")")
+                    self._write_untimed_preconditions(a, converter, out)
+                    self._write_untimed_effects(a, converter, out, costs)
+                    self._write_untimed_consenting(a, converter, out)
+                    self._write_untimed_observing(a, converter, out)
+                    out.write(")\n")
+                else:
+                    raise NotImplementedError
+        
+        for character, triggers in self.problem.believe_triggers.items():
+            for a in triggers:
+                if isinstance(a, up.model.InstantaneousAction):
+                    if any(p.simplify().is_false() for p in a.preconditions):
+                        continue
+                    out.write(f" (:trigger {character.name}-believe-trigger-{self._get_mangled_name(a)}")
+                    out.write(f"\n  :parameters (")
+                    self._write_parameters(out, a)
+                    out.write(")")
+                    self._write_untimed_preconditions(a, converter, out)
+                    self._write_untimed_effects(a, converter, out, costs)
+                    out.write(")\n")
+                else:
+                    raise NotImplementedError
+        
         for proc in self.problem.processes:
 
             if any(p.simplify().is_false() for p in proc.preconditions):
