@@ -25,7 +25,7 @@ task_writer.write_problem(os.path.join(sandbox, f'parsed-{domainname}-problem.pd
 
 compilationlist = []
 compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
-# compilationlist.append(['narrative-grounder', CompilationKind.GROUNDING])
+compilationlist.append(['narrative-grounder', CompilationKind.GROUNDING])
 
 names = [name for name, _ in compilationlist]
 compilationkinds = [kind for _, kind in compilationlist]

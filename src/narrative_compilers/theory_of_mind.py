@@ -518,7 +518,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         assert _justified_action_fluent is not None, "There should be a character-justified-action fluent defined in the problem"
         _action_constant = next(filter(lambda o: o.name == f'action-constant-{action.name}', problem.all_objects), None)
         assert _action_constant is not None, "There should be an action constant defined for the action"
-
         
         _character_utility_start = next(filter(lambda f: f.name == 'character-mental-believes-utility-start', problem.fluents), None)
         _character_utility = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)

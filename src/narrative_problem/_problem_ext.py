@@ -93,9 +93,14 @@ def _get_static_and_unused_fluents_narrative_ext(self):
             unused_fluents.difference_update(f.fluent() for f in fve.get(e.condition))
             static_fluents.discard(e.fluent.fluent())
 
-    for a in self._believe_actions:
-        if isinstance(a, up.model.action.InstantaneousAction):
-            _walk_instantaneous(a)
+    for actions_set in self._believe_actions.values():
+        for a in actions_set:
+            if isinstance(a, up.model.action.InstantaneousAction):
+                _walk_instantaneous(a)
+    for triggers_set in self._believe_triggers.values():
+        for t in triggers_set:
+            if isinstance(t, up.model.action.InstantaneousAction):
+                _walk_instantaneous(t)
     for t in self._triggers:
         if isinstance(t, up.model.action.InstantaneousAction):
             _walk_instantaneous(t)

@@ -166,7 +166,6 @@ class NarrativeGrounder(engines.engine.Engine, CompilerMixin):
         new_problem = problem.clone()
         new_problem.name = f"{problem.name}-{self.name}"
         
-
         self._env = new_problem.environment
         self._tm  = new_problem.environment.type_manager
         self._em  = new_problem.environment.expression_manager
