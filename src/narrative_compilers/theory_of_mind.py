@@ -151,7 +151,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         # we need to create two fluents, one holding the actual utility value based on the world's state
         # and the second one is used by the character during their mental planning for their utility estimation.
         self._create_characters_utility_fluents(new_problem)
-        
+
         # fourth step, in sabre actors need to consent to actions.
         # To represent this, we need to have a justification fluent for each action.
         # so we will create constant objects for each action and a justified-action fluent that will be updated by the actions' effects and will be used as a precondition for the consent action.
@@ -227,13 +227,15 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
                 _reset_action.add_effect(_mental_exp, self._em.TRUE(), _believe_exp, [])
                 _reset_action.add_effect(_mental_exp, self._em.FALSE(), self._em.Not(_believe_exp), [])
             
-            elif fluent.name in ['character-utility', 'character-mental-believes-utility', 'character-mental-believes-utility-start']:
+            elif fluent.name in ['character-mental-believes-utility', 'character-mental-believes-utility-start']:
                 _character_utility_fluent = next(filter(lambda f: f.name == 'character-utility', problem.fluents), None)
-                _character_mental_believes_utility_fluent = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)
+                _character_mental_believes_utility_fluent = next(filter(lambda f: f.name == fluent.name, problem.fluents), None)
                 _reset_action = InstantaneousAction(f'reset-mental-believes-{fluent.name}', OrderedDict({_actor_var.name: _actor_var.type}), self._env)
                 _believe_exp = self._em.FluentExp(_character_utility_fluent, [_actor_var])
                 _mental_exp  = self._em.FluentExp(_character_mental_believes_utility_fluent, [_actor_var])
                 _reset_action.add_effect(_mental_exp, _believe_exp)
+            elif fluent.name in ['character-utility']:
+                pass # skip this one.
             else:
                 assert False, f"Unhandled fluent type {fluent.type} for mental believes reset action. Only boolean fluents are supported for now."
             problem.add_must_do_action(_reset_action)    
@@ -270,7 +272,6 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
 
         assert len(problem.fluents) == len(set(problem.fluents)), "There should be no duplicate fluents in the problem."
         assert len(list(filter(lambda f: f.name == 'believes', problem.fluents))) == len(list(filter(lambda f: f.name == 'mental-believes', problem.fluents))), "There should be the same number of believes and mental-believes fluents in the problem."
-        pass
 
     def _update_init_believes_values(self, problem):
         # this method matches the same values for believes fluents in the initial state
@@ -361,6 +362,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         _compiled_actions = []
         for action in problem.actions:
             new_action = self._compile_observing(action, problem)
+            new_action = self._compile_gating(new_action, problem)
             _compiled_actions.append(new_action)
         
         problem.clear_actions()
@@ -414,6 +416,20 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             new_action.add_effect(new_fluent, new_value, new_cond, obs_vars)
 
         return self._remove_quantifiers_from_action(new_action, problem)
+    
+    def _compile_gating(self, action: Action, problem: Problem) -> Action:
+        _new_action = action.clone()
+        # _new_action.clear_actors()
+        _justified_action_fluent = next(filter(lambda f: f.name == 'character-justified-action', problem.fluents), None)
+        assert _justified_action_fluent is not None, "There should be a character-justified-action fluent defined in the problem"
+        _action_constant = next(filter(lambda o: o.name == f'action-constant-{action.name}', problem.all_objects), None)
+        assert _action_constant is not None, "There should be an action constant defined for the action"
+
+        _actors = list(a[1] for a in action.actors)
+        for actor in _actors:
+            _justify_action_exp = self._em.FluentExp(_justified_action_fluent, [actor, _action_constant])
+            _new_action.add_precondition(_justify_action_exp)
+        return _new_action
     
     def _add_action_justified_fluent(self, problem):
         action_name_type = UserType("action-name")
@@ -496,6 +512,25 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             new_a.add_precondition(updated_p)
         for e in action.effects:
             new_a.add_effect(self._substitute_believes(e.fluent, actor, problem), self._substitute_believes(e.value, actor, problem), self._substitute_believes(e.condition, actor, problem), self._substitute_believes(e.forall, actor, problem))
+        
+        # TODO: Add the justified action as an effect,
+        _justified_action_fluent = next(filter(lambda f: f.name == 'character-justified-action', problem.fluents), None)
+        assert _justified_action_fluent is not None, "There should be a character-justified-action fluent defined in the problem"
+        _action_constant = next(filter(lambda o: o.name == f'action-constant-{action.name}', problem.all_objects), None)
+        assert _action_constant is not None, "There should be an action constant defined for the action"
+
+        
+        _character_utility_start = next(filter(lambda f: f.name == 'character-mental-believes-utility-start', problem.fluents), None)
+        _character_utility = next(filter(lambda f: f.name == 'character-mental-believes-utility', problem.fluents), None)
+        assert _character_utility_start is not None, "There should be a character-mental-believes-utility-start fluent defined in the problem"
+        assert _character_utility is not None, "There should be a character-mental-believes-utility fluent defined in the problem"
+        
+        _justify_action_exp = self._em.FluentExp(_justified_action_fluent, [actor, _action_constant])
+        _character_start_utility_exp = self._em.FluentExp(_character_utility_start, [actor])
+        _character_utility_exp = self._em.FluentExp(_character_utility, [actor])
+        _cond = self._em.GT(_character_utility_exp, _character_start_utility_exp)
+        new_a.add_effect(_justify_action_exp, self._em.TRUE(), _cond)
+
         return new_a
     
     def _create_believe_trigger(self, action: Action, problem: Problem) -> List[Action]:
@@ -560,7 +595,7 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
         if isinstance(expr, (tuple, list)):
             return type(expr)(self._substitute_believes(e, actor, problem) for e in expr)
         elif expr.is_fluent_exp():
-            if expr.fluent().name in ['mental-believes']:
+            if expr.fluent().name in ['mental-believes', 'character-justified-action']:
                 return expr
             
             if expr.fluent().name in ['believes']:
@@ -751,6 +786,14 @@ class TheoryOfMindCompiler(engines.engine.Engine, CompilerMixin):
             return self._em.Exists(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
         elif expr.node_type == OperatorKind.FORALL:
             return self._em.Forall(self._flattern_expr(expr.args[0], problem), *list(expr._content.payload))
+        elif expr.node_type == OperatorKind.LE:
+            return self._em.LE(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
+        elif expr.node_type == OperatorKind.LT:
+            return self._em.LT(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
+        elif expr.node_type == OperatorKind.GE:
+            return self._em.GE(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
+        elif expr.node_type == OperatorKind.GT:
+            return self._em.GT(self._flattern_expr(expr.args[0], problem), self._flattern_expr(expr.args[1], problem))
         else:
             assert False, f"Unsupported expression type {expr.node_type} in action preconditions for intention compilation"
 
