@@ -216,3 +216,6 @@ unified_planning/__pycache__/
 *_build*
 *-compiled.pddl
 found_plans/
+
+src/gdelt-cache/
+src/scenarios.json
