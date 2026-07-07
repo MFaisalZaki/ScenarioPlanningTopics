@@ -1,42 +1,32 @@
 import os
+from unified_planning.io import PDDLReader, PDDLWriter
+from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
 
-from unified_planning.shortcuts import Compiler, CompilationKind, OneshotPlanner
+currentdir = os.path.dirname(os.path.abspath(__file__))
+domain     = os.path.join(currentdir, "cameo-v3", "domain.pddl")
+problem    = os.path.join(currentdir, "cameo-v3", "problem.pddl")
 
-
-from narrative_problem import PDDLReader, PDDLWriter
-from narrative_compilers import (
-    TheoryOfMindCompiler,
-    NarrativeGrounder
-)
-
-
-current_dir = os.path.dirname(os.path.abspath(__file__))
-
-domainname =  'space' #'Talk-of-the-Town-v1' #'hospital' #'basket' #'ark'  #'aladdin-npc'
-domain  = os.path.join(current_dir, 'domains', domainname, 'domain.pddl')
-problem = os.path.join(current_dir, 'domains', domainname, 'problem.pddl')
 task = PDDLReader().parse_problem(domain, problem)
 
-task_writer = PDDLWriter(task)
-sandbox = os.path.join(current_dir, 'sandbox')
-os.makedirs(sandbox, exist_ok=True)
-task_writer.write_domain(os.path.join(sandbox, f'parsed-{domainname}.pddl'))
-task_writer.write_problem(os.path.join(sandbox, f'parsed-{domainname}-problem.pddl'))
+k = 5 # set the number of required plans
+q = 1.0 # set the quality bound 1.0 for optimal plans only.
 
-compilationlist = []
-compilationlist.append(['theory-of-mind', CompilationKind.GROUNDING])
-compilationlist.append(['narrative-grounder', CompilationKind.GROUNDING])
+# 1. Construct the planner's parameters:
+# - define the behaviour space's dimensions 
+dims  = []
 
-names = [name for name, _ in compilationlist]
-compilationkinds = [kind for _, kind in compilationlist]
+# SYNATX FOR THE RESOURCES FILE:
+# (:resource NAME MINVALUE MAXVALUE STEPSIZE)
+# Example for the rover domain
+# (:resource rover0 0 100 5)
+# (:resource rover1 0 100 5)
+# (:resource rover2 0 100 5)
+#dims += [['ru', 'PATH-TO-RESOURCES-FILE']]
 
-with Compiler(names=names, compilation_kinds=compilationkinds) as compiler:
-    compiled_task = compiler.compile(task)
+# 2. Run the planner.
+planner = ForbiddenBehaviorSMTPlanner(task, dims, True, horizon_length=10)
+plans   = planner.plan(k)
 
-task_writer = PDDLWriter(compiled_task.problem)
-sandbox = os.path.join(current_dir, 'sandbox')
-os.makedirs(sandbox, exist_ok=True)
-task_writer.write_domain(os.path.join(sandbox, f'compiled-{domainname}.pddl'))
-task_writer.write_problem(os.path.join(sandbox, f'compiled-{domainname}-problem.pddl'))
 
 pass
+
