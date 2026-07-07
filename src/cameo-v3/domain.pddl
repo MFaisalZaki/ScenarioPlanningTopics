@@ -8,7 +8,9 @@
 ;;
 ;; Relations are DIRECTED (source -> target), matching CAMEO's
 ;; source-actor/target-actor structure. Escalation ladder per dyad:
-;;   cooperative <- neutral -> tense -> hostile -> in-conflict
+;;   cooperative <- neutral <-> tense <-> hostile <-> in-conflict
+;; (de-escalation steps require open talks; talks under hostility or
+;; open conflict come from third-party mediation)
 
 (define (domain cameo-toy)
   (:requirements :strips :typing :numeric-fluents :negative-preconditions :equality)
@@ -75,6 +77,18 @@
     :parameters (?m ?s ?t - country)
     :precondition (and (hostile ?s ?t) (neutral ?m ?s) (neutral ?m ?t) (not (= ?s ?t)))
     :effect (talks ?s ?t))
+
+  ;; CAMEO 046: Mediate during open conflict — third party re-opens talks
+  (:action mediate-conflict
+    :parameters (?m ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (neutral ?m ?s) (neutral ?m ?t) (not (= ?s ?t)))
+    :effect (talks ?s ?t))
+
+  ;; CAMEO 087: Ceasefire — de-escalate in-conflict -> hostile (requires talks)
+  (:action ceasefire
+    :parameters (?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (talks ?s ?t) (not (= ?s ?t)))
+    :effect (and (hostile ?s ?t) (not (in-conflict ?s ?t))))
 
   ;; CAMEO 05: Engage in diplomatic cooperation — de-escalate tense -> neutral
   (:action negotiate

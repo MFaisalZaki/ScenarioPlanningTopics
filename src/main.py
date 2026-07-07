@@ -24,7 +24,7 @@ dims += [['ss', {'fluents': ['tense', 'cooperative', 'hostile', 'in-conflict']}]
 
 # 2. Run the planner.
 planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=5, horizon_planning_mode=True)
-plans   = planner.plan(k)
+plans   = planner.plan(100)
 
 
 pass

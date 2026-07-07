@@ -16,18 +16,25 @@ class StatesStatus(DimensionConstructorSMT):
                 assert flst is not None, f'Fluent {state_status}_{country_a.name}_{country_b.name} not found in the task.'
                 self.countries_status[(country_a.name, country_b.name)].append(flst[-1])
         
-        # now we need to solver to find sequence of actions to update the status of the countries.
-        self.formula.append(z3.And(map(z3.Or, self.countries_status.values())))
-        
+        # Require at least one tracked dyad to leave neutral by the horizon
+        # (Or over all statuses, NOT And-per-dyad: forcing every dyad
+        # non-neutral makes deep escalation like in-conflict unreachable
+        # within short horizons). The all-neutral do-nothing future must stay
+        # excluded: it is witnessed by the empty plan, which
+        # BehaviourSpaceSMT.check returns as None and the FBI loop reads as
+        # an exhausted behaviour space.
+        all_statuses = [p for preds in self.countries_status.values() for p in preds]
+        self.formula.append(z3.Or(all_statuses))
+
     def expr(self, model):
+        # The behaviour is the complete final status vector (false literals
+        # included): all-neutral is its own behaviour class and forbidding a
+        # behaviour excludes exactly that vector.
         ret_value = []
-        ret_value_str = []
         for list1 in self.countries_status.values():
             for predicate in list1:
                 predicate_value = model.evaluate(predicate, model_completion = True)
-                if not predicate_value.py_value(): continue
                 ret_value.append(predicate == predicate_value)
-        # ret_value_str.append(str(ret_value[-1]))
         _status = z3.And(ret_value)
         self.var_domain.add(str(_status))
-        return z3.And(ret_value)
+        return _status
