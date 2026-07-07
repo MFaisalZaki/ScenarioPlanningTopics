@@ -22,9 +22,9 @@ dims  = []
 # (:resource rover1 0 100 5)
 # (:resource rover2 0 100 5)
 #dims += [['ru', 'PATH-TO-RESOURCES-FILE']]
-
+# {, 'use_pypmt': True, 'quality-bound': q}
 # 2. Run the planner.
-planner = ForbiddenBehaviorSMTPlanner(task, dims, True, horizon_length=10)
+planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=10 )
 plans   = planner.plan(k)
 
 
