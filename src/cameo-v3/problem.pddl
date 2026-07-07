@@ -23,12 +23,12 @@
   )
 
 
-  (:goal (and 
-    (exists (?s - country ?t - country) (and (not (= ?s ?t)) (tense ?s ?t))) 
-    (exists (?s - country ?t - country) (and (not (= ?s ?t)) (cooperative ?s ?t))) 
-    (exists (?s - country ?t - country) (and (not (= ?s ?t)) (hostile ?s ?t))) 
-    (exists (?s - country ?t - country) (and (not (= ?s ?t)) (in-conflict ?s ?t))) 
-    )
-  
+  (:goal (and )
+    ; (and 
+    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (tense ?s ?t))) 
+    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (cooperative ?s ?t))) 
+    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (hostile ?s ?t))) 
+    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (in-conflict ?s ?t))) 
+    ; )
   )
 )

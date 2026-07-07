@@ -11,7 +11,7 @@
 ;;   cooperative <- neutral -> tense -> hostile -> in-conflict
 
 (define (domain cameo-toy)
-  (:requirements :strips :typing :numeric-fluents :negative-preconditions)
+  (:requirements :strips :typing :numeric-fluents :negative-preconditions :equality)
   (:types country group)
 
   (:predicates
@@ -37,61 +37,61 @@
   ;; CAMEO 10: Demand — relations sour
   (:action demand
     :parameters (?s ?t - country)
-    :precondition (neutral ?s ?t)
+    :precondition (and (neutral ?s ?t) (not (= ?s ?t)))
     :effect (and (tense ?s ?t) (not (neutral ?s ?t))))
 
   ;; CAMEO 13: Threaten — escalation
   (:action threaten
     :parameters (?s ?t - country)
-    :precondition (tense ?s ?t)
+    :precondition (and (tense ?s ?t) (not (= ?s ?t)))
     :effect (and (hostile ?s ?t) (not (tense ?s ?t)) (not (talks ?s ?t))))
 
   ;; CAMEO 17: Coerce — impose sanctions
   (:action impose-sanctions
     :parameters (?s ?t - country)
-    :precondition (hostile ?s ?t)
+    :precondition (and (hostile ?s ?t) (not (= ?s ?t)))
     :effect (sanctions ?s ?t))
 
   ;; CAMEO 15: Exhibit force posture
   (:action mobilize
     :parameters (?a ?t - country)
-    :precondition (hostile ?a ?t)
+    :precondition (and (hostile ?a ?t) (not (= ?a ?t)))
     :effect (mobilized ?a))
 
   ;; CAMEO 19: Fight
   (:action attack
     :parameters (?s ?t - country)
-    :precondition (and (hostile ?s ?t) (mobilized ?s))
+    :precondition (and (hostile ?s ?t) (mobilized ?s) (not (= ?s ?t)))
     :effect (and (in-conflict ?s ?t) (not (hostile ?s ?t))))
 
   ;; CAMEO 04: Consult — open talks
   (:action consult
     :parameters (?s ?t - country)
-    :precondition (tense ?s ?t)
+    :precondition (and (tense ?s ?t) (not (= ?s ?t)))
     :effect (talks ?s ?t))
 
   ;; CAMEO 045: Mediate — third party re-opens talks under hostility
   (:action mediate
     :parameters (?m ?s ?t - country)
-    :precondition (and (hostile ?s ?t) (neutral ?m ?s) (neutral ?m ?t))
+    :precondition (and (hostile ?s ?t) (neutral ?m ?s) (neutral ?m ?t) (not (= ?s ?t)))
     :effect (talks ?s ?t))
 
   ;; CAMEO 05: Engage in diplomatic cooperation — de-escalate tense -> neutral
   (:action negotiate
     :parameters (?s ?t - country)
-    :precondition (and (tense ?s ?t) (talks ?s ?t))
+    :precondition (and (tense ?s ?t) (talks ?s ?t) (not (= ?s ?t)))
     :effect (and (neutral ?s ?t) (not (tense ?s ?t))))
 
   ;; CAMEO 08: Yield — de-escalate hostile -> tense (requires talks)
   (:action deescalate
     :parameters (?s ?t - country)
-    :precondition (and (hostile ?s ?t) (talks ?s ?t))
+    :precondition (and (hostile ?s ?t) (talks ?s ?t) (not (= ?s ?t)))
     :effect (and (tense ?s ?t) (not (hostile ?s ?t))))
 
   ;; CAMEO 07: Provide aid — build cooperation
   (:action provide-aid
     :parameters (?s ?t - country)
-    :precondition (neutral ?s ?t)
+    :precondition (and (neutral ?s ?t) (not (= ?s ?t)))
     :effect (and (aid ?s ?t) (cooperative ?s ?t) (not (neutral ?s ?t))))
 
   ;; CAMEO 14: Protest
