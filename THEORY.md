@@ -250,11 +250,20 @@ class *is* a final-state vector — so classes from different runs can never
 coincide, and the union of the per-stratum results is exactly as diverse as
 a single-run result, while guaranteeing coverage from peace to war.
 
-**Outcome reporting.** Each returned plan is re-simulated
-(`changed_facts`, `main.py`) and reported with its final-state delta — the
-facts that differ from the initial state (one direction per symmetric
-relation). A scenario is then a timeline *plus* its consequences, which is
-what makes it readable as a story.
+**Outcome reporting.** Each returned plan is re-simulated (`main.py`) and
+reported with its final-state delta — the facts that differ from the
+initial state (one direction per symmetric relation). A scenario is then a
+timeline *plus* its consequences, which is what makes it readable as a
+story.
+
+**Prose rendering.** A presentation layer (`narrate.py`) compiles each
+scenario into an analyst-style brief: a headline derived from the stratum
+and the decisive events, one sentence per event with economy movements
+annotated from the simulated states, and a closing paragraph read off the
+final state. It is deterministic template rendering — the semantics live in
+the simulation, the templates only verbalise it — and it is deliberately a
+separate layer, so richer wording (e.g. an LLM pass) can replace it without
+touching generation.
 
 ## 7. A worked example
 

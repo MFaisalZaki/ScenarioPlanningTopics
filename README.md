@@ -16,7 +16,9 @@ cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse fut
     behaviour space: final dyad-status vector (bspace_dims.py)
     scenario shape: full horizon, no vacuous steps, severity strata
                                      │
-                          src/scenarios.json
+              prose briefs (narrate.py, template rendering)
+                                     │
+                  src/scenarios.json + src/briefs.md
 ```
 
 - **Diversity** is over the behaviour space: two futures are different when
@@ -85,11 +87,17 @@ economy 3 — too poor to war alone unless a patron funds it) surround borvia
 ./venv/bin/python src/main.py   # toy problem: 3 countries, all-neutral start
 ```
 
-Per future, `main.py` prints the stratum, the event sequence, and the
-outcome — the final-state facts that differ from the initial state, computed
-by simulating the plan (one direction per symmetric relation). The set is
-written to `src/scenarios.json`. Knobs at the top of the script: `horizon`
-(events per future), `per_stratum` (futures per severity stratum), `strata`.
+Per future, `main.py` prints the stratum, a headline, the event sequence,
+and the outcome — the final-state facts that differ from the initial state,
+computed by simulating the plan (one direction per symmetric relation). The
+set is written to `src/scenarios.json`, and `src/briefs.md` gets the
+analyst-readable version: per future a headline, a prose timeline (one
+state-aware sentence per event, with economy movements annotated in-line)
+and a "where it lands" paragraph, plus a shared setting paragraph derived
+from the problem's initial state (`narrate.py` — deterministic template
+rendering, no LLM; the wording layer is separable if one is added later).
+Knobs at the top of the script: `horizon` (events per future),
+`per_stratum` (futures per severity stratum), `justified`, `strata`.
 
 ## Paused strands
 
@@ -117,8 +125,9 @@ written to `src/scenarios.json`. Knobs at the top of the script: `horizon`
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, severity strata), `DominatedMoves` (paused) |
+| `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding (paused) |
-| `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` |
+| `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |
 
 ## Notes
 

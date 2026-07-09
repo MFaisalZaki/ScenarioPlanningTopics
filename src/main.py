@@ -10,6 +10,7 @@ from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
 from behaviour_planning_smt.bss.behaviour_space import features_map
 
 from bspace_dims import StatesStatus, ScenarioShape
+from narrate import render_setting, render_brief
 
 
 currentdir = os.path.dirname(os.path.abspath(__file__))
@@ -40,28 +41,36 @@ strata = [
 SYMMETRIC = {'cooperative', 'neutral', 'tense', 'hostile', 'in-conflict', 'talks'}
 
 
-def changed_facts(task, plan):
-    """Simulate the plan and return the final-state delta as fact strings,
-    one direction per symmetric relation."""
+def simulate(task, plan):
+    """Replay the plan; returns the state trajectory (initial state first)."""
+    states = []
     with SequentialSimulator(task) as sim:
-        init = state = sim.get_initial_state()
+        state = sim.get_initial_state()
+        states.append(state)
         for ai in plan.actions:
             assert sim.is_applicable(state, ai.action, ai.actual_parameters), \
                 f'generated action not applicable: {ai}'
             state = sim.apply(state, ai.action, ai.actual_parameters)
-        changed = []
-        for fluent in task.fluents:
-            for exp in get_all_fluent_exp(task, fluent):
-                args = [str(a) for a in exp.args]
-                if fluent.name in SYMMETRIC and args != sorted(args):
-                    continue
-                before, after = init.get_value(exp), state.get_value(exp)
-                if before == after:
-                    continue
-                if fluent.type.is_bool_type():
-                    changed.append(str(exp) if after.is_true() else f'(not {exp})')
-                else:
-                    changed.append(f'{exp}: {before} -> {after}')
+            states.append(state)
+    return states
+
+
+def changed_facts(task, init, final):
+    """The final-state delta as fact strings, one direction per symmetric
+    relation."""
+    changed = []
+    for fluent in task.fluents:
+        for exp in get_all_fluent_exp(task, fluent):
+            args = [str(a) for a in exp.args]
+            if fluent.name in SYMMETRIC and args != sorted(args):
+                continue
+            before, after = init.get_value(exp), final.get_value(exp)
+            if before == after:
+                continue
+            if fluent.type.is_bool_type():
+                changed.append(str(exp) if after.is_true() else f'(not {exp})')
+            else:
+                changed.append(f'{exp}: {before} -> {after}')
     return changed
 
 
@@ -80,16 +89,52 @@ for stratum, shape in strata:
         print(f"note: stratum '{stratum}' yielded {len(plans)}/{per_stratum} futures")
 
     for plan in plans:
-        actions = [str(a) for a in plan.actions]
-        outcome = changed_facts(task, plan)
-        scenarios.append({'stratum': stratum, 'actions': actions, 'outcome': outcome})
+        states = simulate(task, plan)
+        headline, narrative, landing = render_brief(task, plan, states, stratum)
+        scenarios.append({
+            'stratum':   stratum,
+            'headline':  headline,
+            'actions':   [str(a) for a in plan.actions],
+            'outcome':   changed_facts(task, states[0], states[-1]),
+            'narrative': narrative,
+            'landing':   landing,
+        })
+
+# the setting is a property of the problem, shared by every future
+setting_task = PDDLReader().parse_problem(domain, problem)
+with SequentialSimulator(setting_task) as sim:
+    setting = render_setting(setting_task, sim.get_initial_state())
 
 for i, s in enumerate(scenarios):
-    print(f"--- scenario {i + 1} [{s['stratum']}] ({len(s['actions'])} events)")
+    print(f"--- scenario {i + 1} [{s['stratum']}] {s['headline']}")
     for t, a in enumerate(s['actions']):
         print(f"  {t + 1:2}. {a}")
     print(f"  => {'; '.join(s['outcome'])}")
 
+briefs = [
+    "# Generated futures",
+    "",
+    f"*{len(scenarios)} diverse futures, {horizon} events each, spanning "
+    f"{', '.join(name for name, _ in strata)}.*",
+    "",
+    f"**The board.** {setting}",
+]
+for i, s in enumerate(scenarios):
+    briefs += [
+        "",
+        "---",
+        "",
+        f"## {i + 1}. {s['headline']}",
+        "",
+        f"*{s['stratum']} · {len(s['actions'])} events*",
+        "",
+        s['narrative'],
+        "",
+        f"**Where it lands.** {s['landing']}",
+    ]
+
 with open(os.path.join(currentdir, "scenarios.json"), "w") as f:
     json.dump(scenarios, f, indent=2)
-print(f"\n{len(scenarios)} futures written to src/scenarios.json")
+with open(os.path.join(currentdir, "briefs.md"), "w") as f:
+    f.write("\n".join(briefs) + "\n")
+print(f"\n{len(scenarios)} futures written to src/scenarios.json, briefs to src/briefs.md")
