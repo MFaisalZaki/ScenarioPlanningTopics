@@ -1,0 +1,174 @@
+{
+  "USA-CHN": {
+    "events": 1755,
+    "mean_goldstein": 0.75,
+    "q3_share": 0.11,
+    "q4_share": 0.11,
+    "status": "neutral"
+  },
+  "USA-RUS": {
+    "events": 1013,
+    "mean_goldstein": 0.04,
+    "q3_share": 0.16,
+    "q4_share": 0.13,
+    "status": "tense"
+  },
+  "USA-UKR": {
+    "events": 1000,
+    "mean_goldstein": 1.3,
+    "q3_share": 0.05,
+    "q4_share": 0.09,
+    "status": "neutral"
+  },
+  "USA-POL": {
+    "events": 233,
+    "mean_goldstein": 0.1,
+    "q3_share": 0.12,
+    "q4_share": 0.16,
+    "status": "tense"
+  },
+  "USA-BLR": {
+    "events": 16,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "CHN-RUS": {
+    "events": 584,
+    "mean_goldstein": 3.44,
+    "q3_share": 0.06,
+    "q4_share": 0.03,
+    "status": "cooperative"
+  },
+  "CHN-UKR": {
+    "events": 55,
+    "mean_goldstein": 1.55,
+    "q3_share": 0.13,
+    "q4_share": 0.04,
+    "status": "neutral"
+  },
+  "CHN-POL": {
+    "events": 7,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "CHN-BLR": {
+    "events": 40,
+    "mean_goldstein": 2.72,
+    "q3_share": 0.0,
+    "q4_share": 0.0,
+    "status": "cooperative"
+  },
+  "RUS-UKR": {
+    "events": 5426,
+    "mean_goldstein": -3.63,
+    "q3_share": 0.19,
+    "q4_share": 0.43,
+    "status": "in-conflict"
+  },
+  "RUS-POL": {
+    "events": 166,
+    "mean_goldstein": -1.07,
+    "q3_share": 0.33,
+    "q4_share": 0.11,
+    "status": "hostile"
+  },
+  "RUS-BLR": {
+    "events": 139,
+    "mean_goldstein": 2.05,
+    "q3_share": 0.06,
+    "q4_share": 0.09,
+    "status": "cooperative"
+  },
+  "UKR-POL": {
+    "events": 359,
+    "mean_goldstein": 0.24,
+    "q3_share": 0.14,
+    "q4_share": 0.17,
+    "status": "tense"
+  },
+  "UKR-BLR": {
+    "events": 54,
+    "mean_goldstein": -0.34,
+    "q3_share": 0.24,
+    "q4_share": 0.0,
+    "status": "tense"
+  },
+  "POL-BLR": {
+    "events": 21,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "protests": {
+    "USA": 421,
+    "CHN": 37,
+    "RUS": 28,
+    "UKR": 6,
+    "POL": 14,
+    "BLR": 2
+  },
+  "traits": {
+    "major-power": [
+      "CHN",
+      "RUS",
+      "USA"
+    ],
+    "revisionist": [
+      "RUS"
+    ],
+    "adjacent": [
+      [
+        "BLR",
+        "POL"
+      ],
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "BLR",
+        "UKR"
+      ],
+      [
+        "CHN",
+        "RUS"
+      ],
+      [
+        "POL",
+        "RUS"
+      ],
+      [
+        "POL",
+        "UKR"
+      ],
+      [
+        "RUS",
+        "UKR"
+      ]
+    ],
+    "allied": [
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "POL",
+        "USA"
+      ]
+    ],
+    "economy": {
+      "USA": 10,
+      "CHN": 9,
+      "RUS": 7,
+      "UKR": 5,
+      "POL": 7,
+      "BLR": 4
+    },
+    "mobilized": [
+      "RUS",
+      "UKR"
+    ],
+    "discontent": [
+      "USA"
+    ]
+  }
+}

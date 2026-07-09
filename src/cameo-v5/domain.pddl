@@ -133,12 +133,16 @@
                  (decrease (economy ?a) 1)))
 
   ;; CAMEO 15: Back an ally — enter an ongoing war on the ally's side,
-  ;; jumping the ladder straight to hostility with the aggressor
+  ;; jumping the ladder straight to hostility with the aggressor (from
+  ;; neutral or tense standing; deleting a level that does not hold is a
+  ;; no-op, so both are cleared unconditionally)
   (:action back-ally
     :parameters (?x ?s ?t - country)
-    :precondition (and (in-conflict ?s ?t) (allied ?x ?t) (neutral ?x ?s))
+    :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
+                       (or (neutral ?x ?s) (tense ?x ?s)))
     :effect (and (hostile ?x ?s) (hostile ?s ?x)
-                 (not (neutral ?x ?s)) (not (neutral ?s ?x))))
+                 (not (neutral ?x ?s)) (not (neutral ?s ?x))
+                 (not (tense ?x ?s)) (not (tense ?s ?x))))
 
   ;; CAMEO 19: Fight — ground assault, needs a shared border, a funded war
   ;; chest, and either an unmobilized target or economic superiority
@@ -192,18 +196,22 @@
     :precondition (and (tense ?s ?t) (not (= ?s ?t)))
     :effect (and (talks ?s ?t) (talks ?t ?s)))
 
-  ;; CAMEO 045: Mediate — third party re-opens talks under hostility
+  ;; CAMEO 045: Mediate — a third party on workable terms with both sides
+  ;; (neutral or cooperative: friends broker too) re-opens talks under
+  ;; hostility
   (:action mediate
     :parameters (?m ?s ?t - country)
-    :precondition (and (hostile ?s ?t) (neutral ?m ?s) (neutral ?m ?t)
-                       (not (= ?s ?t)))
+    :precondition (and (hostile ?s ?t) (not (= ?s ?t))
+                       (or (neutral ?m ?s) (cooperative ?m ?s))
+                       (or (neutral ?m ?t) (cooperative ?m ?t)))
     :effect (and (talks ?s ?t) (talks ?t ?s)))
 
   ;; CAMEO 046: Mediate during open conflict — third party re-opens talks
   (:action mediate-conflict
     :parameters (?m ?s ?t - country)
-    :precondition (and (in-conflict ?s ?t) (neutral ?m ?s) (neutral ?m ?t)
-                       (not (= ?s ?t)))
+    :precondition (and (in-conflict ?s ?t) (not (= ?s ?t))
+                       (or (neutral ?m ?s) (cooperative ?m ?s))
+                       (or (neutral ?m ?t) (cooperative ?m ?t)))
     :effect (and (talks ?s ?t) (talks ?t ?s)))
 
   ;; CAMEO 087: Ceasefire — de-escalate in-conflict -> hostile (requires

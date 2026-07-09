@@ -1,4 +1,4 @@
-"""Ground a cameo-toy problem in real GDELT event data.
+"""Ground a cameo-toy (v5) problem in real GDELT event data.
 
 Downloads the GDELT 1.0 daily event exports for a lookback window, aggregates
 the dyadic events between the chosen countries, maps each pair onto the
@@ -7,8 +7,8 @@ world as currently reported — so the FBI planner generates diverse futures
 from today's actual state.
 
 Usage:
-  python gdelt_grounding.py --countries USA CHN RUS UKR --days 7 \
-      --out cameo-v3/problem-real.pddl
+  python gdelt_grounding.py --countries USA CHN RUS UKR POL BLR --days 7 \
+      --out cameo-v5/problem-real.pddl
 
 Status thresholds were calibrated on the week of 2026-06-23..07-06
 (mean Goldstein / QuadClass-4 share, symmetric per pair):
@@ -19,12 +19,25 @@ Status thresholds were calibrated on the week of 2026-06-23..07-06
   CHN-USA +1.22/.10                       -> neutral
 Relations are written symmetrically (both directions get the same status),
 matching the behaviour space's symmetric-dyad assumption.
+
+On top of the data-derived relations, the grounding emits the cameo-v5
+conventions from curated tables below (edit them to taste — they are
+modelling knobs, not measurements):
+  major-power / adjacent / allied / revisionist   static traits
+  (= (economy c) n)      max(2, round(log2(GDP$B) / 1.5)) — a log scale so
+                         small states stay actors instead of being priced
+                         out of the model entirely
+  one population group per country; (discontent ...) where the lookback
+                         window's protest volume clears PROTEST_THRESHOLD
+  (mobilized c)          for countries currently party to an in-conflict
+                         dyad: whoever is at war is on a war footing
 """
 
 import argparse
 import csv
 import io
 import json
+import math
 import sys
 import urllib.request
 import zipfile
@@ -41,6 +54,59 @@ COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 28, 29, 30
 
 MIN_DYAD_EVENTS = 25     # thinner dyads default to neutral
 PROTEST_THRESHOLD = 50   # weekly root-14 events marking domestic discontent
+
+# --- cameo-v5 trait tables (curated modelling knobs, CAMEO/ISO-3 codes) ---
+
+# long-range strike reach (P5-style power projection)
+MAJOR_POWERS = {"USA", "CHN", "RUS", "GBR", "FRA"}
+
+# willing to initiate disputes from neutral; deliberately editorial —
+# CHN is arguable (add it for Taiwan-strait analyses)
+REVISIONIST = {"RUS", "PRK", "IRN"}
+
+# land borders (plus militarily-equivalent straits), pairs unordered;
+# covers the usual scenario actors — extend as needed
+ADJACENT = {frozenset(p) for p in [
+    ("RUS", "UKR"), ("RUS", "BLR"), ("RUS", "CHN"), ("RUS", "POL"),
+    ("RUS", "FIN"), ("RUS", "GEO"), ("RUS", "KAZ"), ("RUS", "PRK"),
+    ("RUS", "EST"), ("RUS", "LVA"), ("RUS", "LTU"), ("RUS", "NOR"),
+    ("UKR", "BLR"), ("UKR", "POL"), ("UKR", "ROU"), ("UKR", "HUN"),
+    ("UKR", "SVK"), ("UKR", "MDA"),
+    ("BLR", "POL"), ("BLR", "LTU"), ("BLR", "LVA"),
+    ("POL", "DEU"), ("POL", "CZE"), ("POL", "SVK"), ("POL", "LTU"),
+    ("CHN", "IND"), ("CHN", "PAK"), ("CHN", "PRK"), ("CHN", "MNG"),
+    ("CHN", "KAZ"), ("CHN", "VNM"), ("CHN", "MMR"), ("CHN", "TWN"),
+    ("IND", "PAK"), ("IND", "NPL"), ("IND", "BGD"), ("IND", "MMR"),
+    ("PAK", "AFG"), ("PAK", "IRN"),
+    ("PRK", "KOR"),
+    ("IRN", "IRQ"), ("IRN", "TUR"), ("IRN", "AFG"), ("IRN", "AZE"),
+    ("ISR", "EGY"), ("ISR", "JOR"), ("ISR", "LBN"), ("ISR", "SYR"),
+    ("USA", "CAN"), ("USA", "MEX"),
+]}
+
+# mutual-defence-grade alignments (NATO abbreviated to common members)
+ALLIED = {frozenset(p) for p in [
+    ("USA", "POL"), ("USA", "GBR"), ("USA", "FRA"), ("USA", "DEU"),
+    ("USA", "CAN"), ("USA", "TUR"), ("USA", "JPN"), ("USA", "KOR"),
+    ("USA", "PHL"), ("USA", "AUS"),
+    ("GBR", "FRA"), ("GBR", "POL"), ("FRA", "DEU"), ("DEU", "POL"),
+    ("RUS", "BLR"), ("RUS", "PRK"),
+    ("CHN", "PRK"), ("CHN", "PAK"),
+]}
+
+# nominal GDP, ~2025, billions USD (rough; the log scale forgives error)
+GDP_BILLIONS = {
+    "USA": 29200, "CHN": 18700, "DEU": 4700, "JPN": 4100, "IND": 4100,
+    "GBR": 3600, "FRA": 3200, "CAN": 2300, "RUS": 2200, "KOR": 1800,
+    "TUR": 1300, "POL": 900, "TWN": 800, "ISR": 540, "IRN": 430,
+    "PAK": 370, "EGY": 350, "UKR": 190, "BLR": 75, "PRK": 30,
+}
+DEFAULT_GDP_BILLIONS = 100   # unlisted countries: minor-economy default
+
+
+def economy(country):
+    gdp = GDP_BILLIONS.get(country, DEFAULT_GDP_BILLIONS)
+    return max(2, round(math.log2(gdp) / 1.5))
 
 
 def classify(mean_gold, q3_share, q4_share):
@@ -138,26 +204,62 @@ def build_problem(countries, days, name="cameo-real"):
     for c in countries:
         stats_out.setdefault("protests", {})[c] = protests.get(c, 0)
 
+    cset    = set(countries)
+    majors  = sorted(cset & MAJOR_POWERS)
+    revis   = sorted(cset & REVISIONIST)
+    adj     = sorted(tuple(sorted(p)) for p in ADJACENT if p <= cset)
+    allies  = sorted(tuple(sorted(p)) for p in ALLIED if p <= cset)
+    econ    = {c: economy(c) for c in countries}
+    at_war  = sorted({c for pair, s in statuses.items()
+                      if s == "in-conflict" for c in pair})
+    stats_out["traits"] = {
+        "major-power": majors, "revisionist": revis,
+        "adjacent": [list(p) for p in adj], "allied": [list(p) for p in allies],
+        "economy": econ, "mobilized": at_war, "discontent": unrest}
+
     objs = {c: c.lower() for c in countries}
-    lines = [f";; generated by gdelt_grounding.py — window: last {days} days,",
+    lines = [f";; generated by gdelt_grounding.py (cameo-v5) — window: last {days} days,",
              f";; countries: {' '.join(countries)}; see the .json sidecar for",
-             ";; the per-dyad statistics behind each status.",
+             ";; the per-dyad statistics behind each status and the traits.",
              "",
              f"(define (problem {name})",
              "  (:domain cameo-toy)",
              "  (:objects",
-             f"    {' '.join(objs[c] for c in countries)} - country"]
-    if unrest:
-        lines.append(f"    {' '.join(objs[c] + '-pop' for c in unrest)} - group")
-    lines += ["  )", "", "  (:init"]
+             f"    {' '.join(objs[c] for c in countries)} - country",
+             f"    {' '.join(objs[c] + '-pop' for c in countries)} - group",
+             "  )", "", "  (:init"]
     for (a, b), status in statuses.items():
         lines.append(f"    ({status} {objs[a]} {objs[b]}) "
                      f"({status} {objs[b]} {objs[a]})")
+    for c in majors:
+        lines.append(f"    (major-power {objs[c]})")
+    for c in revis:
+        lines.append(f"    (revisionist {objs[c]})")
+    for a, b in adj:
+        lines.append(f"    (adjacent {objs[a]} {objs[b]}) (adjacent {objs[b]} {objs[a]})")
+    for a, b in allies:
+        lines.append(f"    (allied {objs[a]} {objs[b]}) (allied {objs[b]} {objs[a]})")
+    for c in at_war:
+        lines.append(f"    (mobilized {objs[c]})")
+    for c in countries:
+        lines.append(f"    (= (economy {objs[c]}) {econ[c]})")
+    for c in countries:
+        lines.append(f"    (population-of {objs[c]}-pop {objs[c]})")
     for c in unrest:
-        lines.append(f"    (population-of {objs[c]}-pop {objs[c]}) "
-                     f"(discontent {objs[c]}-pop {objs[c]})")
+        lines.append(f"    (discontent {objs[c]}-pop {objs[c]})")
     lines += ["  )", "", "  (:goal (and ))", ")", ""]
     return "\n".join(lines), stats_out
+
+
+def ground(countries, days, out):
+    """Build the problem from GDELT and write it (plus the .json sidecar).
+    Returns the stats dict. This is the entry point main.py uses."""
+    countries = [c.upper() for c in countries]
+    pddl, stats = build_problem(countries, days)
+    out = Path(out)
+    out.write_text(pddl)
+    out.with_suffix(".json").write_text(json.dumps(stats, indent=2))
+    return stats
 
 
 def main():
@@ -168,18 +270,14 @@ def main():
     ap.add_argument("--out", type=Path, required=True, help="problem PDDL path")
     args = ap.parse_args()
 
-    countries = [c.upper() for c in args.countries]
-    pddl, stats = build_problem(countries, args.days)
+    stats = ground(args.countries, args.days, args.out)
 
-    args.out.write_text(pddl)
-    sidecar = args.out.with_suffix(".json")
-    sidecar.write_text(json.dumps(stats, indent=2))
-
-    print(f"wrote {args.out} (stats: {sidecar})")
+    print(f"wrote {args.out} (stats: {args.out.with_suffix('.json')})")
     for dyad, s in stats.items():
-        if dyad != "protests":
+        if dyad not in ("protests", "traits"):
             print(f"  {dyad}: {s['status']}  {s}")
     print(f"  protests: {stats.get('protests')}")
+    print(f"  traits:   {stats.get('traits')}")
 
 
 if __name__ == "__main__":

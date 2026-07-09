@@ -122,6 +122,18 @@ def render_setting(task, init):
         if c in pops and _true(task, init, 'discontent', pops[c], c):
             bits.append('its population is restive')
         lines.append(f'{pretty(c.name)} — ' + '; '.join(bits) + '.')
+    # relations that do not start neutral, and standing war footings
+    standing = []
+    for a, b in combinations(countries, 2):
+        level = _level(task, init, a, b)
+        if level != 'neutral':
+            standing.append(LEVEL_TEXT[level].format(a=pretty(a.name), b=pretty(b.name)))
+    armed = [c for c in countries if _true(task, init, 'mobilized', c)]
+    if armed:
+        standing.append(' and '.join(pretty(c.name) for c in armed)
+                        + (' are' if len(armed) > 1 else ' is') + ' mobilized')
+    if standing:
+        lines.append('As the horizon opens: ' + '; '.join(standing) + '.')
     return ' '.join(lines)
 
 

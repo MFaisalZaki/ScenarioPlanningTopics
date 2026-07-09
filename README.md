@@ -11,6 +11,8 @@ shaped — with a worked example.
 ## Pipeline
 
 ```
+GDELT event data ──(gdelt_grounding.py)──> problem-real.pddl    [optional]
+                                               │
 cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse futures
                                      │
     behaviour space: final dyad-status vector (bspace_dims.py)
@@ -85,6 +87,8 @@ economy 3 — too poor to war alone unless a patron funds it) surround borvia
 ```sh
 ./setup.sh                      # venv + pyBehaviourPlanningSMT
 ./venv/bin/python src/main.py   # toy problem: 3 countries, all-neutral start
+./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
+                                # ground from real GDELT data, then generate
 ```
 
 Per future, `main.py` prints the stratum, a headline, the event sequence,
@@ -96,8 +100,36 @@ state-aware sentence per event, with economy movements annotated in-line)
 and a "where it lands" paragraph, plus a shared setting paragraph derived
 from the problem's initial state (`narrate.py` — deterministic template
 rendering, no LLM; the wording layer is separable if one is added later).
-Knobs at the top of the script: `horizon` (events per future),
-`per_stratum` (futures per severity stratum), `justified`, `strata`.
+CLI flags: `--horizon` (events per future), `--per-stratum` (futures per
+severity stratum), `--justified {outcome,signature,none}`, `--gdelt CC...`
+with `--days` (see below), or a positional problem file; the `strata` live
+at the top of the script.
+
+### Grounding in real data
+
+```sh
+./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR --days 7
+```
+
+`--gdelt` writes `src/cameo-v5/problem-real.pddl` (plus `.json` sidecar),
+prints the non-neutral dyads it found, and generates from the world as
+reported — one command from event stream to briefs. The grounding is also
+usable standalone (`gdelt_grounding.py --countries ... --out ...`) if you
+only want the problem file. It downloads the GDELT daily event exports for the
+lookback window (cached in `src/gdelt-cache/`), aggregates dyadic events
+between the chosen countries (mean Goldstein score, verbal/material-conflict
+shares), maps each pair onto the domain's escalation ladder with thresholds
+calibrated against known dyads (see the module docstring), and detects
+domestic discontent from within-country protest volume. On top of the
+data-derived relations it emits the v5 conventions from curated tables in
+the module (edit them to taste): `major-power`/`adjacent`/`allied`/
+`revisionist` traits, `(economy c)` on a log-GDP scale, one population
+group per country, and `(mobilized c)` for countries currently party to a
+war. The `.json` sidecar records the statistics behind every status plus
+the emitted traits. The six-country instance above starts from the RUS–UKR
+war as reported, with alliance pairs on both sides (USA–POL, RUS–BLR) —
+its futures span war-spreads-west, armed truce, and peace-process arcs,
+takes ~80 s.
 
 ## Paused strands
 
@@ -107,14 +139,9 @@ Knobs at the top of the script: `horizon` (events per future),
   dimension (plausibility as a diversity axis). Removed for now — the last
   working version is at commit `b8bc266` (`src/plausibility.py`);
   `DominatedMoves` still lives in `src/bspace_dims.py` but needs a payoff
-  callable to be re-enabled.
-- **GDELT grounding** (`src/gdelt_grounding.py`): grounds `:init` in real
-  event data (mean Goldstein score, quad-class shares, protest volume).
-  Paused until the domain model matures; `src/cameo-v3/problem-real.pddl`
-  is from the v3-era domain and predates the v4/v5 additions — when resumed,
-  the grounding needs to emit `major-power`/`adjacent`/`allied`/`revisionist`
-  facts (static lookups by country code), a population group per country,
-  and an `(economy ?c)` level (e.g. scaled GDP or CINC-style capability).
+  callable to be re-enabled. Real-data futures make the gap visible:
+  nothing yet penalises strategically absurd (as opposed to causally
+  impossible) sequences.
 
 ## Layout
 
@@ -126,7 +153,8 @@ Knobs at the top of the script: `horizon` (events per future),
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, severity strata), `DominatedMoves` (paused) |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
-| `src/gdelt_grounding.py` | GDELT → `:init` grounding (paused) |
+| `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
+| `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |
 
 ## Notes

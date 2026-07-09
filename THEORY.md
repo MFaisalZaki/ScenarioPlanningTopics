@@ -320,15 +320,30 @@ vector — is guaranteed to differ from every other future in the set.
 - **Shaping via constraint-only dimensions**, never by weakening the
   diversity semantics: plausibility and readability constraints live in
   `ScenarioShape`; what counts as "different" lives only in `StatesStatus`.
-- **Paused strands.** Two components exist but are on hold: (a)
-  *rationality labelling* — checking per future whether its final state is
-  reachable by mutually-greedy play (an ABM encoding solved under R2
-  rationality; last working version at commit `b8bc266`), which would tag
-  scenarios RATIONAL/IRRATIONAL instead of filtering them; and (b) *GDELT
-  grounding* (`gdelt_grounding.py`) — deriving the initial state from real
-  event data so futures start from the actual reported world. Both plug
-  back in behind the same interfaces (a labeller consumes `scenarios.json`;
-  the grounder emits a problem file, which will need to emit the v4 traits).
+- **Real-data grounding** (`gdelt_grounding.py`, live): the initial state
+  is derived from the GDELT event stream — dyad relations from mean
+  Goldstein scores and conflict-class shares, domestic discontent from
+  protest volume — plus curated tables for the traits the data cannot give
+  (adjacency, alliances, major-power reach, revisionism, log-GDP
+  economies), and `mobilized` for countries already at war. Futures then
+  start from the world as reported, and the strata acquire real meanings:
+  `war` = the war endures or spreads, `crisis` = armed truce, `calm` = a
+  peace process. Grounding the model in real relations also *corrected*
+  it twice: mediation originally required a neutral broker, but no real
+  country is neutral toward Russia — so mediation now admits cooperative
+  brokers (which makes China the natural RUS–UKR mediator); and backing an
+  ally originally required neutrality toward the aggressor, which would
+  have kept the USA out of a war on its own ally — so it now fires from
+  tense standing too. Toy problems hide such gates; real initial states
+  exercise them.
+- **Paused strand.** *Rationality labelling* — checking per future whether
+  its final state is reachable by mutually-greedy play (an ABM encoding
+  solved under R2 rationality; last working version at commit `b8bc266`),
+  which would tag scenarios RATIONAL/IRRATIONAL instead of filtering them.
+  It plugs back in behind the same interface (a labeller consumes
+  `scenarios.json`), and the real-data futures show why it is next: nothing
+  yet penalises strategically absurd — as opposed to causally impossible —
+  sequences.
 
 ## 9. Limitations and directions
 
