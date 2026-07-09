@@ -11,7 +11,7 @@ shaped — with a worked example.
 ## Pipeline
 
 ```
-cameo-toy v4 domain + problem ──(FBI, horizon planning)──> k diverse futures
+cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse futures
                                      │
     behaviour space: final dyad-status vector (bspace_dims.py)
     scenario shape: full horizon, no vacuous steps, severity strata
@@ -27,21 +27,24 @@ cameo-toy v4 domain + problem ──(FBI, horizon planning)──> k diverse fut
 - **Scenario shape** (`ScenarioShape` in `bspace_dims.py`, constraint-only —
   it never enters the behaviour signature): the SMT solver would otherwise
   return the *easiest* model per behaviour class, i.e. 1–3-event futures
-  padded with idempotent moves. Two constraints fix that — every step must
+  padded with idempotent moves. Three constraints fix that — every step must
   fire an action (the encoder denies gaps, so pinning the last actionable
-  step fills the horizon) and every fired action must change the state.
+  step fills the horizon), every fired action must change the state, and
+  every fired action must be **justified**: an effect it flipped is either
+  read by a later action while still holding or persists to the final state,
+  so effects overwritten unread cannot occur (see THEORY.md §6).
 - **Severity strata**: generation runs once per stratum over the final
   state — `war` (some dyad in-conflict), `crisis` (hostile, no conflict),
   `calm` (nothing above tense) — so a small k spans peace to war instead of
   clustering on whatever the solver finds cheapest. Strata are disjoint by
   construction, so the union stays behaviour-diverse.
 
-## The domain (cameo-v4)
+## The domain (cameo-v5)
 
-`src/cameo-v4/domain.pddl` is a simplified geopolitical event domain based on
+`src/cameo-v5/domain.pddl` is a simplified geopolitical event domain based on
 the CAMEO event ontology, with an escalation ladder per dyad
 (cooperative ← neutral ↔ tense ↔ hostile ↔ in-conflict), mediation and
-ceasefire de-escalation paths, and a domestic protest strand. Three things
+ceasefire de-escalation paths, and a domestic protest strand. Four things
 make countries behave less like interchangeable automata:
 
 1. **Reciprocity** — war, threats and detentes are mutual (symmetric-by-
@@ -52,15 +55,28 @@ make countries behave less like interchangeable automata:
    gates who initiates disputes from neutral. Status-quo countries escalate
    only in response: `condemn` (repression abroad), `back-ally`, `divert`,
    or counter-escalation once a dyad is already tense.
-3. **Interacting strands** — sanctions and invasion sow `discontent` in the
-   target's population; a leader facing protests can `divert` (diversionary
-   escalation: pick a foreign dispute to rally the public).
+3. **Interacting strands** — sanctions, invasion and sustained offensives sow
+   `discontent` in the target's population; a leader facing protests can
+   `divert` (diversionary escalation: pick a foreign dispute to rally the
+   public).
+4. **Costs and deterrence** via one numeric fluent, `(economy ?c)`:
+   mobilizing needs economy ≥ 2 and costs 1 (guns vs butter); attacking a
+   *mobilized* defender requires economic superiority, while unmobilized
+   targets can be surprise-attacked; `attack`/`strike` drain both sides and
+   the `offensive` action grinds an ongoing war until the floor is
+   unaffordable — wars burn out, and "who blinks first" becomes a matter of
+   reachability; sanctions cost the target 2 and the imposer 1, so draining
+   a rival below the mobilize/attack floors disarms them; `provide-aid`
+   transfers a point, so a patron can prop up an ally's war chest.
+   De-escalation stays free: the exhausted party can always blink.
 
-Problem conventions (see `src/cameo-v4/problem.pddl`): initialise every
-dyad's relation in both directions, write `adjacent`/`allied` both ways, and
-declare one population group per country. The toy problem is a classic
-buffer-state setup: alden (status-quo major power) and cedra (small state
-allied to alden) surround borvia (revisionist, domestically unstable).
+Problem conventions (see `src/cameo-v5/problem.pddl`): initialise every
+dyad's relation in both directions, write `adjacent`/`allied` both ways,
+declare one population group per country, and initialise `(economy ?c)` for
+every country. The toy problem is a classic buffer-state setup: alden
+(status-quo major power, economy 8) and cedra (small state allied to alden,
+economy 3 — too poor to war alone unless a patron funds it) surround borvia
+(revisionist, domestically unstable, economy 5).
 
 ## Run
 
@@ -87,17 +103,19 @@ written to `src/scenarios.json`. Knobs at the top of the script: `horizon`
 - **GDELT grounding** (`src/gdelt_grounding.py`): grounds `:init` in real
   event data (mean Goldstein score, quad-class shares, protest volume).
   Paused until the domain model matures; `src/cameo-v3/problem-real.pddl`
-  is from the v3-era domain and predates the v4 traits — when resumed, the
-  grounding needs to emit `major-power`/`adjacent`/`allied`/`revisionist`
-  facts (static lookups by country code) and a population group per country.
+  is from the v3-era domain and predates the v4/v5 additions — when resumed,
+  the grounding needs to emit `major-power`/`adjacent`/`allied`/`revisionist`
+  facts (static lookups by country code), a population group per country,
+  and an `(economy ?c)` level (e.g. scaled GDP or CINC-style capability).
 
 ## Layout
 
 | File | Contents |
 |---|---|
-| `src/cameo-v4/domain.pddl` | cameo-toy v4: symmetric escalation ladder per dyad, country traits, cross-strand causality |
-| `src/cameo-v4/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup |
-| `src/cameo-v3/` | previous domain revision + the GDELT-grounded problem (stale) |
+| `src/cameo-v5/domain.pddl` | cameo-toy v5: symmetric escalation ladder per dyad, country traits, cross-strand causality, economy (costs + deterrence) |
+| `src/cameo-v5/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
+| `src/cameo-v4/` | previous revision: v5 without the numeric strand |
+| `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, severity strata), `DominatedMoves` (paused) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding (paused) |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` |
@@ -111,9 +129,13 @@ written to `src/scenarios.json`. Knobs at the top of the script: `horizon`
   the empty plan, which the FBI library cannot distinguish from an exhausted
   behaviour space. (Moot while `ScenarioShape`'s `full_horizon` is on, but
   the constraint stays for shape-less runs.)
-- Trait-gated actions can make a status statically unreachable for some dyad;
-  the reachability grounder prunes those fluents and `StatesStatus` skips
-  them (they are constant false and contribute no diversity).
+- Numeric fluents switch the FBI library's compilation path: the task is
+  ground with UP's grounder (plus the disjunctive-conditions remover, which
+  the deterrence `or` relies on) instead of the Fast Downward reachability
+  grounder used for boolean tasks. `StatesStatus` and `ScenarioShape`
+  tolerate both: fluents pruned by the reachability grounder are skipped
+  (constant false, no diversity), and numeric effects count as state changes
+  and lasting marks.
 - Without shaping, the FBI loop enumerates cheap behaviour classes first, so
   low-`k` runs skew towards shallow futures — that is what `ScenarioShape`
   and the severity strata counteract.

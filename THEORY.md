@@ -40,7 +40,7 @@ per step, so a scenario is a timeline of `H` events.
 This is state projection, not goal-directed search: the interesting output
 is the trajectory itself and the final state it lands in.
 
-## 3. The world model (`cameo-v4/domain.pddl`)
+## 3. The world model (`cameo-v5/domain.pddl`)
 
 The domain is a simplified geopolitical event model based on the **CAMEO
 event ontology** (Conflict and Mediation Event Observations — the coding
@@ -94,10 +94,38 @@ crackdown/concede) is coupled to the international one:
 These couplings are where emergent narratives come from: e.g. sanctions on
 one country ending up, three causal steps later, as a war against a third.
 
-The domain is deliberately plain STRIPS (negation only on equality): every
-consequence is explicit, grounding is cheap, and the SMT encoding stays
-simple. Costs, budgets and deterrence (numeric fluents) are deferred until
-the structural model is settled.
+**Costs and deterrence.** One numeric fluent, `(economy ?c)` — a national
+capacity pool — prices the use of force:
+
+- *guns vs butter*: `mobilize` requires economy ≥ 2 and costs 1;
+- *deterrence*: attacking a **mobilized** defender requires economic
+  superiority — $\mathit{economy}(s) > \mathit{economy}(t)$ — while an
+  unmobilized target can be surprise-attacked by anyone meeting the war
+  floor. Mobilising is therefore a real trade-off: it protects, but drains
+  the pool that superiority is measured against;
+- *attrition*: `attack`/`strike` drain both sides, and the `offensive`
+  action (sustained fighting) grinds economies while sowing war-weariness
+  `discontent`. Once the floor is unaffordable, only mediation and
+  ceasefire remain applicable on that dyad: wars *burn out*, and "who
+  blinks first" is expressed as reachability, not preference;
+- *sanction pain*: sanctions cost the target 2 and the imposer 1 — and
+  strategically, draining a rival below the mobilize/attack floors disarms
+  it without a shot;
+- *patronage*: `provide-aid` transfers a point, so a small ally can only
+  wage war while a patron funds it.
+
+De-escalation is deliberately free — the exhausted party can always blink.
+Because generation is goal-free (§2), costs shape the *reachable set* of
+futures rather than any agent's choices: an economically strangled country
+does not "decide" not to mobilise, it *cannot*.
+
+Everything else is deliberately plain STRIPS (negation only on equality):
+every consequence is explicit and the SMT encoding stays simple. The
+numeric strand is the one exception, and it is what pypmt (planning modulo
+theories) is built for — linear arithmetic over per-step fluent variables.
+Adding it switches the library's compilation path from the Fast Downward
+reachability grounder to UP's grounder plus the disjunctive-conditions
+remover, which is also what compiles the deterrence `or` away.
 
 ## 4. Planning as satisfiability
 
@@ -184,6 +212,26 @@ different*:
    $a_t \Rightarrow \bigvee_{f \in add(a)} \neg f_t \vee \bigvee_{f \in del(a)} f_t$.
    Re-protesting an already-protesting population, re-opening open talks
    and similar filler become unsatisfiable.
+3. **Justified actions** — changing the state is necessary but not
+   sufficient: an effect can be overwritten before anything reads it
+   (talks opened then cut, enablers never consumed). Causal-chain
+   justification requires every fired action to *leave a mark*: some
+   effect it actually flipped must either be **read** by a later fired
+   action while still holding (a causal link), or **persist** to the final
+   state (a lasting mark). Because the constraint applies to *all* fired
+   actions, causal links compose by themselves: a link's reader is itself
+   constrained, justification flows strictly forward in time, and every
+   chain must terminate in the final state — no recursive definitions
+   needed. Two anchor modes: `outcome` (default) accepts a lasting mark on
+   any fluent; `signature` accepts it only on the tracked relation
+   predicates, forcing every chain to end in the behaviour vector itself.
+   `signature` is deliberately *not* the default: it prices domestic
+   subplots out of scenarios unless they feed relations, and relation
+   flip-flop cycles become the cheapest admissible chains — stricter is
+   not more convincing. Numeric effects count as state changes and, under
+   `outcome`, as lasting marks: the deltas are nonzero constants, so the
+   final value shifts (exact cancellation by a later opposite delta is the
+   accepted approximation).
 
 **Severity stratification** (`main.py`). Behaviour classes are enumerated
 in solver-preference order, which skews shallow: with 3 dyads there are far
@@ -211,35 +259,45 @@ what makes it readable as a story.
 ## 7. A worked example
 
 One generated `war` future (horizon 10, toy problem: alden a status-quo
-major power, borvia a revisionist middle power with a discontented
-population, cedra a small state allied to alden):
+major power with economy 8, borvia a revisionist middle power with a
+discontented population and economy 5, cedra a small state allied to alden
+with economy 3):
 
 ```
- 1. provide-aid(cedra, alden)          cedra invests in its ally
- 2. protest(borvia-pop, borvia)        borvia's discontent surfaces
- 3. provide-aid(cedra, borvia)         cedra buys goodwill next door
- 4. divert(borvia, alden, borvia-pop)  borvia's leader picks a fight abroad
-                                       to quiet the streets
- 5. consult(borvia, alden)             channels open under tension
- 6. negotiate(borvia, alden)           …and the dispute settles: détente
- 7. demand(borvia, alden)              borvia re-opens the dispute
- 8. threaten(borvia, alden)            escalation
- 9. mobilize(borvia, alden)            force posture
-10. attack(borvia, alden, alden-pop)   war; invasion sows discontent in alden
+ 1. demand(borvia, alden)                  borvia opens the dispute
+ 2. threaten(alden, borvia)                alden counter-escalates: hostile
+ 3. impose-sanctions(borvia, alden,        borvia sanctions alden — alden
+                     alden-pop)            8->6, borvia pays 5->4, and the
+                                           pain sows discontent in alden
+ 4. protest(alden-pop, alden)              alden's streets fill
+ 5. divert(alden, cedra, alden-pop)        alden's leader picks a dispute
+                                           with cedra to rally the public
+ 6. mobilize(borvia, alden)                borvia arms: 4->3
+ 7. consult(cedra, alden)                  cedra opens channels…
+ 8. mobilize(alden, borvia)                alden arms: 6->5
+ 9. negotiate(cedra, alden)                …and the side-dispute settles
+10. strike(alden, borvia, borvia-pop)      alden strikes: legal against a
+                                           MOBILIZED borvia only because
+                                           5 > 3 — deterrence passed on
+                                           economic superiority
 
-=> in-conflict(alden, borvia); cooperative(alden, cedra);
-   cooperative(borvia, cedra); mobilized(borvia);
-   discontent(alden-pop, alden); aid(cedra, alden); aid(cedra, borvia)
+=> in-conflict(alden, borvia); talks(alden, cedra);
+   sanctions(borvia, alden); mobilized(alden); mobilized(borvia);
+   discontent(alden-pop, alden);
+   economy(alden): 8 -> 3; economy(borvia): 5 -> 1
 ```
 
-Every theoretical ingredient is visible: the domestic strand drives the
-international one (2→4), de-escalation machinery makes a *failed détente*
-arc possible (5–7), the revisionist gate explains why borvia is the
-initiator throughout, the war is mutual, and the invasion's domestic
-fallout (`discontent(alden-pop)`) is sitting in the final state as a hook
-the next escalation could feed on. No step is filler, and the future's
-behaviour class — its final dyad-status vector — is guaranteed to differ
-from every other future in the set.
+Every theoretical ingredient is visible. The strands chain across levels:
+borvia's sanctions cause alden's protests cause a diversionary dispute with
+an uninvolved third country (3→5), which flares and settles as a complete
+justified sub-arc (5, 7, 9). Both sides mobilise — and the final strike is
+admissible against a mobilized defender *only* because alden still
+out-economies borvia after the sanction exchange: the deterrence gate is
+doing work you can point at. The war lands with borvia's economy at 1 —
+below every war floor, so this future *ends* at a burnt-out stalemate the
+next tick would have to resolve diplomatically. No step is filler (each
+leaves a mark), and the future's behaviour class — its final dyad-status
+vector — is guaranteed to differ from every other future in the set.
 
 ## 8. Deliberate design decisions
 
@@ -265,13 +323,15 @@ from every other future in the set.
 
 ## 9. Limitations and directions
 
-- **No costs or deterrence.** Mobilising, sanctioning and fighting are
-  free; a mobilised defender deters nothing. The clean fix is numeric
-  fluents (economy/capacity budgets) — deferred deliberately.
+- **Uncalibrated economics.** The economy levels and action costs are
+  hand-picked so the gates bite on the toy problem; they are ordinal
+  fiction, not measurement. Real grounding (scaled GDP or CINC-style
+  capability scores) comes with the GDELT strand. Economies can also go
+  negative under sustained offensives — read as collapse, not a bug.
 - **No agency model.** A single solver chooses all countries' moves;
   nothing prevents strategically absurd (as opposed to causally impossible)
-  sequences. The trait gates and reciprocity absorb much of this; the
-  paused rationality labelling is the principled answer.
+  sequences. The trait gates, reciprocity and economic floors absorb much
+  of this; the paused rationality labelling is the principled answer.
 - **Flip-flop arcs.** State-changing but repetitive cycles
   (demand → negotiate → demand) can pad calm futures. A "no dyad revisits a
   level it left" constraint would kill them — but also genuine
@@ -279,6 +339,6 @@ from every other future in the set.
 - **Single-track relations.** One ladder per dyad cannot express "cooperate
   on trade while militarily tense"; issue-area strands would need a domain
   extension.
-- **Toy scale.** Three countries, horizon 10, ~1.7 s per full run — there
-  is ample headroom for more countries, longer horizons, or finer strata
-  before solver time becomes a concern.
+- **Toy scale.** Three countries, horizon 10, ~6 s per full run with the
+  numeric strand — still ample headroom for more countries, longer
+  horizons, or finer strata before solver time becomes a concern.

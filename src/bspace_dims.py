@@ -65,6 +65,23 @@ class ScenarioShape(DimensionConstructorSMT):
                         final state. require/forbid together stratify
                         generation by escalation severity, with disjoint
                         strata across separate planner runs.
+      justified:        None, 'outcome' or 'signature' — causal-chain
+                        justification: every fired action must leave a mark,
+                        either an add effect it actually flipped that is
+                        read by a later fired action while still true (a
+                        causal link), or an effect whose flip persists to
+                        the final state (a lasting mark). Because ALL fired
+                        actions carry the constraint, causal links compose
+                        into chains that are well-founded (time strictly
+                        increases) and terminate in the final state — no
+                        recursion needed. 'outcome' accepts a lasting mark
+                        on any fluent; 'signature' only on the tracked
+                        relation predicates (signature_fluents), forcing
+                        every chain to end in the behaviour vector itself.
+                        Kills effects overwritten unread (talks opened then
+                        cut, unconsumed enablers); read-links are positive
+                        preconditions only, matching the STRIPS domain.
+      signature_fluents: relation predicates anchoring 'signature' mode.
     """
 
     def __init__(self, task, additional_information):
@@ -91,6 +108,11 @@ class ScenarioShape(DimensionConstructorSMT):
                 key = str_repr(action)
                 if key not in encoder.up_actions_to_z3:
                     continue
+                # numeric effects (increase/decrease by a nonzero constant)
+                # always change the state — the action is never vacuous
+                if any(not (eff.value.is_true() or eff.value.is_false())
+                       for eff in action.effects):
+                    continue
                 for t in range(action_steps - 1):
                     changes = []
                     for eff in action.effects:
@@ -112,6 +134,78 @@ class ScenarioShape(DimensionConstructorSMT):
         for predicate in self.addinfo.get('forbid', []):
             for final in self.__dyad_finals__(encoder, predicate):
                 self.formula.append(z3.Not(final))
+
+        mode = self.addinfo.get('justified')
+        if mode:
+            assert mode in ('outcome', 'signature'), f'unknown justification mode: {mode}'
+            self.__encode_justification__(encoder, mode, action_steps)
+
+    def __atoms__(self, node):
+        # positive fluent atoms of a precondition; negations only guard
+        # equality in this domain, so they carry no causal reads
+        if node.is_and():
+            for arg in node.args:
+                yield from self.__atoms__(arg)
+        elif node.is_fluent_exp():
+            yield node
+
+    def __encode_justification__(self, encoder, mode, action_steps):
+        ctx = encoder.ctx
+        if mode == 'outcome':
+            anchored = lambda key: True
+        else:
+            sig = self.addinfo.get('signature_fluents', [])
+            assert sig, "justified='signature' needs signature_fluents"
+            anchored = lambda key: any(key.startswith(p + '_') for p in sig)
+
+        actions = {}   # grounded key -> action
+        readers = defaultdict(list)   # fluent key -> action keys reading it
+        for action in self.task.actions:
+            key = str_repr(action)
+            if key not in encoder.up_actions_to_z3:
+                continue
+            actions[key] = action
+            for pre in action.preconditions:
+                for atom in self.__atoms__(pre):
+                    readers[str_repr(atom)].append(key)
+
+        final = action_steps - 1        # fluents' last index
+        last_actionable = action_steps - 2
+        for key, action in actions.items():
+            # in outcome mode a numeric effect is itself a lasting mark: the
+            # deltas are nonzero constants, so the final value shifts (exact
+            # cancellation would need an offsetting later increase — an
+            # accepted approximation)
+            if mode == 'outcome' and any(not (eff.value.is_true() or eff.value.is_false())
+                                         for eff in action.effects):
+                continue
+            for t in range(action_steps - 1):
+                marks = []
+                for eff in action.effects:
+                    fkey = str_repr(eff.fluent)
+                    steps = encoder.up_fluent_to_z3.get(fkey)
+                    if steps is None:
+                        continue  # pruned fluent: flipping it leaves no mark
+                    if eff.value.is_true():
+                        # the add actually flipped f, and f is either read
+                        # while still true or survives to the final state
+                        uses, chain = [], []
+                        for t2 in range(t + 1, final + 1):
+                            chain.append(steps[t2])
+                            if t2 <= last_actionable and readers.get(fkey):
+                                fired = [encoder.up_actions_to_z3[b][t2] for b in readers[fkey]]
+                                uses.append(z3.And(z3.And(chain), z3.Or(fired)))
+                        if anchored(fkey):
+                            uses.append(z3.And(chain))
+                        if uses:
+                            marks.append(z3.And(z3.Not(steps[t]), z3.Or(uses)))
+                    elif eff.value.is_false() and anchored(fkey):
+                        # the delete actually flipped f and the removal lasts
+                        gone = [z3.Not(steps[t2]) for t2 in range(t + 1, final + 1)]
+                        marks.append(z3.And(steps[t], z3.And(gone)))
+                self.formula.append(z3.Implies(encoder.up_actions_to_z3[key][t],
+                                               z3.Or(marks) if marks
+                                               else z3.BoolVal(False, ctx=ctx)))
 
     def expr(self, model):
         return None
