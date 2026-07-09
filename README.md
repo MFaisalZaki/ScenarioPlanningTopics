@@ -4,6 +4,10 @@ Anticipating future geopolitical situations by generating *diverse* futures
 with the FBI (Forbid-Behaviour-Iterative) planner from
 [pyBehaviourPlanningSMT](https://github.com/MFaisalZaki/pyBehaviourPlanningSMT).
 
+See [THEORY.md](THEORY.md) for the underlying theory — the world model, the
+SMT encoding, behaviour-space diversity, the FBI loop, and how scenarios are
+shaped — with a worked example.
+
 ## Pipeline
 
 ```
