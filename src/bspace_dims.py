@@ -14,9 +14,14 @@ class StatesStatus(DimensionConstructorSMT):
         for country_a, country_b in combinations(filter(lambda e: e.type.name == 'country', self.task.all_objects), 2):
             for state_status in self.addinfo['fluents']:
                 flst = encoder.up_fluent_to_z3.get(f'{state_status}_{country_a.name}_{country_b.name}', None)
-                assert flst is not None, f'Fluent {state_status}_{country_a.name}_{country_b.name} not found in the task.'
+                if flst is None:
+                    # statically unreachable for this dyad (trait-gated
+                    # actions let the reachability grounder prune it):
+                    # constant false, contributes no diversity
+                    continue
                 self.countries_status[(country_a.name, country_b.name)].append(flst[-1])
-        
+        assert self.countries_status, 'no tracked status fluent was grounded - check the dimension fluent names'
+
         # Require at least one tracked dyad to leave neutral by the horizon
         # (Or over all statuses, NOT And-per-dyad: forcing every dyad
         # non-neutral makes deep escalation like in-conflict unreachable
@@ -39,6 +44,77 @@ class StatesStatus(DimensionConstructorSMT):
         _status = z3.And(ret_value)
         self.var_domain.add(str(_status))
         return _status
+
+
+class ScenarioShape(DimensionConstructorSMT):
+    """Constraint-only pseudo-dimension shaping the generated futures. Its
+    expr() returns None, so it never contributes to the behaviour signature —
+    it only prunes which trajectories are admissible:
+
+      full_horizon:     every actionable step must fire an action. The
+                        encoder already denies gaps (an action at t needs an
+                        action at t-1), so forcing the last actionable step
+                        fills the whole horizon and kills 1-event futures.
+      no_vacuous_steps: a fired action must change the state — at least one
+                        add effect currently false or delete effect
+                        currently true. Kills filler like re-protesting an
+                        already protesting population.
+      require:          relation predicates that must hold for some tracked
+                        dyad in the final state (e.g. ['in-conflict']).
+      forbid:           relation predicates no tracked dyad may show in the
+                        final state. require/forbid together stratify
+                        generation by escalation severity, with disjoint
+                        strata across separate planner runs.
+    """
+
+    def __init__(self, task, additional_information):
+        super().__init__('scenario-shape', task, additional_information)
+
+    def __dyad_finals__(self, encoder, predicate):
+        for a, b in combinations(filter(lambda e: e.type.name == 'country', self.task.all_objects), 2):
+            flst = encoder.up_fluent_to_z3.get(f'{predicate}_{a.name}_{b.name}', None)
+            if flst is not None:
+                yield flst[-1]
+
+    def __encode__(self, encoder):
+        ctx = encoder.ctx
+        action_steps = len(next(iter(encoder.up_actions_to_z3.values())))
+
+        if self.addinfo.get('full_horizon', True):
+            # the encoder disables the very last step and denies gaps, so an
+            # action at the last actionable step chains back to step 0
+            last = [steps[action_steps - 2] for steps in encoder.up_actions_to_z3.values()]
+            self.formula.append(z3.Or(last))
+
+        if self.addinfo.get('no_vacuous_steps', True):
+            for action in self.task.actions:
+                key = str_repr(action)
+                if key not in encoder.up_actions_to_z3:
+                    continue
+                for t in range(action_steps - 1):
+                    changes = []
+                    for eff in action.effects:
+                        steps = encoder.up_fluent_to_z3.get(str_repr(eff.fluent))
+                        if steps is None:
+                            continue  # pruned fluent: touching it changes nothing
+                        if eff.value.is_true():
+                            changes.append(z3.Not(steps[t]))
+                        elif eff.value.is_false():
+                            changes.append(steps[t])
+                    self.formula.append(z3.Implies(encoder.up_actions_to_z3[key][t],
+                                                   z3.Or(changes) if changes
+                                                   else z3.BoolVal(False, ctx=ctx)))
+
+        for predicate in self.addinfo.get('require', []):
+            finals = list(self.__dyad_finals__(encoder, predicate))
+            assert finals, f'required predicate {predicate} is grounded for no dyad - stratum unreachable'
+            self.formula.append(z3.Or(finals))
+        for predicate in self.addinfo.get('forbid', []):
+            for final in self.__dyad_finals__(encoder, predicate):
+                self.formula.append(z3.Not(final))
+
+    def expr(self, model):
+        return None
 
 
 class DominatedMoves(DimensionConstructorSMT):
