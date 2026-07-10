@@ -6,60 +6,60 @@
 
 ---
 
-## 1. War: Borvia invades Cedra
+## 1. War: Alden strikes Borvia
 
 *war · 10 events*
 
-Borvia presses demands on Alden, souring relations. Borvia presses demands on Cedra, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Borvia mobilizes its forces against Alden (economy: Borvia now 4). Cedra issues open threats against Borvia — relations turn hostile and channels close. Protests break out across Borvia. Borvia concedes to the protesters and enacts reforms. Borvia's forces cross the border into Cedra: open war (economy: Borvia now 2, Cedra now 1). Protests break out across Cedra. Cedra extends aid to Alden, drawing the two closer (economy: Alden now 9, Cedra now 0).
+Protests break out across Borvia. Facing unrest at home, Borvia's leadership manufactures a dispute with Alden to rally the public. Borvia presses demands on Cedra, souring relations. Alden and Borvia open direct talks. Alden and Borvia talk their dispute back down to normal relations. Borvia presses demands on Alden, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Cedra issues open threats against Borvia — relations turn hostile and channels close. Alden mobilizes its forces against Borvia (economy: Alden now 7). Alden launches long-range strikes against Borvia: open war (economy: Alden now 5, Borvia now 3).
 
-**Where it lands.** Alden and Borvia are locked in a hostile standoff; Alden and Cedra are cooperating; Borvia and Cedra are at war; Borvia remains mobilized; Borvia has enacted reforms at home; protests continue in Cedra. War chests: Alden 8 → 9, Borvia 5 → 2, Cedra 3 → 0.
+**Where it lands.** Alden and Borvia are at war; Borvia and Cedra are locked in a hostile standoff; Alden remains mobilized. War chests: Alden 8 → 5, Borvia 5 → 3, Cedra 3 → 3.
 
 ---
 
-## 2. War: Borvia invades Cedra
+## 2. War: Alden invades Borvia
 
 *war · 10 events*
 
-Borvia presses demands on Alden, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Protests break out across Borvia. Borvia mobilizes its forces against Alden (economy: Borvia now 4). Borvia concedes to the protesters and enacts reforms. Borvia presses demands on Cedra, souring relations. Cedra issues open threats against Borvia — relations turn hostile and channels close. Borvia's forces cross the border into Cedra: open war (economy: Borvia now 2, Cedra now 1). Protests break out across Cedra. Facing unrest at home, Cedra's leadership manufactures a dispute with Alden to rally the public.
+Borvia presses demands on Alden, souring relations. Alden and Borvia open direct talks. Borvia presses demands on Cedra, souring relations. Alden and Borvia talk their dispute back down to normal relations. Borvia and Cedra open direct talks. Borvia presses demands on Alden, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Borvia and Cedra talk their dispute back down to normal relations. Alden mobilizes its forces against Borvia (economy: Alden now 7). Alden's forces cross the border into Borvia: open war (economy: Alden now 5, Borvia now 3).
 
-**Where it lands.** Alden and Borvia are locked in a hostile standoff; relations between Alden and Cedra are tense; Borvia and Cedra are at war; Borvia remains mobilized; Borvia has enacted reforms at home. War chests: Alden 8 → 8, Borvia 5 → 2, Cedra 3 → 1.
+**Where it lands.** Alden and Borvia are at war; Alden remains mobilized. War chests: Alden 8 → 5, Borvia 5 → 3, Cedra 3 → 3.
 
 ---
 
-## 3. Standoff: Alden–Borvia
+## 3. A war flares and burns out
 
 *crisis · 10 events*
 
-Protests break out across Borvia. Borvia presses demands on Alden, souring relations. Alden issues open threats against Borvia — relations turn hostile and channels close. Borvia imposes sanctions on Alden, biting into its economy and stoking popular discontent (economy: Alden now 6, Borvia now 4). Cedra steps in to mediate between Alden and Borvia, reopening channels. Borvia steps back from confrontation with Alden, lifting its sanctions. Protests break out across Alden. Borvia concedes to the protesters and enacts reforms. Alden concedes to the protesters and enacts reforms. Borvia issues open threats against Alden — relations turn hostile and channels close.
+Alden extends aid to Cedra, drawing the two closer (economy: Alden now 7, Cedra now 4). Borvia presses demands on Cedra, souring relations. Cedra issues open threats against Borvia — relations turn hostile and channels close. Borvia mobilizes its forces against Cedra (economy: Borvia now 4). Borvia's forces cross the border into Cedra: open war (economy: Borvia now 2, Cedra now 2). Alden brokers wartime talks between Cedra and Borvia. A ceasefire takes hold between Borvia and Cedra. Protests break out across Cedra. Borvia presses demands on Alden, souring relations. Alden and Borvia open direct talks.
 
-**Where it lands.** Alden and Borvia are locked in a hostile standoff; Alden has enacted reforms at home; Borvia has enacted reforms at home. War chests: Alden 8 → 6, Borvia 5 → 4, Cedra 3 → 3.
+**Where it lands.** Relations between Alden and Borvia are tense, with channels open; Alden and Cedra are cooperating; Borvia and Cedra are locked in a hostile standoff, with channels open; Borvia remains mobilized; protests continue in Cedra. War chests: Alden 8 → 7, Borvia 5 → 2, Cedra 3 → 2.
 
 ---
 
-## 4. Standoff: Borvia–Cedra
+## 4. Armed standoff: Borvia–Cedra
 
 *crisis · 10 events*
 
-Protests break out across Borvia. Facing unrest at home, Borvia's leadership manufactures a dispute with Cedra to rally the public. Cedra issues open threats against Borvia — relations turn hostile and channels close. Borvia imposes sanctions on Cedra, biting into its economy and stoking popular discontent (economy: Borvia now 4, Cedra now 1). Protests break out across Cedra. Facing unrest at home, Cedra's leadership manufactures a dispute with Alden to rally the public. Protests break out across Cedra. Alden and Cedra open direct talks. Cedra concedes to the protesters and enacts reforms. Cedra and Alden talk their dispute back down to normal relations.
+Borvia presses demands on Alden, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Alden mobilizes its forces against Borvia (economy: Alden now 7). Protests break out across Borvia. Cedra steps in to mediate between Alden and Borvia, reopening channels. Facing unrest at home, Borvia's leadership manufactures a dispute with Cedra to rally the public. Alden steps back from confrontation with Borvia. Borvia issues open threats against Cedra — relations turn hostile and channels close. Cedra mobilizes its forces against Borvia (economy: Cedra now 2). Alden and Borvia talk their dispute back down to normal relations.
 
-**Where it lands.** Borvia and Cedra are locked in a hostile standoff; Borvia's sanctions on Cedra are in force; Cedra has enacted reforms at home. War chests: Alden 8 → 8, Borvia 5 → 4, Cedra 3 → 1.
-
----
-
-## 5. Quiet consolidation
-
-*calm · 10 events*
-
-Borvia presses demands on Alden, souring relations. Alden and Borvia open direct talks. Borvia and Alden talk their dispute back down to normal relations. Borvia presses demands on Alden, souring relations. Borvia issues open threats against Alden — relations turn hostile and channels close. Cedra steps in to mediate between Borvia and Alden, reopening channels. Alden steps back from confrontation with Borvia. Protests break out across Borvia. Borvia extends aid to Cedra, drawing the two closer (economy: Borvia now 4, Cedra now 4). Borvia and Alden talk their dispute back down to normal relations.
-
-**Where it lands.** Borvia and Cedra are cooperating; protests continue in Borvia. War chests: Alden 8 → 8, Borvia 5 → 4, Cedra 3 → 4.
+**Where it lands.** Borvia and Cedra are locked in a hostile standoff; Alden and Cedra remain mobilized. War chests: Alden 8 → 7, Borvia 5 → 5, Cedra 3 → 2.
 
 ---
 
-## 6. Contained frictions: Borvia–Cedra
+## 5. Contained frictions: Borvia–Cedra
 
 *calm · 10 events*
 
-Protests break out across Borvia. Facing unrest at home, Borvia's leadership manufactures a dispute with Cedra to rally the public. Borvia extends aid to Alden, drawing the two closer (economy: Alden now 9, Borvia now 4). Borvia issues open threats against Cedra — relations turn hostile and channels close. Alden steps in to mediate between Borvia and Cedra, reopening channels. Borvia imposes sanctions on Cedra, biting into its economy and stoking popular discontent (economy: Borvia now 3, Cedra now 1). Alden extends aid to Cedra, drawing the two closer (economy: Alden now 8, Cedra now 2). Cedra steps back from confrontation with Borvia. Protests break out across Cedra. Cedra concedes to the protesters and enacts reforms.
+Borvia presses demands on Cedra, souring relations. Alden extends aid to Borvia, drawing the two closer (economy: Alden now 7, Borvia now 6). Alden extends aid to Cedra, drawing the two closer (economy: Alden now 6, Cedra now 4). Cedra and Borvia open direct talks. Protests break out across Borvia. Borvia and Cedra talk their dispute back down to normal relations. Borvia cracks down on the protests. Fresh protests erupt across Borvia. Borvia cracks down on the protests. Cedra publicly condemns the repression in Borvia, and relations sour.
 
-**Where it lands.** Alden and Borvia are cooperating; Alden and Cedra are cooperating; relations between Borvia and Cedra are tense, with channels open; Borvia's sanctions on Cedra are in force; Cedra has enacted reforms at home. War chests: Alden 8 → 8, Borvia 5 → 3, Cedra 3 → 2.
+**Where it lands.** Alden and Borvia are cooperating; Alden and Cedra are cooperating; relations between Borvia and Cedra are tense, with channels open; Borvia's population lives under repression. War chests: Alden 8 → 6, Borvia 5 → 6, Cedra 3 → 4.
+
+---
+
+## 6. Contained frictions: Alden–Borvia, Borvia–Cedra
+
+*calm · 10 events*
+
+Protests break out across Borvia. Facing unrest at home, Borvia's leadership manufactures a dispute with Alden to rally the public. Protests break out across Borvia. Borvia cracks down on the protests. Fresh protests erupt across Borvia. Borvia and Alden open direct talks. Facing unrest at home, Borvia's leadership manufactures a dispute with Cedra to rally the public. Borvia and Cedra open direct talks. Alden and Borvia talk their dispute back down to normal relations. Alden publicly condemns the repression in Borvia, and relations sour.
+
+**Where it lands.** Relations between Alden and Borvia are tense, with channels open; relations between Borvia and Cedra are tense, with channels open; Borvia's population lives under repression. War chests: Alden 8 → 8, Borvia 5 → 5, Cedra 3 → 3.

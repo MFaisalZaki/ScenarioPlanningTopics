@@ -4,6 +4,11 @@ from itertools import combinations
 from behaviour_planning_smt.bss.features.base import DimensionConstructorSMT
 from pypmt.encoders.utilities import str_repr
 
+# the escalation ladder, least to most severe; delta strata compare final
+# dyad levels against initial ones along this order
+SEVERITY = ['cooperative', 'neutral', 'tense', 'hostile', 'in-conflict']
+
+
 class StatesStatus(DimensionConstructorSMT):
     
     def __init__(self, task, additional_information):
@@ -65,6 +70,21 @@ class ScenarioShape(DimensionConstructorSMT):
                         final state. require/forbid together stratify
                         generation by escalation severity, with disjoint
                         strata across separate planner runs.
+      delta:            None or 'new-war' | 'escalation' | 'resolution' |
+                        'frozen' — strata defined RELATIVE to the initial
+                        state, for problems grounded in a non-neutral world
+                        (absolute strata are vacuous there: an inherited war
+                        satisfies 'some dyad in-conflict' with zero war
+                        events). With W = some dyad newly at war, A = some
+                        dyad strictly above its initial severity, R = some
+                        initially-warring dyad now below in-conflict:
+                          new-war    = W
+                          escalation = A and not W   (W implies A)
+                          resolution = not A and R
+                          frozen     = not A and not R
+                        These partition the final-state space, so the union
+                        of per-stratum runs stays behaviour-diverse exactly
+                        as with absolute strata.
       justified:        None, 'outcome' or 'signature' — causal-chain
                         justification: every fired action must leave a mark,
                         either an add effect it actually flipped that is
@@ -135,10 +155,53 @@ class ScenarioShape(DimensionConstructorSMT):
             for final in self.__dyad_finals__(encoder, predicate):
                 self.formula.append(z3.Not(final))
 
+        if self.addinfo.get('delta'):
+            self.__encode_delta__(encoder, self.addinfo['delta'])
+
         mode = self.addinfo.get('justified')
         if mode:
             assert mode in ('outcome', 'signature'), f'unknown justification mode: {mode}'
             self.__encode_justification__(encoder, mode, action_steps)
+
+    def __encode_delta__(self, encoder, mode):
+        ctx = encoder.ctx
+        # initial dyad levels, read off the task (the encoder pins t=0 to
+        # these anyway); str_repr keys match encoder.up_fluent_to_z3
+        init = {str_repr(f): v for f, v in self.task.initial_values.items()}
+
+        def final(level, a, b):
+            steps = encoder.up_fluent_to_z3.get(f'{level}_{a}_{b}')
+            return None if steps is None else steps[-1]
+
+        rose, new_wars, resolved = [], [], []
+        for ca, cb in combinations(filter(lambda e: e.type.name == 'country', self.task.all_objects), 2):
+            a, b = ca.name, cb.name
+            level0 = next((i for i, lvl in enumerate(SEVERITY)
+                           if (v := init.get(f'{lvl}_{a}_{b}')) is not None and v.is_true()),
+                          SEVERITY.index('neutral'))
+            for lvl in SEVERITY[level0 + 1:]:
+                f = final(lvl, a, b)
+                if f is not None:
+                    rose.append(f)
+            war = final('in-conflict', a, b)
+            if war is not None:
+                if level0 < len(SEVERITY) - 1:
+                    new_wars.append(war)
+                else:
+                    resolved.append(z3.Not(war))
+
+        false = z3.BoolVal(False, ctx=ctx)
+        strata = {
+            'new-war':    z3.Or(new_wars) if new_wars else false,
+            'escalation': z3.And(z3.Not(z3.Or(new_wars)) if new_wars else z3.BoolVal(True, ctx=ctx),
+                                 z3.Or(rose) if rose else false),
+            'resolution': z3.And(z3.Not(z3.Or(rose)) if rose else z3.BoolVal(True, ctx=ctx),
+                                 z3.Or(resolved) if resolved else false),
+            'frozen':     z3.And(z3.Not(z3.Or(rose)) if rose else z3.BoolVal(True, ctx=ctx),
+                                 z3.Not(z3.Or(resolved)) if resolved else z3.BoolVal(True, ctx=ctx)),
+        }
+        assert mode in strata, f'unknown delta stratum: {mode}'
+        self.formula.append(strata[mode])
 
     def __atoms__(self, node):
         # positive fluent atoms of a precondition; negations only guard
@@ -209,6 +272,64 @@ class ScenarioShape(DimensionConstructorSMT):
 
     def expr(self, model):
         return None
+
+
+class EventArcs(DimensionConstructorSMT):
+    """Path-aware diversity: the behaviour signature additionally records,
+    per tracked event group, whether such an event EVER fired. Final-state
+    diversity alone lets two futures reach the same (or a merely
+    vector-distinct) end through the identical story — with this dimension,
+    futures that differ in their decisive events (who invaded whom, how a
+    domestic crisis resolved) are distinct behaviour classes, so the
+    portfolio is diverse as *stories*, not only as end-states.
+
+    additional_information:
+      track: list of [lifted_action_name, param_indices] — grounded actions
+             of that lifted name are grouped by the projection of their
+             parameters onto param_indices (e.g. ['attack', [0, 1]] groups
+             by attacker/target, ignoring the population argument); the
+             signature holds one ever-fired boolean per group.
+
+    Combining dimensions refines classes, so cross-stratum disjointness is
+    preserved. The trade-off: at small per-stratum k, two returned futures
+    may now share a final state while differing in arcs.
+    """
+
+    def __init__(self, task, additional_information):
+        super().__init__('event-arcs', task, additional_information)
+
+    def __encode__(self, encoder):
+        ctx = encoder.ctx
+        tracked = {name: idxs for name, idxs in self.addinfo['track']}
+        # longest name first so 'mediate-conflict' wins over 'mediate'
+        lifted = sorted(tracked, key=len, reverse=True)
+
+        groups = defaultdict(list)   # (lifted, projected params) -> step vars
+        for key, avars in encoder.up_actions_to_z3.items():
+            for name in lifted:
+                if key.startswith(name + '_'):
+                    params = key[len(name) + 1:].split('_')
+                    proj = tuple(params[i] for i in tracked[name])
+                    groups[(name, proj)].append(avars)
+                    break
+
+        self.arcs = {}
+        for (name, proj), members in sorted(groups.items()):
+            fireable = len(members[0]) - 1   # the encoder disables the last step
+            fired = [v[t] for v in members for t in range(fireable)]
+            flag = z3.Bool(f'arc_{name}_{"_".join(proj)}', ctx=ctx)
+            self.formula.append(flag == z3.Or(fired))
+            self.arcs[(name, proj)] = flag
+        assert self.arcs, 'no tracked action was grounded - check track names'
+
+    def expr(self, model):
+        # the complete arc valuation, false literals included: forbidding a
+        # behaviour excludes exactly one (final state x arcs) configuration
+        ret_value = [flag == model.evaluate(flag, model_completion=True)
+                     for flag in self.arcs.values()]
+        _arcs = z3.And(ret_value)
+        self.var_domain.add(str(_arcs))
+        return _arcs
 
 
 class DominatedMoves(DimensionConstructorSMT):

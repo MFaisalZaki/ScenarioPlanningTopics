@@ -157,15 +157,27 @@ model, returns a formula pinning down *this plan's value* on the dimension.
 The conjunction of all dimensions' values is the plan's **behaviour
 class**.
 
-This project uses one signature dimension, by design:
+This project uses two signature dimensions:
 
 > **`StatesStatus` — final-state diversity.** The behaviour of a future is
 > the complete valuation of the four relation predicates (`tense`,
 > `cooperative`, `hostile`, `in-conflict`) over every tracked dyad *at the
 > final step* — false literals included. Two futures are "the same" iff
-> they end in the same dyad-status vector; paths are deliberately ignored.
-> Dyads are tracked one direction per pair (`combinations`), which the
-> domain's symmetry invariant makes lossless.
+> they end in the same dyad-status vector. Dyads are tracked one direction
+> per pair (`combinations`), which the domain's symmetry invariant makes
+> lossless.
+
+> **`EventArcs` — decisive-event diversity** (default on, `--arcs`). The
+> signature additionally records one *ever-fired* boolean per tracked event
+> group: who invaded/struck whom (`attack`/`strike`/`back-ally`, projected
+> onto initiator and target), and how each domestic crisis resolved
+> (`concede`/`crackdown`/`divert`, projected onto the country). Final-state
+> diversity alone lets two futures tell the identical story — same
+> invasion, same crackdown — while differing in an incidental dyad;
+> with arcs in the signature, futures must differ in their decisive events
+> or their outcome. Combining dimensions refines behaviour classes, so
+> every guarantee below is unchanged; the trade-off is that at small k two
+> futures may share a final state while differing as stories.
 
 Because the behaviour is the *complete* vector, forbidding a behaviour
 excludes exactly one final-state configuration — the all-neutral vector is
@@ -233,11 +245,28 @@ different*:
    final value shifts (exact cancellation by a later opposite delta is the
    accepted approximation).
 
+**Plausible representatives** (`plausible_fbi.py`). Even a shaped class
+contains many trajectories, and a plain SMT solver returns an arbitrary
+one — which is how a broke, invaded country ends up gifting its last
+economy point to a superpower: causally legal, strategically absurd.
+Rather than filtering (which would weaken coverage) or hard-gating (which
+would remove moves from states where they make sense), generation solves
+with **MaxSMT**: `z3.Optimize` keeps every hard constraint — encoding,
+dimensions, strata, forbidden classes — and adds weighted soft penalties
+on *situationally* implausible moves: aid against the economic gradient,
+gifting mid-war to non-allies, diversionary disputes with one's own ally,
+sanctions from an empty treasury. Each FBI iteration then returns the
+most plausible trajectory *within* the behaviour class it explores;
+diversity semantics are untouched. Weights are relative preferences, not
+calibrated utilities; the paused ABM rationality labelling (§8) remains
+the principled verdict, with soft rules as the always-on first line.
+
 **Severity stratification** (`main.py`). Behaviour classes are enumerated
 in solver-preference order, which skews shallow: with 3 dyads there are far
 more "somebody got tense" vectors than war vectors, so small k never
 reaches war. Instead of one run of k, generation runs once per **stratum**
-— a constraint on the final state:
+— a constraint on the final state. From an all-neutral start the strata
+are absolute:
 
 | Stratum | Final-state constraint |
 |---|---|
@@ -245,10 +274,27 @@ reaches war. Instead of one run of k, generation runs once per **stratum**
 | `crisis` | some dyad `hostile`, none `in-conflict` |
 | `calm` | no dyad `hostile` or `in-conflict` |
 
-The strata partition the space of final-state vectors, and a behaviour
-class *is* a final-state vector — so classes from different runs can never
-coincide, and the union of the per-stratum results is exactly as diverse as
-a single-run result, while guaranteeing coverage from peace to war.
+A world grounded mid-crisis breaks absolute strata: an inherited war
+satisfies "some dyad `in-conflict`" with zero war events, so the "war"
+future need not be about war at all. For non-neutral initial states the
+strata are therefore defined as **deltas against the initial state**
+(`--strata auto` switches automatically). With W = some dyad newly at war,
+A = some dyad strictly above its initial severity, R = some
+initially-warring dyad now below `in-conflict`:
+
+| Stratum | Delta constraint | Grounded reading |
+|---|---|---|
+| `new-war` | W | the war spreads, or a new one erupts |
+| `escalation` | A ∧ ¬W | tensions rise short of new war |
+| `resolution` | ¬A ∧ R | a standing war ends |
+| `frozen` | ¬A ∧ ¬R | armed status quo |
+
+Since W ⊆ A, the four cases partition the final-state space — as the
+absolute strata do — and the initial state is a constant at encode time,
+so a delta stratum is still a final-state constraint. Classes from
+different runs therefore never coincide, and the union of the per-stratum
+results is exactly as diverse as a single-run result, while guaranteeing
+coverage from peace to war.
 
 **Outcome reporting.** Each returned plan is re-simulated (`main.py`) and
 reported with its final-state delta — the facts that differ from the
@@ -310,10 +356,13 @@ vector — is guaranteed to differ from every other future in the set.
 
 ## 8. Deliberate design decisions
 
-- **Final-state diversity, not path diversity.** Two futures that reach the
-  same world through different routes count as one scenario. This is a
-  conscious choice: the portfolio should span *outcomes*; route variety
-  within an outcome is noise at this stage.
+- **Final-state diversity first, decisive events second.** The portfolio
+  must span *outcomes*; but pure final-state diversity let two futures tell
+  the identical story (same invasion, same crackdown) while differing in an
+  incidental dyad. The `EventArcs` dimension adds exactly the
+  reader-salient path facts — who fought whom, how domestic crises
+  resolved — and nothing else; step ordering and incidental diplomacy
+  remain deliberately outside the signature.
 - **Symmetric dyads.** Backed by the domain invariant (§3); halves the
   tracked vector and matches how relation-level data (e.g. GDELT-derived
   statuses) is naturally symmetric.
@@ -322,10 +371,13 @@ vector — is guaranteed to differ from every other future in the set.
   `ScenarioShape`; what counts as "different" lives only in `StatesStatus`.
 - **Real-data grounding** (`gdelt_grounding.py`, live): the initial state
   is derived from the GDELT event stream — dyad relations from mean
-  Goldstein scores and conflict-class shares, domestic discontent from
-  protest volume — plus curated tables for the traits the data cannot give
-  (adjacency, alliances, major-power reach, revisionism, log-GDP
-  economies), and `mobilized` for countries already at war. Futures then
+  Goldstein scores and conflict-class shares, open channels (`talks`) from
+  the consult-event share on tense-or-worse dyads, domestic discontent
+  from protest volume as a share of a country's total event volume (an
+  absolute count only ever flags the country with the loudest media) —
+  plus curated tables for what the event stream cannot give (adjacency,
+  alliances, standing sanctions regimes, major-power reach, revisionism,
+  log-GDP economies), and `mobilized` for countries already at war. Futures then
   start from the world as reported, and the strata acquire real meanings:
   `war` = the war endures or spreads, `crisis` = armed truce, `calm` = a
   peace process. Grounding the model in real relations also *corrected*
@@ -353,9 +405,12 @@ vector — is guaranteed to differ from every other future in the set.
   capability scores) comes with the GDELT strand. Economies can also go
   negative under sustained offensives — read as collapse, not a bug.
 - **No agency model.** A single solver chooses all countries' moves;
-  nothing prevents strategically absurd (as opposed to causally impossible)
-  sequences. The trait gates, reciprocity and economic floors absorb much
-  of this; the paused rationality labelling is the principled answer.
+  nothing *forbids* strategically absurd (as opposed to causally
+  impossible) sequences. The trait gates, reciprocity and economic floors
+  absorb much of this, and the MaxSMT soft rules (§6) steer each behaviour
+  class's representative away from the worst of the rest — but soft rules
+  are hand-written heuristics, not a rationality model; the paused ABM
+  labelling is the principled answer.
 - **Flip-flop arcs.** State-changing but repetitive cycles
   (demand → negotiate → demand) can pad calm futures. A "no dyad revisits a
   level it left" constraint would kill them — but also genuine

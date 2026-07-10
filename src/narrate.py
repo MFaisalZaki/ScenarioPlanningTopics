@@ -133,12 +133,22 @@ def render_setting(task, init):
         if c in pops and _true(task, init, 'discontent', pops[c], c):
             bits.append('its population is restive')
         lines.append(f'{pretty(c.name)} — ' + '; '.join(bits) + '.')
-    # relations that do not start neutral, and standing war footings
+    # relations that do not start neutral, standing sanctions regimes
+    # (grouped by target), and standing war footings
     standing = []
     for a, b in combinations(countries, 2):
         level = _level(task, init, a, b)
         if level != 'neutral':
-            standing.append(LEVEL_TEXT[level].format(a=pretty(a.name), b=pretty(b.name)))
+            text = LEVEL_TEXT[level].format(a=pretty(a.name), b=pretty(b.name))
+            if level in ('tense', 'hostile', 'in-conflict') and _true(task, init, 'talks', a, b):
+                text += ', with channels open'
+            standing.append(text)
+    for tgt in countries:
+        srcs = [s for s in countries if s != tgt
+                and _true(task, init, 'sanctions', s, tgt)]
+        if srcs:
+            standing.append(f'{pretty(tgt.name)} is under sanctions from '
+                            + ' and '.join(pretty(s.name) for s in srcs))
     armed = [c for c in countries if _true(task, init, 'mobilized', c)]
     if armed:
         standing.append(' and '.join(pretty(c.name) for c in armed)
@@ -176,18 +186,24 @@ def render_headline(task, plan, final, stratum):
                            if _level(task, final, a, b) == level]
     wars = [(str(ai.action.name), [str(p) for p in ai.actual_parameters])
             for ai in plan.actions if ai.action.name in ('attack', 'strike')]
+    war_pairs = pairs('in-conflict')
+    # war events whose dyad is still at war at horizon end; an inherited
+    # standing war must not put a settled flare-up in the headline
+    live = [w for w in wars
+            if any({w[1][0], w[1][1]} == {a.name, b.name} for a, b in war_pairs)]
 
-    if stratum == 'war' or pairs('in-conflict'):
-        if wars:
-            verb = {'attack': 'invades', 'strike': 'strikes'}[wars[-1][0]]
-            return f'War: {pretty(wars[-1][1][0])} {verb} {pretty(wars[-1][1][1])}'
-        return 'War: ' + ', '.join(dyad(a, b) for a, b in pairs('in-conflict'))
+    if live:
+        verb = {'attack': 'invades', 'strike': 'strikes'}[live[-1][0]]
+        return f'War: {pretty(live[-1][1][0])} {verb} {pretty(live[-1][1][1])}'
+    if wars:
+        return 'A war flares and burns out'
+    if war_pairs:
+        label = 'The war endures' if stratum == 'frozen' else 'War'
+        return f'{label}: ' + ', '.join(dyad(a, b) for a, b in war_pairs)
     if pairs('hostile'):
         armed = any(_true(task, final, 'mobilized', c) for c in _countries(task))
         label = 'Armed standoff' if armed else 'Standoff'
         return f'{label}: ' + ', '.join(dyad(a, b) for a, b in pairs('hostile'))
-    if wars:
-        return 'A war flares and burns out'
     if pairs('tense'):
         return 'Contained frictions: ' + ', '.join(dyad(a, b) for a, b in pairs('tense'))
     if pairs('cooperative'):

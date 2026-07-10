@@ -13,10 +13,14 @@ shaped — with a worked example.
 ```
 GDELT event data ──(gdelt_grounding.py)──> problem-real.pddl    [optional]
                                                │
-cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse futures
+cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k diverse futures
                                      │
-    behaviour space: final dyad-status vector (bspace_dims.py)
+    behaviour space: final dyad-status vector + decisive-event arcs
+                     (bspace_dims.py)
     scenario shape: full horizon, no vacuous steps, severity strata
+                    (absolute, or delta against a grounded initial state)
+    plausibility:   soft penalties pick each class's most plausible
+                    representative (plausible_fbi.py)
                                      │
               prose briefs (narrate.py, template rendering)
                                      │
@@ -27,7 +31,21 @@ cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse fut
   they end in different dyad-status vectors (final-state diversity, by
   design). Dyads are tracked symmetrically — one direction per country pair —
   which the v4 domain backs with an invariant: every action updates both
-  directions of a dyad, so relations are mutual by construction.
+  directions of a dyad, so relations are mutual by construction. With
+  `--arcs on` (the default) the signature additionally records the
+  decisive-event arcs — who ever invaded/struck whom, who backed an ally,
+  and how each domestic crisis resolved (concede/crackdown/divert) — so
+  futures must differ as *stories*, not only as end-states.
+- **Plausible representatives** (`plausible_fbi.py`): within a behaviour
+  class the SMT solver would return an arbitrary model — which is how a
+  broke country ends up gifting aid to a superpower. Generation therefore
+  runs on `z3.Optimize` with weighted soft penalties on situationally
+  absurd moves (aid against the economic gradient, gifting mid-war to
+  non-allies, diversionary disputes with one's own ally, sanctions from an
+  empty treasury); every hard guarantee (diversity, shape, strata) is
+  untouched, but each class is represented by its most plausible
+  trajectory. Disable with `--plausibility off` for the faster arbitrary
+  pick.
 - **Scenario shape** (`ScenarioShape` in `bspace_dims.py`, constraint-only —
   it never enters the behaviour signature): the SMT solver would otherwise
   return the *easiest* model per behaviour class, i.e. 1–3-event futures
@@ -38,10 +56,17 @@ cameo-toy v5 domain + problem ──(FBI, horizon planning)──> k diverse fut
   read by a later action while still holding or persists to the final state,
   so effects overwritten unread cannot occur (see THEORY.md §6).
 - **Severity strata**: generation runs once per stratum over the final
-  state — `war` (some dyad in-conflict), `crisis` (hostile, no conflict),
-  `calm` (nothing above tense) — so a small k spans peace to war instead of
-  clustering on whatever the solver finds cheapest. Strata are disjoint by
-  construction, so the union stays behaviour-diverse.
+  state, so a small k spans peace to war instead of clustering on whatever
+  the solver finds cheapest. From an all-neutral start the strata are
+  absolute — `war` (some dyad in-conflict), `crisis` (hostile, no
+  conflict), `calm` (nothing above tense). For a grounded, non-neutral
+  world absolute strata are vacuous (an inherited war satisfies "some dyad
+  in-conflict" with zero war events), so `--strata auto` switches to
+  **delta strata** relative to the initial state: `new-war` (a dyad newly
+  at war), `escalation` (some dyad above its initial level, no new war),
+  `resolution` (nothing escalated, a standing war ends), `frozen` (nothing
+  escalated, standing wars endure). Either scheme partitions the
+  final-state space, so the union of runs stays behaviour-diverse.
 
 ## The domain (cameo-v5)
 
@@ -101,9 +126,12 @@ and a "where it lands" paragraph, plus a shared setting paragraph derived
 from the problem's initial state (`narrate.py` — deterministic template
 rendering, no LLM; the wording layer is separable if one is added later).
 CLI flags: `--horizon` (events per future), `--per-stratum` (futures per
-severity stratum), `--justified {outcome,signature,none}`, `--gdelt CC...`
-with `--days` (see below), or a positional problem file; the `strata` live
-at the top of the script.
+severity stratum), `--justified {outcome,signature,none}`,
+`--plausibility {soft,off}` (MaxSMT plausible representatives),
+`--arcs {on,off}` (decisive-event arcs in the behaviour signature),
+`--strata {auto,absolute,delta}`, `--gdelt CC...` with `--days` and
+`--as-of` (see below), or a positional problem file; the stratum
+definitions live at the top of the script.
 
 ### Grounding in real data
 
@@ -120,16 +148,21 @@ the `.json` sidecar and the diagnostics keep the ISO-3 codes, and
 `--gdelt`/`--countries` accept either form. The grounding is also
 usable standalone (`gdelt_grounding.py --countries ... --out ...`) if you
 only want the problem file. It downloads the GDELT daily event exports for the
-lookback window (cached in `src/gdelt-cache/`), aggregates dyadic events
-between the chosen countries (mean Goldstein score, verbal/material-conflict
+lookback window (cached in `src/gdelt-cache/`; `--as-of YYYY-MM-DD` anchors
+the window for reproducible regeneration), aggregates dyadic events between
+the chosen countries (mean Goldstein score, verbal/material-conflict
 shares), maps each pair onto the domain's escalation ladder with thresholds
-calibrated against known dyads (see the module docstring), and detects
-domestic discontent from within-country protest volume. On top of the
+calibrated against known dyads (see the module docstring), reads open
+channels off the consult-event share (`(talks a b)` on tense-or-worse dyads
+— live-channel dyads like RUS–USA sit near .32, channel-less ones like
+RUS–UKR near .13), and detects domestic discontent from within-country
+protest volume as a *share* of the country's total event volume (absolute
+counts only ever flagged the USA, on media volume alone). On top of the
 data-derived relations it emits the v5 conventions from curated tables in
 the module (edit them to taste): `major-power`/`adjacent`/`allied`/
-`revisionist` traits, `(economy c)` on a log-GDP scale, one population
-group per country, and `(mobilized c)` for countries currently party to a
-war. The `.json` sidecar records the statistics behind every status plus
+`revisionist` traits, standing `(sanctions s t)` regimes, `(economy c)` on
+a log-GDP scale, one population group per country, and `(mobilized c)` for
+countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
 the emitted traits. The six-country instance above starts from the RUS–UKR
 war as reported, with alliance pairs on both sides (USA–POL, RUS–BLR) —
 its futures span war-spreads-west, armed truce, and peace-process arcs,
@@ -155,7 +188,8 @@ takes ~80 s.
 | `src/cameo-v5/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
-| `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, severity strata), `DominatedMoves` (paused) |
+| `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, absolute + delta severity strata), `DominatedMoves` (paused) |
+| `src/plausible_fbi.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
 | `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |

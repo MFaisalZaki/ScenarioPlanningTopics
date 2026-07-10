@@ -27,8 +27,18 @@ modelling knobs, not measurements):
   (= (economy c) n)      max(2, round(log2(GDP$B) / 1.5)) — a log scale so
                          small states stay actors instead of being priced
                          out of the model entirely
-  one population group per country; (discontent ...) where the lookback
-                         window's protest volume clears PROTEST_THRESHOLD
+  (sanctions s t)        standing sanctions regimes, from the curated
+                         SANCTIONS table (directed)
+  (talks s t)            open channels on tense-or-worse dyads where the
+                         consult share (CAMEO root 04) clears TALKS_SHARE —
+                         calibrated on 2026-07-03..09: live-channel dyads
+                         (RUS-USA .32, CHN-USA .34) sit well above
+                         channel-less ones (RUS-UKR .13, IND-PAK .10)
+  one population group per country; (discontent ...) where protest events
+                         (root 14) are at least PROTEST_SHARE of the
+                         country's total event volume (median-volume bias
+                         fix: absolute counts only ever flagged the USA)
+                         and at least PROTEST_MIN events in the window
   (mobilized c)          for countries currently party to an in-conflict
                          dyad: whoever is at war is on a war footing
 
@@ -58,7 +68,9 @@ COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
 COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 28, 29, 30
 
 MIN_DYAD_EVENTS = 25     # thinner dyads default to neutral
-PROTEST_THRESHOLD = 50   # weekly root-14 events marking domestic discontent
+PROTEST_SHARE = 0.008    # root-14 share of a country's events => discontent
+PROTEST_MIN = 10         # ...but never off fewer than this many protests
+TALKS_SHARE = 0.20       # root-04 share marking open channels on tense+ dyads
 
 # ISO-3/CAMEO code -> full name, kebab-cased for PDDL object names; covers
 # every code in the tables below, unlisted codes fall back to the lowercase
@@ -129,6 +141,20 @@ ALLIED = {frozenset(p) for p in [
     ("CHN", "PRK"), ("CHN", "PAK"),
 ]}
 
+# standing sanctions regimes, directed (imposer, target); major long-running
+# programmes only — the point is that the world does not start
+# sanctions-free, not completeness
+SANCTIONS = {
+    ("USA", "RUS"), ("GBR", "RUS"), ("FRA", "RUS"), ("DEU", "RUS"),
+    ("POL", "RUS"), ("CAN", "RUS"), ("JPN", "RUS"), ("AUS", "RUS"),
+    ("UKR", "RUS"), ("RUS", "UKR"),
+    ("USA", "BLR"), ("GBR", "BLR"), ("FRA", "BLR"), ("DEU", "BLR"),
+    ("POL", "BLR"), ("CAN", "BLR"),
+    ("USA", "PRK"), ("JPN", "PRK"), ("KOR", "PRK"), ("AUS", "PRK"),
+    ("USA", "IRN"), ("GBR", "IRN"), ("FRA", "IRN"), ("DEU", "IRN"),
+    ("CAN", "IRN"),
+}
+
 # nominal GDP, ~2025, billions USD (rough; the log scale forgives error)
 GDP_BILLIONS = {
     "USA": 29200, "CHN": 18700, "DEU": 4700, "JPN": 4100, "IND": 4100,
@@ -173,18 +199,20 @@ def fetch_day(day):
         return zf.read(zf.namelist()[0])
 
 
-def aggregate(countries, days):
-    """Per symmetric pair: event count, mean Goldstein, quad-3/4 shares.
-    Per country: within-country protest (root 14) event count."""
+def aggregate(countries, days, as_of=None):
+    """Per symmetric pair: event count, mean Goldstein, quad-3/4 shares,
+    consult (root 04) count. Per country: within-country protest (root 14)
+    event count and total event volume as actor (for share normalization)."""
     wanted = set(countries)
-    today = date.today()
+    today = as_of or date.today()
     publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
                     for i in range(1, days + 1)]
     # daily files also carry re-mentions of older events; keep the window tight
     min_event_date = int((today - timedelta(days=2 * days)).strftime("%Y%m%d"))
 
-    dyads = defaultdict(lambda: [0, 0.0, 0, 0])   # n, gold sum, q3, q4
+    dyads = defaultdict(lambda: [0, 0.0, 0, 0, 0])   # n, gold sum, q3, q4, c04
     protests = defaultdict(int)
+    actor_events = defaultdict(int)
 
     for day in publish_days:
         raw = fetch_day(day)
@@ -197,8 +225,10 @@ def aggregate(countries, days):
                 if int(row[COL_SQLDATE]) < min_event_date:
                     continue
                 a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
-                if a in wanted and row[COL_ROOT] == "14" and b in (a, ""):
-                    protests[a] += 1
+                if a in wanted:
+                    actor_events[a] += 1
+                    if row[COL_ROOT] == "14" and b in (a, ""):
+                        protests[a] += 1
                 if a not in wanted or b not in wanted or a == b:
                     continue
                 stats = dyads[tuple(sorted((a, b)))]
@@ -209,18 +239,21 @@ def aggregate(countries, days):
                     stats[2] += 1
                 elif quad == "4":
                     stats[3] += 1
+                if row[COL_ROOT] == "04":
+                    stats[4] += 1
             except (IndexError, ValueError):
                 continue
-    return dyads, protests
+    return dyads, protests, actor_events
 
 
-def build_problem(countries, days, name="cameo-real"):
-    dyads, protests = aggregate(countries, days)
+def build_problem(countries, days, name="cameo-real", as_of=None):
+    dyads, protests, actor_events = aggregate(countries, days, as_of)
 
-    statuses, stats_out = {}, {}
+    statuses, talks, stats_out = {}, [], {}
     for i, a in enumerate(countries):
         for b in countries[i + 1:]:
-            n, gold_sum, q3, q4 = dyads.get(tuple(sorted((a, b))), [0, 0.0, 0, 0])
+            n, gold_sum, q3, q4, c04 = dyads.get(tuple(sorted((a, b))),
+                                                 [0, 0.0, 0, 0, 0])
             if n < MIN_DYAD_EVENTS:
                 status = "neutral"
                 stats_out[f"{a}-{b}"] = {"events": n, "status": status,
@@ -231,29 +264,41 @@ def build_problem(countries, days, name="cameo-real"):
                 stats_out[f"{a}-{b}"] = {
                     "events": n, "mean_goldstein": round(mean_gold, 2),
                     "q3_share": round(q3 / n, 2), "q4_share": round(q4 / n, 2),
-                    "status": status}
+                    "q04_share": round(c04 / n, 2), "status": status}
+                # channels: only meaningful (and only read by the domain's
+                # de-escalation actions) on tense-or-worse dyads
+                if (status in ("tense", "hostile", "in-conflict")
+                        and c04 / n >= TALKS_SHARE):
+                    talks.append((a, b))
             statuses[(a, b)] = status
 
     unrest = sorted(c for c in countries
-                    if protests.get(c, 0) * (7 / days) >= PROTEST_THRESHOLD)
+                    if protests.get(c, 0) >= PROTEST_MIN
+                    and protests.get(c, 0) / max(actor_events.get(c, 0), 1)
+                        >= PROTEST_SHARE)
     for c in countries:
-        stats_out.setdefault("protests", {})[c] = protests.get(c, 0)
+        stats_out.setdefault("protests", {})[c] = {
+            "count": protests.get(c, 0),
+            "share": round(protests.get(c, 0) / max(actor_events.get(c, 0), 1), 4)}
 
     cset    = set(countries)
     majors  = sorted(cset & MAJOR_POWERS)
     revis   = sorted(cset & REVISIONIST)
     adj     = sorted(tuple(sorted(p)) for p in ADJACENT if p <= cset)
     allies  = sorted(tuple(sorted(p)) for p in ALLIED if p <= cset)
+    sancs   = sorted((s, t) for s, t in SANCTIONS if s in cset and t in cset)
     econ    = {c: economy(c) for c in countries}
     at_war  = sorted({c for pair, s in statuses.items()
                       if s == "in-conflict" for c in pair})
     stats_out["traits"] = {
         "major-power": majors, "revisionist": revis,
         "adjacent": [list(p) for p in adj], "allied": [list(p) for p in allies],
+        "sanctions": [list(p) for p in sancs], "talks": [list(p) for p in talks],
         "economy": econ, "mobilized": at_war, "discontent": unrest}
 
     objs = {c: COUNTRY_NAMES.get(c, c.lower()) for c in countries}
-    lines = [f";; generated by gdelt_grounding.py (cameo-v5) — window: last {days} days,",
+    window = f"last {days} days" + (f" as of {as_of}" if as_of else "")
+    lines = [f";; generated by gdelt_grounding.py (cameo-v5) — window: {window},",
              f";; countries: {' '.join(countries)}; see the .json sidecar for",
              ";; the per-dyad statistics behind each status and the traits.",
              "",
@@ -274,6 +319,10 @@ def build_problem(countries, days, name="cameo-real"):
         lines.append(f"    (adjacent {objs[a]} {objs[b]}) (adjacent {objs[b]} {objs[a]})")
     for a, b in allies:
         lines.append(f"    (allied {objs[a]} {objs[b]}) (allied {objs[b]} {objs[a]})")
+    for s, t in sancs:
+        lines.append(f"    (sanctions {objs[s]} {objs[t]})")
+    for a, b in talks:
+        lines.append(f"    (talks {objs[a]} {objs[b]}) (talks {objs[b]} {objs[a]})")
     for c in at_war:
         lines.append(f"    (mobilized {objs[c]})")
     for c in countries:
@@ -286,11 +335,14 @@ def build_problem(countries, days, name="cameo-real"):
     return "\n".join(lines), stats_out
 
 
-def ground(countries, days, out):
+def ground(countries, days, out, as_of=None):
     """Build the problem from GDELT and write it (plus the .json sidecar).
-    Returns the stats dict. This is the entry point main.py uses."""
+    Returns the stats dict. This is the entry point main.py uses.
+    as_of: ISO date to anchor the lookback window (default: today) — makes
+    calibration and regeneration runs reproducible from the cache."""
     countries = [to_code(c) for c in countries]
-    pddl, stats = build_problem(countries, days)
+    as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
+    pddl, stats = build_problem(countries, days, as_of=as_of)
     out = Path(out)
     out.write_text(pddl)
     out.with_suffix(".json").write_text(json.dumps(stats, indent=2))
@@ -303,10 +355,13 @@ def main():
                     help="CAMEO/ISO-3 codes or full names, "
                          "e.g. USA china russia ukraine")
     ap.add_argument("--days", type=int, default=7, help="lookback window")
+    ap.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
+                    help="anchor the lookback window at this date instead of "
+                         "today (reproducible regeneration from cache)")
     ap.add_argument("--out", type=Path, required=True, help="problem PDDL path")
     args = ap.parse_args()
 
-    stats = ground(args.countries, args.days, args.out)
+    stats = ground(args.countries, args.days, args.out, args.as_of)
 
     print(f"wrote {args.out} (stats: {args.out.with_suffix('.json')})")
     for dyad, s in stats.items():

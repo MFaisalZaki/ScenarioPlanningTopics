@@ -125,10 +125,14 @@
                  (decrease (economy ?t) 2)
                  (decrease (economy ?s) 1)))
 
-  ;; CAMEO 15: Exhibit force posture — guns vs butter
+  ;; CAMEO 15: Exhibit force posture — guns vs butter. The (not (mobilized))
+  ;; guard closes a shape-constraint gap: numeric effects exempt an action
+  ;; from the no-vacuous-steps check, so re-mobilizing would be admissible
+  ;; padding that only burns economy.
   (:action mobilize
     :parameters (?a ?t - country)
-    :precondition (and (hostile ?a ?t) (>= (economy ?a) 2) (not (= ?a ?t)))
+    :precondition (and (hostile ?a ?t) (not (mobilized ?a))
+                       (>= (economy ?a) 2) (not (= ?a ?t)))
     :effect (and (mobilized ?a)
                  (decrease (economy ?a) 1)))
 
