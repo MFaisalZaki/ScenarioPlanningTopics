@@ -167,7 +167,7 @@ This project uses two signature dimensions:
 > per pair (`combinations`), which the domain's symmetry invariant makes
 > lossless.
 
-> **`EventArcs` — decisive-event diversity** (default on, `--arcs`). The
+> **`EventArcs` — decisive-event diversity** (always on). The
 > signature additionally records one *ever-fired* boolean per tracked event
 > group: who invaded/struck whom (`attack`/`strike`/`back-ally`, projected
 > onto initiator and target), and how each domestic crisis resolved
@@ -296,7 +296,7 @@ different runs therefore never coincide, and the union of the per-stratum
 results is exactly as diverse as a single-run result, while guaranteeing
 coverage from peace to war.
 
-**Outcome reporting.** Each returned plan is re-simulated (`main.py`) and
+**Outcome reporting.** Each returned plan is re-simulated (`scenario.py`) and
 reported with its final-state delta — the facts that differ from the
 initial state (one direction per symmetric relation). A scenario is then a
 timeline *plus* its consequences, which is what makes it readable as a
@@ -393,8 +393,9 @@ vector — is guaranteed to differ from every other future in the set.
   solved under R2 rationality; last working version at commit `b8bc266`),
   which would tag scenarios RATIONAL/IRRATIONAL instead of filtering them.
   It plugs back in behind the same interface (a labeller consumes
-  `scenarios.json`), and the real-data futures show why it is next: nothing
-  yet penalises strategically absurd — as opposed to causally impossible —
+  `scenarios.json`), and the real-data futures show why it is next: the
+  MaxSMT soft rules (§6) steer each class's representative, but nothing
+  yet *labels* strategically absurd — as opposed to causally impossible —
   sequences.
 
 ## 9. Limitations and directions

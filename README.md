@@ -30,10 +30,10 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
 - **Diversity** is over the behaviour space: two futures are different when
   they end in different dyad-status vectors (final-state diversity, by
   design). Dyads are tracked symmetrically — one direction per country pair —
-  which the v4 domain backs with an invariant: every action updates both
-  directions of a dyad, so relations are mutual by construction. With
-  `--arcs on` (the default) the signature additionally records the
-  decisive-event arcs — who ever invaded/struck whom, who backed an ally,
+  which the domain backs with an invariant: every action updates both
+  directions of a dyad, so relations are mutual by construction. The
+  signature additionally records the decisive-event arcs (`EventArcs`,
+  always on) — who ever invaded/struck whom, who backed an ally,
   and how each domestic crisis resolved (concede/crackdown/divert) — so
   futures must differ as *stories*, not only as end-states.
 - **Plausible representatives** (`fbi_ext.py`): within a behaviour
@@ -44,8 +44,8 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   non-allies, diversionary disputes with one's own ally, sanctions from an
   empty treasury); every hard guarantee (diversity, shape, strata) is
   untouched, but each class is represented by its most plausible
-  trajectory. Disable with `--plausibility off` for the faster arbitrary
-  pick.
+  trajectory. Always on: `init_fbi()` wires the penalty layer into every
+  planner at startup.
 - **Scenario shape** (`ScenarioShape` in `bspace_dims.py`, constraint-only —
   it never enters the behaviour signature): the SMT solver would otherwise
   return the *easiest* model per behaviour class, i.e. 1–3-event futures
@@ -126,12 +126,12 @@ and a "where it lands" paragraph, plus a shared setting paragraph derived
 from the problem's initial state (`narrate.py` — deterministic template
 rendering, no LLM; the wording layer is separable if one is added later).
 CLI flags: `--horizon` (events per future), `--per-stratum` (futures per
-severity stratum), `--justified {outcome,signature,none}`,
-`--plausibility {soft,off}` (MaxSMT plausible representatives),
-`--arcs {on,off}` (decisive-event arcs in the behaviour signature),
-`--strata {auto,absolute,delta}`, `--gdelt CC...` with `--days` and
-`--as-of` (see below), or a positional problem file; the stratum
-definitions live at the top of the script.
+severity stratum), `--strata {auto,absolute,delta}`, `--gdelt CC...` with
+`--days` and `--as-of` (see below), or a positional problem file. The
+justification mode (`outcome`), the tracked event arcs and the MaxSMT
+plausibility layer are not CLI-switchable: the first two are set in the
+dimension block in `generate()` (`main.py`), the layer in `init_fbi()`;
+the stratum definitions live in `pick_strata` in the same script.
 
 ### Grounding in real data
 
@@ -174,11 +174,12 @@ takes ~80 s.
   RATIONAL/IRRATIONAL by solving its final-state delta goal under R2 in the
   sibling `../abm-approach` checkout, plus the `DominatedMoves` behaviour
   dimension (plausibility as a diversity axis). Removed for now — the last
-  working version is at commit `b8bc266` (`src/plausibility.py`);
-  `DominatedMoves` still lives in `src/bspace_dims.py` but needs a payoff
-  callable to be re-enabled. Real-data futures make the gap visible:
-  nothing yet penalises strategically absurd (as opposed to causally
-  impossible) sequences.
+  working version of both is at commit `b8bc266` (`src/plausibility.py`,
+  `DominatedMoves` in `src/bspace_dims.py`). The MaxSMT soft rules
+  (`fbi_ext.py`) are the always-on stopgap: they steer each behaviour
+  class's representative away from strategically absurd moves, but they
+  are hand-written heuristics — the ABM labelling remains the principled
+  verdict on strategic (as opposed to causal) absurdity.
 
 ## Layout
 
@@ -188,11 +189,13 @@ takes ~80 s.
 | `src/cameo-v5/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
-| `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, absolute + delta severity strata), `DominatedMoves` (paused) |
+| `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, causal-chain justification, absolute + delta severity strata) |
 | `src/fbi_ext.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
 | `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
+| `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents) |
+| `src/utils.py` | CLI argument parsing |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |
 
 ## Notes
