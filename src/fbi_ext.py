@@ -3,7 +3,7 @@
 The FBI loop guarantees one future per behaviour class, but within a class
 the SMT solver returns an arbitrary model — typically whatever it finds
 first, which is how a broke country ends up gifting aid to a superpower.
-make_fbi_plausible() keeps every hard constraint exactly as it is (plan
+init_fbi() keeps every hard constraint exactly as it is (plan
 encoding, dimension formulas, forbidden-behaviour assumptions) and adds
 *weighted soft penalties* on implausible moves via z3.Optimize: each
 check() then returns the most plausible trajectory within the behaviour
@@ -11,7 +11,7 @@ class being explored. Diversity semantics are untouched — soft constraints
 never change what counts as different, only which representative of a
 class is shown.
 
-There is no separate planner class: make_fbi_plausible() overrides
+There is no separate planner class: init_fbi() overrides
 BehaviourSpaceSMT.__create_smt_solver__ in place (the one method the FBI
 planner delegates solver construction to), so every
 ForbiddenBehaviorSMTPlanner built afterwards solves with the soft rules.
@@ -28,6 +28,7 @@ from itertools import chain
 
 from behaviour_planning_smt.bss.behaviour_space import features_map
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
+from behaviour_planning_smt.fbi.planner         import ForbiddenBehaviorSMTPlanner
 
 from bspace_dims import StatesStatus, ScenarioShape, EventArcs
 
@@ -99,7 +100,7 @@ def cameo_soft_rules(task, encoder):
     return rules
 
 
-def make_fbi_plausible(soft_rules=cameo_soft_rules):
+def init_fbi(soft_rules=cameo_soft_rules):
     """Make every FBI planner solve with MaxSMT plausibility penalties, in
     place. Overrides BehaviourSpaceSMT.__create_smt_solver__ with an
     Optimize-backed twin: hard constraints are added exactly as the

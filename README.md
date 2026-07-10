@@ -20,7 +20,7 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
     scenario shape: full horizon, no vacuous steps, severity strata
                     (absolute, or delta against a grounded initial state)
     plausibility:   soft penalties pick each class's most plausible
-                    representative (plausible_fbi.py)
+                    representative (fbi_ext.py)
                                      │
               prose briefs (narrate.py, template rendering)
                                      │
@@ -36,7 +36,7 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   decisive-event arcs — who ever invaded/struck whom, who backed an ally,
   and how each domestic crisis resolved (concede/crackdown/divert) — so
   futures must differ as *stories*, not only as end-states.
-- **Plausible representatives** (`plausible_fbi.py`): within a behaviour
+- **Plausible representatives** (`fbi_ext.py`): within a behaviour
   class the SMT solver would return an arbitrary model — which is how a
   broke country ends up gifting aid to a superpower. Generation therefore
   runs on `z3.Optimize` with weighted soft penalties on situationally
@@ -189,7 +189,7 @@ takes ~80 s.
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, absolute + delta severity strata), `DominatedMoves` (paused) |
-| `src/plausible_fbi.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
+| `src/fbi_ext.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
 | `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |

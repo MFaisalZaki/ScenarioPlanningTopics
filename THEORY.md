@@ -245,7 +245,7 @@ different*:
    final value shifts (exact cancellation by a later opposite delta is the
    accepted approximation).
 
-**Plausible representatives** (`plausible_fbi.py`). Even a shaped class
+**Plausible representatives** (`fbi_ext.py`). Even a shaped class
 contains many trajectories, and a plain SMT solver returns an arbitrary
 one — which is how a broke, invaded country ends up gifting its last
 economy point to a superpower: causally legal, strategically absurd.

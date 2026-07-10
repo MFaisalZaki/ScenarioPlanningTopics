@@ -14,11 +14,8 @@ from unified_planning.io import PDDLReader
 from unified_planning.shortcuts import SequentialSimulator, get_environment
 get_environment().credits_stream = None
 
-from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
 
-
-
-from plausible_fbi import make_fbi_plausible
+from fbi_ext import init_fbi, ForbiddenBehaviorSMTPlanner
 from gdelt_grounding import GdeltGrounder
 from narrate import Narrator
 from scenario import Scenario
@@ -30,24 +27,6 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 DOMAIN      = os.path.join(CURRENT_DIR, "cameo-v5", "domain.pddl")
 
 RELATION_FLUENTS = ['tense', 'cooperative', 'hostile', 'in-conflict']
-
-# event groups whose ever-fired flags enter the behaviour signature with
-# --arcs on: the decisive events a reader remembers a scenario by
-ARCS_TRACK = [
-    ['attack', [0, 1]], ['strike', [0, 1]], ['back-ally', [0, 1]],
-    ['concede', [0]], ['crackdown', [0]], ['divert', [0]],
-]
-
-# strata are disjoint by construction (they partition the final-state
-# space), so the union of the runs is behaviour-diverse without cross-run
-# bookkeeping. Absolute strata suit an all-neutral start; delta strata are
-# defined relative to the initial state, for worlds grounded mid-crisis.
-ABSOLUTE_STRATA = [
-    ('war',    {'require': ['in-conflict'], 'forbid': []}),
-    ('crisis', {'require': ['hostile'],     'forbid': ['in-conflict']}),
-    ('calm',   {'require': [],              'forbid': ['hostile', 'in-conflict']}),
-]
-
 
 
 def resolve_problem(args):
@@ -67,6 +46,17 @@ def pick_strata(scheme, task):
     """The stratum list for this problem: absolute for an all-neutral start,
     delta (new-war/escalation/resolution/frozen) for a grounded world.
     'resolution' only exists when a war is already standing."""
+
+    # strata are disjoint by construction (they partition the final-state
+    # space), so the union of the runs is behaviour-diverse without cross-run
+    # bookkeeping. Absolute strata suit an all-neutral start; delta strata are
+    # defined relative to the initial state, for worlds grounded mid-crisis.
+    ABSOLUTE_STRATA = [
+        ('war',    {'require': ['in-conflict'], 'forbid': []}),
+        ('crisis', {'require': ['hostile'],     'forbid': ['in-conflict']}),
+        ('calm',   {'require': [],              'forbid': ['hostile', 'in-conflict']}),
+    ]
+
     init_rel = {f.fluent().name for f, v in task.explicit_initial_values.items()
                 if v.is_true() and f.fluent().name in RELATION_FLUENTS}
     if scheme == "auto":
@@ -78,17 +68,24 @@ def pick_strata(scheme, task):
     delta += ['frozen']
     return "delta", [(name, {'delta': name}) for name in delta]
 
-
-def generate(problem, strata, horizon, per_stratum, justified, arcs_on):
+def generate(problem, strata, horizon, per_stratum):
     """One FBI run per stratum; returns the Scenario objects."""
+    
+    # event groups whose ever-fired flags enter the behaviour signature with
+    # --arcs on: the decisive events a reader remembers a scenario by
+    ARCS_TRACK = [
+        ['attack', [0, 1]], ['strike', [0, 1]], ['back-ally', [0, 1]],
+        ['concede', [0]], ['crackdown', [0]], ['divert', [0]],
+    ]
+
     scenarios = []
     for stratum, shape in strata:
         task = PDDLReader().parse_problem(DOMAIN, problem)
         dims  = []
         dims += [['ss',   {'fluents': RELATION_FLUENTS}]]
-        dims += [['arcs', {'track': ARCS_TRACK}]] if arcs_on else []
+        dims += [['arcs', {'track': ARCS_TRACK}]]
         dims += [['shape', shape | {'full_horizon': True, 'no_vacuous_steps': True,
-                                    'justified': justified,
+                                    'justified': "outcome", # ["outcome", "signature", "none"]
                                     'signature_fluents': RELATION_FLUENTS}]]
 
         planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=horizon,
@@ -97,24 +94,20 @@ def generate(problem, strata, horizon, per_stratum, justified, arcs_on):
         if len(plans) < per_stratum:
             print(f"note: stratum '{stratum}' yielded {len(plans)}/{per_stratum} futures")
 
-        narrator = Narrator(task)
+        narrator   = Narrator(task)
         scenarios += [Scenario(task, plan, stratum, narrator) for plan in plans]
     return scenarios
-
-
 
 def main(argv=None):
     args      = parse_args(argv)
     problem   = resolve_problem(args)
-    justified = None if args.justified == "none" else args.justified
 
-    make_fbi_plausible()
+    init_fbi()
 
     scheme, strata = pick_strata(args.strata, PDDLReader().parse_problem(DOMAIN, problem))
     print(f"strata ({scheme}): {', '.join(name for name, _ in strata)}")
 
-    scenarios = generate(problem, strata, args.horizon, args.per_stratum,
-                         justified, args.arcs == "on")
+    scenarios = generate(problem, strata, args.horizon, args.per_stratum)
 
     # the setting is a property of the problem, shared by every future
     setting_task = PDDLReader().parse_problem(DOMAIN, problem)
