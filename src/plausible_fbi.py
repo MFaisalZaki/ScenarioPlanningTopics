@@ -26,8 +26,10 @@ preferences within a behaviour class, not calibrated utilities.
 import z3
 from itertools import chain
 
+from behaviour_planning_smt.bss.behaviour_space import features_map
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
 
+from bspace_dims import StatesStatus, ScenarioShape, EventArcs
 
 def cameo_soft_rules(task, encoder):
     """Situational implausibility penalties for the cameo domain, targeting
@@ -107,6 +109,13 @@ def make_fbi_plausible(soft_rules=cameo_soft_rules):
     and Optimize.check accepts the FBI loop's assumption lists, so both
     generator phases run unchanged."""
 
+    # wire the custom dimensions and the plausibility layer into the FBI
+    # machinery once, before any planner is built: every behaviour class is
+    # represented by its most plausible trajectory
+    features_map['ss']    = StatesStatus
+    features_map['shape'] = ScenarioShape
+    features_map['arcs']  = EventArcs
+    
     def __create_smt_solver__(self, formula):
         solver = z3.Optimize(ctx=self.encoder.ctx)
         solver.add(formula)
