@@ -96,8 +96,11 @@ make countries behave less like interchangeable automata:
    unaffordable — wars burn out, and "who blinks first" becomes a matter of
    reachability; sanctions cost the target 2 and the imposer 1, so draining
    a rival below the mobilize/attack floors disarms them; `provide-aid`
-   transfers a point, so a patron can prop up an ally's war chest.
-   De-escalation stays free: the exhausted party can always blink.
+   transfers a point, so a patron can prop up an ally's war chest — the
+   first transfer opens the relationship (neutral → cooperative), and the
+   tap stays open only while the receiver is mobilized (sustained wartime
+   patronage, no peacetime aid-spam). De-escalation stays free: the
+   exhausted party can always blink.
 
 Problem conventions (see `src/cameo-v5/problem.pddl`): initialise every
 dyad's relation in both directions, write `adjacent`/`allied` both ways,
@@ -110,10 +113,11 @@ economy 3 — too poor to war alone unless a patron funds it) surround borvia
 ## Run
 
 ```sh
-./setup.sh                      # venv + pyBehaviourPlanningSMT
+./setup.sh                      # venv + pyBehaviourPlanningSMT + pytest
 ./venv/bin/python src/main.py   # toy problem: 3 countries, all-neutral start
 ./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
                                 # ground from real GDELT data, then generate
+./venv/bin/python -m pytest tests/   # economy-calibration harness
 ```
 
 Per future, `main.py` prints the stratum, a headline, the event sequence,
@@ -196,6 +200,7 @@ takes ~80 s.
 | `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
 | `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents) |
 | `src/utils.py` | CLI argument parsing |
+| `tests/test_calibration.py` | economy-strand calibration ledger: stylized reachability facts probed via the simulator against a frozen grounded snapshot (strict xfails = documented miscalibrations) |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |
 
 ## Notes
@@ -217,3 +222,7 @@ takes ~80 s.
 - Without shaping, the FBI loop enumerates cheap behaviour classes first, so
   low-`k` runs skew towards shallow futures — that is what `ScenarioShape`
   and the severity strata counteract.
+- The calibration harness doubles as a ledger: facts the current constants
+  get wrong are strict xfails naming the miscalibration, so a retune that
+  fixes one turns it into a hard failure and the marker comes off. Run it
+  after touching the domain's numbers or the grounding tables.

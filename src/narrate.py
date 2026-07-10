@@ -180,6 +180,9 @@ class Narrator:
         if name == 'protest' and (self._true(before, 'repressed', args[0], args[1])
                                   or self._true(before, 'reformed', args[1])):
             text = f'fresh protests erupt across {self.pretty(params[1])}'
+        if name == 'provide-aid' and self._true(before, 'cooperative', args[0], args[1]):
+            text = (f'{self.pretty(params[0])} sends a fresh aid package to '
+                    f'{self.pretty(params[1])}, replenishing its war chest')
         if name in self.ECON_EVENTS and self.has_economy:
             moved = [c for c in self.countries
                      if self._econ(before, c) != self._econ(after, c)]

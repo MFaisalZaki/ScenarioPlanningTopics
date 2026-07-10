@@ -30,7 +30,7 @@ from behaviour_planning_smt.bss.behaviour_space import features_map
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
 from behaviour_planning_smt.fbi.planner         import ForbiddenBehaviorSMTPlanner
 
-from bspace_dims import StatesStatus, ScenarioShape, EventArcs
+from bspace_dims import StatesStatus, ScenarioShape, EventArcs, parse_grounded
 
 def cameo_soft_rules(task, encoder):
     """Situational implausibility penalties for the cameo domain, targeting
@@ -53,15 +53,13 @@ def cameo_soft_rules(task, encoder):
               for f, v in task.explicit_initial_values.items()
               if f.is_fluent_exp() and f.fluent().name == 'allied' and v.is_true()}
 
-    # grounded action keys are '<lifted>_<obj>_<obj>...'; longest lifted
-    # name first so 'mediate-conflict' wins over 'mediate'
+    # longest lifted name first so 'mediate-conflict' wins over 'mediate';
+    # parse_grounded drops the disjunct index the disjunctive-conditions
+    # remover inserts after the name, so rules cover every variant
     lifted = sorted((a.name for a in task.actions), key=len, reverse=True)
 
     def parse(key):
-        for name in lifted:
-            if key.startswith(name + '_'):
-                return name, key[len(name) + 1:].split('_')
-        return None, []
+        return parse_grounded(key, lifted)
 
     def econ(c):
         return encoder.up_fluent_to_z3.get(f'economy_{c}')

@@ -112,7 +112,11 @@ capacity pool — prices the use of force:
   strategically, draining a rival below the mobilize/attack floors disarms
   it without a shot;
 - *patronage*: `provide-aid` transfers a point, so a small ally can only
-  wage war while a patron funds it.
+  wage war while a patron funds it. The first transfer opens the
+  relationship (neutral → cooperative); further transfers flow only while
+  the receiver is mobilized — sustained wartime patronage, but no
+  peacetime aid-spam (numeric effects are exempt from the no-vacuous-steps
+  check, so unrestricted repetition would be admissible padding).
 
 De-escalation is deliberately free — the exhausted party can always blink.
 Because generation is goal-free (§2), costs shape the *reachable set* of
@@ -400,11 +404,20 @@ vector — is guaranteed to differ from every other future in the set.
 
 ## 9. Limitations and directions
 
-- **Uncalibrated economics.** The economy levels and action costs are
-  hand-picked so the gates bite on the toy problem; they are ordinal
-  fiction, not measurement. Real grounding (scaled GDP or CINC-style
-  capability scores) comes with the GDELT strand. Economies can also go
-  negative under sustained offensives — read as collapse, not a bug.
+- **Half-calibrated economics.** The GDELT strand seeds the levels from
+  log-GDP, but on a log ladder subtracting a constant *divides* GDP — the
+  coherent reading of a point is "one more costly move affordable", not
+  dollars — and the action costs are still hand-picked. What "calibrated"
+  means is now pinned by a stylized-facts harness
+  (`tests/test_calibration.py`): deterrence orderings, war endurance,
+  patronage and sanction pain, asserted as reachability facts against the
+  grounded instance. Three strict xfails document what the constants
+  still get wrong: GDP ties Russia with Poland (size is not war
+  capability — a military-expenditure blend is the planned fix);
+  mobilizing costs the very point parity deterrence is measured against,
+  so arming a peer makes it attackable; and at −2 per package, three
+  fresh sanction rounds disarm a major. Economies can also go negative
+  under sustained offensives — read as collapse, not a bug.
 - **No agency model.** A single solver chooses all countries' moves;
   nothing *forbids* strategically absurd (as opposed to causally
   impossible) sequences. The trait gates, reciprocity and economic floors

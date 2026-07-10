@@ -16,7 +16,9 @@
 ;;     "who blinks first" becomes a matter of reachability;
 ;;   - sanction pain: sanctions cost the target 2 and the imposer 1, and
 ;;     draining a rival below the mobilize/attack floors disarms them;
-;;   - aid transfers 1 economy point: patrons can prop up an ally.
+;;   - aid transfers 1 economy point: patrons can prop up an ally — the
+;;     first transfer opens the relationship, and the tap stays open only
+;;     while the receiver is mobilized (sustained wartime patronage).
 ;; Economies may go negative under sustained offensives (read: collapse).
 ;;
 ;; Carried over from v4, in order of realism impact:
@@ -243,10 +245,17 @@
                  (not (tense ?s ?t)) (not (tense ?t ?s))))
 
   ;; CAMEO 07: Provide aid — build cooperation; a material transfer, so a
-  ;; patron can prop up an ally's war chest
+  ;; patron can prop up an ally's war chest. The first transfer opens the
+  ;; relationship (neutral -> cooperative); further transfers flow only
+  ;; while the receiver is mobilized — sustained wartime patronage, but no
+  ;; peacetime aid-spam (numeric effects exempt an action from the
+  ;; no-vacuous-steps check, so unrestricted repetition would be
+  ;; admissible padding)
   (:action provide-aid
     :parameters (?s ?t - country)
-    :precondition (and (neutral ?s ?t) (>= (economy ?s) 1) (not (= ?s ?t)))
+    :precondition (and (or (neutral ?s ?t)
+                           (and (cooperative ?s ?t) (mobilized ?t)))
+                       (>= (economy ?s) 1) (not (= ?s ?t)))
     :effect (and (aid ?s ?t)
                  (cooperative ?s ?t) (cooperative ?t ?s)
                  (not (neutral ?s ?t)) (not (neutral ?t ?s))

@@ -4,6 +4,23 @@ from itertools import combinations
 from behaviour_planning_smt.bss.features.base import DimensionConstructorSMT
 from pypmt.encoders.utilities import str_repr
 
+
+def parse_grounded(key, lifted_names):
+    """Split a grounded action key '<lifted>[_<disjunct>]_<obj>...' into
+    (lifted name, object params). The disjunctive-conditions remover names
+    per-disjunct action variants '<lifted>_0_...', with the index between
+    the name and the objects; the bare digit token is compilation plumbing,
+    not a parameter, so it is dropped (unambiguous: PDDL object names
+    cannot be bare digits). lifted_names must be sorted longest-first so
+    'mediate-conflict' wins over 'mediate'."""
+    for name in lifted_names:
+        if key.startswith(name + '_'):
+            params = key[len(name) + 1:].split('_')
+            if params and params[0].isdigit():
+                params = params[1:]
+            return name, params
+    return None, []
+
 class StatesStatus(DimensionConstructorSMT):
     """Final-state diversity, the core dimension: the behaviour signature
     is the final relation vector — for each country dyad (one direction per
@@ -322,12 +339,14 @@ class EventArcs(DimensionConstructorSMT):
 
         groups = defaultdict(list)   # (lifted, projected params) -> step vars
         for key, avars in encoder.up_actions_to_z3.items():
-            for name in lifted:
-                if key.startswith(name + '_'):
-                    params = key[len(name) + 1:].split('_')
-                    proj = tuple(params[i] for i in tracked[name])
-                    groups[(name, proj)].append(avars)
-                    break
+            # parse_grounded also merges the per-disjunct variants the
+            # disjunctive-conditions remover splits an action into: a
+            # surprise attack and a superiority attack on the same dyad
+            # are the same arc
+            name, params = parse_grounded(key, lifted)
+            if name is not None:
+                proj = tuple(params[i] for i in tracked[name])
+                groups[(name, proj)].append(avars)
 
         self.arcs = {}
         for (name, proj), members in sorted(groups.items()):
