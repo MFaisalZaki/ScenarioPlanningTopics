@@ -10,9 +10,9 @@ from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
 from behaviour_planning_smt.bss.behaviour_space import features_map
 
 from bspace_dims import StatesStatus, ScenarioShape, EventArcs
-from plausible_fbi import PlausibleFBIPlanner, cameo_soft_rules
-from gdelt_grounding import ground
-from narrate import render_setting, render_brief
+from plausible_fbi import make_fbi_plausible
+from gdelt_grounding import GdeltGrounder
+from narrate import Narrator
 
 
 currentdir = os.path.dirname(os.path.abspath(__file__))
@@ -39,11 +39,6 @@ ap.add_argument("--justified", choices=["outcome", "signature", "none"],
                 help="causal-chain justification mode: every event must leave "
                      "a mark ('signature' forces chains to end in the "
                      "relation vector)")
-ap.add_argument("--plausibility", choices=["soft", "off"], default="soft",
-                help="'soft' (default) solves with MaxSMT penalties on "
-                     "implausible moves, so each behaviour class is "
-                     "represented by its most plausible trajectory; 'off' "
-                     "returns the solver's arbitrary pick")
 ap.add_argument("--arcs", choices=["on", "off"], default="on",
                 help="path-aware diversity: include per-future event arcs "
                      "(who invaded whom, how domestic crises resolved) in "
@@ -58,12 +53,13 @@ ap.add_argument("--strata", choices=["auto", "absolute", "delta"],
                      "inherited war makes absolute strata vacuous); 'auto' "
                      "picks delta iff some dyad starts non-neutral")
 args = ap.parse_args()
+
 if args.gdelt and args.problem:
     ap.error("pass either a problem file or --gdelt, not both")
 
 if args.gdelt:
     problem = os.path.join(currentdir, "cameo-v5", "problem-real.pddl")
-    stats = ground(args.gdelt, args.days, problem, args.as_of)
+    stats = GdeltGrounder(args.gdelt, days=args.days, as_of=args.as_of).ground(problem)
     dyads = {d: s["status"] for d, s in stats.items()
              if d not in ("protests", "traits")}
     named = [f"{d} {s}" for d, s in dyads.items() if s != "neutral"]
@@ -79,6 +75,9 @@ justified   = None if args.justified == "none" else args.justified
 features_map['ss']    = StatesStatus
 features_map['shape'] = ScenarioShape
 features_map['arcs']  = EventArcs
+
+# every behaviour class is represented by its most plausible trajectory
+make_fbi_plausible()
 
 relation_fluents = ['tense', 'cooperative', 'hostile', 'in-conflict']
 
@@ -110,7 +109,7 @@ def pick_strata(scheme, task):
         scheme = "delta" if init_rel else "absolute"
     if scheme == "absolute":
         return "absolute", absolute_strata
-    delta = ['new-war', 'escalation']
+    delta  = ['new-war', 'escalation']
     delta += ['resolution'] if 'in-conflict' in init_rel else []
     delta += ['frozen']
     return "delta", [(name, {'delta': name}) for name in delta]
@@ -159,24 +158,22 @@ scenarios = []
 for stratum, shape in strata:
     task = PDDLReader().parse_problem(domain, problem)
     dims  = []
-    dims += [['ss', {'fluents': relation_fluents}]]
+    dims += [['ss',   {'fluents': relation_fluents}]]
     dims += [['arcs', {'track': ARCS_TRACK}]] if args.arcs == "on" else []
     dims += [['shape', shape | {'full_horizon': True, 'no_vacuous_steps': True,
                                 'justified': justified,
                                 'signature_fluents': relation_fluents}]]
 
-    if args.plausibility == "soft":
-        planner = PlausibleFBIPlanner(task, dims, soft_rules=cameo_soft_rules,
-                                      horizon_length=horizon, horizon_planning_mode=True)
-    else:
-        planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=horizon, horizon_planning_mode=True)
+    planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=horizon,
+                                          horizon_planning_mode=True)
     plans   = planner.plan(per_stratum)
     if len(plans) < per_stratum:
         print(f"note: stratum '{stratum}' yielded {len(plans)}/{per_stratum} futures")
 
+    narrator = Narrator(task)
     for plan in plans:
         states = simulate(task, plan)
-        headline, narrative, landing = render_brief(task, plan, states, stratum)
+        headline, narrative, landing = narrator.brief(plan, states, stratum)
         scenarios.append({
             'stratum':   stratum,
             'headline':  headline,
@@ -189,7 +186,7 @@ for stratum, shape in strata:
 # the setting is a property of the problem, shared by every future
 setting_task = PDDLReader().parse_problem(domain, problem)
 with SequentialSimulator(setting_task) as sim:
-    setting = render_setting(setting_task, sim.get_initial_state())
+    setting = Narrator(setting_task).setting(sim.get_initial_state())
 
 for i, s in enumerate(scenarios):
     print(f"--- scenario {i + 1} [{s['stratum']}] {s['headline']}")

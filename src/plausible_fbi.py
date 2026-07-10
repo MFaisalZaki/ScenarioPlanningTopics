@@ -3,12 +3,19 @@
 The FBI loop guarantees one future per behaviour class, but within a class
 the SMT solver returns an arbitrary model — typically whatever it finds
 first, which is how a broke country ends up gifting aid to a superpower.
-This module keeps every hard constraint exactly as it is (plan encoding,
-dimension formulas, forbidden-behaviour assumptions) and adds *weighted
-soft penalties* on implausible moves via z3.Optimize: each check() then
-returns the most plausible trajectory within the behaviour class being
-explored. Diversity semantics are untouched — soft constraints never change
-what counts as different, only which representative of a class is shown.
+make_fbi_plausible() keeps every hard constraint exactly as it is (plan
+encoding, dimension formulas, forbidden-behaviour assumptions) and adds
+*weighted soft penalties* on implausible moves via z3.Optimize: each
+check() then returns the most plausible trajectory within the behaviour
+class being explored. Diversity semantics are untouched — soft constraints
+never change what counts as different, only which representative of a
+class is shown.
+
+There is no separate planner class: make_fbi_plausible() overrides
+BehaviourSpaceSMT.__create_smt_solver__ in place (the one method the FBI
+planner delegates solver construction to), so every
+ForbiddenBehaviorSMTPlanner built afterwards solves with the soft rules.
+Call it once at startup, before constructing planners.
 
 Penalties are situational: a move is penalised only in the state that makes
 it absurd (aid is fine patron->client, absurd client->patron), so no action
@@ -19,44 +26,7 @@ preferences within a behaviour class, not calibrated utilities.
 import z3
 from itertools import chain
 
-from behaviour_planning_smt.fbi.planner import ForbiddenBehaviorSMTPlanner
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
-
-
-class PlausibleBehaviourSpaceSMT(BehaviourSpaceSMT):
-    """BehaviourSpaceSMT solving with z3.Optimize. Hard constraints are
-    identical to the base class; soft_rules(task, encoder) contributes
-    (penalty, weight, label) triples, asserted as add_soft(Not(penalty)).
-    The base check() already tolerates Optimize (its max_memory guard),
-    and Optimize.check accepts the FBI loop's assumption lists, so both
-    generator phases run unchanged."""
-
-    def __init__(self, task, features, soft_rules=None, **args):
-        self._soft_rules = soft_rules
-        super().__init__(task, features, **args)
-
-    def __create_smt_solver__(self, formula):
-        if self._soft_rules is None:
-            return super().__create_smt_solver__(formula)
-        solver = z3.Optimize(ctx=self.encoder.ctx)
-        solver.add(formula)
-        solver.add(list(chain.from_iterable(f.formula for f in self.features.values())))
-        # self.task is the del-then-set-compiled task: still lifted, full
-        # :init — what the rules need for statics (alliances, lifted names)
-        for penalty, weight, _label in self._soft_rules(self.task, self.encoder):
-            solver.add_soft(z3.Not(penalty), weight)
-        return solver
-
-
-class PlausibleFBIPlanner(ForbiddenBehaviorSMTPlanner):
-    """ForbiddenBehaviorSMTPlanner over a PlausibleBehaviourSpaceSMT."""
-
-    def __init__(self, task, features, soft_rules=None, **args):
-        self.solver_timeout     = 300000
-        self.solver_memorylimit = 16000
-        self.plan_set           = set()
-        self.behaviour_space    = PlausibleBehaviourSpaceSMT(task, features, soft_rules, **args)
-        self.ctx                = self.behaviour_space.encoder.ctx
 
 
 def cameo_soft_rules(task, encoder):
@@ -125,3 +95,26 @@ def cameo_soft_rules(task, encoder):
                 for t in range(action_steps - 1):
                     rules.append((avars[t], 3, f'divert-at-ally {key}@{t}'))
     return rules
+
+
+def make_fbi_plausible(soft_rules=cameo_soft_rules):
+    """Make every FBI planner solve with MaxSMT plausibility penalties, in
+    place. Overrides BehaviourSpaceSMT.__create_smt_solver__ with an
+    Optimize-backed twin: hard constraints are added exactly as the
+    original does, then soft_rules(task, encoder) contributes
+    (penalty, weight, label) triples asserted as add_soft(Not(penalty)).
+    The base check() already tolerates Optimize (its max_memory guard),
+    and Optimize.check accepts the FBI loop's assumption lists, so both
+    generator phases run unchanged."""
+
+    def __create_smt_solver__(self, formula):
+        solver = z3.Optimize(ctx=self.encoder.ctx)
+        solver.add(formula)
+        solver.add(list(chain.from_iterable(f.formula for f in self.features.values())))
+        # self.task is the del-then-set-compiled task: still lifted, full
+        # :init — what the rules need for statics (alliances, lifted names)
+        for penalty, weight, _label in soft_rules(self.task, self.encoder):
+            solver.add_soft(z3.Not(penalty), weight)
+        return solver
+
+    BehaviourSpaceSMT.__create_smt_solver__ = __create_smt_solver__
