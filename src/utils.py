@@ -1,5 +1,4 @@
-"""Plan/state utilities shared across the pipeline: replaying a generated
-plan through the simulator and diffing states into fact strings."""
+"""Command-line interface for the scenario-generation pipeline."""
 
 def parse_args(argv=None):
     import argparse
@@ -19,16 +18,16 @@ def parse_args(argv=None):
     ap.add_argument("--horizon", type=int, default=10, help="events per future")
     ap.add_argument("--per-stratum", type=int, default=2,
                     help="futures generated per escalation stratum")
-    ap.add_argument("--justified", choices=["outcome", "signature", "none"],
-                    default="outcome",
-                    help="causal-chain justification mode: every event must leave "
-                         "a mark ('signature' forces chains to end in the "
-                         "relation vector)")
-    ap.add_argument("--arcs", choices=["on", "off"], default="on",
-                    help="path-aware diversity: include per-future event arcs "
-                         "(who invaded whom, how domestic crises resolved) in "
-                         "the behaviour signature, so futures differ as stories, "
-                         "not only as end-states")
+    # ap.add_argument("--justified", choices=["outcome", "signature", "none"],
+    #                 default="outcome",
+    #                 help="causal-chain justification mode: every event must leave "
+    #                      "a mark ('signature' forces chains to end in the "
+    #                      "relation vector)")
+    # ap.add_argument("--arcs", choices=["on", "off"], default="on",
+    #                 help="path-aware diversity: include per-future event arcs "
+    #                      "(who invaded whom, how domestic crises resolved) in "
+    #                      "the behaviour signature, so futures differ as stories, "
+    #                      "not only as end-states")
     ap.add_argument("--strata", choices=["auto", "absolute", "delta"],
                     default="auto",
                     help="stratification scheme: 'absolute' severity strata "
@@ -42,19 +41,3 @@ def parse_args(argv=None):
     if args.gdelt and args.problem:
         ap.error("pass either a problem file or --gdelt, not both")
     return args
-
-
-def render_briefs(scenarios, setting, strata, horizon):
-    """The briefs.md text: a header locating the shared board, then one
-    brief per future."""
-    lines = [
-        "# Generated futures",
-        "",
-        f"*{len(scenarios)} diverse futures, {horizon} events each, spanning "
-        f"{', '.join(name for name, _ in strata)}.*",
-        "",
-        f"**The board.** {setting}",
-    ]
-    for i, s in enumerate(scenarios):
-        lines += s.brief_lines(i + 1)
-    return "\n".join(lines) + "\n"

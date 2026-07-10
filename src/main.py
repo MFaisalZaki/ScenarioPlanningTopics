@@ -8,26 +8,24 @@ a raw-data sidecar (src/scenarios.json).
 """
 
 import os
-import json
 
 from unified_planning.io import PDDLReader
-from unified_planning.shortcuts import SequentialSimulator, get_environment
+from unified_planning.shortcuts import get_environment
 get_environment().credits_stream = None
 
 
 from fbi_ext import init_fbi, ForbiddenBehaviorSMTPlanner
 from gdelt_grounding import GdeltGrounder
 from narrate import Narrator
-from scenario import Scenario
+from scenario import Scenario, Portfolio
 
-from utils import parse_args, render_briefs
+from utils import parse_args
 
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 DOMAIN      = os.path.join(CURRENT_DIR, "cameo-v5", "domain.pddl")
 
 RELATION_FLUENTS = ['tense', 'cooperative', 'hostile', 'in-conflict']
-
 
 def resolve_problem(args):
     """The problem PDDL path: as given, the toy default, or freshly
@@ -104,24 +102,17 @@ def main(argv=None):
 
     init_fbi()
 
-    scheme, strata = pick_strata(args.strata, PDDLReader().parse_problem(DOMAIN, problem))
+    task = PDDLReader().parse_problem(DOMAIN, problem)
+    scheme, strata = pick_strata(args.strata, task)
     print(f"strata ({scheme}): {', '.join(name for name, _ in strata)}")
 
     scenarios = generate(problem, strata, args.horizon, args.per_stratum)
 
-    # the setting is a property of the problem, shared by every future
-    setting_task = PDDLReader().parse_problem(DOMAIN, problem)
-    with SequentialSimulator(setting_task) as sim:
-        setting = Narrator(setting_task).setting(sim.get_initial_state())
-
-    for i, s in enumerate(scenarios):
-        print(s.timeline(i + 1))
-
-    with open(os.path.join(CURRENT_DIR, "scenarios.json"), "w") as f:
-        json.dump([s.to_dict() for s in scenarios], f, indent=2)
-    with open(os.path.join(CURRENT_DIR, "briefs.md"), "w") as f:
-        f.write(render_briefs(scenarios, setting, strata, args.horizon))
-    print(f"\n{len(scenarios)} futures written to src/scenarios.json, briefs to src/briefs.md")
+    portfolio = Portfolio(task, scenarios, strata, args.horizon)
+    print(portfolio.timelines())
+    portfolio.save(os.path.join(CURRENT_DIR, "scenarios.json"),
+                   os.path.join(CURRENT_DIR, "briefs.md"))
+    print(f"\n{len(portfolio)} futures written to src/scenarios.json, briefs to src/briefs.md")
 
 
 if __name__ == "__main__":
