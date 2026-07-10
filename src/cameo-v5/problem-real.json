@@ -1,49 +1,49 @@
 {
   "USA-CHN": {
-    "events": 1755,
-    "mean_goldstein": 0.75,
-    "q3_share": 0.11,
-    "q4_share": 0.11,
-    "status": "neutral"
+    "events": 1813,
+    "mean_goldstein": 0.64,
+    "q3_share": 0.12,
+    "q4_share": 0.12,
+    "status": "tense"
   },
   "USA-RUS": {
-    "events": 1013,
-    "mean_goldstein": 0.04,
-    "q3_share": 0.16,
-    "q4_share": 0.13,
+    "events": 983,
+    "mean_goldstein": 0.22,
+    "q3_share": 0.15,
+    "q4_share": 0.12,
     "status": "tense"
   },
   "USA-UKR": {
-    "events": 1000,
-    "mean_goldstein": 1.3,
-    "q3_share": 0.05,
-    "q4_share": 0.09,
+    "events": 1127,
+    "mean_goldstein": 1.64,
+    "q3_share": 0.06,
+    "q4_share": 0.07,
     "status": "neutral"
   },
   "USA-POL": {
-    "events": 233,
-    "mean_goldstein": 0.1,
+    "events": 237,
+    "mean_goldstein": -0.24,
     "q3_share": 0.12,
-    "q4_share": 0.16,
+    "q4_share": 0.19,
     "status": "tense"
   },
   "USA-BLR": {
-    "events": 16,
+    "events": 14,
     "status": "neutral",
     "note": "below MIN_DYAD_EVENTS"
   },
   "CHN-RUS": {
-    "events": 584,
-    "mean_goldstein": 3.44,
+    "events": 640,
+    "mean_goldstein": 3.48,
     "q3_share": 0.06,
     "q4_share": 0.03,
     "status": "cooperative"
   },
   "CHN-UKR": {
-    "events": 55,
-    "mean_goldstein": 1.55,
-    "q3_share": 0.13,
-    "q4_share": 0.04,
+    "events": 50,
+    "mean_goldstein": 1.61,
+    "q3_share": 0.14,
+    "q4_share": 0.0,
     "status": "neutral"
   },
   "CHN-POL": {
@@ -52,59 +52,59 @@
     "note": "below MIN_DYAD_EVENTS"
   },
   "CHN-BLR": {
-    "events": 40,
-    "mean_goldstein": 2.72,
+    "events": 32,
+    "mean_goldstein": 2.81,
     "q3_share": 0.0,
     "q4_share": 0.0,
     "status": "cooperative"
   },
   "RUS-UKR": {
-    "events": 5426,
-    "mean_goldstein": -3.63,
-    "q3_share": 0.19,
-    "q4_share": 0.43,
+    "events": 5015,
+    "mean_goldstein": -3.3,
+    "q3_share": 0.17,
+    "q4_share": 0.41,
     "status": "in-conflict"
   },
   "RUS-POL": {
-    "events": 166,
-    "mean_goldstein": -1.07,
-    "q3_share": 0.33,
-    "q4_share": 0.11,
+    "events": 183,
+    "mean_goldstein": -0.92,
+    "q3_share": 0.28,
+    "q4_share": 0.13,
     "status": "hostile"
   },
   "RUS-BLR": {
-    "events": 139,
-    "mean_goldstein": 2.05,
-    "q3_share": 0.06,
+    "events": 132,
+    "mean_goldstein": 2.12,
+    "q3_share": 0.05,
     "q4_share": 0.09,
     "status": "cooperative"
   },
   "UKR-POL": {
-    "events": 359,
-    "mean_goldstein": 0.24,
-    "q3_share": 0.14,
-    "q4_share": 0.17,
+    "events": 377,
+    "mean_goldstein": 0.58,
+    "q3_share": 0.12,
+    "q4_share": 0.15,
     "status": "tense"
   },
   "UKR-BLR": {
-    "events": 54,
-    "mean_goldstein": -0.34,
-    "q3_share": 0.24,
+    "events": 48,
+    "mean_goldstein": -0.58,
+    "q3_share": 0.27,
     "q4_share": 0.0,
-    "status": "tense"
+    "status": "hostile"
   },
   "POL-BLR": {
-    "events": 21,
+    "events": 17,
     "status": "neutral",
     "note": "below MIN_DYAD_EVENTS"
   },
   "protests": {
-    "USA": 421,
-    "CHN": 37,
-    "RUS": 28,
-    "UKR": 6,
+    "USA": 412,
+    "CHN": 44,
+    "RUS": 18,
+    "UKR": 7,
     "POL": 14,
-    "BLR": 2
+    "BLR": 1
   },
   "traits": {
     "major-power": [

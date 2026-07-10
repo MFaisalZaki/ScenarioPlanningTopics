@@ -6,10 +6,19 @@
     "configurations": [
 
         {
-            "name": "dev-file",
+            "name": "toy problem",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/src/main.py",
+            "console": "integratedTerminal",
+            "justMyCode": false
+        },
+        {
+            "name": "gdelt-grounded (USA CHN RUS UKR POL BLR)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/main.py",
+            "args": ["--gdelt", "USA", "CHN", "RUS", "UKR", "POL", "BLR"],
             "console": "integratedTerminal",
             "justMyCode": false
         }

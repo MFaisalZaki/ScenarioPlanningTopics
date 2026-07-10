@@ -53,12 +53,21 @@ ECON_EVENTS = {'impose-sanctions', 'mobilize', 'attack', 'strike',
                'offensive', 'provide-aid'}
 
 
+# full country names that take the definite article in prose
+ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
+                 'Philippines'}
+
+
 def pretty(name):
-    """alden -> Alden, usa -> USA, borvia-pop -> Borvia's population."""
+    """alden -> Alden, united-states -> the United States, mda -> MDA,
+    borvia-pop -> Borvia's population."""
     name = str(name)
     if name.endswith('-pop'):
         return pretty(name[:-4]) + "'s population"
-    return name.upper() if len(name) == 3 else name.capitalize()
+    if len(name) == 3 and '-' not in name:
+        return name.upper()   # a code the naming table doesn't cover
+    full = ' '.join(w.capitalize() for w in name.split('-'))
+    return 'the ' + full if full in ARTICLE_NAMES else full
 
 
 def _countries(task):
@@ -94,7 +103,9 @@ def _populations(task, init):
 
 
 def _sentence(text):
-    return text[0].upper() + text[1:] + '.'
+    text = text[0].upper() + text[1:] + '.'
+    # AP-style possessive for names ending in s: "the United States' forces"
+    return text.replace("s's ", "s' ")
 
 
 def render_setting(task, init):
@@ -134,7 +145,8 @@ def render_setting(task, init):
                         + (' are' if len(armed) > 1 else ' is') + ' mobilized')
     if standing:
         lines.append('As the horizon opens: ' + '; '.join(standing) + '.')
-    return ' '.join(lines)
+    # lines may open with an article name ("the United States — ...")
+    return ' '.join(l[0].upper() + l[1:] for l in lines)
 
 
 def render_event(task, action_instance, before, after):

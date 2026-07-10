@@ -113,7 +113,11 @@ at the top of the script.
 
 `--gdelt` writes `src/cameo-v5/problem-real.pddl` (plus `.json` sidecar),
 prints the non-neutral dyads it found, and generates from the world as
-reported — one command from event stream to briefs. The grounding is also
+reported — one command from event stream to briefs. Country objects in the
+emitted problem are named by full name (`united-states`, `russia`, … — see
+`COUNTRY_NAMES` in the module), so timelines and briefs read naturally;
+the `.json` sidecar and the diagnostics keep the ISO-3 codes, and
+`--gdelt`/`--countries` accept either form. The grounding is also
 usable standalone (`gdelt_grounding.py --countries ... --out ...`) if you
 only want the problem file. It downloads the GDELT daily event exports for the
 lookback window (cached in `src/gdelt-cache/`), aggregates dyadic events
