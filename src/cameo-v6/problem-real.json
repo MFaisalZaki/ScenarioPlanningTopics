@@ -1,139 +1,139 @@
 {
   "USA-CHN": {
-    "events": 1813,
-    "mean_goldstein": 0.64,
+    "events": 1892,
+    "mean_goldstein": 0.73,
     "q3_share": 0.12,
     "q4_share": 0.12,
-    "q04_share": 0.35,
+    "q04_share": 0.33,
     "status": "tense"
   },
   "USA-RUS": {
-    "events": 983,
-    "mean_goldstein": 0.22,
+    "events": 1060,
+    "mean_goldstein": 0.34,
     "q3_share": 0.15,
-    "q4_share": 0.12,
+    "q4_share": 0.11,
     "q04_share": 0.32,
     "status": "tense"
   },
   "USA-UKR": {
-    "events": 1127,
-    "mean_goldstein": 1.64,
+    "events": 1184,
+    "mean_goldstein": 1.63,
     "q3_share": 0.06,
     "q4_share": 0.07,
-    "q04_share": 0.36,
+    "q04_share": 0.37,
     "status": "neutral"
   },
   "USA-POL": {
-    "events": 237,
-    "mean_goldstein": -0.24,
-    "q3_share": 0.12,
-    "q4_share": 0.19,
-    "q04_share": 0.23,
+    "events": 198,
+    "mean_goldstein": -0.02,
+    "q3_share": 0.11,
+    "q4_share": 0.17,
+    "q04_share": 0.29,
     "status": "tense"
   },
   "USA-BLR": {
-    "events": 14,
+    "events": 13,
     "status": "neutral",
     "note": "below MIN_DYAD_EVENTS"
   },
   "CHN-RUS": {
-    "events": 640,
-    "mean_goldstein": 3.48,
+    "events": 674,
+    "mean_goldstein": 3.35,
     "q3_share": 0.06,
     "q4_share": 0.03,
-    "q04_share": 0.29,
+    "q04_share": 0.3,
     "status": "cooperative"
   },
   "CHN-UKR": {
-    "events": 50,
-    "mean_goldstein": 1.61,
-    "q3_share": 0.14,
+    "events": 46,
+    "mean_goldstein": 1.63,
+    "q3_share": 0.15,
     "q4_share": 0.0,
-    "q04_share": 0.32,
+    "q04_share": 0.22,
     "status": "neutral"
   },
   "CHN-POL": {
-    "events": 7,
+    "events": 13,
     "status": "neutral",
     "note": "below MIN_DYAD_EVENTS"
   },
   "CHN-BLR": {
-    "events": 32,
-    "mean_goldstein": 2.81,
+    "events": 27,
+    "mean_goldstein": 3.7,
     "q3_share": 0.0,
     "q4_share": 0.0,
-    "q04_share": 0.44,
+    "q04_share": 0.11,
     "status": "cooperative"
   },
   "RUS-UKR": {
-    "events": 5015,
-    "mean_goldstein": -3.3,
+    "events": 4767,
+    "mean_goldstein": -3.11,
     "q3_share": 0.17,
-    "q4_share": 0.41,
-    "q04_share": 0.13,
+    "q4_share": 0.4,
+    "q04_share": 0.14,
     "status": "in-conflict"
   },
   "RUS-POL": {
-    "events": 183,
-    "mean_goldstein": -0.92,
-    "q3_share": 0.28,
-    "q4_share": 0.13,
-    "q04_share": 0.13,
+    "events": 142,
+    "mean_goldstein": -0.93,
+    "q3_share": 0.25,
+    "q4_share": 0.17,
+    "q04_share": 0.11,
     "status": "hostile"
   },
   "RUS-BLR": {
-    "events": 132,
-    "mean_goldstein": 2.12,
+    "events": 110,
+    "mean_goldstein": 1.65,
     "q3_share": 0.05,
-    "q4_share": 0.09,
-    "q04_share": 0.5,
-    "status": "cooperative"
+    "q4_share": 0.13,
+    "q04_share": 0.47,
+    "status": "neutral"
   },
   "UKR-POL": {
-    "events": 377,
-    "mean_goldstein": 0.58,
-    "q3_share": 0.12,
-    "q4_share": 0.15,
-    "q04_share": 0.24,
-    "status": "tense"
+    "events": 331,
+    "mean_goldstein": 0.9,
+    "q3_share": 0.1,
+    "q4_share": 0.14,
+    "q04_share": 0.22,
+    "status": "neutral"
   },
   "UKR-BLR": {
-    "events": 48,
-    "mean_goldstein": -0.58,
-    "q3_share": 0.27,
-    "q4_share": 0.0,
-    "q04_share": 0.25,
+    "events": 47,
+    "mean_goldstein": -1.14,
+    "q3_share": 0.3,
+    "q4_share": 0.04,
+    "q04_share": 0.26,
     "status": "hostile"
   },
   "POL-BLR": {
-    "events": 17,
+    "events": 15,
     "status": "neutral",
     "note": "below MIN_DYAD_EVENTS"
   },
   "protests": {
     "USA": {
-      "count": 412,
+      "count": 418,
       "share": 0.0039
     },
     "CHN": {
-      "count": 44,
-      "share": 0.0041
+      "count": 35,
+      "share": 0.0032
     },
     "RUS": {
-      "count": 18,
-      "share": 0.002
+      "count": 23,
+      "share": 0.0026
     },
     "UKR": {
-      "count": 7,
-      "share": 0.0008
+      "count": 8,
+      "share": 0.001
     },
     "POL": {
-      "count": 14,
-      "share": 0.0098
+      "count": 15,
+      "share": 0.0115
     },
     "BLR": {
       "count": 1,
-      "share": 0.0021
+      "share": 0.0027
     }
   },
   "traits": {
@@ -240,10 +240,6 @@
       ],
       [
         "USA",
-        "POL"
-      ],
-      [
-        "UKR",
         "POL"
       ],
       [

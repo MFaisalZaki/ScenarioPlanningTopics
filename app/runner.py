@@ -18,7 +18,7 @@ import sys
 import time
 import traceback
 
-from .config import JOBS_DIR, SRC, TOY_PROBLEM
+from .config import DATA, JOBS_DIR, SRC, TOY_PROBLEM
 from . import db
 
 sys.path.insert(0, str(SRC))
@@ -47,6 +47,9 @@ def _step(steps, job_id, name, status, **extra):
 
 def _ground(params, jobdir, steps, job_id):
     """GDELT-ground into the job dir; returns (problem path, world panel)."""
+    # keep the app's downloads inside the persistent state dir (one volume
+    # in the container); CLI runs keep using src/gdelt-cache
+    GdeltGrounder.CACHE_DIR = DATA / "gdelt-cache"
     _step(steps, job_id, "grounding", "running")
     t0 = time.monotonic()
     problem = jobdir / "problem.pddl"

@@ -16,7 +16,10 @@ grounding tables stay private. Identical parameters hit the cache: as-of
 anchoring makes a run a pure function of its inputs.
 """
 
+import hmac
 import json
+import os
+import secrets
 import sys
 from contextlib import asynccontextmanager
 from datetime import date
@@ -40,12 +43,30 @@ templates.env.filters["pretty"] = lambda name: str(name).replace("-", " ").title
 
 _stop = Event()
 
+# shared-password gate: set APP_PASSWORD to require login (empty = open,
+# for local use). The cookie carries an HMAC of a per-deployment secret
+# persisted under data/, so logins survive restarts but not a secret wipe.
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
+AUTH_COOKIE = "futures_auth"
+
+
+def _auth_token():
+    secret_file = config.DATA / "cookie-secret"
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    if not secret_file.exists():
+        secret_file.write_text(secrets.token_hex(32))
+    key = secret_file.read_text().strip().encode()
+    return hmac.new(key, b"authed", "sha256").hexdigest()
+
 
 @asynccontextmanager
 async def lifespan(app):
     db.init_db()
     db.recover_interrupted()
+    if APP_PASSWORD:
+        app.state.auth_token = _auth_token()
     worker.start(_stop)
+    worker.start_preset_refresh(_stop)
     yield
     _stop.set()
 
@@ -53,20 +74,39 @@ async def lifespan(app):
 app = FastAPI(title="Diverse futures", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def auth_gate(request: Request, call_next):
+    open_paths = ("/login", "/healthz")
+    if not APP_PASSWORD or request.url.path in open_paths:
+        return await call_next(request)
+    cookie = request.cookies.get(AUTH_COOKIE, "")
+    if hmac.compare_digest(cookie, request.app.state.auth_token):
+        return await call_next(request)
+    return RedirectResponse("/login", status_code=303)
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@app.get("/login")
+def login_form(request: Request):
+    return _page(request, "login.html", error=None)
+
+
+@app.post("/login")
+def login_submit(request: Request, password: str = Form("")):
+    if not hmac.compare_digest(password, APP_PASSWORD):
+        return _page(request, "login.html", error="wrong password")
+    response = RedirectResponse("/", status_code=303)
+    response.set_cookie(AUTH_COOKIE, request.app.state.auth_token,
+                        max_age=90 * 24 * 3600, httponly=True, samesite="lax")
+    return response
+
+
 def _page(request, template, **ctx):
     return templates.TemplateResponse(request, template, ctx)
-
-
-def _canonical_params(mode, countries, days, as_of, horizon, per_stratum):
-    """The cache key: one canonical dict per distinct run."""
-    return {
-        "mode": mode,
-        "countries": sorted(countries) if mode == "gdelt" else [],
-        "days": days if mode == "gdelt" else None,
-        "as_of": as_of if mode == "gdelt" else None,
-        "horizon": horizon,
-        "per_stratum": per_stratum,
-    }
 
 
 def _enqueue_or_reuse(params, preset=None):
@@ -149,7 +189,7 @@ def new_submit(request: Request,
         if parsed.year < 2014:
             return fail("GDELT daily exports reach back to 2014")
 
-    params = _canonical_params(mode, countries, days, as_of, horizon, per_stratum)
+    params = db.canonical_params(mode, countries, days, as_of, horizon, per_stratum)
     return _enqueue_or_reuse(params)
 
 
@@ -158,7 +198,7 @@ def preset_run(key: str):
     preset = config.PRESETS_BY_KEY.get(key)
     if not preset:
         return RedirectResponse("/", status_code=303)
-    params = _canonical_params(
+    params = db.canonical_params(
         "gdelt", preset["countries"], config.DEFAULT_DAYS,
         date.today().isoformat(), config.DEFAULT_HORIZON,
         config.DEFAULT_PER_STRATUM)

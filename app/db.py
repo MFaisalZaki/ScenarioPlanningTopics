@@ -53,6 +53,20 @@ def init_db():
         conn.executescript(SCHEMA)
 
 
+def canonical_params(mode, countries, days, as_of, horizon, per_stratum):
+    """The cache key: one canonical dict per distinct run. Everything that
+    can enqueue a job (form, preset button, auto-refresh) builds its
+    parameters here so identical requests always collide on the hash."""
+    return {
+        "mode": mode,
+        "countries": sorted(countries) if mode == "gdelt" else [],
+        "days": days if mode == "gdelt" else None,
+        "as_of": as_of if mode == "gdelt" else None,
+        "horizon": horizon,
+        "per_stratum": per_stratum,
+    }
+
+
 def param_hash(params):
     canonical = json.dumps(params, sort_keys=True)
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]

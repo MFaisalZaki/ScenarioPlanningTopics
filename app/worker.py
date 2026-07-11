@@ -12,9 +12,10 @@ import signal
 import subprocess
 import sys
 import threading
+from datetime import date
 
+from . import config, db
 from .config import JOBS_DIR, JOB_TIMEOUT_S, ROOT
-from . import db
 
 
 def _log_tail(path, lines=5):
@@ -61,5 +62,38 @@ def _loop(stop: threading.Event):
 def start(stop: threading.Event):
     thread = threading.Thread(target=_loop, args=(stop,),
                               name="job-worker", daemon=True)
+    thread.start()
+    return thread
+
+
+def _enqueue_missing_presets():
+    """Queue today's briefing for every preset that doesn't have one yet
+    (done or in flight) — the parameter hash is the dedupe."""
+    for p in config.PRESETS:
+        params = db.canonical_params(
+            "gdelt", p["countries"], config.DEFAULT_DAYS,
+            date.today().isoformat(), config.DEFAULT_HORIZON,
+            config.DEFAULT_PER_STRATUM)
+        if not db.find_live_by_hash(db.param_hash(params)):
+            db.create_job(params, preset=p["key"])
+
+
+def _refresh_loop(stop: threading.Event):
+    while not stop.is_set():
+        try:
+            _enqueue_missing_presets()
+        except Exception:
+            pass  # DB hiccup: retry next hour
+        stop.wait(3600)
+
+
+def start_preset_refresh(stop: threading.Event):
+    """PRESET_REFRESH=daily keeps the gallery fresh: an hourly check that
+    enqueues today's preset briefings once the date rolls over (and on
+    startup, covering restarts). Off by default for local use."""
+    if os.environ.get("PRESET_REFRESH", "off").lower() != "daily":
+        return None
+    thread = threading.Thread(target=_refresh_loop, args=(stop,),
+                              name="preset-refresh", daemon=True)
     thread.start()
     return thread
