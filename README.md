@@ -107,7 +107,11 @@ less like interchangeable automata:
    blinks first" becomes a matter of reachability; a fresh sanctions
    package costs both sides 1 (standing regimes are priced into the
    grounded economies), so strangling a rival below the war floors takes a
-   coalition or a minnow target; `provide-aid`
+   coalition or a minnow target — and *initiating* a package needs the
+   weight to squeeze (economy within 2 below the target's, or better),
+   so a hostile minnow cannot shave a superpower unprovoked, while
+   answering a standing package stays open at any weight
+   (counter-sanctions are retaliation, not initiation); `provide-aid`
    transfers a point, so a patron can prop up an ally's war chest — the
    first transfer establishes the trade tie without moving the security
    ladder, and the tap stays open only while the receiver is mobilized

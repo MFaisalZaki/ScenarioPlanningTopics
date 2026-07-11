@@ -29,6 +29,18 @@
 ;; Being static, (dependent ...) never enters the behaviour signature: it
 ;; sharpens costs without multiplying behaviour classes.
 ;;
+;; Also in v7: SANCTION CAPACITY. Sanctions used to be the one power tool
+;; every country wielded equally — any hostile minnow could shave a
+;; superpower point-for-point. A fresh package now needs the weight to
+;; squeeze, (> (+ (economy ?s) 2) (economy ?t)), OR a standing package
+;; from the target to answer, (sanctions ?t ?s): initiation is
+;; weight-gated, retaliation is free (counter-sanctions from below are
+;; real answered behaviour — Russia's 2014 counter-embargo on a far
+;; larger EU). Near-peers clear the margin, so coalition strangling
+;; still works. The dependence variants are exempt: sanction-dependent's
+;; leverage is the tie, not raw size, and sanction-supplier is self-harm,
+;; which needs no licence.
+;;
 ;; Changes from v5: TWO-TRACK RELATIONS. The security ladder loses its
 ;; odd one out — `cooperative` (only reachable via aid, never left) — and
 ;; the economic dimension becomes an ORTHOGONAL symmetric tie,
@@ -177,13 +189,18 @@
   ;; economies); coalitions outpace any single imposer. On a partner dyad
   ;; with a recorded dependence direction the asymmetric variants below
   ;; are forced instead — this symmetric price covers strangers, severed
-  ;; dyads, and entangled peers (no dependence entry by curation)
+  ;; dyads, and entangled peers (no dependence entry by curation).
+  ;; Capacity gate: initiating needs the weight to squeeze (economy within
+  ;; 2 below the target's, or better); answering a standing package from
+  ;; the target is free — counter-sanctions, not initiation
   (:action impose-sanctions
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (population-of ?p ?t)
                        (or (not (partners ?s ?t))
                            (and (not (dependent ?s ?t))
-                                (not (dependent ?t ?s)))))
+                                (not (dependent ?t ?s))))
+                       (or (> (+ (economy ?s) 2) (economy ?t))
+                           (sanctions ?t ?s)))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
                  (decrease (economy ?t) 1)

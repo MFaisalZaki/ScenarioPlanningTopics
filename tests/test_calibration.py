@@ -3,9 +3,10 @@
 Each test asserts one fact about the world the model should reproduce —
 deterrence orderings, war endurance, patronage, sanction pain, (v6)
 two-track relations: the security ladder vs the orthogonal trade-partners
-tie, and (v7) dependence asymmetry: who needs whom more, priced into the
-tie-severing event — probed with the UP sequential simulator against a
-frozen snapshot of
+tie, and (v7) dependence asymmetry — who needs whom more, priced into the
+tie-severing event — plus sanction capacity: initiating a package needs
+the weight to squeeze, retaliation is free — probed with the UP
+sequential simulator against a frozen snapshot of
 the GDELT-grounded instance (tests/fixtures/problem-real-snapshot.pddl:
 USA CHN RUS UKR POL BLR, capability ladder USA 10 / CHN 9 / RUS 7 / POL 6
 / UKR 5 / BLR 2), a synthetic gate fixture (mini-gate.pddl: two equal
@@ -316,6 +317,36 @@ def test_calm_futures_can_forge_ties(real):
     assert not real.can("forge-ties", "poland", "belarus")
 
 
+# --- sanction capacity (v7 weight gate) ------------------------------------------
+
+def test_minnows_cannot_squeeze_majors_unprovoked(real):
+    """Sanctions used to be the one power tool every country wielded
+    equally — hostile BLR (2) could shave UKR (5) point-for-point.
+    Initiating a package now needs the weight to squeeze (economy within
+    2 below the target's): the standing UKR-BLR hostility is one-way
+    sanctionable."""
+    assert not real.can("impose-sanctions", "belarus", "ukraine", "ukraine-pop")
+    assert real.can("impose-sanctions", "ukraine", "belarus", "belarus-pop")
+
+
+def test_counter_sanctions_are_open_from_below(real):
+    """Retaliation is answered behaviour, not initiation (Russia's 2014
+    counter-embargo on a far larger EU): the moment UKR imposes on BLR,
+    the same below-weight BLR package becomes applicable."""
+    real.do("impose-sanctions", "ukraine", "belarus", "belarus-pop")
+    assert real.can("impose-sanctions", "belarus", "ukraine", "ukraine-pop")
+
+
+def test_weight_gate_does_not_block_dependence_leverage(real):
+    """The severing variants are exempt from the capacity gate: RUS (7)
+    lacks the weight to squeeze CHN (9) — 7 + 2 > 9 fails — yet
+    sanction-supplier stays open. The tie is the leverage, not raw size;
+    and self-harm needs no licence."""
+    real.do("demand", "russia", "china")
+    real.do("threaten", "russia", "china")
+    assert real.can("sanction-supplier", "russia", "china", "china-pop")
+
+
 # --- dependence asymmetry (v7) -------------------------------------------------
 
 def test_dependence_table_is_strictly_one_directional():
@@ -367,15 +398,17 @@ def test_sanctioning_your_supplier_costs_you_more(real):
 
 def test_dependence_premium_prices_only_the_severing(real):
     """Once the tie is cut the asymmetry is spent: follow-up packages on
-    the severed dyad fall back to the plain -1/-1 action — consistent with
-    standing regimes being priced into the grounded economies."""
+    the severed dyad fall back to the plain -1/-1 action, for whoever has
+    the weight to impose one — China (8) answers at the plain price,
+    while severing-drained Russia (5) is now below the capacity gate and
+    cannot squeeze China further unprovoked."""
     real.do("demand", "russia", "china")
     real.do("threaten", "russia", "china")
     real.do("sanction-supplier", "russia", "china", "china-pop")
-    assert real.can("impose-sanctions", "russia", "china", "china-pop")
-    real.do("impose-sanctions", "russia", "china", "china-pop")
-    assert real.economy("russia") == 4
+    assert not real.can("impose-sanctions", "russia", "china", "china-pop")
+    real.do("impose-sanctions", "china", "russia", "russia-pop")
     assert real.economy("china") == 7
+    assert real.economy("russia") == 4
 
 
 def test_entangled_peers_pay_symmetrically(real):

@@ -195,6 +195,9 @@ class Narrator:
         if name == 'provide-aid' and self._true(before, 'partners', args[0], args[1]):
             text = (f'{self.pretty(params[0])} sends a fresh aid package to '
                     f'{self.pretty(params[1])}, replenishing its war chest')
+        if name == 'impose-sanctions' and self._true(before, 'sanctions', args[1], args[0]):
+            text = (f"{self.pretty(params[0])} answers {self.pretty(params[1])}'s "
+                    f"sanctions with counter-sanctions of its own")
         if (name in ('impose-sanctions', 'attack', 'strike', 'join-war')
                 and self._true(before, 'partners', args[0], args[1])):
             text += ', severing their trade ties'

@@ -158,6 +158,16 @@ capacity pool — prices the use of force:
   below the war floors still disarms it without a shot, but takes a
   coalition (each imposer pays 1 while the target pays per package) or a
   minnow target;
+- *sanction capacity*: initiating a package needs the weight to
+  squeeze — $\mathit{economy}(s) + 2 > \mathit{economy}(t)$ — so a
+  hostile minnow can no longer shave a superpower point-for-point
+  (sanctions used to be the one power tool every country wielded
+  equally). Retaliation is exempt: a standing package from the target
+  makes the answer admissible at any weight — counter-sanctions are
+  answered behaviour, not initiation (Russia's 2014 counter-embargo on a
+  far larger EU). Near-peers clear the margin, so the coalition story
+  above survives; the dependence-severing variants are exempt too — the
+  tie is the leverage, not raw size;
 - *patronage*: `provide-aid` transfers a point, so a small ally can only
   wage war while a patron funds it. The first transfer establishes the
   partners tie (without moving the security ladder); further transfers
@@ -375,39 +385,51 @@ with economy 3):
 
 ```
  1. demand(borvia, alden)                  borvia opens the dispute
- 2. threaten(alden, borvia)                alden counter-escalates: hostile
- 3. impose-sanctions(borvia, alden,        borvia sanctions alden — alden
-                     alden-pop)            8->7, borvia pays 5->4, and the
-                                           pain sows discontent in alden
- 4. protest(alden-pop, alden)              alden's streets fill
- 5. divert(alden, cedra, alden-pop)        alden's leader picks a dispute
-                                           with cedra to rally the public
- 6. mobilize(borvia, alden)                borvia arms: 4->3
- 7. consult(cedra, alden)                  cedra opens channels…
- 8. mobilize(alden, borvia)                alden arms: 7->6
- 9. negotiate(cedra, alden)                …and the side-dispute settles
-10. strike(alden, borvia, borvia-pop)      alden strikes: legal against a
-                                           MOBILIZED borvia only because
-                                           6 > 3 + 1 — the deterrence
-                                           margin passed
+ 2. threaten(borvia, alden)                borvia escalates: hostile,
+                                           channels close
+ 3. mobilize(alden, borvia)                alden arms: 8->7
+ 4. strike(alden, borvia, borvia-pop)      alden strikes at range: legal
+                                           as a SURPRISE attack — borvia
+                                           never mobilized — alden 7->5,
+                                           borvia 5->3, and the war sows
+                                           discontent in borvia
+ 5. back-ally(cedra, borvia, alden)        cedra sides with its warring
+                                           ally: hostile toward borvia
+ 6. protest(borvia-pop, borvia)            borvia's streets fill
+ 7. impose-sanctions(cedra, borvia,        cedra's package is legal ONLY
+                     borvia-pop)           because war attrition dragged
+                                           borvia into little cedra's
+                                           weight class — 3 + 2 > 3
+                                           passes where 3 + 2 > 5 had
+                                           failed — borvia 3->2, cedra
+                                           3->2
+ 8. mobilize(cedra, borvia)                cedra arms: 2->1
+ 9. provide-aid(alden, cedra)              the patron tops up its
+                                           mobilized ally: alden 5->4,
+                                           cedra 1->2
+10. crackdown(borvia, borvia-pop)          borvia represses the unrest
 
-=> in-conflict(alden, borvia); talks(alden, cedra);
-   sanctions(borvia, alden); mobilized(alden); mobilized(borvia);
-   discontent(alden-pop, alden);
-   economy(alden): 8 -> 4; economy(borvia): 5 -> 1
+=> in-conflict(alden, borvia); hostile(borvia, cedra);
+   sanctions(cedra, borvia); aid(alden, cedra);
+   mobilized(alden); mobilized(cedra); repressed(borvia-pop, borvia);
+   economy(alden): 8 -> 4; economy(borvia): 5 -> 2; economy(cedra): 3 -> 2
 ```
 
 Every theoretical ingredient is visible. The strands chain across levels:
-borvia's sanctions cause alden's protests cause a diversionary dispute with
-an uninvolved third country (3→5), which flares and settles as a complete
-justified sub-arc (5, 7, 9). Both sides mobilise — and the final strike is
-admissible against a mobilized defender *only* because alden still clears
-the deterrence margin after the sanction exchange: the gate is doing work
-you can point at. The war lands with borvia's economy at 1 —
-below every war floor, so this future *ends* at a burnt-out stalemate the
-next tick would have to resolve diplomatically. No step is filler (each
-leaves a mark), and the future's behaviour class — its final dyad-status
-vector — is guaranteed to differ from every other future in the set.
+the strike sows discontent, the discontent becomes protest, the protest
+ends in repression — a war abroad turning into a police state at home in
+three causal steps. The strike fires through the surprise branch of the
+deterrence gate (borvia never mobilized), and the capacity gate does
+work you can point at: cedra's sanctions package, which the gate would
+have refused against pre-war borvia (3 + 2 > 5 fails), becomes legal at
+step 7 exactly because two rungs of war attrition dragged borvia into
+little cedra's weight class (3 + 2 > 3). The alliance
+strand activates politically (`back-ally`), the patronage tap opens for
+the mobilized receiver, and the war lands with borvia at 2 — below the
+attack floor, sanctioned, and repressing its own population: a future
+whose next tick has almost no moves left. No step is filler (each leaves
+a mark), and the future's behaviour class — its final dyad-status vector
+plus arcs — is guaranteed to differ from every other future in the set.
 
 ## 8. Deliberate design decisions
 
@@ -438,6 +460,15 @@ vector — is guaranteed to differ from every other future in the set.
   editorial tables and multiply behaviour classes with reader-invisible
   distinctions — the same reasoning that keeps step ordering out of the
   arc signature.
+- **Sanction initiation weight-gated, retaliation free.** A bare weight
+  gate was rejected: counter-sanctions from below are real answered
+  behaviour (Russia's 2014 counter-embargo), and a hard gate would also
+  have silently killed every mutual sanction *exchange* between unequal
+  countries. So the capacity gate (§3) carries a `(sanctions ?t ?s)`
+  escape hatch — the weaker side may always answer in kind, it just
+  cannot start the squeeze. The gate reads the already-calibrated
+  economy ladder rather than a new curated "sanctioning power" table:
+  one fewer editorial knob, and the harness's orderings keep it honest.
 - **Real-data grounding** (`gdelt_grounding.py`, live): the initial state
   is derived from the GDELT event stream — dyad relations from mean
   Goldstein scores and conflict-class shares, open channels (`talks`) from
