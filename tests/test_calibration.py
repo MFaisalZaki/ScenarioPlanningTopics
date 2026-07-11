@@ -1,9 +1,11 @@
 """Calibration harness: stylized reachability facts.
 
 Each test asserts one fact about the world the model should reproduce —
-deterrence orderings, war endurance, patronage, sanction pain, and (v6)
+deterrence orderings, war endurance, patronage, sanction pain, (v6)
 two-track relations: the security ladder vs the orthogonal trade-partners
-tie — probed with the UP sequential simulator against a frozen snapshot of
+tie, and (v7) dependence asymmetry: who needs whom more, priced into the
+tie-severing event — probed with the UP sequential simulator against a
+frozen snapshot of
 the GDELT-grounded instance (tests/fixtures/problem-real-snapshot.pddl:
 USA CHN RUS UKR POL BLR, capability ladder USA 10 / CHN 9 / RUS 7 / POL 6
 / UKR 5 / BLR 2), a synthetic gate fixture (mini-gate.pddl: two equal
@@ -35,8 +37,8 @@ sys.path.insert(0, str(SRC))
 
 from gdelt_grounding import GdeltGrounder  # noqa: E402
 
-DOMAIN = SRC / "cameo-v6" / "domain.pddl"
-TOY = SRC / "cameo-v6" / "problem.pddl"
+DOMAIN = SRC / "cameo-v7" / "domain.pddl"
+TOY = SRC / "cameo-v7" / "problem.pddl"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 REAL = FIXTURES / "problem-real-snapshot.pddl"
 MINI = FIXTURES / "mini-gate.pddl"
@@ -286,11 +288,14 @@ def test_partners_do_not_foreclose_politics(real):
 
 def test_sanctions_sever_trade_ties(real):
     """Decoupling is an explicit event: Russia escalates against its
-    partner China and sanctions it — the trade tie is severed and the
-    split leaves a lasting mark in the end state."""
+    partner China and cuts the tie — the split leaves a lasting mark in
+    the end state. RUS-CHN carries a recorded dependence direction
+    (Russia leans on China), so the severing goes through the v7
+    sanction-supplier variant; the price it pays is pinned in the
+    dependence-asymmetry section below."""
     real.do("demand", "russia", "china")
     real.do("threaten", "russia", "china")
-    real.do("impose-sanctions", "russia", "china", "china-pop")
+    real.do("sanction-supplier", "russia", "china", "china-pop")
     assert not real.holds("partners", "russia", "china")
 
 
@@ -309,6 +314,80 @@ def test_calm_futures_can_forge_ties(real):
     real.do("forge-ties", "poland", "belarus")
     assert real.holds("partners", "poland", "belarus")
     assert not real.can("forge-ties", "poland", "belarus")
+
+
+# --- dependence asymmetry (v7) -------------------------------------------------
+
+def test_dependence_table_is_strictly_one_directional():
+    """The DEPENDENT table records who needs whom MORE: at most one
+    direction per pair, by curation. A both-ways entry would be
+    entanglement (the USA-CHN shape), which the table deliberately
+    omits so that decoupling entangled peers stays symmetric pain."""
+    deps = GdeltGrounder.DEPENDENT
+    assert not {(b, a) for a, b in deps} & deps
+
+
+def test_dominant_partner_strangles_a_dependent_alone(real):
+    """Leverage: BLR (2) leans on RUS (7), so the severing is asymmetric —
+    a single sanction-dependent package cuts BLR to 0, below every war
+    floor, while RUS pays the ordinary imposer's point. Dependence lets
+    one dominant partner do alone what strangling otherwise takes a
+    coalition or a minnow target."""
+    real.do("demand", "russia", "belarus")
+    real.do("threaten", "russia", "belarus")
+    real.do("sanction-dependent", "russia", "belarus", "belarus-pop")
+    assert real.economy("belarus") < MOBILIZE_FLOOR
+    assert real.economy("russia") == 6
+    assert not real.holds("partners", "russia", "belarus")
+
+
+def test_dependence_forces_the_cost_profile(real):
+    """Mechanics guard: on a dependence-marked partner dyad the symmetric
+    plain package is inapplicable — the asymmetric price is forced, not an
+    option the solver may skip. (No conditional effects in the encoding,
+    so the forcing lives in the split actions' guards.)"""
+    real.do("demand", "russia", "belarus")
+    real.do("threaten", "russia", "belarus")
+    assert not real.can("impose-sanctions", "russia", "belarus", "belarus-pop")
+    assert not real.can("sanction-supplier", "russia", "belarus", "belarus-pop")
+    assert real.can("sanction-dependent", "russia", "belarus", "belarus-pop")
+
+
+def test_sanctioning_your_supplier_costs_you_more(real):
+    """Self-harm at a premium: RUS leans on CHN, so cutting that tie
+    costs Russia 2 and China 1 — the imposer hurts more than the target,
+    the mirror image of the leverage case."""
+    real.do("demand", "russia", "china")
+    real.do("threaten", "russia", "china")
+    assert not real.can("sanction-dependent", "russia", "china", "china-pop")
+    real.do("sanction-supplier", "russia", "china", "china-pop")
+    assert real.economy("russia") == 5
+    assert real.economy("china") == 8
+
+
+def test_dependence_premium_prices_only_the_severing(real):
+    """Once the tie is cut the asymmetry is spent: follow-up packages on
+    the severed dyad fall back to the plain -1/-1 action — consistent with
+    standing regimes being priced into the grounded economies."""
+    real.do("demand", "russia", "china")
+    real.do("threaten", "russia", "china")
+    real.do("sanction-supplier", "russia", "china", "china-pop")
+    assert real.can("impose-sanctions", "russia", "china", "china-pop")
+    real.do("impose-sanctions", "russia", "china", "china-pop")
+    assert real.economy("russia") == 4
+    assert real.economy("china") == 7
+
+
+def test_entangled_peers_pay_symmetrically(real):
+    """The curation rule, pinned end to end: USA-CHN is stark dependence
+    BOTH ways — entanglement, not asymmetry — so the dyad has no
+    dependent entry and decoupling stays the symmetric plain package."""
+    real.do("threaten", "united-states", "china")
+    assert not real.can("sanction-dependent", "united-states", "china", "china-pop")
+    assert not real.can("sanction-supplier", "united-states", "china", "china-pop")
+    real.do("impose-sanctions", "united-states", "china", "china-pop")
+    assert real.economy("united-states") == 9
+    assert real.economy("china") == 8
 
 
 # --- the toy buffer-state story ----------------------------------------------

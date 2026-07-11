@@ -40,7 +40,7 @@ per step, so a scenario is a timeline of `H` events.
 This is state projection, not goal-directed search: the interesting output
 is the trajectory itself and the final state it lands in.
 
-## 3. The world model (`cameo-v6/domain.pddl`)
+## 3. The world model (`cameo-v7/domain.pddl`)
 
 The domain is a simplified geopolitical event model based on the **CAMEO
 event ontology** (Conflict and Mediation Event Observations — the coding
@@ -73,6 +73,27 @@ the behaviour signature (§5), so futures where a dyad decouples and
 futures where it stays coupled are different behaviour classes by
 construction.
 
+**Dependence asymmetry (v7).** The tie stays boolean, but a directed
+static trait, `(dependent ?a ?b)` — "?a's economy leans on ?b", curated
+only where the asymmetry is stark, strictly one direction per pair —
+prices *who needs whom more* into the event that severs the tie. Cutting
+off a partner that depends on you (`sanction-dependent`) is leverage: the
+dependent loses 2 economy points to the imposer's 1, so a dominant
+partner can strangle a dependent minnow below the war floors alone, no
+coalition needed. Sanctioning the partner *you* depend on
+(`sanction-supplier`) is self-harm at a premium: the imposer loses 2 to
+the target's 1. Where a dependence direction is on record, the plain
+symmetric package is inapplicable — the cost profile is *forced*, not an
+option the solver may skip (the encoding has no conditional effects, so
+the price discrimination is action-split, like `mediate` /
+`mediate-conflict`). Both variants require the standing tie, so the
+premium prices the severing only; follow-up packages on a severed dyad
+fall back to the plain action. Entangled peers (USA–CHN: stark
+dependence both ways) get no entry by curation — mutual dependence is
+not asymmetry — and their decoupling stays symmetric pain. Because the
+trait is static it never enters the behaviour signature: it sharpens
+costs without multiplying behaviour classes.
+
 **Reciprocity (symmetric-by-invariant relations).** Every action updates
 *both* directions of a dyad, and problems initialise both directions
 equally — so relations are mutual by construction: there is no future where
@@ -90,6 +111,7 @@ make countries behave differently:
 | `adjacent ?a ?b` | ground `attack` requires a shared border |
 | `major-power ?c` | may `strike` at range (no border needed) |
 | `allied ?a ?b` | may `back-ally` (side politically with a warring ally) and `join-war` (enter the war itself — the third war-entry gate besides a border and strike range) |
+| `dependent ?a ?b` | directed: ?a's economy leans on ?b — routes tie-severing through the asymmetric sanction variants (leverage / self-harm) |
 
 Status-quo countries are not passive: they escalate *in response* —
 `condemn` foreign repression, `back-ally`, `divert`, or counter-escalate
@@ -402,6 +424,20 @@ vector — is guaranteed to differ from every other future in the set.
 - **Shaping via constraint-only dimensions**, never by weakening the
   diversity semantics: plausibility and readability constraints live in
   `ScenarioShape`; what counts as "different" lives only in `StatesStatus`.
+- **Dependence as a static trait, not a fluent.** The v7 fix for the
+  economic track's missing direction: `(dependent ?a ?b)` is curated and
+  static, so it costs the behaviour space nothing — no new tracked
+  fluents, no class growth — and does its work purely in the sanction
+  gates, as action-split cost profiles (the encoding has no conditional
+  effects). The facts it buys are pinned in the harness's
+  dependence-asymmetry section (a dominant partner strangles a dependent
+  alone; sanctioning your supplier costs you more than them; the premium
+  prices only the severing). Issue-area granularity (energy, technology,
+  finance) is a deliberate *non-goal* at this altitude: the strata never
+  read which sector decoupled, so splitting the tie would triple the
+  editorial tables and multiply behaviour classes with reader-invisible
+  distinctions — the same reasoning that keeps step ordering out of the
+  arc signature.
 - **Real-data grounding** (`gdelt_grounding.py`, live): the initial state
   is derived from the GDELT event stream — dyad relations from mean
   Goldstein scores and conflict-class shares, open channels (`talks`) from
@@ -453,13 +489,19 @@ vector — is guaranteed to differ from every other future in the set.
   (attack after a ceasefire) pays the point and still gets its future.
   The harness asserts the effect at generation level
   (`test_calm_futures_are_not_padded_with_flip_flops`).
-- **A coarse economic track.** v6 splits relations into the security
-  ladder and one boolean trade tie — enough to express "cooperate on
-  trade while militarily tense" and to make decoupling futures their own
-  behaviour classes, but the tie has no intensity or direction:
-  dependence asymmetry (who needs whom more) and issue areas beyond trade
-  (energy, technology, finance) are out of scope. The curated
-  `TRADE_PARTNERS` table is editorial, like the other trait tables.
+- **A coarse economic track, direction fixed.** v6 split relations into
+  the security ladder and one boolean trade tie; v7 gave the tie
+  *direction*: the curated `(dependent ?a ?b)` trait prices who needs
+  whom more into the severing event (leverage vs self-harm, §3), with
+  the facts pinned in the harness. Still missing is *intensity*:
+  severing a deep tie (USA–CHN) is one move like any other, so partial
+  vs full decoupling are not distinct behaviour classes. The candidate
+  fix — a second tie level, `integrated`, downgraded before severed —
+  costs a tracked fluent per dyad in the signature; adopt it only if
+  backtests show realized partial-decoupling moves the portfolio cannot
+  represent (per-dyad move coverage, `src/backtest.py`). The
+  `DEPENDENT` and `TRADE_PARTNERS` tables are editorial, like the other
+  trait tables; issue areas beyond trade are a non-goal by design (§8).
 - **Validation is empirical now, not aspirational.** `src/backtest.py`
   grounds at a historical date T, generates, regrounds at T+Δ and scores
   the portfolio against the realized world — ensemble verification:

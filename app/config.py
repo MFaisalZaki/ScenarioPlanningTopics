@@ -12,7 +12,7 @@ DATA = ROOT / "data"
 JOBS_DIR = DATA / "jobs"
 DB_PATH = DATA / "app.db"
 
-TOY_PROBLEM = SRC / "cameo-v6" / "problem.pddl"
+TOY_PROBLEM = SRC / "cameo-v7" / "problem.pddl"
 
 # input caps (form-validated and re-checked at enqueue)
 MIN_COUNTRIES = 2

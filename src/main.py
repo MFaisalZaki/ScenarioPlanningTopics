@@ -1,6 +1,6 @@
 """Generate diverse geopolitical futures with the FBI planner.
 
-Pipeline: resolve the problem (the cameo-v6 toy file, a given file, or a
+Pipeline: resolve the problem (the cameo-v7 toy file, a given file, or a
 GDELT-grounded snapshot of the reported world), pick the stratification
 scheme, run one FBI generation per stratum, replay each plan through the
 simulator, and render the results as analyst briefs (src/briefs.md) plus
@@ -23,7 +23,7 @@ from utils import parse_args
 
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-DOMAIN      = os.path.join(CURRENT_DIR, "cameo-v6", "domain.pddl")
+DOMAIN      = os.path.join(CURRENT_DIR, "cameo-v7", "domain.pddl")
 
 # the security ladder drives the strata; the behaviour signature adds the
 # orthogonal economic tie, so decoupled and coupled end-states differ
@@ -51,8 +51,8 @@ def resolve_problem(args):
     """The problem PDDL path: as given, the toy default, or freshly
     GDELT-grounded (reporting the non-neutral dyads)."""
     if not args.gdelt:
-        return args.problem or os.path.join(CURRENT_DIR, "cameo-v6", "problem.pddl")
-    problem = os.path.join(CURRENT_DIR, "cameo-v6", "problem-real.pddl")
+        return args.problem or os.path.join(CURRENT_DIR, "cameo-v7", "problem.pddl")
+    problem = os.path.join(CURRENT_DIR, "cameo-v7", "problem-real.pddl")
     stats = GdeltGrounder(args.gdelt, days=args.days, as_of=args.as_of).ground(problem)
     dyads = {d: s["status"] for d, s in stats.items() if d not in ("protests", "traits")}
     named = [f"{d} {s}" for d, s in dyads.items() if s != "neutral"]

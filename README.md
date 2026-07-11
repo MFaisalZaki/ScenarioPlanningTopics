@@ -70,9 +70,9 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   escalated, standing wars endure). Either scheme partitions the
   final-state space, so the union of runs stays behaviour-diverse.
 
-## The domain (cameo-v6)
+## The domain (cameo-v7)
 
-`src/cameo-v6/domain.pddl` is a simplified geopolitical event domain based on
+`src/cameo-v7/domain.pddl` is a simplified geopolitical event domain based on
 the CAMEO event ontology, with a security ladder per dyad
 (neutral ↔ tense ↔ hostile ↔ in-conflict), an orthogonal economic track
 (`partners` — standing trade ties), mediation and ceasefire de-escalation
@@ -119,11 +119,23 @@ less like interchangeable automata:
    and war sever them, so *decoupling* is an explicit event with a lasting
    mark in the end state; trade partners of both sides can broker talks;
    and the behaviour signature tracks `partners`, so coupled and decoupled
-   end-states are different futures by construction.
+   end-states are different futures by construction. The tie also carries
+   *dependence asymmetry* (v7): a directed static trait,
+   `(dependent ?a ?b)` — "?a's economy leans on ?b", curated where the
+   asymmetry is stark — routes the severing through asymmetric variants:
+   `sanction-dependent` (cutting off a partner that depends on you —
+   the dependent loses 2 to the imposer's 1: leverage, enough for a
+   dominant partner to strangle a dependent minnow alone) and
+   `sanction-supplier` (sanctioning the partner *you* depend on — the
+   imposer loses 2: self-harm at a premium). Where a dependence direction
+   is on record the symmetric package is inapplicable, so the cost
+   profile is forced; entangled peers (US–China, stark both ways) get no
+   entry and keep symmetric pain.
 
-Problem conventions (see `src/cameo-v6/problem.pddl`): initialise every
+Problem conventions (see `src/cameo-v7/problem.pddl`): initialise every
 dyad's security level in both directions, write
-`adjacent`/`allied`/`partners` both ways, declare one population group per
+`adjacent`/`allied`/`partners` both ways (`dependent` one way only — at
+most one direction per pair), declare one population group per
 country, and initialise `(economy ?c)` for every country. The toy problem is a classic buffer-state setup: alden
 (status-quo major power, economy 8) and cedra (small state allied to alden,
 economy 3 — too poor to war alone unless a patron funds it) surround borvia
@@ -164,7 +176,7 @@ the stratum definitions live in `pick_strata` in the same script.
 ./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR --days 7
 ```
 
-`--gdelt` writes `src/cameo-v6/problem-real.pddl` (plus `.json` sidecar),
+`--gdelt` writes `src/cameo-v7/problem-real.pddl` (plus `.json` sidecar),
 prints the non-neutral dyads it found, and generates from the world as
 reported — one command from event stream to briefs. Country objects in the
 emitted problem are named by full name (`united-states`, `russia`, … — see
@@ -221,16 +233,17 @@ to.
 
 | File | Contents |
 |---|---|
-| `src/cameo-v6/domain.pddl` | cameo-toy v6: two-track relations (security ladder + partners tie), country traits, cross-strand causality, economy (costs + deterrence) |
-| `src/cameo-v6/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
+| `src/cameo-v7/domain.pddl` | cameo-toy v7: two-track relations (security ladder + partners tie) with dependence asymmetry, country traits, cross-strand causality, economy (costs + deterrence) |
+| `src/cameo-v7/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
+| `src/cameo-v6/` | previous revision: two-track relations without dependence asymmetry |
 | `src/cameo-v5/` | previous revision: single-track ladder (cooperative as a ladder level) |
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, causal-chain justification, absolute + delta severity strata) |
 | `src/fbi_ext.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
-| `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
-| `src/cameo-v6/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
+| `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v7 conventions) |
+| `src/cameo-v7/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
 | `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents) |
 | `src/utils.py` | CLI argument parsing |
 | `tests/test_calibration.py` | economy-strand calibration ledger: stylized reachability facts probed via the simulator against a frozen grounded snapshot (strict xfails = documented miscalibrations) |

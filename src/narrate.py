@@ -41,6 +41,8 @@ class Narrator:
         'condemn':          "{0} publicly condemns the repression in {1}, and relations sour",
         'threaten':         "{0} issues open threats against {1} — relations turn hostile and channels close",
         'impose-sanctions': "{0} imposes sanctions on {1}, biting into its economy and stoking popular discontent",
+        'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose — the cutoff bites twice as deep on the dependent side",
+        'sanction-supplier': "{0} sanctions {1}, its own economic lifeline, paying a premium to cut a tie it depends on",
         'mobilize':         "{0} mobilizes, citing its standoff with {1}",
         'back-ally':        "{0} comes to the defense of its ally {2}, turning openly hostile toward {1}",
         'join-war':         "{0} enters the war at {2}'s side, opening a new front against {1}",
@@ -61,7 +63,8 @@ class Narrator:
     }
 
     # events whose economy movements are worth annotating in-line
-    ECON_EVENTS = {'impose-sanctions', 'mobilize', 'attack', 'strike',
+    ECON_EVENTS = {'impose-sanctions', 'sanction-dependent',
+                   'sanction-supplier', 'mobilize', 'attack', 'strike',
                    'join-war', 'offensive', 'provide-aid'}
 
     # full country names that take the definite article in prose

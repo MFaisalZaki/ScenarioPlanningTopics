@@ -43,7 +43,8 @@ def cameo_soft_rules(task, encoder):
       divert-at-ally (3)  manufacturing a diversionary dispute with one's
                           own ally
       broke-sanctions (2) imposing sanctions from an economy at or below
-                          the mobilization floor
+                          the mobilization floor (any variant: the plain
+                          package or the v7 dependence-priced severings)
       flip-flop (1)       a dyad re-entering a relation level it already
                           held — padding cycles (demand -> negotiate ->
                           demand) pay per oscillation, so the acyclic
@@ -90,7 +91,8 @@ def cameo_soft_rules(task, encoder):
                     if war is not None:
                         rules.append((z3.And(avars[t], war), 3,
                                       f'wartime-gift {key}@{t}'))
-        elif name == 'impose-sanctions':
+        elif name in ('impose-sanctions', 'sanction-dependent',
+                      'sanction-supplier'):
             eg = econ(params[0])
             if eg is not None:
                 for t in range(action_steps - 1):
