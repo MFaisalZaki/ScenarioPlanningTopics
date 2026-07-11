@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Diverse futures{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="muted small">
+  {% if result.params.mode == 'gdelt' %}
+    World as reported {{ result.params.as_of }}
+    ({{ result.params.days }}-day GDELT window) ·
+  {% else %}
+    Toy problem ·
+  {% endif %}
+  {{ result.scenarios | length }} futures, {{ result.params.horizon }} events each ·
+  strata ({{ result.scheme }}): {{ result.strata | join(', ') }} ·
+  generated in {{ result.timings.total }}s
+</p>
+
+<h2>The board</h2>
+<p>{{ result.setting }}</p>
+
+{% if result.world %}
+<div class="card">
+  {% if hot %}
+    <p>
+    {% for w in hot %}
+      <span style="white-space:nowrap">{{ w.names | pretty }}
+        <span class="chip s-{{ w.status }}">{{ w.status }}</span></span>{{ " · " if not loop.last }}
+    {% endfor %}
+    </p>
+  {% else %}
+    <p class="muted">No dyad above neutral in the reporting window.</p>
+  {% endif %}
+  {% if result.protests %}
+    <p class="small">Domestic discontent:
+      {% for c in result.protests %}{{ c | pretty }}{{ ", " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  {% if calm %}
+  <details>
+    <summary>{{ calm | length }} quiet dyad(s)</summary>
+    <p class="small">
+    {% for w in calm %}
+      {{ w.names | pretty }} <span class="chip s-{{ w.status }}">{{ w.status }}</span>{{ " · " if not loop.last }}
+    {% endfor %}
+    </p>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
+
+{% set ns = namespace(n=0) %}
+{% for group in by_stratum %}
+<h2>{{ group.name | pretty }}
+  <span class="chip s-{{ group.name }}">{{ group.scenarios | length }} future(s)</span></h2>
+{% if not group.scenarios %}
+<p class="muted small">No future satisfied this stratum — the behaviour
+space here may be empty from this starting state.</p>
+{% endif %}
+{% for s in group.scenarios %}
+{% set ns.n = ns.n + 1 %}
+<div class="card">
+  <h3>{{ ns.n }}. {{ s.headline }}</h3>
+  <p class="muted small">{{ s.actions | length }} events</p>
+  <p>{{ s.narrative }}</p>
+  <p><strong>Where it lands.</strong> {{ s.landing }}</p>
+  <details>
+    <summary>Event trace &amp; end-state delta</summary>
+    <pre>{% for a in s.actions %}{{ loop.index }}. {{ a }}
+{% endfor %}
+=> {{ s.outcome | join('; ') }}</pre>
+  </details>
+</div>
+{% endfor %}
+{% endfor %}
+
+<p class="small muted">
+  Download:
+  <a href="/run/{{ job.id }}/file/briefs.md">briefs.md</a> ·
+  <a href="/run/{{ job.id }}/file/scenarios.json">scenarios.json</a>
+  {% if result.params.mode == 'gdelt' %} ·
+  <a href="/run/{{ job.id }}/file/problem.pddl">grounded problem (PDDL)</a>
+  {% endif %}
+</p>
+<p class="small muted">These are diverse <em>possibilities</em>, one per
+behaviour class, chosen to span the severity spectrum — not forecasts.</p>
+{% endblock %}

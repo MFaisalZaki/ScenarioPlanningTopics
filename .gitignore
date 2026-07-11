@@ -219,3 +219,5 @@ found_plans/
 
 src/gdelt-cache/
 src/scenarios.json
+# app runtime state (job results, sqlite)
+data/
