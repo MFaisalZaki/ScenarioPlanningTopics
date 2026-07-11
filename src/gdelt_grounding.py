@@ -28,9 +28,12 @@ On top of the data-derived relations, the grounding emits the cameo-v5
 conventions from curated tables on the class (modelling knobs, not
 measurements — edit them in place or override them in a subclass):
   major-power / adjacent / allied / revisionist   static traits
-  (= (economy c) n)      max(2, round(log2(GDP$B) / 1.5)) — a log scale so
-                         small states stay actors instead of being priced
-                         out of the model entirely
+  (= (economy c) n)      max(2, round((log2(GDP$B) + 2*log2(milex$B)) / 3.5))
+                         — a war-capability ladder: 2:1 milex:GDP log
+                         blend (milex carries deterrence and endurance,
+                         GDP keeps economic depth in view), floored at 2
+                         so small states stay actors; tuned against
+                         tests/test_calibration.py
   (sanctions s t)        standing sanctions regimes, from the curated
                          SANCTIONS table (directed)
   (talks s t)            open channels on tense-or-worse dyads where the
@@ -167,6 +170,18 @@ class GdeltGrounder:
     }
     DEFAULT_GDP_BILLIONS = 100   # unlisted countries: minor-economy default
 
+    # military expenditure, ~2024 (SIPRI), billions USD (rough). UKR is the
+    # domestically-funded share only: foreign-funded spending is patronage,
+    # which the domain models explicitly (provide-aid) — counting it here
+    # would double it. PRK is an estimate (SIPRI publishes none).
+    MILEX_BILLIONS = {
+        "USA": 997, "CHN": 314, "RUS": 149, "DEU": 88, "IND": 86,
+        "GBR": 82, "FRA": 65, "JPN": 55, "KOR": 48, "ISR": 47,
+        "POL": 38, "UKR": 30, "CAN": 29, "TUR": 25, "TWN": 17,
+        "PAK": 10, "IRN": 8, "EGY": 6, "PRK": 5, "BLR": 1.5,
+    }
+    DEFAULT_MILEX_BILLIONS = 5   # unlisted countries: minor-military default
+
     def __init__(self, countries, days=7, as_of=None):
         """countries: CAMEO/ISO-3 codes or full names, either form.
         as_of: ISO date (or datetime.date) anchoring the lookback window
@@ -195,8 +210,15 @@ class GdeltGrounder:
 
     @classmethod
     def economy(cls, country):
+        """War-capability ladder: a 2:1 milex:GDP log blend. Military
+        expenditure carries the deterrence/endurance meaning of the gates;
+        GDP keeps economic depth (sanctions resilience, aid capacity) in
+        view. On the log ladder a point reads as 'one more costly move
+        affordable', not dollars. Tuned against tests/test_calibration.py
+        — retune there, not by eye."""
         gdp = cls.GDP_BILLIONS.get(country, cls.DEFAULT_GDP_BILLIONS)
-        return max(2, round(math.log2(gdp) / 1.5))
+        milex = cls.MILEX_BILLIONS.get(country, cls.DEFAULT_MILEX_BILLIONS)
+        return max(2, round((math.log2(gdp) + 2 * math.log2(milex)) / 3.5))
 
     @staticmethod
     def classify(mean_gold, q3_share, q4_share):

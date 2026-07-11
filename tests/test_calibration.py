@@ -4,14 +4,17 @@ Each test asserts one fact about the world that the economy strand should
 reproduce — deterrence orderings, war endurance, patronage, sanction pain —
 probed with the UP sequential simulator against a frozen snapshot of the
 GDELT-grounded instance (tests/fixtures/problem-real-snapshot.pddl: USA CHN
-RUS UKR POL BLR, economies USA 10 / CHN 9 / RUS 7 / POL 7 / UKR 5 / BLR 4)
-and the toy problem. The data->ladder mapping and the status thresholds are
-unit-tested directly.
+RUS UKR POL BLR, capability ladder USA 10 / CHN 9 / RUS 7 / POL 6 / UKR 5 /
+BLR 2), a synthetic gate fixture (mini-gate.pddl: two equal peers and a
+minnow), and the toy problem. The data->ladder mapping and the status
+thresholds are unit-tested directly.
 
-Facts the current constants get WRONG are marked strict xfail, with the
-miscalibration they document in the reason. The suite is therefore the
-calibration ledger and stays green: a retune that fixes a fact turns its
-xfail into a hard XPASS failure, prompting the marker's removal.
+The suite is the calibration ledger: facts the constants get wrong are
+marked strict xfail, with the miscalibration they document in the reason,
+so a retune that fixes a fact turns its xfail into a hard XPASS failure,
+prompting the marker's removal. (The 2026-07 retune — milex-blended
+ladder, the +1 deterrence margin, -1 sanction packages — cleared all
+three original xfails; the suite is currently all-green.)
 
 Run: ./venv/bin/python -m pytest tests/ -v
 """
@@ -33,7 +36,9 @@ from gdelt_grounding import GdeltGrounder  # noqa: E402
 
 DOMAIN = SRC / "cameo-v5" / "domain.pddl"
 TOY = SRC / "cameo-v5" / "problem.pddl"
-REAL = Path(__file__).resolve().parent / "fixtures" / "problem-real-snapshot.pddl"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+REAL = FIXTURES / "problem-real-snapshot.pddl"
+MINI = FIXTURES / "mini-gate.pddl"
 
 # domain gate constants the facts below reference
 MOBILIZE_FLOOR = 2
@@ -72,27 +77,32 @@ def real():
 
 
 @pytest.fixture
+def mini():
+    return Probe(MINI)
+
+
+@pytest.fixture
 def toy():
     return Probe(TOY)
 
 
-# --- the data -> ladder mapping ---------------------------------------------
+# --- the data -> ladder mapping ----------------------------------------------
 
 def test_ladder_pins_current_mapping():
-    """Regression pin for the log2(GDP)/1.5 ladder as it stands: a remap
-    shows up here first, making its effect on every dyad reviewable."""
+    """Regression pin for the 2:1 milex:GDP log blend as it stands: a
+    remap shows up here first, making its effect on every dyad
+    reviewable."""
     econ = GdeltGrounder.economy
     assert [econ(c) for c in ("USA", "CHN", "RUS", "POL", "UKR", "BLR",
-                              "KOR", "PRK")] == [10, 9, 7, 7, 5, 4, 7, 3]
+                              "KOR", "PRK")] == [10, 9, 7, 6, 5, 2, 6, 3]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "GDP measures economic size, not war capability: RUS ties POL and KOR "
-    "at 7, so the deterrence gate reads Poland's GDP as peer deterrence "
-    "against Russia. A military-expenditure blend should order RUS above "
-    "both (extended deterrence then has to come from back-ally, which the "
-    "domain models)."))
 def test_war_capability_ordering():
+    """Size is not capability: the milex-weighted blend orders Russia
+    above Poland and South Korea, so the deterrence gate no longer reads
+    Poland's GDP as peer deterrence against Russia — extended deterrence
+    must come from the alliance strand instead (see
+    test_alliance_answers_where_bilateral_deterrence_fails)."""
     econ = GdeltGrounder.economy
     assert econ("RUS") > econ("POL") and econ("RUS") > econ("KOR")
 
@@ -115,25 +125,79 @@ def test_status_thresholds_reproduce_calibration_dyads():
 def test_surprise_attack_bypasses_deterrence(real):
     """An unmobilized target is attackable regardless of size: RUS (7,
     mobilized, hostile, adjacent) can open a ground war on unmobilized
-    peer POL (7)."""
+    POL (6)."""
     assert real.can("attack", "russia", "poland", "poland-pop")
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "mobilizing costs the very point that made Poland Russia's economic "
-    "peer (7 -> 6), so arming makes it attackable: at-parity deterrence "
-    "self-defeats. Desired: a mobilized peer deters."))
-def test_mobilized_peer_deters(real):
-    real.do("mobilize", "poland", "russia")
-    assert not real.can("attack", "russia", "poland", "poland-pop")
+def test_arming_a_peer_deters(mini):
+    """peera (6, mobilized) can surprise-attack its unarmed equal peer —
+    but once peerb mobilizes (6 -> 5), the margin gate blocks:
+    6 > 5 + 1 fails. Mobilizing costs a point, yet the defender's margin
+    means arming can never make a country MORE attackable than staying
+    unarmed. (Pre-margin, arming a peer was exactly what made it
+    attackable — the self-defeat the original xfail documented.)"""
+    assert mini.can("attack", "peera", "peerb", "peerb-pop")
+    mini.do("mobilize", "peerb", "peera")
+    assert not mini.can("attack", "peera", "peerb", "peerb-pop")
 
 
-def test_deterrence_blocks_the_weak(real):
-    """BLR (4 -> 3 after mobilizing) meets the attack floor but cannot
-    attack mobilized UKR (5): the superiority gate holds."""
+def test_superiority_gate_blocks_the_weak(mini):
+    """minnow (3, mobilized) meets the attack floor but cannot touch a
+    mobilized peer-tier defender (5): the margin gate holds."""
+    mini.do("mobilize", "peerb", "minnow")
+    assert not mini.can("attack", "minnow", "peerb", "peerb-pop")
+
+
+def test_war_footing_is_fungible(mini):
+    """Design decision, pinned: mobilize's adversary parameter is a
+    license, not an aiming. peerb arms citing its standoff with peera —
+    and that national war footing then carries an attack on minnow (a
+    separate hostile dyad). Armies are not earmarked; the narration says
+    'citing', not 'against'."""
+    mini.do("mobilize", "peerb", "peera")            # licensed by peera
+    assert mini.can("attack", "peerb", "minnow", "minnow-pop")
+
+
+def test_minors_are_priced_out_of_initiating_war(real):
+    """BLR (2) can just afford a war footing (2 -> 1) but then sits below
+    the attack floor: minors defend and depend, they do not start wars."""
     real.do("mobilize", "belarus", "ukraine")
-    assert real.economy("belarus") == ATTACK_FLOOR
+    assert real.economy("belarus") < ATTACK_FLOOR
     assert not real.can("attack", "belarus", "ukraine", "ukraine-pop")
+
+
+def test_alliance_answers_where_bilateral_deterrence_fails(real):
+    """Mobilized POL (6 -> 5) does not bilaterally deter RUS (7) — the
+    milex ladder clears the margin — but the invasion activates the
+    alliance: USA back-ally is immediately applicable. Extended
+    deterrence lives in the alliance strand, not in Poland's economy."""
+    real.do("mobilize", "poland", "russia")
+    assert real.can("attack", "russia", "poland", "poland-pop")
+    real.do("attack", "russia", "poland", "poland-pop")
+    assert real.can("back-ally", "united-states", "russia", "poland")
+
+
+def test_the_alliance_chain_reaches_war_entry(real):
+    """The full escalation chain is generatable: RUS invades POL; USA
+    back-allies (tense -> hostile), mobilizes, and join-war carries it
+    into the war — no shared border or strike needed, and USA (9) clears
+    the margin over war-drained RUS (5). Alliance is the third war-entry
+    gate besides a border (attack) and strike range."""
+    real.do("mobilize", "poland", "russia")
+    real.do("attack", "russia", "poland", "poland-pop")
+    real.do("back-ally", "united-states", "russia", "poland")
+    real.do("mobilize", "united-states", "russia")
+    assert real.can("join-war", "united-states", "russia", "poland", "russia-pop")
+
+
+def test_minor_allies_fund_wars_they_cannot_join(real):
+    """BLR (2) is allied to RUS and hostile with UKR, but a war footing
+    (2 -> 1) leaves it below the war floor: direct entry into the
+    standing RUS-UKR war is out of reach. It can still pay into the war
+    chest — patrons fund, peers fight."""
+    real.do("mobilize", "belarus", "ukraine")
+    assert not real.can("join-war", "belarus", "ukraine", "russia", "ukraine-pop")
+    assert real.can("provide-aid", "belarus", "russia")
 
 
 # --- attrition and burnout ---------------------------------------------------
@@ -178,21 +242,20 @@ def test_two_fresh_packages_leave_a_major_standing(real):
     assert real.economy("russia") >= MOBILIZE_FLOOR
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "-2 per package on a log ladder reads as GDP/8 each: three fresh "
-    "packages disarm Russia outright (7 -> 1, below the mobilize floor). "
-    "Standing regimes are already priced into the GDP snapshot the ladder "
-    "is seeded from, so a new package should cost the target ~1."))
 def test_repeated_packages_do_not_disarm_a_major(real):
+    """At -1 per fresh package (standing regimes are already priced into
+    the grounded economies), even three rounds leave RUS (7 -> 4)
+    mobilizable. Pre-retune this was the worst miscalibration: -2 per
+    package disarmed a major in three events."""
     for _ in range(3):
         real.do("impose-sanctions", "poland", "russia", "russia-pop")
     assert real.economy("russia") >= MOBILIZE_FLOOR
 
 
-def test_sanctions_can_disarm_a_small_state(real):
-    """The documented strangle strategy at the right scale: two packages
-    push BLR (4) below every war floor — disarmed without a shot."""
-    real.do("impose-sanctions", "ukraine", "belarus", "belarus-pop")
+def test_sanctions_can_disarm_a_minnow(real):
+    """The documented strangle strategy at the right scale: a single
+    fresh package pushes BLR (2) below every war floor — minnows
+    strangle, majors stand."""
     real.do("impose-sanctions", "ukraine", "belarus", "belarus-pop")
     assert real.economy("belarus") < MOBILIZE_FLOOR
 

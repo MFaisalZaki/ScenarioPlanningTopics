@@ -73,6 +73,7 @@ def generate(problem, strata, horizon, per_stratum):
     # --arcs on: the decisive events a reader remembers a scenario by
     ARCS_TRACK = [
         ['attack', [0, 1]], ['strike', [0, 1]], ['back-ally', [0, 1]],
+        ['join-war', [0, 1]],
         ['concede', [0]], ['crackdown', [0]], ['divert', [0]],
     ]
 

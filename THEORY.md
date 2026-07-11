@@ -75,7 +75,7 @@ make countries behave differently:
 | `revisionist ?c` | may initiate disputes from neutral (`demand`) |
 | `adjacent ?a ?b` | ground `attack` requires a shared border |
 | `major-power ?c` | may `strike` at range (no border needed) |
-| `allied ?a ?b` | may `back-ally`: enter an ongoing war on the ally's side |
+| `allied ?a ?b` | may `back-ally` (side politically with a warring ally) and `join-war` (enter the war itself — the third war-entry gate besides a border and strike range) |
 
 Status-quo countries are not passive: they escalate *in response* —
 `condemn` foreign repression, `back-ally`, `divert`, or counter-escalate
@@ -97,20 +97,31 @@ one country ending up, three causal steps later, as a war against a third.
 **Costs and deterrence.** One numeric fluent, `(economy ?c)` — a national
 capacity pool — prices the use of force:
 
-- *guns vs butter*: `mobilize` requires economy ≥ 2 and costs 1;
-- *deterrence*: attacking a **mobilized** defender requires economic
-  superiority — $\mathit{economy}(s) > \mathit{economy}(t)$ — while an
+- *guns vs butter*: `mobilize` requires economy ≥ 2 and costs 1. Its
+  adversary parameter is a license (arming needs a standing hostile dyad),
+  not an aiming: the war footing is national and fungible across fronts —
+  forces raised over one standoff can fight another, and a mobilized
+  defender deters all comers;
+- *deterrence*: attacking a **mobilized** defender requires a clear
+  margin — $\mathit{economy}(s) > \mathit{economy}(t) + 1$ — while an
   unmobilized target can be surprise-attacked by anyone meeting the war
-  floor. Mobilising is therefore a real trade-off: it protects, but drains
-  the pool that superiority is measured against;
+  floor. A mobilized defender fights at a premium; and because mobilising
+  itself costs the point it protects, the margin is exactly what keeps
+  arming from ever making a peer *more* attackable than staying unarmed.
+  The margin gates `join-war` too, so an ally without it against a
+  mobilized aggressor is deterred from direct entry and can only fund the
+  war — patrons fund, peers fight;
 - *attrition*: `attack`/`strike` drain both sides, and the `offensive`
   action (sustained fighting) grinds economies while sowing war-weariness
   `discontent`. Once the floor is unaffordable, only mediation and
   ceasefire remain applicable on that dyad: wars *burn out*, and "who
   blinks first" is expressed as reachability, not preference;
-- *sanction pain*: sanctions cost the target 2 and the imposer 1 — and
-  strategically, draining a rival below the mobilize/attack floors disarms
-  it without a shot;
+- *sanction pain*: a fresh package costs both sides 1 — the imposer pays
+  in trade, and standing regimes are already priced into the grounded
+  economies, so a package shaves rather than halves. Strangling a rival
+  below the war floors still disarms it without a shot, but takes a
+  coalition (each imposer pays 1 while the target pays per package) or a
+  minnow target;
 - *patronage*: `provide-aid` transfers a point, so a small ally can only
   wage war while a patron funds it. The first transfer opens the
   relationship (neutral → cooperative); further transfers flow only while
@@ -173,8 +184,9 @@ This project uses two signature dimensions:
 
 > **`EventArcs` — decisive-event diversity** (always on). The
 > signature additionally records one *ever-fired* boolean per tracked event
-> group: who invaded/struck whom (`attack`/`strike`/`back-ally`, projected
-> onto initiator and target), and how each domestic crisis resolved
+> group: who invaded/struck whom and who entered whose war
+> (`attack`/`strike`/`back-ally`/`join-war`, projected onto initiator and
+> target), and how each domestic crisis resolved
 > (`concede`/`crackdown`/`divert`, projected onto the country). Final-state
 > diversity alone lets two futures tell the identical story — same
 > invasion, same crackdown — while differing in an incidental dyad;
@@ -326,33 +338,33 @@ with economy 3):
  1. demand(borvia, alden)                  borvia opens the dispute
  2. threaten(alden, borvia)                alden counter-escalates: hostile
  3. impose-sanctions(borvia, alden,        borvia sanctions alden — alden
-                     alden-pop)            8->6, borvia pays 5->4, and the
+                     alden-pop)            8->7, borvia pays 5->4, and the
                                            pain sows discontent in alden
  4. protest(alden-pop, alden)              alden's streets fill
  5. divert(alden, cedra, alden-pop)        alden's leader picks a dispute
                                            with cedra to rally the public
  6. mobilize(borvia, alden)                borvia arms: 4->3
  7. consult(cedra, alden)                  cedra opens channels…
- 8. mobilize(alden, borvia)                alden arms: 6->5
+ 8. mobilize(alden, borvia)                alden arms: 7->6
  9. negotiate(cedra, alden)                …and the side-dispute settles
 10. strike(alden, borvia, borvia-pop)      alden strikes: legal against a
                                            MOBILIZED borvia only because
-                                           5 > 3 — deterrence passed on
-                                           economic superiority
+                                           6 > 3 + 1 — the deterrence
+                                           margin passed
 
 => in-conflict(alden, borvia); talks(alden, cedra);
    sanctions(borvia, alden); mobilized(alden); mobilized(borvia);
    discontent(alden-pop, alden);
-   economy(alden): 8 -> 3; economy(borvia): 5 -> 1
+   economy(alden): 8 -> 4; economy(borvia): 5 -> 1
 ```
 
 Every theoretical ingredient is visible. The strands chain across levels:
 borvia's sanctions cause alden's protests cause a diversionary dispute with
 an uninvolved third country (3→5), which flares and settles as a complete
 justified sub-arc (5, 7, 9). Both sides mobilise — and the final strike is
-admissible against a mobilized defender *only* because alden still
-out-economies borvia after the sanction exchange: the deterrence gate is
-doing work you can point at. The war lands with borvia's economy at 1 —
+admissible against a mobilized defender *only* because alden still clears
+the deterrence margin after the sanction exchange: the gate is doing work
+you can point at. The war lands with borvia's economy at 1 —
 below every war floor, so this future *ends* at a burnt-out stalemate the
 next tick would have to resolve diplomatically. No step is filler (each
 leaves a mark), and the future's behaviour class — its final dyad-status
@@ -381,7 +393,8 @@ vector — is guaranteed to differ from every other future in the set.
   absolute count only ever flags the country with the loudest media) —
   plus curated tables for what the event stream cannot give (adjacency,
   alliances, standing sanctions regimes, major-power reach, revisionism,
-  log-GDP economies), and `mobilized` for countries already at war. Futures then
+  war-capability economies from a 2:1 military-expenditure:GDP log
+  blend), and `mobilized` for countries already at war. Futures then
   start from the world as reported, and the strata acquire real meanings:
   `war` = the war endures or spreads, `crisis` = armed truce, `calm` = a
   peace process. Grounding the model in real relations also *corrected*
@@ -390,8 +403,10 @@ vector — is guaranteed to differ from every other future in the set.
   brokers (which makes China the natural RUS–UKR mediator); and backing an
   ally originally required neutrality toward the aggressor, which would
   have kept the USA out of a war on its own ally — so it now fires from
-  tense standing too. Toy problems hide such gates; real initial states
-  exercise them.
+  tense standing too, and the military entry is its own action
+  (`join-war`), so an ally already hostile with the aggressor is not
+  locked out of the war either. Toy problems hide such gates; real
+  initial states exercise them.
 - **Paused strand.** *Rationality labelling* — checking per future whether
   its final state is reachable by mutually-greedy play (an ABM encoding
   solved under R2 rationality; last working version at commit `b8bc266`),
@@ -404,20 +419,22 @@ vector — is guaranteed to differ from every other future in the set.
 
 ## 9. Limitations and directions
 
-- **Half-calibrated economics.** The GDELT strand seeds the levels from
-  log-GDP, but on a log ladder subtracting a constant *divides* GDP — the
-  coherent reading of a point is "one more costly move affordable", not
-  dollars — and the action costs are still hand-picked. What "calibrated"
-  means is now pinned by a stylized-facts harness
+- **Coarsely calibrated economics.** The ladder is seeded from a 2:1
+  military-expenditure:GDP log blend (`gdelt_grounding.py`) and the gate
+  constants are tuned against the stylized-facts harness
   (`tests/test_calibration.py`): deterrence orderings, war endurance,
-  patronage and sanction pain, asserted as reachability facts against the
-  grounded instance. Three strict xfails document what the constants
-  still get wrong: GDP ties Russia with Poland (size is not war
-  capability — a military-expenditure blend is the planned fix);
-  mobilizing costs the very point parity deterrence is measured against,
-  so arming a peer makes it attackable; and at −2 per package, three
-  fresh sanction rounds disarm a major. Economies can also go negative
-  under sustained offensives — read as collapse, not a bug.
+  patronage and sanction pain, asserted as reachability facts — all
+  currently green (the 2026-07 retune cleared the original three
+  miscalibrations: the GDP-only ladder, the at-parity self-defeat of
+  mobilizing, and −2 sanction packages). Still coarse by construction:
+  a point reads as "one more costly move affordable", not dollars; the
+  milex table is curated (PRK is an estimate, UKR's entry is the
+  domestically-funded share since foreign-funded spending is patronage
+  the domain models explicitly); the costs are hand-set to make the
+  facts hold; and the horizon has no timescale. The harness pins
+  orderings, not units — retune against it, not by eye. Economies can
+  also go negative under sustained offensives — read as collapse, not a
+  bug.
 - **No agency model.** A single solver chooses all countries' moves;
   nothing *forbids* strategically absurd (as opposed to causally
   impossible) sequences. The trait gates, reciprocity and economic floors

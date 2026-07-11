@@ -33,9 +33,9 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   which the domain backs with an invariant: every action updates both
   directions of a dyad, so relations are mutual by construction. The
   signature additionally records the decisive-event arcs (`EventArcs`,
-  always on) — who ever invaded/struck whom, who backed an ally,
-  and how each domestic crisis resolved (concede/crackdown/divert) — so
-  futures must differ as *stories*, not only as end-states.
+  always on) — who ever invaded/struck whom, who backed an ally or joined
+  a war, and how each domestic crisis resolved (concede/crackdown/divert)
+  — so futures must differ as *stories*, not only as end-states.
 - **Plausible representatives** (`fbi_ext.py`): within a behaviour
   class the SMT solver would return an arbitrary model — which is how a
   broke country ends up gifting aid to a superpower. Generation therefore
@@ -80,7 +80,9 @@ make countries behave less like interchangeable automata:
    invariant relations); the action's parameter order records who initiated.
 2. **Heterogeneous countries** via static traits: `major-power` grants
    long-range `strike` reach, `adjacent` gates ground `attack`, `allied`
-   enables `back-ally` (joining a war on an ally's side), `revisionist`
+   enables `back-ally` (siding with a warring ally: the political jump to
+   hostility) and `join-war` (entering the war itself — the third
+   war-entry gate besides a border and strike range), `revisionist`
    gates who initiates disputes from neutral. Status-quo countries escalate
    only in response: `condemn` (repression abroad), `back-ally`, `divert`,
    or counter-escalation once a dyad is already tense.
@@ -89,13 +91,20 @@ make countries behave less like interchangeable automata:
    `divert` (diversionary escalation: pick a foreign dispute to rally the
    public).
 4. **Costs and deterrence** via one numeric fluent, `(economy ?c)`:
-   mobilizing needs economy ≥ 2 and costs 1 (guns vs butter); attacking a
-   *mobilized* defender requires economic superiority, while unmobilized
-   targets can be surprise-attacked; `attack`/`strike` drain both sides and
-   the `offensive` action grinds an ongoing war until the floor is
-   unaffordable — wars burn out, and "who blinks first" becomes a matter of
-   reachability; sanctions cost the target 2 and the imposer 1, so draining
-   a rival below the mobilize/attack floors disarms them; `provide-aid`
+   mobilizing needs economy ≥ 2 and costs 1 (guns vs butter; the adversary
+   parameter licenses the mobilization — the war footing itself is
+   national and fungible across fronts); attacking a
+   *mobilized* defender requires a clear margin (economy > target's + 1 —
+   a mobilized defender fights at a premium, so arming never makes a peer
+   more attackable), while unmobilized targets can be surprise-attacked;
+   the margin also gates `join-war`, so an ally without it is deterred
+   from direct entry and can only fund the war — patrons fund, peers
+   fight; `attack`/`strike`/`join-war` drain both sides and the `offensive` action grinds an
+   ongoing war until the floor is unaffordable — wars burn out, and "who
+   blinks first" becomes a matter of reachability; a fresh sanctions
+   package costs both sides 1 (standing regimes are priced into the
+   grounded economies), so strangling a rival below the war floors takes a
+   coalition or a minnow target; `provide-aid`
    transfers a point, so a patron can prop up an ally's war chest — the
    first transfer opens the relationship (neutral → cooperative), and the
    tap stays open only while the receiver is mobilized (sustained wartime
@@ -165,8 +174,9 @@ counts only ever flagged the USA, on media volume alone). On top of the
 data-derived relations it emits the v5 conventions from curated tables in
 the module (edit them to taste): `major-power`/`adjacent`/`allied`/
 `revisionist` traits, standing `(sanctions s t)` regimes, `(economy c)` on
-a log-GDP scale, one population group per country, and `(mobilized c)` for
-countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
+a war-capability ladder (a 2:1 military-expenditure:GDP log blend, tuned
+against `tests/test_calibration.py`), one population group per country,
+and `(mobilized c)` for countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
 the emitted traits. The six-country instance above starts from the RUS–UKR
 war as reported, with alliance pairs on both sides (USA–POL, RUS–BLR) —
 its futures span war-spreads-west, armed truce, and peace-process arcs,
@@ -224,5 +234,7 @@ takes ~80 s.
   and the severity strata counteract.
 - The calibration harness doubles as a ledger: facts the current constants
   get wrong are strict xfails naming the miscalibration, so a retune that
-  fixes one turns it into a hard failure and the marker comes off. Run it
+  fixes one turns it into a hard failure and the marker comes off. The
+  2026-07 retune (milex-blended ladder, the +1 deterrence margin, −1
+  sanction packages) cleared the ledger — currently no xfails. Run it
   after touching the domain's numbers or the grounding tables.

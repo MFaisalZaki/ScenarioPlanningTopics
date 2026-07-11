@@ -7,15 +7,19 @@
 ;; (economy ?c) — a national capacity pool:
 ;;   - mobilizing needs economy >= 2 and costs 1 (guns vs butter: a
 ;;     mobilized posture deters but drains);
-;;   - deterrence: attacking a MOBILIZED defender requires economic
-;;     superiority — (> (economy ?s) (economy ?t)); unmobilized targets can
-;;     be surprise-attacked by anyone meeting the war floor;
+;;   - deterrence: attacking a MOBILIZED defender requires a clear margin
+;;     — (> (economy ?s) (+ (economy ?t) 1)): a mobilized defender fights
+;;     at a premium, and since mobilizing itself costs 1, arming can never
+;;     make a peer MORE attackable than staying unarmed; unmobilized
+;;     targets can be surprise-attacked by anyone meeting the war floor;
 ;;   - war attrition: attack/strike drain both sides; the new `offensive`
 ;;     action grinds economies and sows war-weariness, so wars burn out —
 ;;     once the floor is unaffordable only mediation and ceasefire remain:
 ;;     "who blinks first" becomes a matter of reachability;
-;;   - sanction pain: sanctions cost the target 2 and the imposer 1, and
-;;     draining a rival below the mobilize/attack floors disarms them;
+;;   - sanction pain: a fresh package costs both sides 1 (the imposer pays
+;;     in trade) — standing regimes are already priced into the grounded
+;;     economies, so a package shaves rather than halves; strangling a
+;;     rival below the war floors takes a coalition, or a minnow target;
 ;;   - aid transfers 1 economy point: patrons can prop up an ally — the
 ;;     first transfer opens the relationship, and the tap stays open only
 ;;     while the receiver is mobilized (sustained wartime patronage).
@@ -31,8 +35,9 @@
 ;;      per pair (combinations) by design.
 ;;   2. Countries are HETEROGENEOUS via static traits: (major-power ?c)
 ;;      grants long-range strike reach, (adjacent ?a ?b) gates ground
-;;      attack, (allied ?a ?b) lets a country enter a war on its ally's
-;;      side, (revisionist ?c) gates who initiates disputes from neutral.
+;;      attack, (allied ?a ?b) lets a country side with a warring ally
+;;      (back-ally) and enter the war itself (join-war), (revisionist ?c)
+;;      gates who initiates disputes from neutral.
 ;;      Status-quo countries still escalate — but only in response
 ;;      (condemn, back-ally, divert) or once a dyad is already tense.
 ;;   3. Strands INTERACT: sanctions, invasion and sustained offensives sow
@@ -119,18 +124,24 @@
                  (not (talks ?s ?t)) (not (talks ?t ?s))))
 
   ;; CAMEO 17: Coerce — impose sanctions; economic pain breeds discontent,
-  ;; costs the imposer trade, and erodes the target's war capacity
+  ;; costs the imposer trade, and erodes the target's war capacity. A fresh
+  ;; package shaves 1 (standing regimes are priced into grounded
+  ;; economies); coalitions outpace any single imposer
   (:action impose-sanctions
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (population-of ?p ?t))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
-                 (decrease (economy ?t) 2)
+                 (decrease (economy ?t) 1)
                  (decrease (economy ?s) 1)))
 
-  ;; CAMEO 15: Exhibit force posture — guns vs butter. The (not (mobilized))
-  ;; guard closes a shape-constraint gap: numeric effects exempt an action
-  ;; from the no-vacuous-steps check, so re-mobilizing would be admissible
-  ;; padding that only burns economy.
+  ;; CAMEO 15: Exhibit force posture — guns vs butter. ?t is the LICENSING
+  ;; adversary (mobilizing needs a standing hostile dyad to point at), not
+  ;; an aiming: the effect is a national war footing, fungible across
+  ;; fronts — armies are not earmarked, so forces raised over one standoff
+  ;; can fight another, and a mobilized defender deters ALL comers, not
+  ;; just ?t. The (not (mobilized)) guard closes a shape-constraint gap:
+  ;; numeric effects exempt an action from the no-vacuous-steps check, so
+  ;; re-mobilizing would be admissible padding that only burns economy.
   (:action mobilize
     :parameters (?a ?t - country)
     :precondition (and (hostile ?a ?t) (not (mobilized ?a))
@@ -138,10 +149,11 @@
     :effect (and (mobilized ?a)
                  (decrease (economy ?a) 1)))
 
-  ;; CAMEO 15: Back an ally — enter an ongoing war on the ally's side,
-  ;; jumping the ladder straight to hostility with the aggressor (from
-  ;; neutral or tense standing; deleting a level that does not hold is a
-  ;; no-op, so both are cleared unconditionally)
+  ;; CAMEO 15: Back an ally — the POLITICAL move: side with a warring
+  ;; ally by jumping the ladder straight to hostility with the aggressor
+  ;; (from neutral or tense standing; deleting a level that does not hold
+  ;; is a no-op, so both are cleared unconditionally). The military entry
+  ;; is join-war, below.
   (:action back-ally
     :parameters (?x ?s ?t - country)
     :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
@@ -150,8 +162,29 @@
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))
                  (not (tense ?x ?s)) (not (tense ?s ?x))))
 
+  ;; CAMEO 19: Join an ally's war — the third war-entry gate: no shared
+  ;; border or strike range needed, the alliance is the road in. Same
+  ;; ladder mechanics and deterrence margin as attack/strike — an ally
+  ;; without the margin against a mobilized aggressor is deterred from
+  ;; direct entry and can only fund the war (provide-aid): patrons fund,
+  ;; peers fight. A second front breeds war-weariness in the aggressor.
+  (:action join-war
+    :parameters (?x ?s ?t - country ?p - group)
+    :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
+                       (hostile ?x ?s) (mobilized ?x)
+                       (population-of ?p ?s) (not (= ?x ?s))
+                       (>= (economy ?x) 3)
+                       (or (not (mobilized ?s))
+                           (> (economy ?x) (+ (economy ?s) 1))))
+    :effect (and (in-conflict ?x ?s) (in-conflict ?s ?x)
+                 (not (hostile ?x ?s)) (not (hostile ?s ?x))
+                 (not (talks ?x ?s)) (not (talks ?s ?x))
+                 (discontent ?p ?s)
+                 (decrease (economy ?x) 2)
+                 (decrease (economy ?s) 2)))
+
   ;; CAMEO 19: Fight — ground assault, needs a shared border, a funded war
-  ;; chest, and either an unmobilized target or economic superiority
+  ;; chest, and either an unmobilized target or a clear economic margin
   ;; (deterrence); war is mutual, cuts talks, costs both sides, and
   ;; invasion breeds discontent in the target
   (:action attack
@@ -160,7 +193,7 @@
                        (population-of ?p ?t)
                        (>= (economy ?s) 3)
                        (or (not (mobilized ?t))
-                           (> (economy ?s) (economy ?t))))
+                           (> (economy ?s) (+ (economy ?t) 1))))
     :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
                  (not (hostile ?s ?t)) (not (hostile ?t ?s))
                  (not (talks ?s ?t)) (not (talks ?t ?s))
@@ -176,7 +209,7 @@
                        (population-of ?p ?t) (not (= ?s ?t))
                        (>= (economy ?s) 4)
                        (or (not (mobilized ?t))
-                           (> (economy ?s) (economy ?t))))
+                           (> (economy ?s) (+ (economy ?t) 1))))
     :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
                  (not (hostile ?s ?t)) (not (hostile ?t ?s))
                  (not (talks ?s ?t)) (not (talks ?t ?s))
