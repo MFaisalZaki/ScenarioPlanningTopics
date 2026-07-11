@@ -40,7 +40,7 @@ per step, so a scenario is a timeline of `H` events.
 This is state projection, not goal-directed search: the interesting output
 is the trajectory itself and the final state it lands in.
 
-## 3. The world model (`cameo-v5/domain.pddl`)
+## 3. The world model (`cameo-v6/domain.pddl`)
 
 The domain is a simplified geopolitical event model based on the **CAMEO
 event ontology** (Conflict and Mediation Event Observations — the coding
@@ -48,16 +48,30 @@ scheme behind news-derived event datasets such as GDELT/ICEWS). Each action
 abstracts a CAMEO top-level category, so a generated timeline reads like a
 coded event stream.
 
-**Escalation ladder.** Each pair of countries (dyad) sits at exactly one
-relation level:
+**Security ladder.** Each pair of countries (dyad) sits at exactly one
+security level:
 
 ```
-cooperative <- neutral <-> tense <-> hostile <-> in-conflict
+neutral <-> tense <-> hostile <-> in-conflict
 ```
 
 Escalation walks right (demand, threaten, attack); de-escalation walks left
 and requires an open `talks` channel (consult under tension, third-party
 mediation under hostility or war; open war cuts talks).
+
+**Two-track relations.** Orthogonal to the ladder, each dyad may hold a
+symmetric economic tie, `(partners ?a ?b)` — standing trade partnership.
+Any combination is legal, so *tense + partners* (US–China) is expressible,
+which a single five-level ladder could not say. The tracks are coupled
+through events, not levels: `provide-aid` and `forge-ties` establish the
+tie, sanctions and war *sever* it — decoupling is an explicit event whose
+mark persists to the final state — and trade partners of both sides
+qualify as mediation brokers. Because `demand` keys on the ladder only, a
+revisionist can pressure its own trade partner (in earlier revisions the
+`cooperative` ladder level blocked that forever). The tie is tracked in
+the behaviour signature (§5), so futures where a dyad decouples and
+futures where it stays coupled are different behaviour classes by
+construction.
 
 **Reciprocity (symmetric-by-invariant relations).** Every action updates
 *both* directions of a dyad, and problems initialise both directions
@@ -123,11 +137,12 @@ capacity pool — prices the use of force:
   coalition (each imposer pays 1 while the target pays per package) or a
   minnow target;
 - *patronage*: `provide-aid` transfers a point, so a small ally can only
-  wage war while a patron funds it. The first transfer opens the
-  relationship (neutral → cooperative); further transfers flow only while
-  the receiver is mobilized — sustained wartime patronage, but no
-  peacetime aid-spam (numeric effects are exempt from the no-vacuous-steps
-  check, so unrestricted repetition would be admissible padding).
+  wage war while a patron funds it. The first transfer establishes the
+  partners tie (without moving the security ladder); further transfers
+  flow only while the receiver is mobilized — sustained wartime
+  patronage, but no peacetime aid-spam (numeric effects are exempt from
+  the no-vacuous-steps check, so unrestricted repetition would be
+  admissible padding).
 
 De-escalation is deliberately free — the exhausted party can always blink.
 Because generation is goal-free (§2), costs shape the *reachable set* of
@@ -175,8 +190,9 @@ class**.
 This project uses two signature dimensions:
 
 > **`StatesStatus` — final-state diversity.** The behaviour of a future is
-> the complete valuation of the four relation predicates (`tense`,
-> `cooperative`, `hostile`, `in-conflict`) over every tracked dyad *at the
+> the complete valuation of the tracked relation predicates (the ladder
+> levels `tense`, `hostile`, `in-conflict`, plus the economic tie
+> `partners`) over every tracked dyad *at the
 > final step* — false literals included. Two futures are "the same" iff
 > they end in the same dyad-status vector. Dyads are tracked one direction
 > per pair (`combinations`), which the domain's symmetry invariant makes
@@ -399,7 +415,7 @@ vector — is guaranteed to differ from every other future in the set.
   `war` = the war endures or spreads, `crisis` = armed truce, `calm` = a
   peace process. Grounding the model in real relations also *corrected*
   it twice: mediation originally required a neutral broker, but no real
-  country is neutral toward Russia — so mediation now admits cooperative
+  country is neutral toward Russia — so mediation now admits trade-partner
   brokers (which makes China the natural RUS–UKR mediator); and backing an
   ally originally required neutrality toward the aggressor, which would
   have kept the USA out of a war on its own ally — so it now fires from
@@ -446,9 +462,13 @@ vector — is guaranteed to differ from every other future in the set.
   (demand → negotiate → demand) can pad calm futures. A "no dyad revisits a
   level it left" constraint would kill them — but also genuine
   escalate–ceasefire–re-escalate arcs, so it stays out for now.
-- **Single-track relations.** One ladder per dyad cannot express "cooperate
-  on trade while militarily tense"; issue-area strands would need a domain
-  extension.
+- **A coarse economic track.** v6 splits relations into the security
+  ladder and one boolean trade tie — enough to express "cooperate on
+  trade while militarily tense" and to make decoupling futures their own
+  behaviour classes, but the tie has no intensity or direction:
+  dependence asymmetry (who needs whom more) and issue areas beyond trade
+  (energy, technology, finance) are out of scope. The curated
+  `TRADE_PARTNERS` table is editorial, like the other trait tables.
 - **Toy scale.** Three countries, horizon 10, ~6 s per full run with the
   numeric strand — still ample headroom for more countries, longer
   horizons, or finer strata before solver time becomes a concern.

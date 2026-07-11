@@ -68,13 +68,14 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   escalated, standing wars endure). Either scheme partitions the
   final-state space, so the union of runs stays behaviour-diverse.
 
-## The domain (cameo-v5)
+## The domain (cameo-v6)
 
-`src/cameo-v5/domain.pddl` is a simplified geopolitical event domain based on
-the CAMEO event ontology, with an escalation ladder per dyad
-(cooperative ← neutral ↔ tense ↔ hostile ↔ in-conflict), mediation and
-ceasefire de-escalation paths, and a domestic protest strand. Four things
-make countries behave less like interchangeable automata:
+`src/cameo-v6/domain.pddl` is a simplified geopolitical event domain based on
+the CAMEO event ontology, with a security ladder per dyad
+(neutral ↔ tense ↔ hostile ↔ in-conflict), an orthogonal economic track
+(`partners` — standing trade ties), mediation and ceasefire de-escalation
+paths, and a domestic protest strand. Five things make countries behave
+less like interchangeable automata:
 
 1. **Reciprocity** — war, threats and detentes are mutual (symmetric-by-
    invariant relations); the action's parameter order records who initiated.
@@ -106,15 +107,22 @@ make countries behave less like interchangeable automata:
    grounded economies), so strangling a rival below the war floors takes a
    coalition or a minnow target; `provide-aid`
    transfers a point, so a patron can prop up an ally's war chest — the
-   first transfer opens the relationship (neutral → cooperative), and the
-   tap stays open only while the receiver is mobilized (sustained wartime
-   patronage, no peacetime aid-spam). De-escalation stays free: the
-   exhausted party can always blink.
+   first transfer establishes the trade tie without moving the security
+   ladder, and the tap stays open only while the receiver is mobilized
+   (sustained wartime patronage, no peacetime aid-spam). De-escalation
+   stays free: the exhausted party can always blink.
+5. **Two-track relations** — the security ladder and the trade tie are
+   orthogonal, so "cooperating on trade while militarily tense" (US–China)
+   is expressible. Aid and `forge-ties` establish partnerships; sanctions
+   and war sever them, so *decoupling* is an explicit event with a lasting
+   mark in the end state; trade partners of both sides can broker talks;
+   and the behaviour signature tracks `partners`, so coupled and decoupled
+   end-states are different futures by construction.
 
-Problem conventions (see `src/cameo-v5/problem.pddl`): initialise every
-dyad's relation in both directions, write `adjacent`/`allied` both ways,
-declare one population group per country, and initialise `(economy ?c)` for
-every country. The toy problem is a classic buffer-state setup: alden
+Problem conventions (see `src/cameo-v6/problem.pddl`): initialise every
+dyad's security level in both directions, write
+`adjacent`/`allied`/`partners` both ways, declare one population group per
+country, and initialise `(economy ?c)` for every country. The toy problem is a classic buffer-state setup: alden
 (status-quo major power, economy 8) and cedra (small state allied to alden,
 economy 3 — too poor to war alone unless a patron funds it) surround borvia
 (revisionist, domestically unstable, economy 5).
@@ -152,7 +160,7 @@ the stratum definitions live in `pick_strata` in the same script.
 ./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR --days 7
 ```
 
-`--gdelt` writes `src/cameo-v5/problem-real.pddl` (plus `.json` sidecar),
+`--gdelt` writes `src/cameo-v6/problem-real.pddl` (plus `.json` sidecar),
 prints the non-neutral dyads it found, and generates from the world as
 reported — one command from event stream to briefs. Country objects in the
 emitted problem are named by full name (`united-states`, `russia`, … — see
@@ -171,12 +179,15 @@ channels off the consult-event share (`(talks a b)` on tense-or-worse dyads
 RUS–UKR near .13), and detects domestic discontent from within-country
 protest volume as a *share* of the country's total event volume (absolute
 counts only ever flagged the USA, on media volume alone). On top of the
-data-derived relations it emits the v5 conventions from curated tables in
+data-derived relations it emits the v6 conventions from curated tables in
 the module (edit them to taste): `major-power`/`adjacent`/`allied`/
-`revisionist` traits, standing `(sanctions s t)` regimes, `(economy c)` on
-a war-capability ladder (a 2:1 military-expenditure:GDP log blend, tuned
-against `tests/test_calibration.py`), one population group per country,
-and `(mobilized c)` for countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
+`revisionist` traits, standing `(sanctions s t)` regimes, `(partners a b)`
+trade ties (the curated `TRADE_PARTNERS` table plus every dyad whose event
+signal reaches the 'cooperative' verdict — which folds to neutral on the
+security ladder), `(economy c)` on a war-capability ladder (a 2:1
+military-expenditure:GDP log blend, tuned against
+`tests/test_calibration.py`), one population group per country, and
+`(mobilized c)` for countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
 the emitted traits. The six-country instance above starts from the RUS–UKR
 war as reported, with alliance pairs on both sides (USA–POL, RUS–BLR) —
 its futures span war-spreads-west, armed truce, and peace-process arcs,
@@ -199,15 +210,16 @@ takes ~80 s.
 
 | File | Contents |
 |---|---|
-| `src/cameo-v5/domain.pddl` | cameo-toy v5: symmetric escalation ladder per dyad, country traits, cross-strand causality, economy (costs + deterrence) |
-| `src/cameo-v5/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
+| `src/cameo-v6/domain.pddl` | cameo-toy v6: two-track relations (security ladder + partners tie), country traits, cross-strand causality, economy (costs + deterrence) |
+| `src/cameo-v6/problem.pddl` | toy problem: alden/borvia/cedra buffer-state setup with economies |
+| `src/cameo-v5/` | previous revision: single-track ladder (cooperative as a ladder level) |
 | `src/cameo-v4/` | previous revision: v5 without the numeric strand |
 | `src/cameo-v3/` | older revision + the GDELT-grounded problem (stale) |
 | `src/bspace_dims.py` | behaviour dimensions: `StatesStatus` (final dyad-status vector), `EventArcs` (decisive-event arcs), `ScenarioShape` (constraint-only: full horizon, no vacuous steps, causal-chain justification, absolute + delta severity strata) |
 | `src/fbi_ext.py` | MaxSMT plausible representatives: Optimize-backed behaviour space + situational penalty rules for the cameo domain |
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v5 conventions) |
-| `src/cameo-v5/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
+| `src/cameo-v6/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
 | `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents) |
 | `src/utils.py` | CLI argument parsing |
 | `tests/test_calibration.py` | economy-strand calibration ledger: stylized reachability facts probed via the simulator against a frozen grounded snapshot (strict xfails = documented miscalibrations) |

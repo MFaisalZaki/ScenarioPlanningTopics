@@ -39,7 +39,7 @@ class StatesStatus(DimensionConstructorSMT):
 
     additional_information:
       fluents: relation predicate names to track, e.g.
-               ['tense', 'cooperative', 'hostile', 'in-conflict'].
+               ['tense', 'hostile', 'in-conflict', 'partners'].
     """
 
     def __init__(self, task, additional_information):
@@ -194,9 +194,10 @@ class ScenarioShape(DimensionConstructorSMT):
             self.__encode_justification__(encoder, mode, action_steps)
 
     def __encode_delta__(self, encoder, mode):
-        # the escalation ladder, least to most severe; delta strata compare final
-        # dyad levels against initial ones along this order
-        SEVERITY = ['cooperative', 'neutral', 'tense', 'hostile', 'in-conflict']
+        # the security ladder, least to most severe; delta strata compare final
+        # dyad levels against initial ones along this order (the economic
+        # partners tie is orthogonal and carries no severity)
+        SEVERITY = ['neutral', 'tense', 'hostile', 'in-conflict']
 
         ctx = encoder.ctx
         # initial dyad levels, read off the task (the encoder pins t=0 to

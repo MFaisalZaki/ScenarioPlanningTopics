@@ -14,6 +14,9 @@
     (hostile peera peerb) (hostile peerb peera)
     (hostile minnow peerb) (hostile peerb minnow)
     (neutral peera minnow) (neutral minnow peera)
+    ;; hostile-yet-coupled peers (a US-China-shaped pair): lets the
+    ;; harness pin that war severs trade ties
+    (partners peera peerb) (partners peerb peera)
     (adjacent peera peerb) (adjacent peerb peera)
     (adjacent minnow peerb) (adjacent peerb minnow)
     (mobilized peera)

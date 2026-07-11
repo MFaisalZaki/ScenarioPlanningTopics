@@ -43,7 +43,7 @@ class Scenario:
         """The final-state delta as fact strings, one direction per symmetric
         relation."""
         # relations are symmetric by invariant: report one direction per pair
-        SYMMETRIC = {'cooperative', 'neutral', 'tense', 'hostile', 'in-conflict', 'talks'}
+        SYMMETRIC = {'neutral', 'tense', 'hostile', 'in-conflict', 'talks', 'partners'}
         changed = []
         for fluent in task.fluents:
             for exp in get_all_fluent_exp(task, fluent):

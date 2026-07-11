@@ -5,7 +5,7 @@ def parse_args(argv=None):
     ap = argparse.ArgumentParser(
         description="Generate diverse geopolitical futures with the FBI planner")
     ap.add_argument("problem", nargs="?", default=None,
-                    help="problem PDDL file (default: the cameo-v5 toy problem)")
+                    help="problem PDDL file (default: the cameo-v6 toy problem)")
     ap.add_argument("--gdelt", nargs="+", metavar="CC",
                     help="ground the problem from real GDELT event data for these "
                          "country codes (e.g. --gdelt USA CHN RUS UKR POL BLR), "

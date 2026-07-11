@@ -1,4 +1,4 @@
-"""Ground a cameo-toy (v5) problem in real GDELT event data.
+"""Ground a cameo-toy (v6) problem in real GDELT event data.
 
 Downloads the GDELT 1.0 daily event exports for a lookback window, aggregates
 the dyadic events between the chosen countries, maps each pair onto the
@@ -8,7 +8,7 @@ from today's actual state.
 
 Usage:
   python gdelt_grounding.py --countries USA CHN RUS UKR POL BLR --days 7 \
-      --out cameo-v5/problem-real.pddl
+      --out cameo-v6/problem-real.pddl
 
 or from code, stdlib-only (no imports from the rest of the pipeline):
 
@@ -22,9 +22,11 @@ Status thresholds were calibrated on the week of 2026-06-23..07-06
   CAN-USA +1.87/.08                       -> cooperative
   CHN-USA +1.22/.10                       -> neutral
 Relations are written symmetrically (both directions get the same status),
-matching the behaviour space's symmetric-dyad assumption.
+matching the behaviour space's symmetric-dyad assumption. Under v6's
+two-track relations a 'cooperative' verdict folds to neutral on the
+security ladder and joins the (partners ...) tie instead.
 
-On top of the data-derived relations, the grounding emits the cameo-v5
+On top of the data-derived relations, the grounding emits the cameo-v6
 conventions from curated tables on the class (modelling knobs, not
 measurements — edit them in place or override them in a subclass):
   major-power / adjacent / allied / revisionist   static traits
@@ -36,6 +38,10 @@ measurements — edit them in place or override them in a subclass):
                          tests/test_calibration.py
   (sanctions s t)        standing sanctions regimes, from the curated
                          SANCTIONS table (directed)
+  (partners a b)         standing trade ties (symmetric, the v6 economic
+                         track): the curated TRADE_PARTNERS table plus
+                         every dyad whose event signal reaches the
+                         'cooperative' verdict
   (talks s t)            open channels on tense-or-worse dyads where the
                          consult share (CAMEO root 04) clears TALKS_SHARE —
                          calibrated on 2026-07-03..09: live-channel dyads
@@ -108,7 +114,7 @@ class GdeltGrounder:
         "AUS": "australia",
     }
 
-    # --- cameo-v5 trait tables (curated modelling knobs, CAMEO/ISO-3 codes) ---
+    # --- cameo-v6 trait tables (curated modelling knobs, CAMEO/ISO-3 codes) ---
 
     # long-range strike reach (P5-style power projection)
     MAJOR_POWERS = {"USA", "CHN", "RUS", "GBR", "FRA"}
@@ -145,6 +151,22 @@ class GdeltGrounder:
         ("GBR", "FRA"), ("GBR", "POL"), ("FRA", "DEU"), ("DEU", "POL"),
         ("RUS", "BLR"), ("RUS", "PRK"),
         ("CHN", "PRK"), ("CHN", "PAK"),
+    ]}
+
+    # standing trade partnerships (v6 economic track): top-tier bilateral
+    # goods trade (~$100B+/yr scale) or dominant-partner ties among the
+    # usual scenario actors — what the event stream cannot see. Dyads
+    # whose event signal reaches the 'cooperative' verdict join this set
+    # at emission, so data-visible friendships (CHN-RUS, CAN-USA) stay
+    # data-derived.
+    TRADE_PARTNERS = {frozenset(p) for p in [
+        ("USA", "CHN"), ("USA", "CAN"), ("USA", "MEX"), ("USA", "JPN"),
+        ("USA", "KOR"), ("USA", "DEU"), ("USA", "GBR"), ("USA", "IND"),
+        ("USA", "TWN"),
+        ("CHN", "JPN"), ("CHN", "KOR"), ("CHN", "TWN"), ("CHN", "DEU"),
+        ("CHN", "RUS"), ("CHN", "IND"), ("CHN", "VNM"), ("CHN", "AUS"),
+        ("DEU", "FRA"), ("DEU", "POL"), ("DEU", "GBR"), ("FRA", "GBR"),
+        ("RUS", "BLR"), ("RUS", "IND"),
     ]}
 
     # standing sanctions regimes, directed (imposer, target); major
@@ -345,15 +367,25 @@ class GdeltGrounder:
         econ    = {c: self.economy(c) for c in countries}
         at_war  = sorted({c for pair, s in statuses.items()
                           if s == "in-conflict" for c in pair})
+        # two-track split (v6): a 'cooperative' event verdict is a
+        # partnership signal, not a security level — it joins the curated
+        # trade table on the partners tie and folds to neutral on the ladder
+        partner_pairs = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
+                                if p <= cset}
+                               | {tuple(sorted(pair)) for pair, s in statuses.items()
+                                  if s == "cooperative"})
+        ladder = {pair: ("neutral" if s == "cooperative" else s)
+                  for pair, s in statuses.items()}
         stats_out["traits"] = {
             "major-power": majors, "revisionist": revis,
             "adjacent": [list(p) for p in adj], "allied": [list(p) for p in allies],
+            "partners": [list(p) for p in partner_pairs],
             "sanctions": [list(p) for p in sancs], "talks": [list(p) for p in talks],
             "economy": econ, "mobilized": at_war, "discontent": unrest}
 
         objs = {c: self.pddl_name(c) for c in countries}
         window = f"last {self.days} days" + (f" as of {self.as_of}" if self.as_of else "")
-        lines = [f";; generated by gdelt_grounding.py (cameo-v5) — window: {window},",
+        lines = [f";; generated by gdelt_grounding.py (cameo-v6) — window: {window},",
                  f";; countries: {' '.join(countries)}; see the .json sidecar for",
                  ";; the per-dyad statistics behind each status and the traits.",
                  "",
@@ -363,7 +395,7 @@ class GdeltGrounder:
                  f"    {' '.join(objs[c] for c in countries)} - country",
                  f"    {' '.join(objs[c] + '-pop' for c in countries)} - group",
                  "  )", "", "  (:init"]
-        for (a, b), status in statuses.items():
+        for (a, b), status in ladder.items():
             lines.append(f"    ({status} {objs[a]} {objs[b]}) "
                          f"({status} {objs[b]} {objs[a]})")
         for c in majors:
@@ -374,6 +406,8 @@ class GdeltGrounder:
             lines.append(f"    (adjacent {objs[a]} {objs[b]}) (adjacent {objs[b]} {objs[a]})")
         for a, b in allies:
             lines.append(f"    (allied {objs[a]} {objs[b]}) (allied {objs[b]} {objs[a]})")
+        for a, b in partner_pairs:
+            lines.append(f"    (partners {objs[a]} {objs[b]}) (partners {objs[b]} {objs[a]})")
         for s, t in sancs:
             lines.append(f"    (sanctions {objs[s]} {objs[t]})")
         for a, b in talks:

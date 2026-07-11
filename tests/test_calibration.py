@@ -1,13 +1,14 @@
-"""Economy-strand calibration harness: stylized reachability facts.
+"""Calibration harness: stylized reachability facts.
 
-Each test asserts one fact about the world that the economy strand should
-reproduce — deterrence orderings, war endurance, patronage, sanction pain —
-probed with the UP sequential simulator against a frozen snapshot of the
-GDELT-grounded instance (tests/fixtures/problem-real-snapshot.pddl: USA CHN
-RUS UKR POL BLR, capability ladder USA 10 / CHN 9 / RUS 7 / POL 6 / UKR 5 /
-BLR 2), a synthetic gate fixture (mini-gate.pddl: two equal peers and a
-minnow), and the toy problem. The data->ladder mapping and the status
-thresholds are unit-tested directly.
+Each test asserts one fact about the world the model should reproduce —
+deterrence orderings, war endurance, patronage, sanction pain, and (v6)
+two-track relations: the security ladder vs the orthogonal trade-partners
+tie — probed with the UP sequential simulator against a frozen snapshot of
+the GDELT-grounded instance (tests/fixtures/problem-real-snapshot.pddl:
+USA CHN RUS UKR POL BLR, capability ladder USA 10 / CHN 9 / RUS 7 / POL 6
+/ UKR 5 / BLR 2), a synthetic gate fixture (mini-gate.pddl: two equal
+peers and a minnow), and the toy problem. The data->ladder mapping and the
+status thresholds are unit-tested directly.
 
 The suite is the calibration ledger: facts the constants get wrong are
 marked strict xfail, with the miscalibration they document in the reason,
@@ -34,8 +35,8 @@ sys.path.insert(0, str(SRC))
 
 from gdelt_grounding import GdeltGrounder  # noqa: E402
 
-DOMAIN = SRC / "cameo-v5" / "domain.pddl"
-TOY = SRC / "cameo-v5" / "problem.pddl"
+DOMAIN = SRC / "cameo-v6" / "domain.pddl"
+TOY = SRC / "cameo-v6" / "problem.pddl"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 REAL = FIXTURES / "problem-real-snapshot.pddl"
 MINI = FIXTURES / "mini-gate.pddl"
@@ -69,6 +70,10 @@ class Probe:
     def economy(self, country):
         exp = self.task.fluent("economy")(self.task.object(country))
         return int(self.state.get_value(exp).constant_value())
+
+    def holds(self, fluent, *objs):
+        exp = self.task.fluent(fluent)(*self._args(objs))
+        return self.state.get_value(exp).is_true()
 
 
 @pytest.fixture
@@ -258,6 +263,52 @@ def test_sanctions_can_disarm_a_minnow(real):
     strangle, majors stand."""
     real.do("impose-sanctions", "ukraine", "belarus", "belarus-pop")
     assert real.economy("belarus") < MOBILIZE_FLOOR
+
+
+# --- two-track relations (v6) --------------------------------------------------
+
+def test_two_track_expresses_the_us_china_dyad(real):
+    """The limitation v6 exists to fix: US-China grounds as tense on the
+    security ladder AND standing trade partners — a combination the v5
+    single ladder flattened to just 'tense'."""
+    assert real.holds("tense", "united-states", "china")
+    assert real.holds("partners", "united-states", "china")
+
+
+def test_partners_do_not_foreclose_politics(real):
+    """RUS-CHN grounds as neutral + partners (the data-cooperative verdict
+    folds to the tie), so revisionist Russia can still open a dispute with
+    its own trade partner. Under v5 the dyad sat at 'cooperative', which
+    blocked demand forever — economic friendship foreclosed politics."""
+    assert real.holds("partners", "russia", "china")
+    assert real.can("demand", "russia", "china")
+
+
+def test_sanctions_sever_trade_ties(real):
+    """Decoupling is an explicit event: Russia escalates against its
+    partner China and sanctions it — the trade tie is severed and the
+    split leaves a lasting mark in the end state."""
+    real.do("demand", "russia", "china")
+    real.do("threaten", "russia", "china")
+    real.do("impose-sanctions", "russia", "china", "china-pop")
+    assert not real.holds("partners", "russia", "china")
+
+
+def test_war_severs_trade_ties(mini):
+    """peera and peerb are hostile yet coupled (the US-China shape); open
+    war collapses the trade relationship."""
+    assert mini.holds("partners", "peera", "peerb")
+    mini.do("attack", "peera", "peerb", "peerb-pop")
+    assert not mini.holds("partners", "peera", "peerb")
+
+
+def test_calm_futures_can_forge_ties(real):
+    """The economic track has a positive move of its own: security-neutral
+    POL-BLR partner up mutually — and the guard makes re-forging
+    inadmissible, so ties are not filler."""
+    real.do("forge-ties", "poland", "belarus")
+    assert real.holds("partners", "poland", "belarus")
+    assert not real.can("forge-ties", "poland", "belarus")
 
 
 # --- the toy buffer-state story ----------------------------------------------

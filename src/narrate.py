@@ -25,13 +25,13 @@ class Narrator:
     its cast so the per-scenario methods only take what varies — plans and
     simulated states."""
 
-    # relation levels, most severe first; text for the landing paragraph
-    LEVELS = ['in-conflict', 'hostile', 'tense', 'cooperative', 'neutral']
+    # security ladder levels, most severe first; text for the landing
+    # paragraph (the economic partners tie is reported separately)
+    LEVELS = ['in-conflict', 'hostile', 'tense', 'neutral']
     LEVEL_TEXT = {
         'in-conflict': '{a} and {b} are at war',
         'hostile':     '{a} and {b} are locked in a hostile standoff',
         'tense':       'relations between {a} and {b} are tense',
-        'cooperative': '{a} and {b} are cooperating',
     }
 
     # one sentence per event; {0}, {1}, ... are prettified action parameters
@@ -54,6 +54,7 @@ class Narrator:
         'deescalate':       "{0} steps back from confrontation with {1}",
         'negotiate':        "{0} and {1} talk their dispute back down to normal relations",
         'provide-aid':      "{0} extends aid to {1}, drawing the two closer",
+        'forge-ties':       "{0} and {1} deepen their economic ties, becoming trading partners",
         'protest':          "protests break out across {1}",
         'crackdown':        "{0} cracks down on the protests",
         'concede':          "{0} concedes to the protesters and enacts reforms",
@@ -144,16 +145,23 @@ class Narrator:
             if c in pops and self._true(init, 'discontent', pops[c], c):
                 bits.append('its population is restive')
             lines.append(f'{self.pretty(c.name)} — ' + '; '.join(bits) + '.')
-        # relations that do not start neutral, standing sanctions regimes
-        # (grouped by target), and standing war footings
+        # relations that do not start neutral, standing trade ties,
+        # standing sanctions regimes (grouped by target), and war footings
         standing = []
         for a, b in combinations(self.countries, 2):
             level = self._level(init, a, b)
             if level != 'neutral':
                 text = self.LEVEL_TEXT[level].format(a=self.pretty(a.name), b=self.pretty(b.name))
-                if level in ('tense', 'hostile', 'in-conflict') and self._true(init, 'talks', a, b):
+                if self._true(init, 'talks', a, b):
                     text += ', with channels open'
                 standing.append(text)
+        for a, b in combinations(self.countries, 2):
+            if not self._true(init, 'partners', a, b):
+                continue
+            pair = f'{self.pretty(a.name)} and {self.pretty(b.name)}'
+            standing.append(pair + (' remain trading partners despite the tension'
+                                    if self._level(init, a, b) != 'neutral'
+                                    else ' are trading partners'))
         for tgt in self.countries:
             srcs = [s for s in self.countries if s != tgt
                     and self._true(init, 'sanctions', s, tgt)]
@@ -181,9 +189,12 @@ class Narrator:
         if name == 'protest' and (self._true(before, 'repressed', args[0], args[1])
                                   or self._true(before, 'reformed', args[1])):
             text = f'fresh protests erupt across {self.pretty(params[1])}'
-        if name == 'provide-aid' and self._true(before, 'cooperative', args[0], args[1]):
+        if name == 'provide-aid' and self._true(before, 'partners', args[0], args[1]):
             text = (f'{self.pretty(params[0])} sends a fresh aid package to '
                     f'{self.pretty(params[1])}, replenishing its war chest')
+        if (name in ('impose-sanctions', 'attack', 'strike', 'join-war')
+                and self._true(before, 'partners', args[0], args[1])):
+            text += ', severing their trade ties'
         if name in self.ECON_EVENTS and self.has_economy:
             moved = [c for c in self.countries
                      if self._econ(before, c) != self._econ(after, c)]
@@ -192,7 +203,7 @@ class Narrator:
                     f'{self.pretty(c.name)} now {self._econ(after, c)}' for c in moved) + ')'
         return self._sentence(text)
 
-    def headline(self, plan, final, stratum):
+    def headline(self, plan, init, final, stratum):
         dyad = lambda a, b: f'{self.pretty(a.name)}–{self.pretty(b.name)}'
         pairs = lambda level: [(a, b) for a, b in combinations(self.countries, 2)
                                if self._level(final, a, b) == level]
@@ -218,8 +229,11 @@ class Narrator:
             return f'{label}: ' + ', '.join(dyad(a, b) for a, b in pairs('hostile'))
         if pairs('tense'):
             return 'Contained frictions: ' + ', '.join(dyad(a, b) for a, b in pairs('tense'))
-        if pairs('cooperative'):
-            return 'Quiet consolidation'
+        forged = [(a, b) for a, b in combinations(self.countries, 2)
+                  if self._true(final, 'partners', a, b)
+                  and not self._true(init, 'partners', a, b)]
+        if forged:
+            return 'Quiet consolidation: ' + ', '.join(dyad(a, b) for a, b in forged)
         return 'An uneventful horizon'
 
     def landing(self, init, final):
@@ -235,6 +249,14 @@ class Narrator:
             if level in ('tense', 'hostile', 'in-conflict') and self._true(final, 'talks', a, b):
                 text += ', with channels open'
             parts.append(text)
+        for a, b in combinations(self.countries, 2):
+            pair = f'{self.pretty(a.name)} and {self.pretty(b.name)}'
+            was = self._true(init, 'partners', a, b)
+            now = self._true(final, 'partners', a, b)
+            if was and not now:
+                parts.append(f'the trade ties between {pair} lie severed')
+            elif now and not was:
+                parts.append(f'{pair} have become trading partners')
         for a in self.countries:
             for b in self.countries:
                 if a != b and self._true(final, 'sanctions', a, b):
@@ -261,6 +283,6 @@ class Narrator:
         """(headline, narrative, landing) for one simulated scenario."""
         narrative = ' '.join(self.event(ai, states[t], states[t + 1])
                              for t, ai in enumerate(plan.actions))
-        headline = self.headline(plan, states[-1], stratum)
+        headline = self.headline(plan, states[0], states[-1], stratum)
         landing = self.landing(states[0], states[-1])
         return headline, narrative, landing
