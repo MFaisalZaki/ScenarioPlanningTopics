@@ -14,6 +14,8 @@ Russia presses demands on China, souring relations. Russia presses a sustained o
 
 **Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; relations between the United States and Poland are tense, with channels open; China and Russia are at war; China and Ukraine are locked in a hostile standoff; Russia and Ukraine are at war; Russia and Poland are locked in a hostile standoff; Ukraine and Belarus are at war; the trade ties between China and Russia lie severed; Ukraine and Poland have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on China are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 6, Russia 7 → 2, Ukraine 5 → 2, Poland 6 → 5, Belarus 2 → 0.
 
+**Watch for.** Protests breaking out across Ukraine (CAMEO 14, Ukraine; event 4 of this future) — seen in no other future in this set.
+
 ---
 
 ## 2. War: Russia strikes Poland
@@ -24,19 +26,11 @@ Russia presses demands on China, souring relations. Russia issues open threats a
 
 **Where it lands.** The United States and China are locked in a hostile standoff; the United States and Russia are locked in a hostile standoff, with channels open; relations between the United States and Poland are tense, with channels open; China and Russia are at war; China and Belarus are at war; Russia and Ukraine are at war; Russia and Poland are at war; Ukraine and Belarus are locked in a hostile standoff, with channels open; the trade ties between China and Russia lie severed; China and Poland have become trading partners; the trade ties between China and Belarus lie severed; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; China and Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 5, Russia 7 → 3, Ukraine 5 → 5, Poland 6 → 3, Belarus 2 → 0.
 
+**Watch for.** China openly threatening the United States (CAMEO 13, China→the United States; event 4 of this future) — seen in no other future in this set.
+
 ---
 
 ## 3. War: Russia–Ukraine
-
-*escalation · 10 events*
-
-Protests break out across Poland. Russia presses demands on Belarus, souring relations. Facing unrest at home, Poland's leadership manufactures a dispute with Belarus to rally the public. China steps in to mediate between Russia and Poland, reopening channels. Belarus issues open threats against Poland — relations turn hostile and channels close. Russia steps back from confrontation with Poland. Russia and Belarus open direct talks. China steps in to mediate between Poland and Belarus, reopening channels. Belarus steps back from confrontation with Ukraine. Belarus and Ukraine talk their dispute back down to normal relations.
-
-**Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; relations between the United States and Poland are tense, with channels open; Russia and Ukraine are at war; relations between Russia and Poland are tense, with channels open; relations between Russia and Belarus are tense, with channels open; Ukraine and Belarus are back to normal relations; Poland and Belarus are locked in a hostile standoff, with channels open; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 7, Ukraine 5 → 5, Poland 6 → 6, Belarus 2 → 2.
-
----
-
-## 4. War: Russia–Ukraine
 
 *escalation · 10 events*
 
@@ -44,15 +38,31 @@ Russia presses a sustained offensive against Ukraine, grinding both war chests a
 
 **Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; relations between the United States and Poland are tense, with channels open; relations between China and Belarus are tense; Russia and Ukraine are at war; Russia and Poland are locked in a hostile standoff; relations between Ukraine and Poland are tense; Ukraine and Belarus are locked in a hostile standoff, with channels open; the United States and Belarus have become trading partners; Poland and Belarus have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Ukraine's sanctions on Belarus are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized; Belarus has enacted reforms at home. War chests: the United States 10 → 9, China 9 → 9, Russia 7 → 6, Ukraine 5 → 2, Poland 6 → 5, Belarus 2 → 3.
 
+**Watch for.** A fresh Ukraine sanctions package against Belarus (CAMEO 17, Ukraine→Belarus; event 2 of this future) — seen in no other future in this set.
+
+---
+
+## 4. War: Russia–Ukraine
+
+*escalation · 10 events*
+
+Protests break out across Poland. Russia presses demands on Belarus, souring relations. Facing unrest at home, Poland's leadership manufactures a dispute with Belarus to rally the public. China steps in to mediate between Russia and Poland, reopening channels. Belarus issues open threats against Poland — relations turn hostile and channels close. Russia steps back from confrontation with Poland. Russia and Belarus open direct talks. China steps in to mediate between Poland and Belarus, reopening channels. Belarus steps back from confrontation with Ukraine. Belarus and Ukraine talk their dispute back down to normal relations.
+
+**Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; relations between the United States and Poland are tense, with channels open; Russia and Ukraine are at war; relations between Russia and Poland are tense, with channels open; relations between Russia and Belarus are tense, with channels open; Ukraine and Belarus are back to normal relations; Poland and Belarus are locked in a hostile standoff, with channels open; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 7, Ukraine 5 → 5, Poland 6 → 6, Belarus 2 → 2.
+
+**Watch for.** Russia pressing demands on Belarus (CAMEO 10, Russia→Belarus; event 2 of this future) — seen in no other future in this set.
+
 ---
 
 ## 5. Armed standoff: Russia–Ukraine
 
 *resolution · 10 events*
 
-Belarus steps back from confrontation with Ukraine. Russia and the United States talk their dispute back down to normal relations. Ukraine and China deepen their economic ties, becoming trading partners. China and the United States talk their dispute back down to normal relations. Ukraine and Belarus talk their dispute back down to normal relations. Poland and Belarus deepen their economic ties, becoming trading partners. Belarus steps in to mediate between Poland and Russia, reopening channels. China brokers wartime talks between Ukraine and Russia. Poland steps back from confrontation with Russia, lifting its sanctions. A ceasefire takes hold between Ukraine and Russia.
+Poland extends aid to Ukraine, drawing the two closer (economy: Ukraine now 6, Poland now 5). China brokers wartime talks between Russia and Ukraine. Russia answers Poland's sanctions with counter-sanctions of its own (economy: Russia now 6, Poland now 4). China steps in to mediate between Poland and Russia, reopening channels. Poland steps back from confrontation with Russia, lifting its sanctions. Poland and Russia talk their dispute back down to normal relations. A ceasefire takes hold between Ukraine and Russia. Ukraine steps back from confrontation with Belarus. Poland and the United States talk their dispute back down to normal relations. Belarus and Ukraine talk their dispute back down to normal relations.
 
-**Where it lands.** The United States and China are back to normal relations; the United States and Russia are back to normal relations; relations between the United States and Poland are tense, with channels open; Russia and Ukraine are locked in a hostile standoff, with channels open; relations between Russia and Poland are tense, with channels open; Ukraine and Belarus are back to normal relations; China and Ukraine have become trading partners; Poland and Belarus have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 7, Ukraine 5 → 5, Poland 6 → 6, Belarus 2 → 2.
+**Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; the United States and Poland are back to normal relations; Russia and Ukraine are locked in a hostile standoff, with channels open; Russia and Poland are back to normal relations; Ukraine and Belarus are back to normal relations; Ukraine and Poland have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Russia's sanctions on Poland are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 6, Ukraine 5 → 6, Poland 6 → 4, Belarus 2 → 2.
+
+**Watch for.** A fresh Russia sanctions package against Poland (CAMEO 17, Russia→Poland; event 3 of this future) — seen in no other future in this set.
 
 ---
 
@@ -60,9 +70,11 @@ Belarus steps back from confrontation with Ukraine. Russia and the United States
 
 *resolution · 10 events*
 
-Poland extends aid to Ukraine, drawing the two closer (economy: Ukraine now 6, Poland now 5). China brokers wartime talks between Russia and Ukraine. Russia answers Poland's sanctions with counter-sanctions of its own (economy: Russia now 6, Poland now 4). China steps in to mediate between Poland and Russia, reopening channels. Poland steps back from confrontation with Russia, lifting its sanctions. Poland and Russia talk their dispute back down to normal relations. A ceasefire takes hold between Ukraine and Russia. Ukraine steps back from confrontation with Belarus. Poland and the United States talk their dispute back down to normal relations. Belarus and Ukraine talk their dispute back down to normal relations.
+Belarus steps back from confrontation with Ukraine. Russia and the United States talk their dispute back down to normal relations. Ukraine and China deepen their economic ties, becoming trading partners. China and the United States talk their dispute back down to normal relations. Ukraine and Belarus talk their dispute back down to normal relations. Poland and Belarus deepen their economic ties, becoming trading partners. Belarus steps in to mediate between Poland and Russia, reopening channels. China brokers wartime talks between Ukraine and Russia. Poland steps back from confrontation with Russia, lifting its sanctions. A ceasefire takes hold between Ukraine and Russia.
 
-**Where it lands.** Relations between the United States and China are tense, with channels open; relations between the United States and Russia are tense, with channels open; the United States and Poland are back to normal relations; Russia and Ukraine are locked in a hostile standoff, with channels open; Russia and Poland are back to normal relations; Ukraine and Belarus are back to normal relations; Ukraine and Poland have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Russia's sanctions on Poland are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 6, Ukraine 5 → 6, Poland 6 → 4, Belarus 2 → 2.
+**Where it lands.** The United States and China are back to normal relations; the United States and Russia are back to normal relations; relations between the United States and Poland are tense, with channels open; Russia and Ukraine are locked in a hostile standoff, with channels open; relations between Russia and Poland are tense, with channels open; Ukraine and Belarus are back to normal relations; China and Ukraine have become trading partners; Poland and Belarus have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 10, China 9 → 9, Russia 7 → 7, Ukraine 5 → 5, Poland 6 → 6, Belarus 2 → 2.
+
+**Watch for.** Ukraine and China deepening economic ties (CAMEO 06, China–Ukraine; event 3 of this future) — seen in no other future in this set.
 
 ---
 
@@ -74,6 +86,8 @@ China and the United States talk their dispute back down to normal relations. Be
 
 **Where it lands.** The United States and China are back to normal relations; the United States and Russia are back to normal relations; the United States and Poland are back to normal relations; Russia and Ukraine are at war, with channels open; Russia and Poland are back to normal relations; Ukraine and Belarus are back to normal relations; the United States and Poland have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized. War chests: the United States 10 → 9, China 9 → 9, Russia 7 → 7, Ukraine 5 → 5, Poland 6 → 7, Belarus 2 → 2.
 
+**Watch for.** The United States extending aid to Poland (CAMEO 07, the United States→Poland; event 8 of this future) — seen in no other future in this set.
+
 ---
 
 ## 8. The war endures: Russia–Ukraine
@@ -83,3 +97,5 @@ China and the United States talk their dispute back down to normal relations. Be
 The United States and Russia talk their dispute back down to normal relations. The United States and China talk their dispute back down to normal relations. The United States extends aid to Ukraine, drawing the two closer (economy: the United States now 9, Ukraine now 6). China steps in to mediate between Poland and Russia, reopening channels. Russia steps back from confrontation with Poland. Belarus steps back from confrontation with Ukraine. Ukraine and Belarus talk their dispute back down to normal relations. Protests break out across Poland. Poland and Russia talk their dispute back down to normal relations. Belarus and Poland deepen their economic ties, becoming trading partners.
 
 **Where it lands.** The United States and China are back to normal relations; the United States and Russia are back to normal relations; relations between the United States and Poland are tense, with channels open; Russia and Ukraine are at war; Russia and Poland are back to normal relations; Ukraine and Belarus are back to normal relations; the United States and Ukraine have become trading partners; Poland and Belarus have become trading partners; the United States' sanctions on Russia are in force; the United States' sanctions on Belarus are in force; Russia's sanctions on Ukraine are in force; Ukraine's sanctions on Russia are in force; Poland's sanctions on Russia are in force; Poland's sanctions on Belarus are in force; Russia and Ukraine remain mobilized; protests continue in Poland. War chests: the United States 10 → 9, China 9 → 9, Russia 7 → 7, Ukraine 5 → 6, Poland 6 → 6, Belarus 2 → 2.
+
+**Watch for.** The United States extending aid to Ukraine (CAMEO 07, the United States→Ukraine; event 3 of this future) — seen in no other future in this set.

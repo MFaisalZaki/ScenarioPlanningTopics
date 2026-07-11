@@ -338,6 +338,49 @@ class GdeltGrounder:
                     continue
         return dyads, protests, actor_events
 
+    def observed_roots(self):
+        """Observed event classes over this grounding window, for
+        leading-indicator scoring (src/backtest.py): {(actor, target,
+        root): [count, first event date as yyyymmdd int]}, ISO-3 codes.
+        Domestic events (target = self or empty) key as (a, a, root).
+        Unlike _aggregate's state estimation, this asks whether an event
+        class OCCURRED in the interval, so the event-date filter is the
+        window itself — re-mentions of older events do not count as
+        fresh occurrences."""
+        wanted = set(self.countries)
+        today = self.as_of or date.today()
+        publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
+                        for i in range(1, self.days + 1)]
+        min_event_date = int((today - timedelta(days=self.days)).strftime("%Y%m%d"))
+
+        roots = {}
+        for day in publish_days:
+            raw = self._fetch_day(day)
+            if raw is None:
+                continue
+            reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
+                                delimiter="\t")
+            for row in reader:
+                try:
+                    sqldate = int(row[COL_SQLDATE])
+                    if sqldate < min_event_date:
+                        continue
+                    a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
+                    if a not in wanted:
+                        continue
+                    if b in (a, ""):
+                        key = (a, a, row[COL_ROOT])
+                    elif b in wanted:
+                        key = (a, b, row[COL_ROOT])
+                    else:
+                        continue
+                    entry = roots.setdefault(key, [0, sqldate])
+                    entry[0] += 1
+                    entry[1] = min(entry[1], sqldate)
+                except (IndexError, ValueError):
+                    continue
+        return roots
+
     # --- problem assembly ----------------------------------------------------
 
     def problem(self, name="cameo-real"):

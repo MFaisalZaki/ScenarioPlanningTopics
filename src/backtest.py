@@ -17,6 +17,13 @@ coverage and sharpness:
                      changes" at describing where the world went
   move coverage      of the dyads that actually moved, the fraction some
                      future moved in the same direction
+  indicator firing   each future carries a leading indicator (scenario.py:
+                     the earliest news-observable event separating it from
+                     its siblings); the realized interval is scanned for
+                     each indicator's (CAMEO root, actors) event class —
+                     did the nearest future's tripwire actually trip, and
+                     how many indicators fired portfolio-wide (all firing
+                     every window = too generic to discriminate)
 
 Scored set: the security ladder only. Curated statics (partners table,
 alliances) don't move at these horizons; talks/discontent/mobilized are
@@ -30,7 +37,9 @@ Usage (one window; add --windows/--stride for a sweep):
 
 Writes backtests/<T>+<delta>d.md (+ .json sidecar) per window, plus the
 grounded problem file for reproducibility. GDELT dailies download into
-the shared cache on first use; a window needs ~(--days + 1) files per end.
+the shared cache on first use; a window needs ~(--days + 1) files per end,
+plus the full --delta interval for the indicator scan (a sweep's windows
+overlap, so the cache amortizes it).
 """
 
 import argparse
@@ -48,7 +57,7 @@ from fbi_ext import init_fbi, ForbiddenBehaviorSMTPlanner
 from gdelt_grounding import GdeltGrounder
 from main import DOMAIN, build_dims, pick_strata
 from narrate import Narrator
-from scenario import Scenario
+from scenario import Scenario, stamp_indicators
 
 # the security ladder, index = severity; 'cooperative' verdicts fold to 0
 LEVEL_INDEX = {"neutral": 0, "cooperative": 0, "tense": 1, "hostile": 2,
@@ -101,6 +110,30 @@ def covered_moves(lv0, lvR, future_levels):
         anticipated = any((f[d] - lv0[d]) * move > 0 for f in future_levels)
         (covered if anticipated else missed).append(d)
     return covered, missed
+
+
+def indicator_fired(indicator, roots, code_by_pddl):
+    """(fired, first event date) for one future's leading indicator
+    against a realized interval's observed event classes (the grounder's
+    observed_roots() dict). fired is None when the indicator is
+    unscorable: no indicator at all, or a 3+-actor signature (a mediation
+    trio has no single dyadic query). Mutual indicators match either
+    direction; domestic ones use the grounder's self-target keying."""
+    if not indicator:
+        return None, None
+    root = indicator["cameo_root"]
+    actors = [code_by_pddl.get(a, a) for a in indicator["actors"]]
+    if len(actors) == 1:
+        keys = [(actors[0], actors[0], root)]
+    elif len(actors) == 2:
+        a, b = actors
+        keys = [(a, b, root)] + ([(b, a, root)] if indicator["mutual"] else [])
+    else:
+        return None, None
+    hits = [roots[k] for k in keys if k in roots]
+    if not hits:
+        return False, None
+    return True, min(h[1] for h in hits)
 
 
 # --- portfolio plumbing --------------------------------------------------------
@@ -166,16 +199,23 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
 
     print(f"  generating from the {t0} snapshot")
     portfolio = generate_portfolio(problem_path, horizon, per_stratum)
+    stamp_indicators([s for _, s in portfolio])
     pddl_by_code = {c: GdeltGrounder.pddl_name(c) for c in codes}
+    code_by_pddl = {v: k for k, v in pddl_by_code.items()}
     futures = [{"stratum": s.stratum, "headline": s.headline,
+                "indicator": s.indicator,
                 "levels": state_levels(task, s.states[-1], pddl_by_code)}
                for task, s in portfolio]
 
     # --- score -----------------------------------------------------------
     stratum_R = realized_stratum(lv0, lvR)
     persistence = distance(lv0, lvR)
+    print(f"  scanning the {delta}-day realized interval for indicator events")
+    realized_roots = GdeltGrounder(countries, days=delta, as_of=t1).observed_roots()
     for f in futures:
         f["distance"] = distance(f["levels"], lvR)
+        f["indicator_fired"], f["indicator_first"] = \
+            indicator_fired(f["indicator"], realized_roots, code_by_pddl)
     nearest = min(futures, key=lambda f: f["distance"])
     skill = persistence - nearest["distance"]
     covered, missed = covered_moves(lv0, lvR, [f["levels"] for f in futures])
@@ -185,6 +225,24 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
     moves = [f"{dyad(d)} {LEVEL_NAMES[lv0[d]]}→{LEVEL_NAMES[lvR[d]]}"
              f"{'' if d in covered else '  (MISSED)'}"
              for d in sorted(covered + missed)]
+
+    def ind_label(i):
+        if not i:
+            return "—"
+        sep = "–" if i["mutual"] else "→"
+        actors = sep.join(code_by_pddl.get(a, a) for a in i["actors"])
+        return f"{i['cameo_root']} {actors} @{i['step']}"
+
+    def fired_label(f):
+        if f["indicator_fired"] is None:
+            return "n/a"
+        if not f["indicator_fired"]:
+            return "quiet"
+        d = str(f["indicator_first"])
+        return f"fired {d[:4]}-{d[4:6]}-{d[6:]}"
+
+    scorable = [f for f in futures if f["indicator_fired"] is not None]
+    fired_n = sum(1 for f in scorable if f["indicator_fired"])
     lines = [
         f"# Backtest {tag}",
         "",
@@ -201,11 +259,17 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
         f"- **Nearest future**: “{nearest['headline']}” "
         f"[{nearest['stratum']}] at distance {nearest['distance']}",
         f"- **Skill vs persistence**: {skill:+d}",
+        f"- **Nearest future's indicator**: {ind_label(nearest['indicator'])} "
+        f"— {fired_label(nearest)}",
+        f"- **Indicators fired**: {fired_n}/{len(scorable)} scorable"
+        + (f" ({len(futures) - len(scorable)} n/a)"
+           if len(scorable) < len(futures) else ""),
         "",
-        "| # | stratum | future | distance to realized |",
-        "|---|---------|--------|----------------------|",
+        "| # | stratum | future | distance | indicator | fired |",
+        "|---|---------|--------|----------|-----------|-------|",
     ]
-    lines += [f"| {i + 1} | {f['stratum']} | {f['headline']} | {f['distance']} |"
+    lines += [f"| {i + 1} | {f['stratum']} | {f['headline']} | {f['distance']} "
+              f"| {ind_label(f['indicator'])} | {fired_label(f)} |"
               for i, f in enumerate(sorted(futures, key=lambda f: f["distance"]))]
 
     (out_dir / f"{tag}.md").write_text("\n".join(lines) + "\n")
@@ -213,8 +277,11 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
         "countries": codes, "grounded": str(t0), "realized": str(t1),
         "delta_days": delta, "lookback_days": days, "horizon": horizon,
         "realized_stratum": stratum_R, "persistence": persistence,
-        "nearest": {k: nearest[k] for k in ("stratum", "headline", "distance")},
+        "nearest": {k: nearest[k] for k in ("stratum", "headline", "distance",
+                                            "indicator", "indicator_fired",
+                                            "indicator_first")},
         "skill": skill,
+        "indicators_fired": [fired_n, len(scorable)],
         "moves": {f"{d[0]}-{d[1]}": [lv0[d], lvR[d]] for d in covered + missed},
         "covered": [f"{d[0]}-{d[1]}" for d in covered],
         "missed": [f"{d[0]}-{d[1]}" for d in missed],
@@ -265,9 +332,11 @@ def main():
         hits = sum(1 for r in records
                    if any(f["stratum"] == r["realized_stratum"]
                           for f in r["futures"]))
+        ind_hits = sum(1 for r in records if r["nearest"].get("indicator_fired"))
         print(f"\nsweep: {len(records)} windows, mean skill "
               f"{sum(skills) / len(skills):+.1f}, realized stratum populated "
-              f"in {hits}/{len(records)}")
+              f"in {hits}/{len(records)}, nearest future's indicator fired "
+              f"in {ind_hits}/{len(records)}")
 
 
 if __name__ == "__main__":

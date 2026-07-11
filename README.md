@@ -162,8 +162,12 @@ and the outcome — the final-state facts that differ from the initial state,
 computed by simulating the plan (one direction per symmetric relation). The
 set is written to `src/scenarios.json`, and `src/briefs.md` gets the
 analyst-readable version: per future a headline, a prose timeline (one
-state-aware sentence per event, with economy movements annotated in-line)
-and a "where it lands" paragraph, plus a shared setting paragraph derived
+state-aware sentence per event, with economy movements annotated in-line),
+a "where it lands" paragraph, and a "watch for" line — the future's
+*leading indicator*: the earliest news-observable event (CAMEO root +
+actors) that separates this future from every sibling in the set, so an
+analyst can tell which future is unfolding as the news comes in — plus a
+shared setting paragraph derived
 from the problem's initial state (`narrate.py` — deterministic template
 rendering, no LLM; the wording layer is separable if one is added later).
 CLI flags: `--horizon` (events per future), `--per-stratum` (futures per
@@ -199,13 +203,14 @@ channels off the consult-event share (`(talks a b)` on tense-or-worse dyads
 RUS–UKR near .13), and detects domestic discontent from within-country
 protest volume as a *share* of the country's total event volume (absolute
 counts only ever flagged the USA, on media volume alone). On top of the
-data-derived relations it emits the v6 conventions from curated tables in
+data-derived relations it emits the v7 conventions from curated tables in
 the module (edit them to taste): `major-power`/`adjacent`/`allied`/
 `revisionist` traits, standing `(sanctions s t)` regimes, `(partners a b)`
 trade ties (the curated `TRADE_PARTNERS` table plus every dyad whose event
 signal reaches the 'cooperative' verdict — which folds to neutral on the
-security ladder), `(economy c)` on a war-capability ladder (a 2:1
-military-expenditure:GDP log blend, tuned against
+security ladder), directed `(dependent a b)` dependence asymmetries from
+the curated `DEPENDENT` table, `(economy c)` on a war-capability ladder
+(a 2:1 military-expenditure:GDP log blend, tuned against
 `tests/test_calibration.py`), one population group per country, and
 `(mobilized c)` for countries currently party to a war. The `.json` sidecar records the statistics behind every status plus
 the emitted traits. The six-country instance above starts from the RUS–UKR
@@ -225,8 +230,12 @@ that snapshot, regrounds at T+Δ, and scores the portfolio against the
 realized world — ensemble verification, not point accuracy: which delta
 stratum reality landed in, the ladder distance from the realized dyad
 vector to the *nearest* future, **skill** against the persistence baseline
-("nothing changes"), and how many realized dyad moves some future
-anticipated in the right direction. One report (`backtests/<T>+<Δ>d.md`
+("nothing changes"), how many realized dyad moves some future
+anticipated in the right direction, and **indicator firing** — the
+realized interval is scanned for each future's leading-indicator event
+class (CAMEO root + actors): did the nearest future's tripwire actually
+trip, and do the portfolio's indicators discriminate at all (all firing
+every window = too generic). One report (`backtests/<T>+<Δ>d.md`
 plus a `.json` sidecar and the grounded problem) per window;
 `--windows/--stride` sweeps consecutive windows and prints an aggregate.
 The horizon has no timescale, so `--delta` doubles as a probe: sweeping
@@ -248,7 +257,7 @@ to.
 | `src/narrate.py` | scenario → prose brief (deterministic templates, state-aware; works on any problem for this domain) |
 | `src/gdelt_grounding.py` | GDELT → `:init` grounding: data-derived relations + curated trait/economy tables (v7 conventions) |
 | `src/cameo-v7/problem-real.pddl` | GDELT-grounded instance: USA CHN RUS UKR POL BLR, the world as reported |
-| `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents) |
+| `src/scenario.py` | `Scenario` (one future: plan, simulated trajectory, outcome delta, prose) and `Portfolio` (the collection plus the output documents); leading indicators — the observable-class table and the portfolio-relative "watch for" selection |
 | `src/utils.py` | CLI argument parsing |
 | `tests/test_calibration.py` | economy-strand calibration ledger: stylized reachability facts probed via the simulator against a frozen grounded snapshot (strict xfails = documented miscalibrations) |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |

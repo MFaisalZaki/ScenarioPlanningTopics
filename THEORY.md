@@ -376,6 +376,24 @@ the simulation, the templates only verbalise it — and it is deliberately a
 separate layer, so richer wording (e.g. an LLM pass) can replace it without
 touching generation.
 
+**Leading indicators.** Each brief closes with a *watch line*: the
+earliest event that tells an analyst this future is unfolding rather than
+any sibling in the portfolio (following the signpost idea in IBM's
+Scenario Planning Advisor line of work — Sohrabi et al., AAAI 2017/2018).
+The indicator is portfolio-relative, so `Portfolio` computes it, and
+uniqueness is judged on what the news feed can distinguish, not on
+internal action names: every action maps to an observable class — its
+CAMEO root code plus the actors visible in the feed (`OBSERVABLE` in
+`scenario.py`) — under which `attack`/`strike`/`join-war` on the same
+dyad are one war signal and all three sanction variants are one coercion
+signal, while mutual events (ceasefires, talks) drop the initiator
+direction the news cannot see. The earliest event ruling out the most
+siblings wins; when two futures share their whole observable set (same
+events, different landing) the brief says so honestly instead of
+inventing a tripwire. Because both the domain actions and GDELT events
+are CAMEO-coded, an indicator is a runnable query against the feed, not
+just prose — which is what lets the backtest score it (§9).
+
 ## 7. A worked example
 
 One generated `war` future (horizon 10, toy problem: alden a status-quo
@@ -537,7 +555,11 @@ plus arcs — is guaranteed to differ from every other future in the set.
   grounds at a historical date T, generates, regrounds at T+Δ and scores
   the portfolio against the realized world — ensemble verification:
   realized delta stratum, ladder distance to the nearest future, skill
-  against the persistence baseline, per-dyad move coverage. Open
-  questions it exists to answer: what Δ the horizon corresponds to
-  (sweep 14/30/60), and whether the portfolio's spread beats "nothing
-  changes" across many windows rather than one.
+  against the persistence baseline, per-dyad move coverage, and
+  indicator firing — the realized interval is scanned for each future's
+  leading-indicator event class (§6), asking whether the nearest
+  future's tripwire actually tripped and whether the portfolio's
+  indicators discriminate at all (all of them firing every window means
+  they are too generic). Open questions it exists to answer: what Δ the
+  horizon corresponds to (sweep 14/30/60), and whether the portfolio's
+  spread beats "nothing changes" across many windows rather than one.

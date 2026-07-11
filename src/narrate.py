@@ -67,6 +67,35 @@ class Narrator:
                    'sanction-supplier', 'mobilize', 'attack', 'strike',
                    'join-war', 'offensive', 'provide-aid'}
 
+    # gerund phrasings for leading-indicator watch lines ("Watch for: …");
+    # {0}, {1}, ... are prettified action parameters, as in TEMPLATES
+    WATCH_TEMPLATES = {
+        'demand':           "{0} pressing demands on {1}",
+        'divert':           "{0} manufacturing a dispute with {1}",
+        'condemn':          "{0} publicly condemning repression in {1}",
+        'threaten':         "{0} openly threatening {1}",
+        'impose-sanctions': "a fresh {0} sanctions package against {1}",
+        'sanction-dependent': "{0} cutting dependent {1} off from their trade",
+        'sanction-supplier': "{0} sanctioning its own supplier {1}",
+        'mobilize':         "{0} mobilizing",
+        'back-ally':        "{0} coming to {2}'s defense against {1}",
+        'join-war':         "{0} entering the war against {1}",
+        'attack':           "{0} invading {1}",
+        'strike':           "{0} striking {1}",
+        'offensive':        "a sustained {0} offensive against {1}",
+        'consult':          "{0} and {1} opening direct talks",
+        'mediate':          "{0} brokering talks between {1} and {2}",
+        'mediate-conflict': "{0} brokering wartime talks between {1} and {2}",
+        'ceasefire':        "a ceasefire between {0} and {1}",
+        'deescalate':       "{0} stepping back from confrontation with {1}",
+        'negotiate':        "{0} and {1} settling their dispute",
+        'provide-aid':      "{0} extending aid to {1}",
+        'forge-ties':       "{0} and {1} deepening economic ties",
+        'protest':          "protests breaking out across {1}",
+        'crackdown':        "{0} cracking down on protests",
+        'concede':          "{0} conceding to protesters",
+    }
+
     # full country names that take the definite article in prose
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
@@ -207,6 +236,28 @@ class Narrator:
             if moved:
                 text += ' (economy: ' + ', '.join(
                     f'{self.pretty(c.name)} now {self._econ(after, c)}' for c in moved) + ')'
+        return self._sentence(text)
+
+    def watch_line(self, action_instance, indicator):
+        """The leading-indicator sentence for a brief: what to watch in the
+        news feed, with the CAMEO root and actors that make it a runnable
+        query, and how much of the portfolio the event rules out."""
+        if indicator['rules_out'] == 0:
+            return ("No single early event separates this future from the "
+                    "rest of the set — it is distinguished only by where "
+                    "it lands.")
+        params = [str(p) for p in action_instance.actual_parameters]
+        phrase = self.WATCH_TEMPLATES.get(action_instance.action.name,
+                                          str(action_instance))
+        phrase = phrase.format(*[self.pretty(p) for p in params])
+        actors = [self.pretty(a) for a in indicator['actors']]
+        where = ('–' if indicator['mutual'] else '→').join(actors)
+        tail = ("seen in no other future in this set"
+                if indicator['rules_out'] == indicator['of'] else
+                f"rules out {indicator['rules_out']} of {indicator['of']} "
+                "alternative futures")
+        text = (f"{phrase} (CAMEO {indicator['cameo_root']}, {where}; "
+                f"event {indicator['step']} of this future) — {tail}")
         return self._sentence(text)
 
     def headline(self, plan, init, final, stratum):
