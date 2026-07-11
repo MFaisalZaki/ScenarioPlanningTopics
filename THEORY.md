@@ -285,9 +285,11 @@ Rather than filtering (which would weaken coverage) or hard-gating (which
 would remove moves from states where they make sense), generation solves
 with **MaxSMT**: `z3.Optimize` keeps every hard constraint — encoding,
 dimensions, strata, forbidden classes — and adds weighted soft penalties
-on *situationally* implausible moves: aid against the economic gradient,
+on *situationally* implausible moves — aid against the economic gradient,
 gifting mid-war to non-allies, diversionary disputes with one's own ally,
-sanctions from an empty treasury. Each FBI iteration then returns the
+sanctions from an empty treasury — and on narrative padding: a dyad
+re-entering a relation level it already held pays per oscillation, so
+repetitive flip-flop cycles lose to acyclic stories within a class. Each FBI iteration then returns the
 most plausible trajectory *within* the behaviour class it explores;
 diversity semantics are untouched. Weights are relative preferences, not
 calibrated utilities; the paused ABM rationality labelling (§8) remains
@@ -458,10 +460,16 @@ vector — is guaranteed to differ from every other future in the set.
   class's representative away from the worst of the rest — but soft rules
   are hand-written heuristics, not a rationality model; the paused ABM
   labelling is the principled answer.
-- **Flip-flop arcs.** State-changing but repetitive cycles
-  (demand → negotiate → demand) can pad calm futures. A "no dyad revisits a
-  level it left" constraint would kill them — but also genuine
-  escalate–ceasefire–re-escalate arcs, so it stays out for now.
+- **Flip-flop arcs, damped.** State-changing but repetitive cycles
+  (demand → negotiate → demand) used to pad calm futures. A hard "no dyad
+  revisits a level it left" constraint would also kill genuine
+  escalate–ceasefire–re-escalate arcs, so the damping is a *soft* penalty
+  in the plausibility layer (`fbi_ext.py`): each re-entry into a level
+  the dyad already held costs 1. Within a behaviour class the acyclic
+  representative wins; a class whose arc signature demands a flare-up
+  (attack after a ceasefire) pays the point and still gets its future.
+  The harness asserts the effect at generation level
+  (`test_calm_futures_are_not_padded_with_flip_flops`).
 - **A coarse economic track.** v6 splits relations into the security
   ladder and one boolean trade tie — enough to express "cooperate on
   trade while militarily tense" and to make decoupling futures their own

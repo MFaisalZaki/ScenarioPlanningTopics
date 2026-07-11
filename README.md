@@ -42,7 +42,9 @@ cameo-toy v5 domain + problem ──(FBI + MaxSMT, horizon planning)──> k di
   runs on `z3.Optimize` with weighted soft penalties on situationally
   absurd moves (aid against the economic gradient, gifting mid-war to
   non-allies, diversionary disputes with one's own ally, sanctions from an
-  empty treasury); every hard guarantee (diversity, shape, strata) is
+  empty treasury) and on narrative padding (relation flip-flops pay per
+  re-entry, so cycles lose to acyclic stories); every hard guarantee
+  (diversity, shape, strata) is
   untouched, but each class is represented by its most plausible
   trajectory. Always on: `init_fbi()` wires the penalty layer into every
   planner at startup.

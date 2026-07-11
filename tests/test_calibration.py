@@ -323,3 +323,47 @@ def test_toy_patron_funds_the_buffer_war(toy):
     assert not toy.can("attack", "cedra", "borvia", "borvia-pop")
     toy.do("provide-aid", "alden", "cedra")               # patron tops up: 3
     assert toy.can("attack", "cedra", "borvia", "borvia-pop")
+
+
+# --- flip-flop damping (generation-level: exercises the solver) ---------------
+
+def test_calm_futures_are_not_padded_with_flip_flops():
+    """The flip-flop soft penalty keeps padding cycles (demand ->
+    negotiate -> demand on the same dyad) out of class representatives.
+    Generate the toy calm stratum and assert no dyad holds the same
+    relation level in three separate episodes — one flare-and-settle arc
+    is fine, oscillation is filler. (Deterministic: z3 on a fixed
+    formula.) The slowest test in the suite: it runs the FBI planner."""
+    from fbi_ext import init_fbi, ForbiddenBehaviorSMTPlanner
+
+    init_fbi()
+    fluents = ["tense", "hostile", "in-conflict", "partners"]
+    task = PDDLReader().parse_problem(str(DOMAIN), str(TOY))
+    dims = [["ss", {"fluents": fluents}],
+            ["shape", {"require": [], "forbid": ["hostile", "in-conflict"],
+                       "full_horizon": True, "no_vacuous_steps": True,
+                       "justified": "outcome", "signature_fluents": fluents}]]
+    planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=10,
+                                          horizon_planning_mode=True)
+    plans = planner.plan(2)
+    assert plans, "calm stratum yielded no futures"
+
+    levels = ["neutral", "tense", "hostile", "in-conflict", "partners"]
+    countries = [o for o in task.all_objects if o.type.name == "country"]
+    for plan in plans:
+        with SequentialSimulator(task) as sim:
+            state = sim.get_initial_state()
+            states = [state]
+            for ai in plan.actions:
+                state = sim.apply(state, ai.action, ai.actual_parameters)
+                states.append(state)
+        for a, b in ((x, y) for i, x in enumerate(countries)
+                     for y in countries[i + 1:]):
+            for level in levels:
+                exp = task.fluent(level)(a, b)
+                truth = [s.get_value(exp).is_true() for s in states]
+                episodes = sum(1 for t, held in enumerate(truth)
+                               if held and (t == 0 or not truth[t - 1]))
+                assert episodes <= 2, (
+                    f"{level}({a}, {b}) held in {episodes} episodes — "
+                    f"flip-flop padding survived: {[str(x) for x in plan.actions]}")

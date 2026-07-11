@@ -24,7 +24,7 @@ preferences within a behaviour class, not calibrated utilities.
 """
 
 import z3
-from itertools import chain
+from itertools import chain, combinations
 
 from behaviour_planning_smt.bss.behaviour_space import features_map
 from behaviour_planning_smt.bss.behaviour_space import BehaviourSpaceSMT
@@ -44,6 +44,11 @@ def cameo_soft_rules(task, encoder):
                           own ally
       broke-sanctions (2) imposing sanctions from an economy at or below
                           the mobilization floor
+      flip-flop (1)       a dyad re-entering a relation level it already
+                          held — padding cycles (demand -> negotiate ->
+                          demand) pay per oscillation, so the acyclic
+                          representative wins within a behaviour class,
+                          while genuine flare-up arcs stay admissible
 
     Returns [(penalty_expr, weight, label)]; a penalty fires per step, so
     repeated implausible moves accumulate cost.
@@ -95,6 +100,23 @@ def cameo_soft_rules(task, encoder):
             if (params[0], params[1]) in allied:
                 for t in range(action_steps - 1):
                     rules.append((avars[t], 3, f'divert-at-ally {key}@{t}'))
+
+    # flip-flop damping: penalize a dyad ENTERING a relation level it held
+    # at any earlier step (entering = false at t-1, true at t; the initial
+    # state counts as having held it). One flare-and-settle arc pays once,
+    # a demand->negotiate->demand oscillation pays per lap — a hard
+    # no-revisit constraint would kill genuine ceasefire-then-flare-up
+    # stories, a soft one only stops them from being filler.
+    RELATION_LEVELS = ['neutral', 'tense', 'hostile', 'in-conflict', 'partners']
+    for ca, cb in combinations(countries, 2):
+        for level in RELATION_LEVELS:
+            steps = encoder.up_fluent_to_z3.get(f'{level}_{ca}_{cb}')
+            if steps is None:
+                continue
+            for t in range(2, len(steps)):
+                rules.append((z3.And(steps[t], z3.Not(steps[t - 1]),
+                                     z3.Or(steps[:t - 1])),
+                              1, f'flip-flop {level}_{ca}_{cb}@{t}'))
     return rules
 
 
