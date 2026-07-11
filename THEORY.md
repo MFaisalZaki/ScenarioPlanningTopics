@@ -292,8 +292,7 @@ re-entering a relation level it already held pays per oscillation, so
 repetitive flip-flop cycles lose to acyclic stories within a class. Each FBI iteration then returns the
 most plausible trajectory *within* the behaviour class it explores;
 diversity semantics are untouched. Weights are relative preferences, not
-calibrated utilities; the paused ABM rationality labelling (§8) remains
-the principled verdict, with soft rules as the always-on first line.
+calibrated utilities.
 
 **Severity stratification** (`main.py`). Behaviour classes are enumerated
 in solver-preference order, which skews shallow: with 3 dyads there are far
@@ -425,15 +424,6 @@ vector — is guaranteed to differ from every other future in the set.
   (`join-war`), so an ally already hostile with the aggressor is not
   locked out of the war either. Toy problems hide such gates; real
   initial states exercise them.
-- **Paused strand.** *Rationality labelling* — checking per future whether
-  its final state is reachable by mutually-greedy play (an ABM encoding
-  solved under R2 rationality; last working version at commit `b8bc266`),
-  which would tag scenarios RATIONAL/IRRATIONAL instead of filtering them.
-  It plugs back in behind the same interface (a labeller consumes
-  `scenarios.json`), and the real-data futures show why it is next: the
-  MaxSMT soft rules (§6) steer each class's representative, but nothing
-  yet *labels* strategically absurd — as opposed to causally impossible —
-  sequences.
 
 ## 9. Limitations and directions
 
@@ -453,13 +443,6 @@ vector — is guaranteed to differ from every other future in the set.
   orderings, not units — retune against it, not by eye. Economies can
   also go negative under sustained offensives — read as collapse, not a
   bug.
-- **No agency model.** A single solver chooses all countries' moves;
-  nothing *forbids* strategically absurd (as opposed to causally
-  impossible) sequences. The trait gates, reciprocity and economic floors
-  absorb much of this, and the MaxSMT soft rules (§6) steer each behaviour
-  class's representative away from the worst of the rest — but soft rules
-  are hand-written heuristics, not a rationality model; the paused ABM
-  labelling is the principled answer.
 - **Flip-flop arcs, damped.** State-changing but repetitive cycles
   (demand → negotiate → demand) used to pad calm futures. A hard "no dyad
   revisits a level it left" constraint would also kill genuine
@@ -477,6 +460,11 @@ vector — is guaranteed to differ from every other future in the set.
   dependence asymmetry (who needs whom more) and issue areas beyond trade
   (energy, technology, finance) are out of scope. The curated
   `TRADE_PARTNERS` table is editorial, like the other trait tables.
-- **Toy scale.** Three countries, horizon 10, ~6 s per full run with the
-  numeric strand — still ample headroom for more countries, longer
-  horizons, or finer strata before solver time becomes a concern.
+- **Validation is empirical now, not aspirational.** `src/backtest.py`
+  grounds at a historical date T, generates, regrounds at T+Δ and scores
+  the portfolio against the realized world — ensemble verification:
+  realized delta stratum, ladder distance to the nearest future, skill
+  against the persistence baseline, per-dyad move coverage. Open
+  questions it exists to answer: what Δ the horizon corresponds to
+  (sweep 14/30/60), and whether the portfolio's spread beats "nothing
+  changes" across many windows rather than one.

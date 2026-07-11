@@ -30,6 +30,23 @@ DOMAIN      = os.path.join(CURRENT_DIR, "cameo-v6", "domain.pddl")
 LADDER_FLUENTS   = ['tense', 'hostile', 'in-conflict']
 RELATION_FLUENTS = LADDER_FLUENTS + ['partners']
 
+# event groups whose ever-fired flags enter the behaviour signature: the
+# decisive events a reader remembers a scenario by
+ARCS_TRACK = [
+    ['attack', [0, 1]], ['strike', [0, 1]], ['back-ally', [0, 1]],
+    ['join-war', [0, 1]],
+    ['concede', [0]], ['crackdown', [0]], ['divert', [0]],
+]
+
+def build_dims(shape):
+    """The behaviour-space dimension list for one stratum shape — shared
+    by the generation pipeline here and the backtesting harness."""
+    return [['ss',   {'fluents': RELATION_FLUENTS}],
+            ['arcs', {'track': ARCS_TRACK}],
+            ['shape', shape | {'full_horizon': True, 'no_vacuous_steps': True,
+                               'justified': "outcome", # ["outcome", "signature", "none"]
+                               'signature_fluents': RELATION_FLUENTS}]]
+
 def resolve_problem(args):
     """The problem PDDL path: as given, the toy default, or freshly
     GDELT-grounded (reporting the non-neutral dyads)."""
@@ -71,24 +88,10 @@ def pick_strata(scheme, task):
 
 def generate(problem, strata, horizon, per_stratum):
     """One FBI run per stratum; returns the Scenario objects."""
-    
-    # event groups whose ever-fired flags enter the behaviour signature with
-    # --arcs on: the decisive events a reader remembers a scenario by
-    ARCS_TRACK = [
-        ['attack', [0, 1]], ['strike', [0, 1]], ['back-ally', [0, 1]],
-        ['join-war', [0, 1]],
-        ['concede', [0]], ['crackdown', [0]], ['divert', [0]],
-    ]
-
     scenarios = []
     for stratum, shape in strata:
         task = PDDLReader().parse_problem(DOMAIN, problem)
-        dims  = []
-        dims += [['ss',   {'fluents': RELATION_FLUENTS}]]
-        dims += [['arcs', {'track': ARCS_TRACK}]]
-        dims += [['shape', shape | {'full_horizon': True, 'no_vacuous_steps': True,
-                                    'justified': "outcome", # ["outcome", "signature", "none"]
-                                    'signature_fluents': RELATION_FLUENTS}]]
+        dims = build_dims(shape)
 
         planner = ForbiddenBehaviorSMTPlanner(task, dims, horizon_length=horizon,
                                               horizon_planning_mode=True)

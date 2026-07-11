@@ -136,7 +136,9 @@ economy 3 — too poor to war alone unless a patron funds it) surround borvia
 ./venv/bin/python src/main.py   # toy problem: 3 countries, all-neutral start
 ./venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
                                 # ground from real GDELT data, then generate
-./venv/bin/python -m pytest tests/   # economy-calibration harness
+./venv/bin/python -m pytest tests/   # calibration harness + backtest metrics
+./venv/bin/python src/backtest.py --countries USA CHN RUS UKR POL BLR \
+    --as-of 2026-06-01 --delta 30    # score a portfolio against what happened
 ```
 
 Per future, `main.py` prints the stratum, a headline, the event sequence,
@@ -195,18 +197,25 @@ war as reported, with alliance pairs on both sides (USA–POL, RUS–BLR) —
 its futures span war-spreads-west, armed truce, and peace-process arcs,
 takes ~80 s.
 
-## Paused strands
+### Backtesting
 
-- **Rationality labelling** (FBI→ABM bridge): labelling each future as
-  RATIONAL/IRRATIONAL by solving its final-state delta goal under R2 in the
-  sibling `../abm-approach` checkout, plus the `DominatedMoves` behaviour
-  dimension (plausibility as a diversity axis). Removed for now — the last
-  working version of both is at commit `b8bc266` (`src/plausibility.py`,
-  `DominatedMoves` in `src/bspace_dims.py`). The MaxSMT soft rules
-  (`fbi_ext.py`) are the always-on stopgap: they steer each behaviour
-  class's representative away from strategically absurd moves, but they
-  are hand-written heuristics — the ABM labelling remains the principled
-  verdict on strategic (as opposed to causal) absurdity.
+```sh
+./venv/bin/python src/backtest.py --countries USA CHN RUS UKR POL BLR \
+    --as-of 2026-06-01 --delta 30 [--windows 6 --stride 30]
+```
+
+Grounds the world at a historical date T, generates the portfolio from
+that snapshot, regrounds at T+Δ, and scores the portfolio against the
+realized world — ensemble verification, not point accuracy: which delta
+stratum reality landed in, the ladder distance from the realized dyad
+vector to the *nearest* future, **skill** against the persistence baseline
+("nothing changes"), and how many realized dyad moves some future
+anticipated in the right direction. One report (`backtests/<T>+<Δ>d.md`
+plus a `.json` sidecar and the grounded problem) per window;
+`--windows/--stride` sweeps consecutive windows and prints an aggregate.
+The horizon has no timescale, so `--delta` doubles as a probe: sweeping
+14/30/60 shows which real-world horizon the generated dynamics correspond
+to.
 
 ## Layout
 
@@ -226,6 +235,7 @@ takes ~80 s.
 | `src/utils.py` | CLI argument parsing |
 | `tests/test_calibration.py` | economy-strand calibration ledger: stylized reachability facts probed via the simulator against a frozen grounded snapshot (strict xfails = documented miscalibrations) |
 | `src/main.py` | end-to-end: generate k diverse futures, write `scenarios.json` + `briefs.md` |
+| `src/backtest.py` | backtesting: ground at historical T, generate, reground at T+Δ, score the portfolio (nearest-future distance, skill vs persistence, move coverage) |
 
 ## Notes
 
