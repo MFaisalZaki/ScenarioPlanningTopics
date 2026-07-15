@@ -16,6 +16,12 @@ Run (from the repo root):
 (downloads into src/gdelt-cache on first use; --as-of replays a cached
 window reproducibly) and then plans from the refreshed world.
 
+Enumeration defaults to plausibility tiers (likely / possible / tail
+risk): classes are drawn from widening cost bands around each stratum's
+optimum under the plausibility + realism penalty layer, priced exactly,
+and told by their most plausible representative. --frontier keeps the
+historical cost-optimal-only semantics; --no-plausibility drops pricing.
+
 Every run also replays the futures through UP's simulator and renders
 analyst briefs (headline, setting, one sentence per event, landing state,
 leading-indicator watch lines) to src/briefs.md, with the raw records in
@@ -23,6 +29,7 @@ src/scenarios.json — the same documents fbi-approach emits.
 """
 
 import argparse
+import json
 import os
 import sys
 import textwrap
@@ -46,6 +53,26 @@ ABSOLUTE_STRATA = ('war', 'crisis', 'calm')
 DELTA_STRATA    = ('new-war', 'escalation', 'resolution', 'frozen')
 
 
+def gdelt_heat_facts(problem):
+    """gdeltGold/3 facts for realism.lp from the grounding's statistics
+    sidecar (None when absent): round(10 * mean Goldstein) per measured
+    dyad, stated in the compiled task's constant vocabulary."""
+    sidecar = os.path.splitext(problem)[0] + '.json'
+    if not os.path.exists(sidecar):
+        return None
+    with open(sidecar) as f:
+        stats = json.load(f)
+    facts = []
+    for dyad, s in stats.items():
+        if not isinstance(s, dict) or 'mean_goldstein' not in s:
+            continue
+        a, b = (GdeltGrounder.pddl_name(c).replace('-', '_')
+                for c in dyad.split('-'))
+        facts.append(f'gdeltGold(constant("{a}"), constant("{b}"), '
+                     f'{round(10 * s["mean_goldstein"])}).')
+    return '\n'.join(facts) if facts else None
+
+
 def resolve_problem(args):
     """The problem PDDL path: as given, a bundled world, or freshly
     GDELT-grounded into problem-real.pddl (reporting the non-neutral
@@ -64,31 +91,48 @@ def resolve_problem(args):
     return problem
 
 
-def report(task, stratum, horizon, k, plausibility, count):
+MODE_LABEL = {'tiers': 'plausibility tiers', 'frontier': 'plausible frontier',
+              'coverage': 'full class coverage'}
+
+
+def report(task, stratum, horizon, k, mode, count, extra_facts=None):
     label = stratum or 'none (unconstrained)'
-    mode  = 'plausible frontier' if plausibility else 'full class coverage'
-    print(f'\n== stratum {label} | horizon {horizon} | {mode} ==')
+    print(f'\n== stratum {label} | horizon {horizon} | {MODE_LABEL[mode]} ==')
 
     t0 = time.perf_counter()
     planner = ASPDiversePlanner(task, horizon=horizon, stratum=stratum,
-                                plausibility=plausibility)
+                                plausibility=(mode != 'coverage'),
+                                extra_facts=extra_facts)
     t_setup = time.perf_counter() - t0
 
-    n = planner.class_count() if count else None
     t0 = time.perf_counter()
-    futures = planner.plans(k)
-    t_solve = time.perf_counter() - t0
-
-    of = f' of {n} possible' if n is not None else ''
-    print(f'{len(futures)} future(s){of} '
-          f'(setup {t_setup:.1f}s, solve {t_solve:.1f}s)')
+    if mode == 'tiers':
+        futures, stats = planner.priced_plans(k)
+        t_solve = time.perf_counter() - t0
+        sizes = stats['tier_sizes']
+        capped = (f" (bands capped at {', '.join(stats['truncated'])})"
+                  if stats['truncated'] else '')
+        print(f"{len(futures)} future(s) from {stats['classes']} classes "
+              f"within cost {stats['cost_min']}+{ASPDiversePlanner.BANDS[-1][1]} "
+              f"(likely {sizes.get('likely', 0)} / possible {sizes.get('possible', 0)}"
+              f" / tail risk {sizes.get('tail risk', 0)}){capped} "
+              f"(setup {t_setup:.1f}s, solve {t_solve:.1f}s)")
+    else:
+        n = planner.class_count() if count else None
+        futures = [(plan, sig, cost, None)
+                   for plan, sig, cost in planner.plans(k)]
+        t_solve = time.perf_counter() - t0
+        of = f' of {n} possible' if n is not None else ''
+        print(f'{len(futures)} future(s){of} '
+              f'(setup {t_setup:.1f}s, solve {t_solve:.1f}s)')
     if len(futures) < k:
         print(f'note: stratum exhausted below k={k} — '
-              'its behaviour space (or plausible frontier) is smaller')
+              'its behaviour space (or explored bands) holds fewer classes')
 
-    for i, (plan, signature, cost) in enumerate(futures, 1):
-        priced = f' | cost {cost}' if cost else ''
-        print(f'\n-- future {i}{priced} --')
+    for i, (plan, signature, cost, tier) in enumerate(futures, 1):
+        bits = [f' | {tier}'] if tier else []
+        bits += [f' | cost {cost}'] if cost else []
+        print(f"\n-- future {i}{''.join(bits)} --")
         for t, ai in enumerate(plan.actions, 1):
             print(f'  {t:>2}. {ai}')
         sig = ', '.join(sorted(signature)) or '(empty signature)'
@@ -122,25 +166,35 @@ def main():
     p.add_argument('--portfolio', action='store_true',
                    help='run all four delta strata: ' + ', '.join(DELTA_STRATA))
     p.add_argument('--no-plausibility', dest='plausibility', action='store_false',
-                   help='enumerate every class, not just the plausible frontier')
+                   help='enumerate every class, unpriced (coverage mode)')
+    p.add_argument('--frontier', action='store_true',
+                   help='historical optN semantics: only cost-optimal classes, '
+                        'no tiers')
     p.add_argument('--count', action='store_true',
-                   help='also report the exact number of behaviour classes')
+                   help='also report the exact number of behaviour classes '
+                        '(frontier/coverage modes; tiers report counts anyway)')
     args = p.parse_args()
 
     problem = resolve_problem(args)
     strata = list(DELTA_STRATA) if args.portfolio else args.strata
+    mode = ('coverage' if not args.plausibility
+            else 'frontier' if args.frontier else 'tiers')
+    heat = gdelt_heat_facts(problem) if mode != 'coverage' else None
 
     task = PDDLReader().parse_problem(args.domain, problem)
-    print(f'world: {os.path.basename(problem)} | strata: {", ".join(strata)}')
+    print(f'world: {os.path.basename(problem)} | strata: {", ".join(strata)}'
+          + (' | dyad heat: GDELT sidecar' if heat else ''))
 
     t0 = time.perf_counter()
     narrator, scenarios = Narrator(task), []
     for s in strata:
         stratum = None if s == 'none' else s
         futures = report(task, stratum, args.horizon,
-                         args.futures, args.plausibility, args.count)
-        scenarios += [Scenario(task, plan, s, narrator)
-                      for plan, _, _ in futures]
+                         args.futures, mode, args.count, extra_facts=heat)
+        for plan, _, _, tier in futures:
+            scenario = Scenario(task, plan, s, narrator)
+            scenario.tier = tier
+            scenarios.append(scenario)
     print(f'\ntotal: {len(scenarios)} future(s) across {len(strata)} '
           f'stratum/strata in {time.perf_counter() - t0:.1f}s')
 

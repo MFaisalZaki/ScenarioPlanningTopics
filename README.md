@@ -20,6 +20,18 @@ vocabulary and are UP-validator-checked. A full 8-future portfolio on the
 6-country GDELT-grounded world takes ~9s (SMT stack: ~80s) — see
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
+Realism is priced, not just narrated: `src/encodings/realism.lp` charges
+war events for the diplomatic distance covered (cold-start gradient),
+status-quo initiators, great-power-vs-great-power deterrence, severed
+trade ties, and GDELT-warm dyads (`gdeltGold/3` facts injected from the
+grounding's statistics sidecar). Generation defaults to *plausibility
+tiers* instead of frontier exclusion: classes are enumerated in widening
+hard-bounded cost bands around the stratum optimum (likely / possible /
+tail risk — the MaxSMT per-class-optimum semantics), each returned class
+is priced exactly and told by its most plausible representative, and the
+briefs are stamped with the tier. `--frontier` restores the historical
+optN semantics; `--no-plausibility` gives unpriced full coverage.
+
 GDELT grounding and narration are ported (`src/gdelt_grounding.py`,
 `src/narrate.py`, `src/scenario.py`, copied verbatim from fbi-approach):
 `src/generate.py --gdelt <countries>` re-grounds

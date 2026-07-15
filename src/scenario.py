@@ -120,6 +120,7 @@ class Scenario:
                             for ai in plan.actions]
         self.indicator = None   # stamped by stamp_indicators (portfolio-relative)
         self.watch     = None   # its prose rendering, stamped by Portfolio
+        self.tier      = None   # plausibility tier, stamped by the caller
         self.headline, self.narrative, self.landing = \
             narrator.brief(plan, self.states, stratum)
     
@@ -161,6 +162,7 @@ class Scenario:
         traceability."""
         return {
             'stratum':   self.stratum,
+            'tier':      self.tier,
             'headline':  self.headline,
             'actions':   self.actions,
             'outcome':   self.outcome,
@@ -189,7 +191,8 @@ class Scenario:
             "",
             f"## {number}. {self.headline}",
             "",
-            f"*{self.stratum} · {len(self.actions)} events*",
+            f"*{self.stratum} · {len(self.actions)} events"
+            + (f" · plausibility: {self.tier}" if self.tier else "") + "*",
             "",
             self.narrative,
             "",

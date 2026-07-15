@@ -326,6 +326,24 @@ README.
 > via Portfolio, structurally identical to fbi-approach's output, incl.
 > portfolio-relative leading indicators. Still open: backtest.py and the
 > BDC parity referee.
+>
+> **Realism pricing + tiers, same day.** `src/encodings/realism.lp`
+> prices war events by actor and dyad (cold-start gradient 3/rung,
+> status-quo initiator 2, major-major deterrence 8, severed trade 2,
+> GDELT-warm dyad 2 via driver-injected `gdeltGold/3` from the grounding
+> sidecar). Penalties are reified pen/2 atoms under one #minimize so the
+> driver can enforce HARD cost ceilings (`band(b)` part): frontier
+> exclusion is replaced by `priced_plans()` — banded enumeration around
+> the stratum optimum tiers every class (likely/possible/tail risk,
+> MaxSMT per-class-optimum semantics), selected classes are re-solved
+> projection-free with their signature as assumptions for the exact cost
+> and the most plausible telling. Two clingo traps documented in the
+> code: --opt-mode=enum bounds are unreliable under --project (hence the
+> hard ceilings), and optimizing modulo projection returns an arbitrary
+> witness's cost (hence projection-free pricing solves). Full coverage on
+> the grounded world is unbounded (>10min to count) — tiers explore to
+> optimum+12 by design. Next: backtest.py to calibrate the weights
+> against held-out GDELT windows.
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

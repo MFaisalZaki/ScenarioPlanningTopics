@@ -10,16 +10,21 @@ original problem's vocabulary and are checked by UP's validator.
 
 Enumeration semantics: without plausibility, `--project --models=0` yields
 one arbitrary representative per class (coverage-first). With plausibility
-(weak constraints loaded), `--opt-mode=optN` restricts enumeration to the
-globally optimal models modulo projection — the *plausible frontier*:
+(plausibility.lp + realism.lp weak constraints loaded), `plans()` keeps
+the historical `--opt-mode=optN` semantics — the *plausible frontier*:
 classes whose best representative costs more than the optimum are not
-enumerated. That is a deliberate departure from the forbid-loop/MaxSMT
-semantics (every class, priced by its own optimum); run with
-plausibility=False when full class coverage matters more than plausible
-selection.
+enumerated. `priced_plans()` replaces that exclusion with tiers: classes
+are enumerated in widening cost bands around the stratum optimum
+('likely' == optimal, then 'possible', then 'tail risk'), each returned
+class is priced exactly by its own optimal telling (the MaxSMT semantics),
+and k representatives are drawn across the tiers. The class space beyond
+the last band stays unexplored by design — full coverage is unbounded on
+grounded worlds.
 """
 
+import math
 import os
+from collections import Counter
 
 import clingo
 from clingo.script import enable_python
@@ -32,8 +37,15 @@ ENCODINGS = ('signature.lp', 'shape.lp', 'strata.lp')
 
 
 class ASPDiversePlanner:
+    # cost distance from the stratum optimum that bounds each tier:
+    # 'likely' is the optimum itself, 'possible' adds up to one moderate
+    # implausibility (weights 1-4), 'tail risk' up to a grave one (e.g.
+    # major-major deterrence at 8, or a stack). Beyond the last band the
+    # class space stays unexplored.
+    BANDS = (('likely', 0), ('possible', 4), ('tail risk', 12))
+
     def __init__(self, task, horizon, stratum=None, plausibility=True,
-                 encodings=ENCODINGS):
+                 encodings=ENCODINGS, extra_facts=None):
         self.task = task
         self.plausibility = plausibility
         self.planner = ASPPlanner(task, 'seq')
@@ -45,7 +57,11 @@ class ASPDiversePlanner:
             args += ['--opt-mode=optN']
         self.ctl = clingo.Control(args)
 
-        extra = list(encodings) + (['plausibility.lp'] if plausibility else [])
+        extra = list(encodings) + (
+            ['plausibility.lp', 'realism.lp'] if plausibility else [])
+        self._grounded_bounds = set()   # band(b) parts grounded so far
+        if extra_facts:
+            self.ctl.add('base', [], extra_facts)
         # The sequential encoding is multi-shot (#program base/step(t)/
         # check(t)); ground base + step(1..h) + check(h) in one joint call.
         # The behaviour-space encodings still speak the flat time(T)/horizon
@@ -96,3 +112,137 @@ class ASPDiversePlanner:
                 if len(results) >= k:
                     break
         return results
+
+    # ------------------------------------------------------------------
+    # Tiered enumeration (MaxSMT semantics without frontier exclusion)
+    # ------------------------------------------------------------------
+
+    def _sig_universe(self):
+        """Every ground signature atom the program admits — the assumable
+        universe for pinning one behaviour class."""
+        return [a.symbol
+                for name, arity in (('sigStatus', 3), ('sigArc', 1))
+                for a in self.ctl.symbolic_atoms.by_signature(name, arity)]
+
+    def _set_bound(self, bound, active):
+        """Toggle the hard cost ceiling `:- cost > bound` (grounding the
+        band(bound) part on first use). Only ever one bound active."""
+        if bound not in self._grounded_bounds:
+            self.ctl.ground([('band', [clingo.Number(bound)])])
+            self._grounded_bounds.add(bound)
+        self.ctl.assign_external(
+            clingo.Function('activeBound', [clingo.Number(bound)]), active)
+
+    def priced_plans(self, k, per_band_cap=500):
+        """Up to k futures drawn across plausibility tiers.
+
+        Three enumeration passes behind widening HARD cost ceilings around
+        the stratum optimum (the band(b) part of plausibility.lp — clasp's
+        own --opt-mode=enum bound is unreliable under --project) assign
+        each class the tier of the band it first appears in: earlier bands
+        are exhaustive modulo per_band_cap, so first appearance means the
+        class's own optimal cost falls in that band. The k selected
+        classes (quota: half likely, a quarter possible, the rest tail
+        risk; backfilled in that order) are then re-solved with their
+        signature fixed as assumptions, which yields the class's exact
+        minimal cost AND its most plausible telling as the representative
+        plan.
+
+        Returns ([(plan, signature, cost, tier)], stats) where stats
+        reports the per-tier class counts, the stratum optimum, and which
+        bands hit per_band_cap (their counts are lower bounds).
+        """
+        assert self.plausibility, 'priced_plans needs the penalty layer'
+        solve_cfg = self.ctl.configuration.solve
+        original_opt_mode = solve_cfg.opt_mode
+        original_project = solve_cfg.project
+        active_bound = None
+        try:
+            # stratum optimum. Optimization solves run projection-free:
+            # under --project a class is ONE projected model, so clasp
+            # reports the first witness's cost instead of the class
+            # minimum (the "may depend on enumeration order" caveat).
+            solve_cfg.opt_mode = 'opt'
+            solve_cfg.project = 'no'
+            best = None
+            with self.ctl.solve(yield_=True) as it:
+                for model in it:
+                    best = list(model.cost)
+            if best is None:
+                return [], {'classes': 0, 'cost_min': None,
+                            'tier_sizes': {}, 'truncated': []}
+            cmin = best[0] if best else 0
+
+            # banded enumeration: tier == the band a class first appears in
+            solve_cfg.opt_mode = 'ignore'
+            solve_cfg.project = original_project
+            seen, classes, truncated = set(), [], []
+            for tier, gap in self.BANDS:
+                self._set_bound(cmin + gap, True)
+                active_bound = cmin + gap
+                fresh = 0
+                with self.ctl.solve(yield_=True) as it:
+                    for model in it:
+                        sig = frozenset(
+                            s for s in model.symbols(shown=True)
+                            if s.name in ('sigStatus', 'sigArc'))
+                        if sig in seen:
+                            continue
+                        seen.add(sig)
+                        classes.append({'sig': sig, 'tier': tier})
+                        fresh += 1
+                        if fresh >= per_band_cap:
+                            truncated.append(tier)
+                            break
+                self._set_bound(cmin + gap, False)
+                active_bound = None
+
+            # selection: quotas by tier, backfilled likely -> tail
+            order = [t for t, _ in self.BANDS]
+            by_tier = {t: [c for c in classes if c['tier'] == t]
+                       for t in order}
+            quotas = {'likely': math.ceil(k / 2),
+                      'possible': math.ceil(k / 4),
+                      'tail risk': k}
+            selected = []
+            for tier in order:
+                take = min(quotas[tier], k - len(selected))
+                selected += by_tier[tier][:take]
+            for tier in order:
+                for c in by_tier[tier]:
+                    if len(selected) >= k:
+                        break
+                    if c not in selected:
+                        selected.append(c)
+
+            # exact pricing + most plausible telling per selected class
+            # (projection-free again: optimize over the class's witnesses)
+            universe = self._sig_universe()
+            solve_cfg.opt_mode = 'opt'
+            solve_cfg.project = 'no'
+            results = []
+            for cls in selected:
+                assumptions = [(atom, atom in cls['sig'])
+                               for atom in universe]
+                symbols, cost = None, None
+                with self.ctl.solve(assumptions=assumptions,
+                                    yield_=True) as it:
+                    for model in it:
+                        symbols = set(model.symbols(shown=True))
+                        cost = list(model.cost)
+                plan = self.planner._extract_plan(symbols)
+                ok, reason = self.planner.validate(plan)
+                assert ok, f'ASP model failed UP validation: {reason}'
+                results.append((plan,
+                                frozenset(str(s) for s in cls['sig']),
+                                cost, cls['tier']))
+        finally:
+            solve_cfg.opt_mode = original_opt_mode
+            solve_cfg.project = original_project
+            if active_bound is not None:
+                self._set_bound(active_bound, False)
+
+        stats = {'classes': len(classes), 'cost_min': cmin,
+                 'tier_sizes': dict(Counter(c['tier'] for c in classes)),
+                 'truncated': truncated}
+        return results, stats
