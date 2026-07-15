@@ -20,10 +20,14 @@ vocabulary and are UP-validator-checked. A full 8-future portfolio on the
 6-country GDELT-grounded world takes ~9s (SMT stack: ~80s) — see
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
-GDELT grounding is ported (`src/gdelt_grounding.py`, copied verbatim from
-fbi-approach): `src/generate.py --gdelt <countries>` re-grounds
-`cameo-v7/problem-real.pddl` from live event data before planning.
-Not yet ported: narration/briefs and the BDC parity referee.
+GDELT grounding and narration are ported (`src/gdelt_grounding.py`,
+`src/narrate.py`, `src/scenario.py`, copied verbatim from fbi-approach):
+`src/generate.py --gdelt <countries>` re-grounds
+`cameo-v7/problem-real.pddl` from live event data before planning, and
+every run replays its futures through UP's simulator and writes analyst
+briefs (headline, setting, per-event prose, landing state, watch lines)
+to `src/briefs.md` plus raw records to `src/scenarios.json`.
+Not yet ported: the backtest harness and the BDC parity referee.
 
 ## Run
 

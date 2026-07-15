@@ -317,8 +317,15 @@ README.
 > fbi-approach's `resolve_problem` (re-grounds `cameo-v7/problem-real.pddl`
 > + `.json` sidecar, prints the non-neutral dyads). Verified end-to-end
 > both from the cache (`--as-of 2026-07-08`) and live (fresh downloads,
-> 8-future delta portfolio in ~6.5s incl. grounding). Still open:
-> narrate/scenario/backtest/briefs and the BDC parity referee.
+> 8-future delta portfolio in ~6.5s incl. grounding).
+>
+> Same day: `narrate.py` + `scenario.py` copied verbatim (both
+> planner-agnostic — Scenario replays plans through UP's
+> SequentialSimulator, so the ASP plans slot straight in) and wired into
+> `generate.py`: every run now emits `src/briefs.md` + `src/scenarios.json`
+> via Portfolio, structurally identical to fbi-approach's output, incl.
+> portfolio-relative leading indicators. Still open: backtest.py and the
+> BDC parity referee.
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

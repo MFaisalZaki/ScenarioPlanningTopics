@@ -15,6 +15,11 @@ Run (from the repo root):
 --gdelt re-grounds cameo-v7/problem-real.pddl from live GDELT event data
 (downloads into src/gdelt-cache on first use; --as-of replays a cached
 window reproducibly) and then plans from the refreshed world.
+
+Every run also replays the futures through UP's simulator and renders
+analyst briefs (headline, setting, one sentence per event, landing state,
+leading-indicator watch lines) to src/briefs.md, with the raw records in
+src/scenarios.json — the same documents fbi-approach emits.
 """
 
 import argparse
@@ -31,6 +36,8 @@ get_environment().credits_stream = None
 
 from asp_diverse import ASPDiversePlanner
 from gdelt_grounding import GdeltGrounder
+from narrate import Narrator
+from scenario import Scenario, Portfolio
 
 HERE     = os.path.dirname(os.path.abspath(__file__))
 CAMEO_V7 = os.path.join(HERE, 'cameo-v7')
@@ -87,7 +94,7 @@ def report(task, stratum, horizon, k, plausibility, count):
         sig = ', '.join(sorted(signature)) or '(empty signature)'
         print(textwrap.fill(f'signature: {sig}', width=78,
                             subsequent_indent='    '))
-    return len(futures)
+    return futures
 
 
 def main():
@@ -127,11 +134,21 @@ def main():
     print(f'world: {os.path.basename(problem)} | strata: {", ".join(strata)}')
 
     t0 = time.perf_counter()
-    total = sum(report(task, None if s == 'none' else s, args.horizon,
-                       args.futures, args.plausibility, args.count)
-                for s in strata)
-    print(f'\ntotal: {total} future(s) across {len(strata)} stratum/strata '
-          f'in {time.perf_counter() - t0:.1f}s')
+    narrator, scenarios = Narrator(task), []
+    for s in strata:
+        stratum = None if s == 'none' else s
+        futures = report(task, stratum, args.horizon,
+                         args.futures, args.plausibility, args.count)
+        scenarios += [Scenario(task, plan, s, narrator)
+                      for plan, _, _ in futures]
+    print(f'\ntotal: {len(scenarios)} future(s) across {len(strata)} '
+          f'stratum/strata in {time.perf_counter() - t0:.1f}s')
+
+    portfolio = Portfolio(task, scenarios, [(s, None) for s in strata],
+                          args.horizon)
+    portfolio.save(os.path.join(HERE, 'scenarios.json'),
+                   os.path.join(HERE, 'briefs.md'))
+    print(f'briefs written to src/briefs.md, records to src/scenarios.json')
 
 
 if __name__ == '__main__':
