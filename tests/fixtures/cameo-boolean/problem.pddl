@@ -19,16 +19,7 @@
     (neutral borvia cedra) (neutral cedra borvia)
     ;; domestic situation in borvia
     (population-of borvia-pop borvia)
-    (discontent borvia-pop borvia)
-  )
+    (discontent borvia-pop borvia))
 
-
-  (:goal (and )
-    ; (and 
-    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (tense ?s ?t))) 
-    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (cooperative ?s ?t))) 
-    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (hostile ?s ?t))) 
-    ;   (exists (?s - country ?t - country) (and (not (= ?s ?t)) (in-conflict ?s ?t))) 
-    ; )
-  )
+  (:goal (population-of borvia-pop borvia))
 )
