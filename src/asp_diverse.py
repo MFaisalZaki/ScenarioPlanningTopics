@@ -133,14 +133,30 @@ class ASPDiversePlanner:
         self.ctl.assign_external(
             clingo.Function('activeBound', [clingo.Number(bound)]), active)
 
-    def priced_plans(self, k, per_band_cap=500):
+    def _timed_solve(self, on_model, timeout, assumptions=None):
+        """One solve call under a wall-clock budget: models stream to
+        on_model (returning False cancels, e.g. a collection cap); the
+        search is cancelled at the deadline. Returns True when the solve
+        ran to completion (exhaustion/optimality proven), False when the
+        budget cut it short — on big groundings proving 'no further class
+        under this cost ceiling' can dwarf finding the classes."""
+        with self.ctl.solve(on_model=on_model, assumptions=assumptions or [],
+                            async_=True) as handle:
+            finished = handle.wait(timeout)
+            if not finished:
+                handle.cancel()
+            handle.get()
+        return finished
+
+    def priced_plans(self, k, per_band_cap=500, band_timeout=10.0,
+                     price_timeout=20.0):
         """Up to k futures drawn across plausibility tiers.
 
         Three enumeration passes behind widening HARD cost ceilings around
         the stratum optimum (the band(b) part of plausibility.lp — clasp's
         own --opt-mode=enum bound is unreliable under --project) assign
         each class the tier of the band it first appears in: earlier bands
-        are exhaustive modulo per_band_cap, so first appearance means the
+        are exhaustive modulo truncation, so first appearance means the
         class's own optimal cost falls in that band. The k selected
         classes (quota: half likely, a quarter possible, the rest tail
         risk; backfilled in that order) are then re-solved with their
@@ -148,15 +164,26 @@ class ASPDiversePlanner:
         minimal cost AND its most plausible telling as the representative
         plan.
 
-        Returns ([(plan, signature, cost, tier)], stats) where stats
-        reports the per-tier class counts, the stratum optimum, and which
-        bands hit per_band_cap (their counts are lower bounds).
+        Every solve phase runs under a wall-clock budget: on big grounded
+        worlds, PROVING a band exhausted (or an optimum optimal) can dwarf
+        finding its members, so band passes are cut at band_timeout
+        seconds (or per_band_cap fresh classes) and optimization solves at
+        price_timeout. Small worlds finish inside the budgets and get
+        exact results. All truncation is surfaced in stats: 'truncated'
+        bands hold at least the reported classes, an unproven
+        'cost_min_proven' means cmin is the best cost found (a sound but
+        possibly wide anchor — the likely band can only over-collect),
+        and 'pricing_timeouts' counts classes whose reported cost is the
+        best found rather than proven minimal.
+
+        Returns ([(plan, signature, cost, tier)], stats).
         """
         assert self.plausibility, 'priced_plans needs the penalty layer'
         solve_cfg = self.ctl.configuration.solve
         original_opt_mode = solve_cfg.opt_mode
         original_project = solve_cfg.project
         active_bound = None
+        pricing_timeouts = 0
         try:
             # stratum optimum. Optimization solves run projection-free:
             # under --project a class is ONE projected model, so clasp
@@ -164,14 +191,17 @@ class ASPDiversePlanner:
             # minimum (the "may depend on enumeration order" caveat).
             solve_cfg.opt_mode = 'opt'
             solve_cfg.project = 'no'
-            best = None
-            with self.ctl.solve(yield_=True) as it:
-                for model in it:
-                    best = list(model.cost)
-            if best is None:
+            costs = []
+            def keep_cost(model):
+                costs.append(list(model.cost))
+                return True
+            cmin_proven = self._timed_solve(keep_cost, price_timeout)
+            if not costs:
                 return [], {'classes': 0, 'cost_min': None,
-                            'tier_sizes': {}, 'truncated': []}
-            cmin = best[0] if best else 0
+                            'cost_min_proven': cmin_proven,
+                            'tier_sizes': {}, 'truncated': [],
+                            'pricing_timeouts': 0}
+            cmin = costs[-1][0] if costs[-1] else 0
 
             # banded enumeration: tier == the band a class first appears in
             solve_cfg.opt_mode = 'ignore'
@@ -180,20 +210,23 @@ class ASPDiversePlanner:
             for tier, gap in self.BANDS:
                 self._set_bound(cmin + gap, True)
                 active_bound = cmin + gap
-                fresh = 0
-                with self.ctl.solve(yield_=True) as it:
-                    for model in it:
-                        sig = frozenset(
-                            s for s in model.symbols(shown=True)
-                            if s.name in ('sigStatus', 'sigArc'))
-                        if sig in seen:
-                            continue
-                        seen.add(sig)
-                        classes.append({'sig': sig, 'tier': tier})
-                        fresh += 1
-                        if fresh >= per_band_cap:
-                            truncated.append(tier)
-                            break
+                state = {'fresh': 0}
+                def collect(model, tier=tier, state=state):
+                    sig = frozenset(
+                        s for s in model.symbols(shown=True)
+                        if s.name in ('sigStatus', 'sigArc'))
+                    if sig in seen:
+                        return True
+                    seen.add(sig)
+                    classes.append({'sig': sig, 'tier': tier})
+                    state['fresh'] += 1
+                    if state['fresh'] >= per_band_cap:
+                        truncated.append(tier)
+                        return False   # cap hit: cancel this band's search
+                    return True
+                exhausted = self._timed_solve(collect, band_timeout)
+                if not exhausted and tier not in truncated:
+                    truncated.append(tier)
                 self._set_bound(cmin + gap, False)
                 active_bound = None
 
@@ -224,12 +257,17 @@ class ASPDiversePlanner:
             for cls in selected:
                 assumptions = [(atom, atom in cls['sig'])
                                for atom in universe]
-                symbols, cost = None, None
-                with self.ctl.solve(assumptions=assumptions,
-                                    yield_=True) as it:
-                    for model in it:
-                        symbols = set(model.symbols(shown=True))
-                        cost = list(model.cost)
+                found = []
+                def keep(model):
+                    found.append((set(model.symbols(shown=True)),
+                                  list(model.cost)))
+                    return True
+                proven = self._timed_solve(keep, price_timeout, assumptions)
+                if not proven:
+                    pricing_timeouts += 1
+                if not found:
+                    continue   # budget elapsed before the first witness
+                symbols, cost = found[-1]
                 plan = self.planner._extract_plan(symbols)
                 ok, reason = self.planner.validate(plan)
                 assert ok, f'ASP model failed UP validation: {reason}'
@@ -243,6 +281,8 @@ class ASPDiversePlanner:
                 self._set_bound(active_bound, False)
 
         stats = {'classes': len(classes), 'cost_min': cmin,
+                 'cost_min_proven': cmin_proven,
                  'tier_sizes': dict(Counter(c['tier'] for c in classes)),
-                 'truncated': truncated}
+                 'truncated': truncated,
+                 'pricing_timeouts': pricing_timeouts}
         return results, stats

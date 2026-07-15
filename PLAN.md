@@ -342,8 +342,15 @@ README.
 > hard ceilings), and optimizing modulo projection returns an arbitrary
 > witness's cost (hence projection-free pricing solves). Full coverage on
 > the grounded world is unbounded (>10min to count) — tiers explore to
-> optimum+12 by design. Next: backtest.py to calibrate the weights
-> against held-out GDELT windows.
+> optimum+12 by design. A third scaling lesson: on the grounded world,
+> PROVING a band exhausted dwarfs finding its members (clasp ground to a
+> halt on the UNSAT proof), so every solve phase in priced_plans runs
+> under a wall-clock budget (band_timeout 10s, price_timeout 20s) with
+> truncation surfaced in stats — small worlds finish inside the budgets
+> and keep exact semantics (the tests pin this). All five encodings now
+> carry full explanatory documentation (idea / why / how + per-rule).
+> Next: backtest.py to calibrate the weights against held-out GDELT
+> windows.
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

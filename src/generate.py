@@ -110,12 +110,19 @@ def report(task, stratum, horizon, k, mode, count, extra_facts=None):
         futures, stats = planner.priced_plans(k)
         t_solve = time.perf_counter() - t0
         sizes = stats['tier_sizes']
-        capped = (f" (bands capped at {', '.join(stats['truncated'])})"
-                  if stats['truncated'] else '')
+        notes = []
+        if stats['truncated']:
+            notes.append(f"bands truncated: {', '.join(stats['truncated'])}"
+                         ' — counts are lower bounds')
+        if not stats.get('cost_min_proven', True):
+            notes.append('optimum unproven in budget')
+        if stats.get('pricing_timeouts'):
+            notes.append(f"{stats['pricing_timeouts']} cost(s) unproven")
+        suffix = f" [{'; '.join(notes)}]" if notes else ''
         print(f"{len(futures)} future(s) from {stats['classes']} classes "
               f"within cost {stats['cost_min']}+{ASPDiversePlanner.BANDS[-1][1]} "
               f"(likely {sizes.get('likely', 0)} / possible {sizes.get('possible', 0)}"
-              f" / tail risk {sizes.get('tail risk', 0)}){capped} "
+              f" / tail risk {sizes.get('tail risk', 0)}){suffix} "
               f"(setup {t_setup:.1f}s, solve {t_solve:.1f}s)")
     else:
         n = planner.class_count() if count else None
