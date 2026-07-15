@@ -6,6 +6,9 @@ Answer Set Programming port of the
 SMT-based FBI planner as the diverse-planning engine. The world model
 (cameo-v7), GDELT grounding, narration, and backtesting layers carry over.
 
+بالعربية: شرح كامل لفكرة المشروع وكل ملفات التشفير في
+[EXPLANATION.ar.md](EXPLANATION.ar.md).
+
 **Status: the behaviour space runs on ASP, enumerated via `#project`.**
 Phases 1–3 of [PLAN.md](PLAN.md) are implemented: numeric fluents
 (merged into ASPPlanner `main`, multi-shot encoding), the behaviour
