@@ -1,0 +1,13 @@
+.git
+venv
+data
+backtests
+tests
+src/gdelt-cache
+src/scenarios.json
+src/briefs.md
+**/__pycache__
+*.pyc
+.vscode
+README.md
+THEORY.md

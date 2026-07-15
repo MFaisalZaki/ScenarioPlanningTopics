@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Diverse futures{% endblock %}
+{% block content %}
+{% if not job %}
+<h1>Unknown run</h1>
+<p>No run with that id. <a href="/">Back to the gallery.</a></p>
+
+{% elif job.status == 'failed' %}
+<h1>{{ title }}</h1>
+<p><span class="chip s-failed">failed</span></p>
+<pre>{{ job.error or 'no detail recorded' }}</pre>
+<p><a href="/new">Try different parameters</a> · <a href="/">gallery</a></p>
+
+{% else %}
+<h1>{{ title }}</h1>
+<p id="state" class="muted">
+  {% if job.status == 'queued' %}
+    Queued{% if queue_position and queue_position > 1 %} — position {{ queue_position }}
+    (one solver run at a time){% endif %}…
+  {% else %}Generating…{% endif %}
+</p>
+<ul class="steps" id="steps">
+  {% for s in progress %}
+  <li><span class="icon">{% if s.status == 'done' %}✓{% elif s.status == 'running' %}<span class="spin"></span>{% else %}○{% endif %}</span>
+      <strong>{{ s.name }}</strong>
+      {% if s.detail %}<span class="muted small"> — {{ s.detail }}</span>{% endif %}
+      {% if s.secs %}<span class="muted small"> ({{ s.secs }}s)</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+<p class="muted small">The severity strata appear as steps once the world is
+grounded; each generates its own futures. This page updates itself.</p>
+
+<script>
+async function poll() {
+  try {
+    const r = await fetch('/run/{{ job.id }}/status.json');
+    const j = await r.json();
+    if (j.status === 'done' || j.status === 'failed') { location.reload(); return; }
+    document.getElementById('state').textContent =
+      j.status === 'queued'
+        ? 'Queued' + (j.queue_position > 1
+            ? ` — position ${j.queue_position} (one solver run at a time)…` : '…')
+        : 'Generating…';
+    document.getElementById('steps').innerHTML = j.progress.map(s => {
+      const icon = s.status === 'done' ? '✓'
+                 : s.status === 'running' ? '<span class="spin"></span>' : '○';
+      const detail = s.detail ? ` <span class="muted small">— ${s.detail}</span>` : '';
+      const secs = s.secs ? ` <span class="muted small">(${s.secs}s)</span>` : '';
+      return `<li><span class="icon">${icon}</span><strong>${s.name}</strong>${detail}${secs}</li>`;
+    }).join('');
+  } catch (e) { /* transient; keep polling */ }
+  setTimeout(poll, 2500);
+}
+setTimeout(poll, 2500);
+</script>
+{% endif %}
+{% endblock %}

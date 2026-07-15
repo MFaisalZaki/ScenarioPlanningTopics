@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Diverse geopolitical futures</h1>
+<p class="muted">
+  Pick a set of countries; the world as reported (GDELT event data) is
+  grounded into a formal model, and a diversity-guaranteeing planner
+  generates futures spanning the severity spectrum — new wars, escalations,
+  resolutions, frozen standoffs — each rendered as an analyst brief.
+  Futures are <em>possibilities chosen to be different from each other</em>,
+  not predictions.
+</p>
+
+<h2>Standing briefings</h2>
+<div class="grid">
+  {% for p in presets %}
+  <div class="card">
+    <h3>{{ p.title }}</h3>
+    <p class="small muted">{{ p.blurb }}</p>
+    <p class="small">{% for c in p.countries %}{{ c }}{{ ", " if not loop.last }}{% endfor %}</p>
+    {% if p.latest and p.latest.status == 'done' %}
+      <a class="btn ghost" href="/run/{{ p.latest.id }}">
+        Briefing · {{ p.latest.params.as_of }}</a>
+    {% elif p.latest and p.latest.status in ('queued', 'running') %}
+      <a class="btn ghost" href="/run/{{ p.latest.id }}"><span class="spin"></span> generating…</a>
+    {% endif %}
+    <form method="post" action="/preset/{{ p.key }}" style="display:inline">
+      <button type="submit">{{ 'Refresh for today' if p.latest else 'Generate' }}</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Custom run</h2>
+<p>Choose your own countries, window and horizon: <a href="/new">new run</a>.
+   <span class="muted small">A six-country run takes a minute or two;
+   repeats of the same parameters are instant.</span></p>
+
+{% if recent %}
+<h2>Recent runs</h2>
+<table class="small">
+  <tr><th>Run</th><th>Status</th><th>As of</th><th>Created (UTC)</th></tr>
+  {% for j in recent %}
+  <tr>
+    <td><a href="/run/{{ j.id }}">{{ j.title }}</a></td>
+    <td><span class="chip s-{{ j.status }}">{{ j.status }}</span></td>
+    <td>{{ j.params.as_of or '—' }}</td>
+    <td>{{ j.created_at[:16] | replace("T", " ") }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

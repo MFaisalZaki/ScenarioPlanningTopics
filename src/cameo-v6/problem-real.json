@@ -1,0 +1,266 @@
+{
+  "USA-CHN": {
+    "events": 1892,
+    "mean_goldstein": 0.73,
+    "q3_share": 0.12,
+    "q4_share": 0.12,
+    "q04_share": 0.33,
+    "status": "tense"
+  },
+  "USA-RUS": {
+    "events": 1060,
+    "mean_goldstein": 0.34,
+    "q3_share": 0.15,
+    "q4_share": 0.11,
+    "q04_share": 0.32,
+    "status": "tense"
+  },
+  "USA-UKR": {
+    "events": 1184,
+    "mean_goldstein": 1.63,
+    "q3_share": 0.06,
+    "q4_share": 0.07,
+    "q04_share": 0.37,
+    "status": "neutral"
+  },
+  "USA-POL": {
+    "events": 198,
+    "mean_goldstein": -0.02,
+    "q3_share": 0.11,
+    "q4_share": 0.17,
+    "q04_share": 0.29,
+    "status": "tense"
+  },
+  "USA-BLR": {
+    "events": 13,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "CHN-RUS": {
+    "events": 674,
+    "mean_goldstein": 3.35,
+    "q3_share": 0.06,
+    "q4_share": 0.03,
+    "q04_share": 0.3,
+    "status": "cooperative"
+  },
+  "CHN-UKR": {
+    "events": 46,
+    "mean_goldstein": 1.63,
+    "q3_share": 0.15,
+    "q4_share": 0.0,
+    "q04_share": 0.22,
+    "status": "neutral"
+  },
+  "CHN-POL": {
+    "events": 13,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "CHN-BLR": {
+    "events": 27,
+    "mean_goldstein": 3.7,
+    "q3_share": 0.0,
+    "q4_share": 0.0,
+    "q04_share": 0.11,
+    "status": "cooperative"
+  },
+  "RUS-UKR": {
+    "events": 4767,
+    "mean_goldstein": -3.11,
+    "q3_share": 0.17,
+    "q4_share": 0.4,
+    "q04_share": 0.14,
+    "status": "in-conflict"
+  },
+  "RUS-POL": {
+    "events": 142,
+    "mean_goldstein": -0.93,
+    "q3_share": 0.25,
+    "q4_share": 0.17,
+    "q04_share": 0.11,
+    "status": "hostile"
+  },
+  "RUS-BLR": {
+    "events": 110,
+    "mean_goldstein": 1.65,
+    "q3_share": 0.05,
+    "q4_share": 0.13,
+    "q04_share": 0.47,
+    "status": "neutral"
+  },
+  "UKR-POL": {
+    "events": 331,
+    "mean_goldstein": 0.9,
+    "q3_share": 0.1,
+    "q4_share": 0.14,
+    "q04_share": 0.22,
+    "status": "neutral"
+  },
+  "UKR-BLR": {
+    "events": 47,
+    "mean_goldstein": -1.14,
+    "q3_share": 0.3,
+    "q4_share": 0.04,
+    "q04_share": 0.26,
+    "status": "hostile"
+  },
+  "POL-BLR": {
+    "events": 15,
+    "status": "neutral",
+    "note": "below MIN_DYAD_EVENTS"
+  },
+  "protests": {
+    "USA": {
+      "count": 418,
+      "share": 0.0039
+    },
+    "CHN": {
+      "count": 35,
+      "share": 0.0032
+    },
+    "RUS": {
+      "count": 23,
+      "share": 0.0026
+    },
+    "UKR": {
+      "count": 8,
+      "share": 0.001
+    },
+    "POL": {
+      "count": 15,
+      "share": 0.0115
+    },
+    "BLR": {
+      "count": 1,
+      "share": 0.0027
+    }
+  },
+  "traits": {
+    "major-power": [
+      "CHN",
+      "RUS",
+      "USA"
+    ],
+    "revisionist": [
+      "RUS"
+    ],
+    "adjacent": [
+      [
+        "BLR",
+        "POL"
+      ],
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "BLR",
+        "UKR"
+      ],
+      [
+        "CHN",
+        "RUS"
+      ],
+      [
+        "POL",
+        "RUS"
+      ],
+      [
+        "POL",
+        "UKR"
+      ],
+      [
+        "RUS",
+        "UKR"
+      ]
+    ],
+    "allied": [
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "POL",
+        "USA"
+      ]
+    ],
+    "partners": [
+      [
+        "BLR",
+        "CHN"
+      ],
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "CHN",
+        "RUS"
+      ],
+      [
+        "CHN",
+        "USA"
+      ]
+    ],
+    "sanctions": [
+      [
+        "POL",
+        "BLR"
+      ],
+      [
+        "POL",
+        "RUS"
+      ],
+      [
+        "RUS",
+        "UKR"
+      ],
+      [
+        "UKR",
+        "RUS"
+      ],
+      [
+        "USA",
+        "BLR"
+      ],
+      [
+        "USA",
+        "RUS"
+      ]
+    ],
+    "talks": [
+      [
+        "USA",
+        "CHN"
+      ],
+      [
+        "USA",
+        "RUS"
+      ],
+      [
+        "USA",
+        "POL"
+      ],
+      [
+        "UKR",
+        "BLR"
+      ]
+    ],
+    "economy": {
+      "USA": 10,
+      "CHN": 9,
+      "RUS": 7,
+      "UKR": 5,
+      "POL": 6,
+      "BLR": 2
+    },
+    "mobilized": [
+      "RUS",
+      "UKR"
+    ],
+    "discontent": [
+      "POL"
+    ]
+  }
+}
