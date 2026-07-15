@@ -125,6 +125,11 @@ pen((ff, N, A, B, T), 1) :- enter(N, A, B, T), heldEarlier(N, A, B, T).
 
 #minimize { W, T : pen(T, W) }.
 
+%% Shown so the driver can read a model's cost off its penalty atoms even
+%% in solves that ignore the objective (the all-futures path prices each
+%% class by its banded witness instead of running an extra solve).
+#show pen/2.
+
 #program band(b).
 #external activeBound(b).
 :- activeBound(b), #sum { W, T : pen(T, W) } > b.

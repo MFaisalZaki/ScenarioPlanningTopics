@@ -29,8 +29,11 @@ tiers* instead of frontier exclusion: classes are enumerated in widening
 hard-bounded cost bands around the stratum optimum (likely / possible /
 tail risk — the MaxSMT per-class-optimum semantics), each returned class
 is priced exactly and told by its most plausible representative, and the
-briefs are stamped with the tier. `--frontier` restores the historical
-optN semantics; `--no-plausibility` gives unpriced full coverage.
+briefs are stamped with the tier. `-k all` returns the projection-complete
+space instead of a selection — EVERY discovered behaviour class within
+the tier bands, one validated future per class, priced by its banded
+witness (no extra solves). `--frontier` restores the historical optN
+semantics; `--no-plausibility` gives unpriced full coverage.
 
 GDELT grounding and narration are ported (`src/gdelt_grounding.py`,
 `src/narrate.py`, `src/scenario.py`, copied verbatim from fbi-approach):

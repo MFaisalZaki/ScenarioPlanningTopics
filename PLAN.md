@@ -349,6 +349,12 @@ README.
 > truncation surfaced in stats — small worlds finish inside the budgets
 > and keep exact semantics (the tests pin this). All five encodings now
 > carry full explanatory documentation (idea / why / how + per-rule).
+> `-k all` exposes the projection-complete space per stratum: the banded
+> passes keep each class's witness model, so returning EVERY class costs
+> no extra solves — plan and cost (pen-sum of the witness, #show pen/2)
+> read straight off the enumeration; tiers stay exact. Cross-check that
+> pinned the semantics: calm h=6 all-mode found 90 classes of which the
+> 58 'likely' ones are exactly the old optN frontier count.
 > Next: backtest.py to calibrate the weights against held-out GDELT
 > windows.
 

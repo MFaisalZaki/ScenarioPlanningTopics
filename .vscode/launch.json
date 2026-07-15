@@ -24,6 +24,17 @@
             "args": ["--real", "--portfolio", "--horizon", "10", "-k", "2"]
         },
         {
+            "name": "Scenarios: ALL futures (toy world, war stratum)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/generate.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": ["--strata", "war", "--horizon", "8", "-k", "all"]
+        },
+        {
             "name": "Scenarios: gdelt-grounded (USA CHN RUS UKR POL BLR)",
             "type": "debugpy",
             "request": "launch",

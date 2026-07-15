@@ -135,3 +135,26 @@ def test_priced_plans_prefers_likely_classes():
     assert len(futures) == 2
     tiers = [tier for _, _, _, tier in futures]
     assert tiers.count('likely') >= 1, f'quota broke: {tiers}'
+
+
+def test_priced_plans_all_returns_every_class():
+    # k=None: the projection-complete space, one validated future per
+    # class, priced by its banded witness (within the tier's ceiling).
+    planner = ASPDiversePlanner(parse(MINIGATE), horizon=2, stratum='new-war')
+    futures, stats = planner.priced_plans(None)
+    assert len(futures) == stats['classes'] == 7
+    assert len({sig for _, sig, _, _ in futures}) == 7, 'duplicate class'
+    cmin, bands = stats['cost_min'], dict(ASPDiversePlanner.BANDS)
+    for plan, _, cost, tier in futures:
+        assert plan.actions, 'all-mode returned an empty witness plan'
+        assert cost[0] <= cmin + bands[tier], \
+            f'witness cost {cost} escaped its {tier} ceiling'
+    assert stats['pricing_timeouts'] == 0   # all-mode runs no pricing solves
+
+
+def test_plans_all_matches_class_count():
+    # coverage mode, k=None: one future per class, same count the
+    # counting solve reports (the forbid-loop parity space of 7).
+    planner = ASPDiversePlanner(parse(MINIGATE), horizon=2, stratum='new-war',
+                                plausibility=False)
+    assert len(planner.plans(None)) == 7

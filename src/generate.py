@@ -19,8 +19,11 @@ window reproducibly) and then plans from the refreshed world.
 Enumeration defaults to plausibility tiers (likely / possible / tail
 risk): classes are drawn from widening cost bands around each stratum's
 optimum under the plausibility + realism penalty layer, priced exactly,
-and told by their most plausible representative. --frontier keeps the
-historical cost-optimal-only semantics; --no-plausibility drops pricing.
+and told by their most plausible representative. -k all skips selection
+and returns the projection-complete space — every discovered class
+within the bands, one validated future per class, told and priced by its
+banded witness. --frontier keeps the historical cost-optimal-only
+semantics; --no-plausibility drops pricing.
 
 Every run also replays the futures through UP's simulator and renders
 analyst briefs (headline, setting, one sentence per event, landing state,
@@ -132,11 +135,16 @@ def report(task, stratum, horizon, k, mode, count, extra_facts=None):
         of = f' of {n} possible' if n is not None else ''
         print(f'{len(futures)} future(s){of} '
               f'(setup {t_setup:.1f}s, solve {t_solve:.1f}s)')
-    if len(futures) < k:
+    if k is not None and len(futures) < k:
         print(f'note: stratum exhausted below k={k} — '
               'its behaviour space (or explored bands) holds fewer classes')
 
     for i, (plan, signature, cost, tier) in enumerate(futures, 1):
+        if k is None:   # all-mode: one line per future, briefs carry detail
+            label = f'[{tier}] ' if tier else ''
+            steps = '; '.join(str(ai) for ai in plan.actions)
+            print(f'{i:>4}. {label}cost {cost}: {steps}')
+            continue
         bits = [f' | {tier}'] if tier else []
         bits += [f' | cost {cost}'] if cost else []
         print(f"\n-- future {i}{''.join(bits)} --")
@@ -146,6 +154,11 @@ def report(task, stratum, horizon, k, mode, count, extra_facts=None):
         print(textwrap.fill(f'signature: {sig}', width=78,
                             subsequent_indent='    '))
     return futures
+
+
+def k_futures(value):
+    """-k accepts an integer or 'all' (None: every discovered class)."""
+    return None if value == 'all' else int(value)
 
 
 def main():
@@ -165,8 +178,11 @@ def main():
                    help='anchor the GDELT window at this date instead of '
                         'today (reproducible regeneration from the cache)')
     p.add_argument('--horizon', type=int, default=8)
-    p.add_argument('-k', '--futures', type=int, default=2,
-                   help='futures per stratum (default 2)')
+    p.add_argument('-k', '--futures', type=k_futures, default=2, metavar='K',
+                   help="futures per stratum (default 2; 'all' returns every "
+                        'discovered behaviour class — the projection-complete '
+                        'space within the tier bands in tiers mode; complete '
+                        'only on toy-scale worlds in frontier/coverage modes)')
     p.add_argument('--strata', nargs='+', default=['war'],
                    choices=ABSOLUTE_STRATA + DELTA_STRATA + ('none',),
                    help='strata to enumerate (default: war)')

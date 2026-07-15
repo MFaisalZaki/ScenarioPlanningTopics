@@ -93,10 +93,11 @@ class ASPDiversePlanner:
         return count
 
     def plans(self, k):
-        """Up to k futures, one per behaviour class, from a single solve
-        call. Returns [(plan, signature, cost)]; fewer than k means the
-        stratum's behaviour space (or its plausible frontier) is smaller
-        than k."""
+        """Up to k futures (k=None: every future the enumeration yields —
+        complete on toy-scale worlds, unbounded on grounded coverage),
+        one per behaviour class, from a single solve call. Returns
+        [(plan, signature, cost)]; fewer than k means the stratum's
+        behaviour space (or its plausible frontier) is smaller than k."""
         results = []
         with self.ctl.solve(yield_=True) as it:
             for model in it:
@@ -109,7 +110,7 @@ class ASPDiversePlanner:
                 signature = frozenset(str(s) for s in symbols
                                       if s.name in ('sigStatus', 'sigArc'))
                 results.append((plan, signature, list(model.cost)))
-                if len(results) >= k:
+                if k is not None and len(results) >= k:
                     break
         return results
 
@@ -150,7 +151,15 @@ class ASPDiversePlanner:
 
     def priced_plans(self, k, per_band_cap=500, band_timeout=10.0,
                      price_timeout=20.0):
-        """Up to k futures drawn across plausibility tiers.
+        """Up to k futures drawn across plausibility tiers — or, with
+        k=None, EVERY discovered class: the full projected behaviour
+        space within the tier bands, one future per class. In all-mode
+        each class's future is its banded witness (kept from enumeration,
+        so no extra solves): the tier is exact as usual, and the reported
+        cost is the witness telling's penalty sum — bounded by the tier's
+        ceiling, but an upper bound on the class's own optimum rather
+        than the proven minimum that k-selection buys with its per-class
+        pricing solves.
 
         Three enumeration passes behind widening HARD cost ceilings around
         the stratum optimum (the band(b) part of plausibility.lp — clasp's
@@ -203,7 +212,10 @@ class ASPDiversePlanner:
                             'pricing_timeouts': 0}
             cmin = costs[-1][0] if costs[-1] else 0
 
-            # banded enumeration: tier == the band a class first appears in
+            # banded enumeration: tier == the band a class first appears in.
+            # In all-mode the witness model is kept per class — it becomes
+            # the class's returned future, so no pricing solves are needed.
+            keep_witness = k is None
             solve_cfg.opt_mode = 'ignore'
             solve_cfg.project = original_project
             seen, classes, truncated = set(), [], []
@@ -212,13 +224,16 @@ class ASPDiversePlanner:
                 active_bound = cmin + gap
                 state = {'fresh': 0}
                 def collect(model, tier=tier, state=state):
-                    sig = frozenset(
-                        s for s in model.symbols(shown=True)
-                        if s.name in ('sigStatus', 'sigArc'))
+                    symbols = set(model.symbols(shown=True))
+                    sig = frozenset(s for s in symbols
+                                    if s.name in ('sigStatus', 'sigArc'))
                     if sig in seen:
                         return True
                     seen.add(sig)
-                    classes.append({'sig': sig, 'tier': tier})
+                    cls = {'sig': sig, 'tier': tier}
+                    if keep_witness:
+                        cls['syms'] = symbols
+                    classes.append(cls)
                     state['fresh'] += 1
                     if state['fresh'] >= per_band_cap:
                         truncated.append(tier)
@@ -230,50 +245,67 @@ class ASPDiversePlanner:
                 self._set_bound(cmin + gap, False)
                 active_bound = None
 
-            # selection: quotas by tier, backfilled likely -> tail
-            order = [t for t, _ in self.BANDS]
-            by_tier = {t: [c for c in classes if c['tier'] == t]
-                       for t in order}
-            quotas = {'likely': math.ceil(k / 2),
-                      'possible': math.ceil(k / 4),
-                      'tail risk': k}
-            selected = []
-            for tier in order:
-                take = min(quotas[tier], k - len(selected))
-                selected += by_tier[tier][:take]
-            for tier in order:
-                for c in by_tier[tier]:
-                    if len(selected) >= k:
-                        break
-                    if c not in selected:
-                        selected.append(c)
+            if k is None:
+                # all-mode: every class, told by its banded witness. The
+                # witness cost is the sum of its penalty atoms (pen/2 is
+                # #shown for exactly this).
+                results = []
+                for cls in classes:
+                    plan = self.planner._extract_plan(cls['syms'])
+                    ok, reason = self.planner.validate(plan)
+                    assert ok, f'ASP model failed UP validation: {reason}'
+                    cost = [sum(s.arguments[1].number for s in cls['syms']
+                                if s.name == 'pen')]
+                    results.append((plan,
+                                    frozenset(str(s) for s in cls['sig']),
+                                    cost, cls['tier']))
+            else:
+                # selection: quotas by tier, backfilled likely -> tail
+                order = [t for t, _ in self.BANDS]
+                by_tier = {t: [c for c in classes if c['tier'] == t]
+                           for t in order}
+                quotas = {'likely': math.ceil(k / 2),
+                          'possible': math.ceil(k / 4),
+                          'tail risk': k}
+                selected = []
+                for tier in order:
+                    take = min(quotas[tier], k - len(selected))
+                    selected += by_tier[tier][:take]
+                for tier in order:
+                    for c in by_tier[tier]:
+                        if len(selected) >= k:
+                            break
+                        if c not in selected:
+                            selected.append(c)
 
-            # exact pricing + most plausible telling per selected class
-            # (projection-free again: optimize over the class's witnesses)
-            universe = self._sig_universe()
-            solve_cfg.opt_mode = 'opt'
-            solve_cfg.project = 'no'
-            results = []
-            for cls in selected:
-                assumptions = [(atom, atom in cls['sig'])
-                               for atom in universe]
-                found = []
-                def keep(model):
-                    found.append((set(model.symbols(shown=True)),
-                                  list(model.cost)))
-                    return True
-                proven = self._timed_solve(keep, price_timeout, assumptions)
-                if not proven:
-                    pricing_timeouts += 1
-                if not found:
-                    continue   # budget elapsed before the first witness
-                symbols, cost = found[-1]
-                plan = self.planner._extract_plan(symbols)
-                ok, reason = self.planner.validate(plan)
-                assert ok, f'ASP model failed UP validation: {reason}'
-                results.append((plan,
-                                frozenset(str(s) for s in cls['sig']),
-                                cost, cls['tier']))
+                # exact pricing + most plausible telling per selected class
+                # (projection-free again: optimize over the class's
+                # witnesses)
+                universe = self._sig_universe()
+                solve_cfg.opt_mode = 'opt'
+                solve_cfg.project = 'no'
+                results = []
+                for cls in selected:
+                    assumptions = [(atom, atom in cls['sig'])
+                                   for atom in universe]
+                    found = []
+                    def keep(model):
+                        found.append((set(model.symbols(shown=True)),
+                                      list(model.cost)))
+                        return True
+                    proven = self._timed_solve(keep, price_timeout,
+                                               assumptions)
+                    if not proven:
+                        pricing_timeouts += 1
+                    if not found:
+                        continue   # budget elapsed before the first witness
+                    symbols, cost = found[-1]
+                    plan = self.planner._extract_plan(symbols)
+                    ok, reason = self.planner.validate(plan)
+                    assert ok, f'ASP model failed UP validation: {reason}'
+                    results.append((plan,
+                                    frozenset(str(s) for s in cls['sig']),
+                                    cost, cls['tier']))
         finally:
             solve_cfg.opt_mode = original_opt_mode
             solve_cfg.project = original_project
