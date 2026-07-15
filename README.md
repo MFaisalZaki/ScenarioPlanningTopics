@@ -8,7 +8,7 @@ SMT-based FBI planner as the diverse-planning engine. The world model
 
 **Status: the behaviour space runs on ASP, enumerated via `#project`.**
 Phases 1–3 of [PLAN.md](PLAN.md) are implemented: numeric fluents
-(ASPPlanner `numeric-fluents` branch, also on GitHub), the behaviour
+(merged into ASPPlanner `main`, multi-shot encoding), the behaviour
 signature (`StatesStatus` + `EventArcs`), scenario shape (no-vacuous
 steps, causal justification), absolute + delta severity strata, and the
 plausibility layer as weak constraints — all self-contained in
@@ -20,17 +20,25 @@ vocabulary and are UP-validator-checked. A full 8-future portfolio on the
 6-country GDELT-grounded world takes ~9s (SMT stack: ~80s) — see
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
-Not yet ported: narration/briefs, GDELT grounding (reused from
-fbi-approach by copy when Phase 4 lands), the BDC parity referee, and the
-`#project` class-counting diagnostics.
+GDELT grounding is ported (`src/gdelt_grounding.py`, copied verbatim from
+fbi-approach): `src/generate.py --gdelt <countries>` re-grounds
+`cameo-v7/problem-real.pddl` from live event data before planning.
+Not yet ported: narration/briefs and the BDC parity referee.
 
 ## Run
 
 ```sh
-./setup.sh                                   # venv + ASPPlanner@numeric-fluents + pytest
-./venv/bin/python -m pytest tests/ -q       # 11 tests: numerics + behaviour space
+./setup.sh                                   # venv + ASPPlanner (GitHub main) + pytest
+./venv/bin/python -m pytest tests/ -q       # numerics + behaviour space
 ./venv/bin/python benchmarks/bench_numeric.py
+./venv/bin/python src/generate.py --help    # scenario generation CLI
+./venv/bin/python src/generate.py --real --portfolio --horizon 10 -k 2
+./venv/bin/python src/generate.py --gdelt USA CHN RUS UKR POL BLR --portfolio
 ```
+
+Or from VSCode: **Run and Debug** (F5) has launch configs for the toy
+world, the full 6-country portfolio, a live gdelt-grounded run, a fully
+prompted custom run, and the test suite (`.vscode/launch.json`).
 
 ```python
 from asp_diverse import ASPDiversePlanner    # src/ on sys.path

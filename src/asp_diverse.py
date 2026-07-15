@@ -4,7 +4,7 @@ The behaviour space lives entirely in src/encodings/*.lp: signature.lp
 derives the sigStatus/sigArc atoms and declares `#project` over them, so a
 single solver call enumerates one model per distinct behaviour class — no
 forbid loop, no re-grounding between futures. This driver only compiles
-the task (ASPPlanner, numeric-fluents branch), loads the encoding files,
+the task (ASPPlanner main, multi-shot encoding), loads the encoding files,
 and reads plans + signatures off the models. Plans come back in the
 original problem's vocabulary and are checked by UP's validator.
 
@@ -27,11 +27,6 @@ enable_python()   # the #script (python) block in signature.lp needs this
 
 from aspplanner.asp_planner import ASPPlanner
 
-try:
-    from aspplanner.utilities import validate   # legacy aspplanner
-except ImportError:
-    validate = None   # refactored aspplanner: validation lives on the planner
-
 ENC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encodings')
 ENCODINGS = ('signature.lp', 'shape.lp', 'strata.lp')
 
@@ -51,31 +46,21 @@ class ASPDiversePlanner:
         self.ctl = clingo.Control(args)
 
         extra = list(encodings) + (['plausibility.lp'] if plausibility else [])
-        if hasattr(self.planner, 'task_facts'):
-            # Refactored aspplanner: the sequential encoding is multi-shot
-            # (#program base/step(t)/check(t)); ground base + step(1..h) +
-            # check(h) in one joint call. The behaviour-space encodings still
-            # speak the flat time(T)/horizon model, so shim time/1 in (the
-            # horizon constant on the command line only applies to them).
-            self.ctl.add('base', [], self.planner.task_facts)
-            self.ctl.add('base', [], f'time(0..{horizon}).')
-            self.ctl.load(self.planner.encoding_path)
-            for enc in extra:
-                self.ctl.load(os.path.join(ENC_DIR, enc))
-            parts = [('base', []), ('check', [clingo.Number(horizon)])]
-            parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
-            self.ctl.ground(parts)
-            self.ctl.assign_external(
-                clingo.Function('query', [clingo.Number(horizon)]), True)
-        else:
-            # Legacy aspplanner (numeric-fluents branch): flat single-shot
-            # encoding driven by the horizon constant.
-            base = '\n'.join(set.union(self.planner.base_formula,
-                                       *self.planner.task.asp_encoding_str.values()))
-            self.ctl.add('base', [], base)
-            for enc in extra:
-                self.ctl.load(os.path.join(ENC_DIR, enc))
-            self.ctl.ground([('base', [])])
+        # The sequential encoding is multi-shot (#program base/step(t)/
+        # check(t)); ground base + step(1..h) + check(h) in one joint call.
+        # The behaviour-space encodings still speak the flat time(T)/horizon
+        # model, so shim time/1 in (the horizon constant on the command line
+        # only applies to them).
+        self.ctl.add('base', [], self.planner.task_facts)
+        self.ctl.add('base', [], f'time(0..{horizon}).')
+        self.ctl.load(self.planner.encoding_path)
+        for enc in extra:
+            self.ctl.load(os.path.join(ENC_DIR, enc))
+        parts = [('base', []), ('check', [clingo.Number(horizon)])]
+        parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
+        self.ctl.ground(parts)
+        self.ctl.assign_external(
+            clingo.Function('query', [clingo.Number(horizon)]), True)
 
     def class_count(self):
         """Exact number of behaviour classes in this stratum (of
@@ -103,10 +88,7 @@ class ASPDiversePlanner:
                     continue    # improving candidates precede the optimum
                 symbols = set(model.symbols(shown=True))
                 plan = self.planner._extract_plan(symbols)
-                if validate is None:
-                    ok, reason = self.planner.validate(plan)
-                else:
-                    ok, reason = validate(self.task, plan)
+                ok, reason = self.planner.validate(plan)
                 assert ok, f'ASP model failed UP validation: {reason}'
                 signature = frozenset(str(s) for s in symbols
                                       if s.name in ('sigStatus', 'sigArc'))

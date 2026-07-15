@@ -243,6 +243,16 @@ retaliation exemption) hold as reachability probes through the ASP planner.
 > into assignments (`add_effect` defaults to ASSIGN) — latent for any
 > numeric consumer of ASPPlanner. Branch pushed to GitHub
 > (`origin/numeric-fluents`, `2a94e23`).
+>
+> **Upstream update 2026-07-15:** the numeric-fluents work landed on
+> ASPPlanner `main` (`11c6d93` "code refactoring", `00f7ac0` "adding pddl
+> tests") as a refactored multi-shot API: the sequential encoding is now
+> iclingo-style (`#program base/step(t)/check(t)` + `query(t)` external),
+> `utilities.py`/`grammars`/`renamer.py` are gone, validation lives on
+> `ASPPlanner.validate()`, task facts are exposed as `planner.task_facts`,
+> and the encoding path as `planner.encoding_path`. This repo now consumes
+> `main` directly (`setup.sh`); the legacy flat-encoding fallbacks in
+> `asp_diverse.py` and `bench_numeric.py` were removed.
 
 > **Phase 0 + 2 + 3 status: DONE 2026-07-15** (same-day follow-up to
 > Phase 1; user asked to "convert the other encodings to ASP rules").
@@ -300,6 +310,15 @@ on the grounded problem, and at what solve-time cost?
 *Accept:* `scenarios.json` + `briefs.md` structurally identical to
 fbi-approach output; backtest window runs end-to-end; benchmark table in
 README.
+
+> **Status: PARTIAL 2026-07-15** — `gdelt_grounding.py` copied verbatim
+> (stdlib-only, planner-agnostic) and wired into the new `src/generate.py`
+> CLI as `--gdelt <countries> [--days N] [--as-of DATE]`, mirroring
+> fbi-approach's `resolve_problem` (re-grounds `cameo-v7/problem-real.pddl`
+> + `.json` sidecar, prints the non-neutral dyads). Verified end-to-end
+> both from the cache (`--as-of 2026-07-08`) and live (fresh downloads,
+> 8-future delta portfolio in ~6.5s incl. grounding). Still open:
+> narrate/scenario/backtest/briefs and the BDC parity referee.
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

@@ -40,13 +40,7 @@ def bench(label, problem_path):
     planner = ASPPlanner(task, 'seq')
     t_compile = time.perf_counter() - t0
 
-    multishot = hasattr(planner, 'lp_program')
-    if multishot:
-        program = planner.lp_program()
-    else:  # legacy aspplanner: flat single-shot encoding + horizon constant
-        program = '\n'.join(set.union(
-            planner.base_formula,
-            set.union(*list(planner.task.asp_encoding_str.values()))))
+    program = planner.lp_program()
 
     print(f"\n== {label} ==")
     print(f"  parse {t_parse:6.2f}s   compile {t_compile:6.2f}s   "
@@ -56,17 +50,13 @@ def bench(label, problem_path):
     for h in HORIZONS:
         # Multi-shot encoding: ground base + step(1..h) + check(h) and
         # activate the goal test at h via the query(h) external.
-        ctl = clingo.Control(['-n', '1', '--stats=2']
-                             + ([] if multishot else ['-c', f'horizon={h}']))
+        ctl = clingo.Control(['-n', '1', '--stats=2'])
         ctl.add('base', [], program)
         t0 = time.perf_counter()
-        if multishot:
-            parts = [('base', []), ('check', [clingo.Number(h)])]
-            parts += [('step', [clingo.Number(t)]) for t in range(1, h + 1)]
-            ctl.ground(parts)
-            ctl.assign_external(clingo.Function('query', [clingo.Number(h)]), True)
-        else:
-            ctl.ground([('base', [])])
+        parts = [('base', []), ('check', [clingo.Number(h)])]
+        parts += [('step', [clingo.Number(t)]) for t in range(1, h + 1)]
+        ctl.ground(parts)
+        ctl.assign_external(clingo.Function('query', [clingo.Number(h)]), True)
         t_ground = time.perf_counter() - t0
 
         t0 = time.perf_counter()
