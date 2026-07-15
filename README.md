@@ -6,6 +6,8 @@ Answer Set Programming port of the
 SMT-based FBI planner as the diverse-planning engine. The world model
 (cameo-v7), GDELT grounding, narration, and backtesting layers carry over.
 
+New to the project? Start with the beginner-friendly tour of the
+encodings in [ENCODINGS-101.md](ENCODINGS-101.md).
 بالعربية: شرح كامل لفكرة المشروع وكل ملفات التشفير في
 [EXPLANATION.ar.md](EXPLANATION.ar.md).
 
@@ -24,10 +26,18 @@ vocabulary and are UP-validator-checked. A full 8-future portfolio on the
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
 Realism is priced, not just narrated: `src/encodings/realism.lp` charges
-war events for the diplomatic distance covered (cold-start gradient),
-status-quo initiators, great-power-vs-great-power deterrence, severed
-trade ties, and GDELT-warm dyads (`gdeltGold/3` facts injected from the
-grounding's statistics sidecar). Generation defaults to *plausibility
+war events for the diplomatic distance covered (cold-start gradient,
+discounted when the GDELT signal shows the dyad already in friction),
+status-quo initiators, great-power-vs-great-power deterrence, attacks on
+targets under a great power's alliance shield, non-majors punching up at
+great powers, wars on one's own treaty allies, wars inside a standing
+aid relationship, and severed trade ties
+— the economic charges probe the story's live pre-state, so mid-scenario
+ties count and severed ones don't. GDELT dyad heat arrives as
+`gdeltGold/3` facts injected from the grounding's statistics sidecar and
+cuts both ways (warm dyads charged, frictional dyads discounted).
+`plausibility.lp`'s flip-flop damping covers the domestic strand too:
+protest-relapse laps are priced like relation oscillation. Generation defaults to *plausibility
 tiers* instead of frontier exclusion: classes are enumerated in widening
 hard-bounded cost bands around the stratum optimum (likely / possible /
 tail risk — the MaxSMT per-class-optimum semantics), each returned class
@@ -45,7 +55,15 @@ GDELT grounding and narration are ported (`src/gdelt_grounding.py`,
 every run replays its futures through UP's simulator and writes analyst
 briefs (headline, setting, per-event prose, landing state, watch lines)
 to `src/briefs.md` plus raw records to `src/scenarios.json`.
-Not yet ported: the backtest harness and the BDC parity referee.
+
+The backtest harness is ported (`src/backtest.py`): ground at a
+historical date, generate the portfolio, reground at +delta days, score
+coverage/skill/indicators against what actually happened — plus a
+tier-calibration column the SMT stack could not produce (which
+plausibility tier was nearest to reality: the feedback loop for the
+penalty weights). First sweep (2×14-day windows, June–July 2026): mean
+skill +2 vs persistence, realized stratum populated 2/2, nearest future
+in the *likely* tier both times. Not yet ported: the BDC parity referee.
 
 ## Run
 
@@ -56,6 +74,8 @@ Not yet ported: the backtest harness and the BDC parity referee.
 ./venv/bin/python src/generate.py --help    # scenario generation CLI
 ./venv/bin/python src/generate.py --real --portfolio --horizon 10 -k 2
 ./venv/bin/python src/generate.py --gdelt USA CHN RUS UKR POL BLR --portfolio
+./venv/bin/python src/backtest.py --countries USA CHN RUS UKR POL BLR \
+    --as-of 2026-06-23 --delta 14 --windows 2 --stride 7   # score history
 ```
 
 Or from VSCode: **Run and Debug** (F5) has launch configs for the toy

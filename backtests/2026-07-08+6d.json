@@ -1,0 +1,588 @@
+{
+  "countries": [
+    "USA",
+    "CHN",
+    "RUS",
+    "UKR",
+    "POL",
+    "BLR"
+  ],
+  "grounded": "2026-07-08",
+  "realized": "2026-07-14",
+  "delta_days": 6,
+  "lookback_days": 7,
+  "horizon": 10,
+  "realized_stratum": "escalation",
+  "persistence": 8,
+  "nearest": {
+    "stratum": "frozen",
+    "tier": "likely",
+    "cost": 0,
+    "headline": "The war endures: Russia\u2013Ukraine",
+    "distance": 8,
+    "indicator": {
+      "step": 5,
+      "action": "mediate(china, ukraine, belarus)",
+      "cameo_root": "04",
+      "actors": [
+        "belarus",
+        "china",
+        "ukraine"
+      ],
+      "mutual": true,
+      "rules_out": 7,
+      "of": 7
+    },
+    "indicator_fired": null,
+    "indicator_first": null
+  },
+  "skill": 0,
+  "tier_nearest": {
+    "likely": 8
+  },
+  "strata_stats": {
+    "new-war": {
+      "classes": 67,
+      "cost_min": 0,
+      "tier_sizes": {
+        "likely": 23,
+        "possible": 15,
+        "tail risk": 29
+      },
+      "truncated": [
+        "likely",
+        "possible",
+        "tail risk"
+      ]
+    },
+    "escalation": {
+      "classes": 67,
+      "cost_min": 0,
+      "tier_sizes": {
+        "likely": 23,
+        "possible": 16,
+        "tail risk": 28
+      },
+      "truncated": [
+        "likely",
+        "possible",
+        "tail risk"
+      ]
+    },
+    "resolution": {
+      "classes": 32,
+      "cost_min": 0,
+      "tier_sizes": {
+        "likely": 16,
+        "possible": 5,
+        "tail risk": 11
+      },
+      "truncated": [
+        "likely",
+        "possible",
+        "tail risk"
+      ]
+    },
+    "frozen": {
+      "classes": 31,
+      "cost_min": 0,
+      "tier_sizes": {
+        "likely": 18,
+        "possible": 3,
+        "tail risk": 10
+      },
+      "truncated": [
+        "likely",
+        "possible",
+        "tail risk"
+      ]
+    }
+  },
+  "indicators_fired": [
+    6,
+    7
+  ],
+  "moves": {
+    "POL-UKR": [
+      1,
+      0
+    ],
+    "CHN-USA": [
+      0,
+      1
+    ],
+    "POL-USA": [
+      1,
+      2
+    ],
+    "POL-RUS": [
+      1,
+      2
+    ],
+    "BLR-RUS": [
+      0,
+      2
+    ],
+    "BLR-UKR": [
+      2,
+      0
+    ]
+  },
+  "covered": [
+    "POL-UKR"
+  ],
+  "missed": [
+    "CHN-USA",
+    "POL-USA",
+    "POL-RUS",
+    "BLR-RUS",
+    "BLR-UKR"
+  ],
+  "futures": [
+    {
+      "stratum": "new-war",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "War: Russia\u2013Ukraine, Ukraine\u2013Belarus",
+      "indicator": {
+        "step": 7,
+        "action": "join-war(belarus, ukraine, russia, ukraine-pop)",
+        "cameo_root": "19",
+        "actors": [
+          "belarus",
+          "ukraine"
+        ],
+        "mutual": false,
+        "rules_out": 6,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 3,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 1,
+        "RUS-UKR": 3,
+        "RUS-USA": 1,
+        "UKR-USA": 0
+      },
+      "distance": 9,
+      "indicator_fired": true,
+      "indicator_first": 20260711
+    },
+    {
+      "stratum": "new-war",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "War: Russia\u2013Ukraine, Ukraine\u2013Belarus",
+      "indicator": {
+        "step": 7,
+        "action": "join-war(belarus, ukraine, russia, ukraine-pop)",
+        "cameo_root": "19",
+        "actors": [
+          "belarus",
+          "ukraine"
+        ],
+        "mutual": false,
+        "rules_out": 6,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 3,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 1,
+        "RUS-UKR": 3,
+        "RUS-USA": 1,
+        "UKR-USA": 0
+      },
+      "distance": 9,
+      "indicator_fired": true,
+      "indicator_first": 20260711
+    },
+    {
+      "stratum": "escalation",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "War: Russia\u2013Ukraine",
+      "indicator": {
+        "step": 1,
+        "action": "provide-aid(china, russia)",
+        "cameo_root": "07",
+        "actors": [
+          "china",
+          "russia"
+        ],
+        "mutual": false,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 2,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 1,
+        "RUS-UKR": 3,
+        "RUS-USA": 1,
+        "UKR-USA": 0
+      },
+      "distance": 10,
+      "indicator_fired": true,
+      "indicator_first": 20260708
+    },
+    {
+      "stratum": "escalation",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "War: Russia\u2013Ukraine",
+      "indicator": {
+        "step": 2,
+        "action": "threaten(ukraine, poland)",
+        "cameo_root": "13",
+        "actors": [
+          "ukraine",
+          "poland"
+        ],
+        "mutual": false,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 2,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 2,
+        "POL-USA": 1,
+        "RUS-UKR": 3,
+        "RUS-USA": 0,
+        "UKR-USA": 0
+      },
+      "distance": 12,
+      "indicator_fired": true,
+      "indicator_first": 20260711
+    },
+    {
+      "stratum": "resolution",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "Armed standoff: Ukraine\u2013Belarus",
+      "indicator": {
+        "step": 9,
+        "action": "concede(ukraine, ukraine-pop)",
+        "cameo_root": "08",
+        "actors": [
+          "ukraine"
+        ],
+        "mutual": false,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 1,
+        "RUS-UKR": 1,
+        "RUS-USA": 0,
+        "UKR-USA": 0
+      },
+      "distance": 11,
+      "indicator_fired": true,
+      "indicator_first": 20260708
+    },
+    {
+      "stratum": "resolution",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "Armed standoff: Ukraine\u2013Belarus",
+      "indicator": {
+        "step": 8,
+        "action": "provide-aid(united-states, ukraine)",
+        "cameo_root": "07",
+        "actors": [
+          "united-states",
+          "ukraine"
+        ],
+        "mutual": false,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 0,
+        "RUS-UKR": 1,
+        "RUS-USA": 1,
+        "UKR-USA": 0
+      },
+      "distance": 11,
+      "indicator_fired": true,
+      "indicator_first": 20260708
+    },
+    {
+      "stratum": "frozen",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "The war endures: Russia\u2013Ukraine",
+      "indicator": {
+        "step": 5,
+        "action": "mediate(china, ukraine, belarus)",
+        "cameo_root": "04",
+        "actors": [
+          "belarus",
+          "china",
+          "ukraine"
+        ],
+        "mutual": true,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 1,
+        "POL-USA": 1,
+        "RUS-UKR": 3,
+        "RUS-USA": 1,
+        "UKR-USA": 0
+      },
+      "distance": 8,
+      "indicator_fired": null,
+      "indicator_first": null
+    },
+    {
+      "stratum": "frozen",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "The war endures: Russia\u2013Ukraine",
+      "indicator": {
+        "step": 1,
+        "action": "impose-sanctions(ukraine, belarus, belarus-pop)",
+        "cameo_root": "17",
+        "actors": [
+          "ukraine",
+          "belarus"
+        ],
+        "mutual": false,
+        "rules_out": 7,
+        "of": 7
+      },
+      "levels": {
+        "BLR-CHN": 0,
+        "BLR-POL": 0,
+        "BLR-RUS": 0,
+        "BLR-UKR": 2,
+        "BLR-USA": 0,
+        "CHN-POL": 0,
+        "CHN-RUS": 0,
+        "CHN-UKR": 0,
+        "CHN-USA": 0,
+        "POL-RUS": 1,
+        "POL-UKR": 0,
+        "POL-USA": 0,
+        "RUS-UKR": 3,
+        "RUS-USA": 0,
+        "UKR-USA": 0
+      },
+      "distance": 9,
+      "indicator_fired": false,
+      "indicator_first": null
+    }
+  ],
+  "realized_flags": {
+    "major-power": [
+      "CHN",
+      "RUS",
+      "USA"
+    ],
+    "revisionist": [
+      "RUS"
+    ],
+    "adjacent": [
+      [
+        "BLR",
+        "POL"
+      ],
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "BLR",
+        "UKR"
+      ],
+      [
+        "CHN",
+        "RUS"
+      ],
+      [
+        "POL",
+        "RUS"
+      ],
+      [
+        "POL",
+        "UKR"
+      ],
+      [
+        "RUS",
+        "UKR"
+      ]
+    ],
+    "allied": [
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "POL",
+        "USA"
+      ]
+    ],
+    "partners": [
+      [
+        "BLR",
+        "CHN"
+      ],
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "CHN",
+        "POL"
+      ],
+      [
+        "CHN",
+        "RUS"
+      ],
+      [
+        "CHN",
+        "USA"
+      ],
+      [
+        "UKR",
+        "USA"
+      ]
+    ],
+    "dependent": [
+      [
+        "BLR",
+        "RUS"
+      ],
+      [
+        "RUS",
+        "CHN"
+      ]
+    ],
+    "sanctions": [
+      [
+        "POL",
+        "BLR"
+      ],
+      [
+        "POL",
+        "RUS"
+      ],
+      [
+        "RUS",
+        "UKR"
+      ],
+      [
+        "UKR",
+        "RUS"
+      ],
+      [
+        "USA",
+        "BLR"
+      ],
+      [
+        "USA",
+        "RUS"
+      ]
+    ],
+    "talks": [
+      [
+        "USA",
+        "CHN"
+      ],
+      [
+        "USA",
+        "RUS"
+      ],
+      [
+        "USA",
+        "POL"
+      ]
+    ],
+    "economy": {
+      "USA": 10,
+      "CHN": 9,
+      "RUS": 7,
+      "UKR": 5,
+      "POL": 6,
+      "BLR": 2
+    },
+    "mobilized": [
+      "RUS",
+      "UKR"
+    ],
+    "discontent": [
+      "POL"
+    ]
+  }
+}

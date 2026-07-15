@@ -171,7 +171,13 @@ class ASPDiversePlanner:
         risk; backfilled in that order) are then re-solved with their
         signature fixed as assumptions, which yields the class's exact
         minimal cost AND its most plausible telling as the representative
-        plan.
+        plan. When that pricing solve proves the minimum (and the stratum
+        optimum itself was proven), the returned tier is re-derived from
+        the exact cost: under band truncation a class can first APPEAR in
+        a later band than its own optimum warrants (the earlier pass was
+        cut before reaching it), and the proven cost is the stronger
+        fact. Untruncated runs are unaffected — first-appearance and
+        exact-cost tiers coincide there by construction.
 
         Every solve phase runs under a wall-clock budget: on big grounded
         worlds, PROVING a band exhausted (or an optimum optimal) can dwarf
@@ -303,9 +309,17 @@ class ASPDiversePlanner:
                     plan = self.planner._extract_plan(symbols)
                     ok, reason = self.planner.validate(plan)
                     assert ok, f'ASP model failed UP validation: {reason}'
+                    tier = cls['tier']
+                    if proven and cmin_proven:
+                        # the exact cost outranks the banded first
+                        # appearance (see docstring: truncation can defer
+                        # a class past its own band)
+                        gap = (cost[0] if cost else 0) - cmin
+                        tier = next((t for t, b in self.BANDS if gap <= b),
+                                    self.BANDS[-1][0])
                     results.append((plan,
                                     frozenset(str(s) for s in cls['sig']),
-                                    cost, cls['tier']))
+                                    cost, tier))
         finally:
             solve_cfg.opt_mode = original_opt_mode
             solve_cfg.project = original_project

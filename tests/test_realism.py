@@ -32,11 +32,21 @@ def parse(problem):
 def forced_cost(planner, action, args, step=1):
     """The optimal cost of any future whose step `step` is the given
     grounded action (or one of its or-branch variants)."""
-    names = [action] + [f'{action}_{i}' for i in range(6)]
-    arglist = ','.join(f'constant("{a}")' for a in args)
-    force = '\n'.join(
-        f'forced :- occurs(action(("{n}",{arglist})), {step}).' for n in names)
-    planner.ctl.add('force', [], force + '\n:- not forced.')
+    return forced_seq_cost(planner, [(action, args, step)])
+
+
+def forced_seq_cost(planner, moves):
+    """forced_cost with several (action, args, step) pins at once — for
+    charges that only fire after a specific earlier move (aid, protest
+    laps) the solver would never volunteer."""
+    rules = []
+    for j, (action, args, step) in enumerate(moves):
+        names = [action] + [f'{action}_{i}' for i in range(6)]
+        arglist = ','.join(f'constant("{a}")' for a in args)
+        rules += [f'forced{j} :- occurs(action(("{n}",{arglist})), {step}).'
+                  for n in names]
+        rules.append(f':- not forced{j}.')
+    planner.ctl.add('force', [], '\n'.join(rules))
     planner.ctl.ground([('force', [])])
     planner.ctl.configuration.solve.project = 'no'
     cost = None
@@ -46,13 +56,25 @@ def forced_cost(planner, action, args, step=1):
     return cost
 
 
-def _variant(tmp_path, name, old, new):
+def _variant(tmp_path, name, *edits):
     with open(MINIGATE) as f:
         src = f.read()
-    assert old in src
+    for old, new in edits:
+        assert old in src
+        src = src.replace(old, new)
     pfile = tmp_path / name
-    pfile.write_text(src.replace(old, new))
+    pfile.write_text(src)
     return str(pfile)
+
+
+# the cold-start test's board: peera can climb the ladder against minnow
+# (revisionist exempts it from the initiator weight) and reach it on the
+# ground — reused by every probe that needs a war on an initially-neutral
+# dyad
+ADJ_REVIS = ('(adjacent peera peerb) (adjacent peerb peera)',
+             '(adjacent peera peerb) (adjacent peerb peera)\n'
+             '    (adjacent peera minnow) (adjacent minnow peera)\n'
+             '    (revisionist peera)')
 
 
 def test_status_quo_attack_is_priced():
@@ -73,9 +95,9 @@ def test_attacking_a_trading_partner_costs_more():
 def test_great_power_war_pays_deterrence(tmp_path):
     # both peers major powers: 2 (status-quo) + 2 (partners) + 8 (mm).
     problem = _variant(tmp_path, 'mini-gate-majors.pddl',
-                       '(mobilized peera)',
-                       '(major-power peera)\n    (major-power peerb)\n'
-                       '    (mobilized peera)')
+                       ('(mobilized peera)',
+                        '(major-power peera)\n    (major-power peerb)\n'
+                        '    (mobilized peera)'))
     planner = ASPDiversePlanner(parse(problem), horizon=1, stratum=None)
     assert forced_cost(planner, 'attack',
                        ('peera', 'peerb', 'peerb_pop')) == [12]
@@ -87,14 +109,102 @@ def test_cold_start_war_climbs_the_ladder(tmp_path):
     # — which also exempts it from the initiator weight): the war event
     # pays the full cold-start gradient of 6 and nothing else, regardless
     # of the escalation route the solver picks for the earlier steps.
-    problem = _variant(tmp_path, 'mini-gate-adjacent.pddl',
-                       '(adjacent peera peerb) (adjacent peerb peera)',
-                       '(adjacent peera peerb) (adjacent peerb peera)\n'
-                       '    (adjacent peera minnow) (adjacent minnow peera)\n'
-                       '    (revisionist peera)')
+    problem = _variant(tmp_path, 'mini-gate-adjacent.pddl', ADJ_REVIS)
     planner = ASPDiversePlanner(parse(problem), horizon=3, stratum=None)
     assert forced_cost(planner, 'attack',
                        ('peera', 'minnow', 'minnow_pop'), step=3) == [6]
+
+
+def test_gdelt_friction_discounts_the_cold_start(tmp_path):
+    # same cold-start board, but the sidecar reports the dyad already in
+    # confrontation (mean Goldstein -1.5): the gradient drops to the
+    # tense rate — 3 instead of 6.
+    problem = _variant(tmp_path, 'mini-gate-friction.pddl', ADJ_REVIS)
+    fric = 'gdeltGold(constant("peera"), constant("minnow"), -15).'
+    planner = ASPDiversePlanner(parse(problem), horizon=3, stratum=None,
+                                extra_facts=fric)
+    assert forced_cost(planner, 'attack',
+                       ('peera', 'minnow', 'minnow_pop'), step=3) == [3]
+
+
+def test_severed_tie_lifts_the_partner_charge(tmp_path):
+    # the entanglement charge reads the war event's PRE-state, not the
+    # initial state: with peera-minnow trading partners at :init, the
+    # cheapest telling of "peera attacks minnow at step 4" severs the tie
+    # first (sanctions at step 3) and pays only the cold-start 6. Under
+    # an initial-state probe this scenario cost 8 no matter what.
+    problem = _variant(tmp_path, 'mini-gate-severed.pddl', ADJ_REVIS,
+                       ('(partners peera peerb) (partners peerb peera)',
+                        '(partners peera peerb) (partners peerb peera)\n'
+                        '    (partners peera minnow) (partners minnow peera)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=4, stratum=None)
+    assert forced_cost(planner, 'attack',
+                       ('peera', 'minnow', 'minnow_pop'), step=4) == [6]
+
+
+def test_aid_then_war_bites_the_feeding_hand(tmp_path):
+    # peera aids minnow at step 1, then invades it at step 4: cold-start
+    # 6 + live partners tie 2 (aid establishes it) + the aid history 4.
+    # (minnow's economy lowered so the aid does not arm it past the
+    # deterrence margin.)
+    problem = _variant(tmp_path, 'mini-gate-aidwar.pddl', ADJ_REVIS,
+                       ('(= (economy minnow) 3)', '(= (economy minnow) 2)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=4, stratum=None)
+    assert forced_seq_cost(planner, [
+        ('provide_aid', ('peera', 'minnow'), 1),
+        ('attack', ('peera', 'minnow', 'minnow_pop'), 4)]) == [12]
+
+
+def test_ally_shield_prices_attacks_on_protected_targets(tmp_path):
+    # peerb stands under major-power peera's guarantee: minnow's attack
+    # pays 2 (status-quo) + 5 (shield). No trade tie on the dyad, dyad
+    # opens hostile, minnow is no major — nothing else fires.
+    problem = _variant(tmp_path, 'mini-gate-shield.pddl',
+                       ('(mobilized peera)',
+                        '(major-power peera)\n'
+                        '    (allied peera peerb) (allied peerb peera)\n'
+                        '    (mobilized peera)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=1, stratum=None)
+    assert forced_cost(planner, 'attack',
+                       ('minnow', 'peerb', 'peerb_pop')) == [7]
+
+
+def test_punching_up_is_priced(tmp_path):
+    # minnow initiates war on a major power: 2 (status-quo) + 3 (pu).
+    # The reverse direction stays uncharged (major-on-minor is the
+    # domain's default war shape).
+    problem = _variant(tmp_path, 'mini-gate-punchup.pddl',
+                       ('(mobilized peera)',
+                        '(major-power peerb)\n    (mobilized peera)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=1, stratum=None)
+    assert forced_cost(planner, 'attack',
+                       ('minnow', 'peerb', 'peerb_pop')) == [5]
+
+
+def test_war_on_own_ally_is_deep_tail(tmp_path):
+    # minnow attacks its own treaty ally: 2 (status-quo) + 8 (aw). The
+    # shield charge must NOT stack — the guarantor is the attacker itself.
+    problem = _variant(tmp_path, 'mini-gate-allywar.pddl',
+                       ('(mobilized peera)',
+                        '(allied minnow peerb) (allied peerb minnow)\n'
+                        '    (mobilized peera)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=1, stratum=None)
+    assert forced_cost(planner, 'attack',
+                       ('minnow', 'peerb', 'peerb_pop')) == [10]
+
+
+def test_protest_relapse_is_damped(tmp_path):
+    # protest -> crackdown -> protest: the re-entry lap costs 1 (the
+    # domestic flip-flop rule); nothing else in the story is charged.
+    problem = _variant(tmp_path, 'mini-gate-protest.pddl',
+                       ('(population-of peera-pop peera)',
+                        '(discontent minnow-pop minnow)\n'
+                        '    (population-of peera-pop peera)'))
+    planner = ASPDiversePlanner(parse(problem), horizon=3, stratum=None)
+    assert forced_seq_cost(planner, [
+        ('protest', ('minnow_pop', 'minnow'), 1),
+        ('crackdown', ('minnow', 'minnow_pop'), 2),
+        ('protest', ('minnow_pop', 'minnow'), 3)]) == [1]
 
 
 def test_gdelt_heat_prices_warm_dyads():

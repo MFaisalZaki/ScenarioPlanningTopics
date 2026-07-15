@@ -110,6 +110,21 @@ enter(N, A, B, T) :- relTrue(N, A, B, T), not relTrue(N, A, B, T-1), time(T), T 
 heldEarlier(N, A, B, T) :- relTrue(N, A, B, T2), time(T), T2 <= T - 2, time(T2).
 pen((ff, N, A, B, T), 1) :- enter(N, A, B, T), heldEarlier(N, A, B, T).
 
+%% The domestic strand has its own oscillator: protesting is deleted by
+%% crackdown / concede / divert, but crackdown and divert leave the
+%% underlying discontent in place, so protest -> crackdown -> protest
+%% laps are legal, shape-valid (each step changes the world and leaves a
+%% mark) and — before this rule — free: the planner could mine a restive
+%% population for plot indefinitely. Same re-entry test as the relations
+%% above, same 1-per-lap charge, same ff tag family (the tuple shapes
+%% cannot collide: relation levels bind a canonical dyad, this binds a
+%% population group and its country).
+
+protTrue(P, G, T) :- holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), T).
+protEnter(P, G, T) :- protTrue(P, G, T), not protTrue(P, G, T-1), time(T), T > 1.
+protHeldEarlier(P, G, T) :- protTrue(P, G, T2), time(T), T2 <= T - 2, time(T2).
+pen((ff, "protesting", P, G, T), 1) :- protEnter(P, G, T), protHeldEarlier(P, G, T).
+
 %% ---- the objective and the tier ceiling --------------------------------
 %% One #minimize over every pen/2 in the program — realism.lp's penalties
 %% land in the same objective, so "cost" always means the single total.

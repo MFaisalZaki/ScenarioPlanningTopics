@@ -357,6 +357,37 @@ README.
 > 58 'likely' ones are exactly the old optN frontier count.
 > Next: backtest.py to calibrate the weights against held-out GDELT
 > windows.
+>
+> **Realism v2 + backtest port, 2026-07-16.** Five new charges in
+> `realism.lp`, each pinned by a cost probe in `tests/test_realism.py`:
+> ally shield (5 — initiating war on a great power's treaty ally),
+> punching up (3 — a non-major initiating against a major; without it
+> the shield made "attack the major itself" the cheapest war), war on
+> one's own ally (8), biting the feeding hand (4 — war inside a standing
+> aid relationship, the "Borvia aids Cedra then invades Cedra" hole),
+> and a GDELT friction discount (mean Goldstein <= -1.0 drops the
+> cold-start rate from 6 to 3 — the sidecar now sharpens both tails).
+> The trade-partner charge switched from the initial state to the war
+> event's PRE-state (holds/3): mid-scenario ties count, severed ones
+> don't. `plausibility.lp` flip-flop damping extended to the domestic
+> strand (protest -> crackdown -> protest laps pay 1). Toy war stratum
+> resustained: 339 classes, optimum 8, and the likely tier now leads
+> with the provoked-retaliation story instead of the shielded-ally
+> invasion. `priced_plans` now re-derives a selected class's tier from
+> its PROVEN exact cost when band passes were truncated (first
+> appearance under a cut band overstated tiers on grounded worlds).
+>
+> `backtest.py` ported (metric layer verbatim from fbi-approach;
+> portfolio generation on the tiered ASP driver) + fbi's
+> `tests/test_backtest.py`. New vs the SMT harness: tier calibration —
+> every future carries its tier, each window reports which tier reality
+> landed nearest. First sweep (USA CHN RUS UKR POL BLR, 2×14d windows
+> from 2026-06-23): mean skill +2.0 vs persistence, realized stratum
+> populated 2/2, nearest future 'likely' both windows. Still open: the
+> BDC parity referee; weight re-calibration once enough windows
+> accumulate (move coverage was 1/6 on the 6-day window — the portfolio
+> concentrates on the RUS-UKR theater while reality moved many dyads
+> one rung).
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the
