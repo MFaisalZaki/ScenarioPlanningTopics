@@ -38,7 +38,7 @@
 %% driver-supplied constants.
 
 %% ---- the dyad's initial severity level -------------------------------
-%% lvl0(A, B, L): where the canonical dyad (A, B) STARTED on the ladder —
+%% initLevel(A, B, L): where the canonical dyad (A, B) STARTED on the ladder —
 %% the reference point every delta stratum compares against.
 %%
 %% The #min aggregate scans the ladder top-down oddly on purpose: it
@@ -50,20 +50,20 @@
 %% level — and the sentinel only survives when no ladder relation holds
 %% at all. That case is split below: M < 4 passes through, M = 4 becomes
 %% neutral (rank 0), the domain's default.
-lvl0raw(A, B, M) :- dyad(A, B),
+initLevelRaw(A, B, M) :- dyad(A, B),
                     M = #min { L : ladder(N, L),
                                initialState(variable((N, A, B)), value(variable((N, A, B)), true)) ; 4 }.
-lvl0(A, B, M) :- lvl0raw(A, B, M), M < 4.
-lvl0(A, B, 0) :- lvl0raw(A, B, 4).
+initLevel(A, B, M) :- initLevelRaw(A, B, M), M < 4.
+initLevel(A, B, 0) :- initLevelRaw(A, B, 4).
 
 %% ---- final-state probes ----------------------------------------------
 %% Which canonical dyads end in conflict / hostility at the horizon...
-conflictDyadF(A, B) :- holds(variable(("in_conflict", A, B)), value(variable(("in_conflict", A, B)), true), horizon), dyad(A, B).
-hostileDyadF(A, B)  :- holds(variable(("hostile", A, B)), value(variable(("hostile", A, B)), true), horizon), dyad(A, B).
+conflictDyadFinal(A, B) :- holds(variable(("in_conflict", A, B)), value(variable(("in_conflict", A, B)), true), horizon), dyad(A, B).
+hostileDyadFinal(A, B)  :- holds(variable(("hostile", A, B)), value(variable(("hostile", A, B)), true), horizon), dyad(A, B).
 
 %% ...and their existential projections ("some dyad ends at war").
-conflictF :- conflictDyadF(A, B).
-hostileF  :- hostileDyadF(A, B).
+conflictFinal :- conflictDyadFinal(A, B).
+hostileFinal  :- hostileDyadFinal(A, B).
 
 % ---- absolute strata ----
 %% Read each integrity constraint as "this combination is forbidden":
@@ -74,15 +74,15 @@ hostileF  :- hostileDyadF(A, B).
 %%   calm   — forbidden to have conflict or hostility: nothing above
 %%            tense survives to the horizon.
 %% Every final state lands in exactly one of the three: the scheme
-%% partitions on (conflictF, hostileF).
-:- stratum = war,    not conflictF.
-:- stratum = crisis, conflictF.
-:- stratum = crisis, not hostileF.
-:- stratum = calm,   conflictF.
-:- stratum = calm,   hostileF.
+%% partitions on (conflictFinal, hostileFinal).
+:- stratum = war,    not conflictFinal.
+:- stratum = crisis, conflictFinal.
+:- stratum = crisis, not hostileFinal.
+:- stratum = calm,   conflictFinal.
+:- stratum = calm,   hostileFinal.
 
 % ---- delta strata ----
-%% The change detectors, all relative to lvl0:
+%% The change detectors, all relative to initLevel:
 %%   roseSome     — some dyad sits STRICTLY ABOVE its initial level at
 %%                  the horizon (any tracked ladder relation with rank
 %%                  L > M0 holding finally). Escalation happened
@@ -92,10 +92,10 @@ hostileF  :- hostileDyadF(A, B).
 %%                  inherited one.
 %%   resolvedSome — some dyad that STARTED at war (M0 = 3) is no longer
 %%                  in conflict at the end: a standing war ended.
-roseSome :- lvl0(A, B, M0), ladder(N, L), L > M0,
+roseSome :- initLevel(A, B, M0), ladder(N, L), L > M0,
             holds(variable((N, A, B)), value(variable((N, A, B)), true), horizon), dyad(A, B).
-newWarSome   :- lvl0(A, B, M0), M0 < 3, conflictDyadF(A, B).
-resolvedSome :- lvl0(A, B, 3), not conflictDyadF(A, B), dyad(A, B).
+newWarSome   :- initLevel(A, B, M0), M0 < 3, conflictDyadFinal(A, B).
+resolvedSome :- initLevel(A, B, 3), not conflictDyadFinal(A, B), dyad(A, B).
 
 %% The four delta strata, again as forbidden combinations:
 %%   new_war    — a fresh war MUST break out.

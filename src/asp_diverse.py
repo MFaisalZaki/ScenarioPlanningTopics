@@ -253,15 +253,15 @@ class ASPDiversePlanner:
 
             if k is None:
                 # all-mode: every class, told by its banded witness. The
-                # witness cost is the sum of its penalty atoms (pen/2 is
-                # #shown for exactly this).
+                # witness cost is the sum of its penalty atoms (penalty/2
+                # is #shown for exactly this).
                 results = []
                 for cls in classes:
                     plan = self.planner._extract_plan(cls['syms'])
                     ok, reason = self.planner.validate(plan)
                     assert ok, f'ASP model failed UP validation: {reason}'
                     cost = [sum(s.arguments[1].number for s in cls['syms']
-                                if s.name == 'pen')]
+                                if s.name == 'penalty')]
                     results.append((plan,
                                     frozenset(str(s) for s in cls['sig']),
                                     cost, cls['tier']))

@@ -123,26 +123,26 @@ sigStatus(N, A, B) :- holds(variable((N, A, B)), value(variable((N, A, B)), true
 
 %% Which events count as decisive, and how many leading parameters the
 %% news-reader actually distinguishes:
-%%   arc2 — dyadic events, tracked as (base, initiator, target). attack/
+%%   dyadicArc — dyadic events, tracked as (base, initiator, target). attack/
 %%          strike/join_war open wars; back_ally declares a side. The
 %%          remaining parameters (e.g. the target's population group, the
 %%          defended ally) are execution detail, not identity.
-%%   arc1 — domestic-crisis resolutions, tracked by the acting country
+%%   domesticArc — domestic-crisis resolutions, tracked by the acting country
 %%          alone: WHO conceded/cracked down/diverted is the story, the
 %%          population-group argument is bookkeeping.
-arc2("attack"). arc2("strike"). arc2("back_ally"). arc2("join_war").
-arc1("concede"). arc1("crackdown"). arc1("divert").
+dyadicArc("attack"). dyadicArc("strike"). dyadicArc("back_ally"). dyadicArc("join_war").
+domesticArc("concede"). domesticArc("crackdown"). domesticArc("divert").
 
 %% "Ever fired": the timestep is projected away (the `_`), because WHEN
 %% the decisive event happened is telling, not behaviour — that is what
 %% keeps a portfolio from being eight copies of the same war started on
 %% different days. One rule per occurs-tuple arity, as with actionName;
 %% baseOf folds or-branch variants back onto their lifted event.
-arcFired((B, X0, X1)) :- occurs(action((N, X0, X1)), _),       baseOf(N, B), arc2(B).
-arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _)), _),    baseOf(N, B), arc2(B).
-arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _, _)), _), baseOf(N, B), arc2(B).
-arcFired((B, X0)) :- occurs(action((N, X0, _)), _),            baseOf(N, B), arc1(B).
-arcFired((B, X0)) :- occurs(action((N, X0, _, _)), _),         baseOf(N, B), arc1(B).
+arcFired((B, X0, X1)) :- occurs(action((N, X0, X1)), _),       baseOf(N, B), dyadicArc(B).
+arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _)), _),    baseOf(N, B), dyadicArc(B).
+arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _, _)), _), baseOf(N, B), dyadicArc(B).
+arcFired((B, X0)) :- occurs(action((N, X0, _)), _),            baseOf(N, B), domesticArc(B).
+arcFired((B, X0)) :- occurs(action((N, X0, _, _)), _),         baseOf(N, B), domesticArc(B).
 
 %% The arc enters the signature as a single-argument atom wrapping the
 %% tracked tuple, so #project needs only one directive for all arcs.

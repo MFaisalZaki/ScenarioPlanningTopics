@@ -16,7 +16,7 @@
 %% "tail risk" — still enumerable (tail risks are the point of scenario
 %% planning!), no longer presented as the default story.
 %%
-%% HOW. Penalties are pen(Tag, Weight) atoms feeding plausibility.lp's
+%% HOW. Penalties are penalty(Tag, Weight) atoms feeding plausibility.lp's
 %% shared #minimize (see there for why reification instead of weak
 %% constraints, and for the weight scale the tier bands are calibrated
 %% against). They never change what counts as a distinct behaviour
@@ -41,32 +41,32 @@
 %% ---- initial-state probes (symmetric relations: match either order) ---
 %% Relations are stored in both directions by the grounding, but probes
 %% below look dyads up in whatever order the war event names them —
-%% init0 normalises by matching either orientation. major0/revis0 read
+%% initRelation normalises by matching either orientation. majorPower/revisionist read
 %% the static one-argument traits.
 
-init0(N, A, B) :- initialState(variable((N, A, B)), value(variable((N, A, B)), true)).
-init0(N, A, B) :- initialState(variable((N, B, A)), value(variable((N, B, A)), true)).
+initRelation(N, A, B) :- initialState(variable((N, A, B)), value(variable((N, A, B)), true)).
+initRelation(N, A, B) :- initialState(variable((N, B, A)), value(variable((N, B, A)), true)).
 
-major0(C) :- initialState(variable(("major_power", C)), value(variable(("major_power", C)), true)).
-revis0(C) :- initialState(variable(("revisionist", C)), value(variable(("revisionist", C)), true)).
+majorPower(C) :- initialState(variable(("major_power", C)), value(variable(("major_power", C)), true)).
+revisionist(C) :- initialState(variable(("revisionist", C)), value(variable(("revisionist", C)), true)).
 
 %% ---- war events (arities cover the or-branch compiled variants) -------
-%% warAt: ANY war event on the dyad (S attacks/strikes/joins-against R) —
-%% the subject of the dyad-level charges. initWarAt: war INITIATION only
+%% warEvent: ANY war event on the dyad (S attacks/strikes/joins-against R) —
+%% the subject of the dyad-level charges. warInitiation: war INITIATION only
 %% (attack/strike); join_war is excluded there because joining an ally's
 %% standing war is defensive — the initiator charge belongs to whoever
 %% started it. Matching by baseOf across three occurs-arities, exactly as
 %% in signature.lp's arc rules.
 
 warBase("attack"). warBase("strike"). warBase("join_war").
-warAt(S, R, T) :- occurs(action((N, S, R)), T),       baseOf(N, B), warBase(B).
-warAt(S, R, T) :- occurs(action((N, S, R, _)), T),    baseOf(N, B), warBase(B).
-warAt(S, R, T) :- occurs(action((N, S, R, _, _)), T), baseOf(N, B), warBase(B).
+warEvent(S, R, T) :- occurs(action((N, S, R)), T),       baseOf(N, B), warBase(B).
+warEvent(S, R, T) :- occurs(action((N, S, R, _)), T),    baseOf(N, B), warBase(B).
+warEvent(S, R, T) :- occurs(action((N, S, R, _, _)), T), baseOf(N, B), warBase(B).
 
-initBase("attack"). initBase("strike").
-initWarAt(S, R, T) :- occurs(action((N, S, R)), T),       baseOf(N, B), initBase(B).
-initWarAt(S, R, T) :- occurs(action((N, S, R, _)), T),    baseOf(N, B), initBase(B).
-initWarAt(S, R, T) :- occurs(action((N, S, R, _, _)), T), baseOf(N, B), initBase(B).
+initiationBase("attack"). initiationBase("strike").
+warInitiation(S, R, T) :- occurs(action((N, S, R)), T),       baseOf(N, B), initiationBase(B).
+warInitiation(S, R, T) :- occurs(action((N, S, R, _)), T),    baseOf(N, B), initiationBase(B).
+warInitiation(S, R, T) :- occurs(action((N, S, R, _, _)), T), baseOf(N, B), initiationBase(B).
 
 %% ---- cold-start gradient (3 per missing rung) --------------------------
 %% WHY: wars between countries that were at peace a week ago are rarer
@@ -77,33 +77,33 @@ initWarAt(S, R, T) :- occurs(action((N, S, R, _, _)), T), baseOf(N, B), initBase
 %% scenario), opened tense +3 (one rung climbed), opened neutral +6
 %% (the full ladder inside the window).
 %%
-%% HOW: hot0/warm0 classify the dyad's initial level; the three pen rules
-%% have mutually exclusive bodies (warm0, else fric, else neither, all
-%% under not hot0), so exactly one charge fires per war event on a
-%% non-hot dyad. fric/2 is the GDELT sidecar's friction verdict (defined
-%% with gold/3 below): a dyad the ladder quantised "neutral" but whose
+%% HOW: startedHot/startedTense classify the dyad's initial level; the three penalty rules
+%% have mutually exclusive bodies (startedTense, else gdeltFriction, else neither, all
+%% under not startedHot), so exactly one charge fires per war event on a
+%% non-hot dyad. gdeltFriction/2 is the GDELT sidecar's friction verdict (defined
+%% with goldstein/3 below): a dyad the ladder quantised "neutral" but whose
 %% event signal already reads confrontational has observably climbed a
 %% rung the initial state cannot see, so it pays the tense rate — the
-%% data sharpens the gradient downward exactly as gw sharpens it upward.
+%% data sharpens the gradient downward exactly as gdeltWarm sharpens it upward.
 %% Charged per event: a dyad attacked twice from a cold start pays
 %% twice — a flare, settle, re-flare arc is doubly odd.
 
-hot0(A, B)  :- init0("hostile", A, B).
-hot0(A, B)  :- init0("in_conflict", A, B).
-warm0(A, B) :- init0("tense", A, B).
+startedHot(A, B)  :- initRelation("hostile", A, B).
+startedHot(A, B)  :- initRelation("in_conflict", A, B).
+startedTense(A, B) :- initRelation("tense", A, B).
 
-pen((cold, S, R, T), 3) :- warAt(S, R, T), not hot0(S, R), warm0(S, R).
-pen((cold, S, R, T), 3) :- warAt(S, R, T), not hot0(S, R), not warm0(S, R), fric(S, R).
-pen((cold, S, R, T), 6) :- warAt(S, R, T), not hot0(S, R), not warm0(S, R), not fric(S, R).
+penalty((coldStart, S, R, T), 3) :- warEvent(S, R, T), not startedHot(S, R), startedTense(S, R).
+penalty((coldStart, S, R, T), 3) :- warEvent(S, R, T), not startedHot(S, R), not startedTense(S, R), gdeltFriction(S, R).
+penalty((coldStart, S, R, T), 6) :- warEvent(S, R, T), not startedHot(S, R), not startedTense(S, R), not gdeltFriction(S, R).
 
 %% ---- who starts wars (2) -----------------------------------------------
 %% WHY: the domain marks REVISIONIST powers as willing to initiate
 %% disputes; a status-quo power opening a war is against type and pays.
 %% Note what is exempt: revisionist initiators (that is their type), and
 %% join_war (defending an ally is status-quo behaviour, hence the
-%% initWarAt matcher rather than warAt).
+%% warInitiation matcher rather than warEvent).
 
-pen((sq, S, R, T), 2) :- initWarAt(S, R, T), not revis0(S).
+penalty((statusQuoInitiator, S, R, T), 2) :- warInitiation(S, R, T), not revisionist(S).
 
 %% ---- great-power deterrence (8) ----------------------------------------
 %% WHY: direct war between two major powers is the tail of tails —
@@ -114,7 +114,7 @@ pen((sq, S, R, T), 2) :- initWarAt(S, R, T), not revis0(S).
 %% back_ally, join_war by the small ally) stay cheap by comparison, which
 %% is exactly the real-world shape of great-power conflict.
 
-pen((mm, S, R, T), 8) :- warAt(S, R, T), major0(S), major0(R).
+penalty((greatPowerWar, S, R, T), 8) :- warEvent(S, R, T), majorPower(S), majorPower(R).
 
 %% ---- extended deterrence: the ally shield (5) ---------------------------
 %% WHY: initiating war against a country under a great power's
@@ -124,29 +124,29 @@ pen((mm, S, R, T), 8) :- warAt(S, R, T), major0(S), major0(R).
 %% Weighted between the status-quo charge and major-major: alone it
 %% clears the "possible" band; stacked with a cold start it is deep tail.
 %%
-%% HOW: charged on initiation only (initWarAt) — joining a standing war
+%% HOW: charged on initiation only (warInitiation) — joining a standing war
 %% against a shielded target is the shield already having FAILED, and the
 %% join is priced by the dyad charges. Exempt: X = S (a country cannot
-%% deter itself — attacking one's OWN ally is the aw charge below), and a
+%% deter itself — attacking one's OWN ally is the warOnAlly charge below), and a
 %% guarantor already at war with the attacker (the shield has engaged;
 %% that standing war is priced by its own dyad's facts). One charge per
 %% event however many guarantors match — the tag does not carry X.
 
-pen((sh, S, R, T), 5) :- initWarAt(S, R, T), init0("allied", R, X),
-                         major0(X), X != S, not init0("in_conflict", S, X).
+penalty((allyShield, S, R, T), 5) :- warInitiation(S, R, T), initRelation("allied", R, X),
+                         majorPower(X), X != S, not initRelation("in_conflict", S, X).
 
 %% ---- punching up (3) ------------------------------------------------------
 %% WHY: a non-major initiating war against a major power is deterred by
 %% the target's sheer weight — rarer than the reverse (the domain's most
 %% common war shape is major-on-minor and stays uncharged), but it does
 %% happen (Georgia 2008, the Falklands), hence a moderate weight: alone
-%% it reaches "possible", not "tail". Initiation only, like sq/sh —
+%% it reaches "possible", not "tail". Initiation only, like statusQuoInitiator/allyShield —
 %% joining an ally's standing war against a major is defence, and the
 %% dyad-level charges already price that world. Without this rule the
 %% ally-shield charge above would make "attack the great power itself"
 %% cheaper than "attack its shielded client" — exactly backwards.
 
-pen((pu, S, R, T), 3) :- initWarAt(S, R, T), major0(R), not major0(S).
+penalty((punchingUp, S, R, T), 3) :- warInitiation(S, R, T), majorPower(R), not majorPower(S).
 
 %% ---- war on one's own ally (8) ------------------------------------------
 %% WHY: attacking a treaty ally is the sharpest against-type move the
@@ -156,7 +156,7 @@ pen((pu, S, R, T), 3) :- initWarAt(S, R, T), major0(R), not major0(S).
 %% betrayals are precisely the low-probability/high-impact shape scenario
 %% planning exists to surface.
 
-pen((aw, S, R, T), 8) :- warAt(S, R, T), init0("allied", S, R).
+penalty((warOnAlly, S, R, T), 8) :- warEvent(S, R, T), initRelation("allied", S, R).
 
 %% ---- economic entanglement (2) -----------------------------------------
 %% WHY: attacking a standing trading partner burns the attacker's own
@@ -174,7 +174,7 @@ pen((aw, S, R, T), 8) :- warAt(S, R, T), init0("allied", S, R).
 %% suffices.
 
 partnersAt(A, B, T) :- holds(variable(("partners", A, B)), value(variable(("partners", A, B)), true), T).
-pen((tp, S, R, T), 2) :- warAt(S, R, T), partnersAt(S, R, T-1).
+penalty((tradePartnerWar, S, R, T), 2) :- warEvent(S, R, T), partnersAt(S, R, T-1).
 
 %% ---- biting the feeding hand (4) ----------------------------------------
 %% WHY: aid is the domain's strongest cooperative signal, and a standing
@@ -187,13 +187,13 @@ pen((tp, S, R, T), 2) :- warAt(S, R, T), partnersAt(S, R, T-1).
 %%
 %% HOW: aid/2 is directed and never deleted, so the standing relationship
 %% is probed in both orientations against the war event's pre-state, like
-%% tp. Patron attacking client and client attacking patron are equally
-%% against type; one tag covers both, and it stacks with tp (aid
+%% tradePartnerWar. Patron attacking client and client attacking patron are equally
+%% against type; one tag covers both, and it stacks with tradePartnerWar (aid
 %% establishes the partners tie) by design.
 
-aidStand(A, B, T) :- holds(variable(("aid", A, B)), value(variable(("aid", A, B)), true), T).
-pen((ah, S, R, T), 4) :- warAt(S, R, T), aidStand(S, R, T-1).
-pen((ah, S, R, T), 4) :- warAt(S, R, T), aidStand(R, S, T-1).
+standingAid(A, B, T) :- holds(variable(("aid", A, B)), value(variable(("aid", A, B)), true), T).
+penalty((aidBetrayal, S, R, T), 4) :- warEvent(S, R, T), standingAid(S, R, T-1).
+penalty((aidBetrayal, S, R, T), 4) :- warEvent(S, R, T), standingAid(R, S, T-1).
 
 %% ---- observed dyad heat (2) --------------------------------------------
 %% WHY: the initialState relations quantise the world onto a four-rung
@@ -204,13 +204,13 @@ pen((ah, S, R, T), 4) :- warAt(S, R, T), aidStand(R, S, T-1).
 %%
 %% HOW: the driver injects gdeltGold(a, b, G) facts from the grounding's
 %% statistics sidecar, G = round(10 * mean Goldstein score) over the
-%% lookback window (integers, because ASP does not do floats). gold/3
-%% symmetrises the lookup like init0. Threshold G >= 10 is a mean score
+%% lookback window (integers, because ASP does not do floats). goldstein/3
+%% symmetrises the lookup like initRelation. Threshold G >= 10 is a mean score
 %% of +1.0 — the grounder's own 'cooperative' calibration territory
 %% (CAN-USA scored +1.87, CHN-USA +1.22). #defined keeps toy/snapshot
 %% runs (no sidecar, no facts) grounding cleanly with the rule inert.
 %%
-%% fric/2 is the same signal read the other way: G <= -10 (mean Goldstein
+%% gdeltFriction/2 is the same signal read the other way: G <= -10 (mean Goldstein
 %% -1.0, IND-PAK's calibration territory) marks a dyad whose reported
 %% events are already confrontational whatever the ladder says. It is not
 %% a charge — it DISCOUNTS the cold-start gradient (see the cold rules
@@ -218,11 +218,11 @@ pen((ah, S, R, T), 4) :- warAt(S, R, T), aidStand(R, S, T-1).
 %% observably underway.
 
 #defined gdeltGold/3.
-gold(A, B, G) :- gdeltGold(A, B, G).
-gold(A, B, G) :- gdeltGold(B, A, G).
+goldstein(A, B, G) :- gdeltGold(A, B, G).
+goldstein(A, B, G) :- gdeltGold(B, A, G).
 
-pen((gw, S, R, T), 2) :- warAt(S, R, T), gold(S, R, G), G >= 10.
-fric(A, B) :- gold(A, B, G), G <= -10.
+penalty((gdeltWarm, S, R, T), 2) :- warEvent(S, R, T), goldstein(S, R, G), G >= 10.
+gdeltFriction(A, B) :- goldstein(A, B, G), G <= -10.
 
 %% Supplied by the compiled task / signature.lp.
 #defined initialState/2.

@@ -80,7 +80,7 @@ are the same future.
 **A rule, read aloud:**
 
 ```prolog
-arcFired((B, X0, X1)) :- occurs(action((N, X0, X1)), _), baseOf(N, B), arc2(B).
+arcFired((B, X0, X1)) :- occurs(action((N, X0, X1)), _), baseOf(N, B), dyadicArc(B).
 ```
 
 *"A memorable arc (event B, from X0, against X1) fired if that action
@@ -155,9 +155,9 @@ constraint on the ENDING, and pick which constraint via a command-line
 switch (`-c stratum=war`). Read the constraints like a bouncer's list:
 
 ```prolog
-:- stratum = war,  not conflictF.   % war genre: forbidden that nobody ends at war
-:- stratum = calm, conflictF.       % calm genre: forbidden that anyone ends at war
-:- stratum = calm, hostileF.        % ...or even openly hostile
+:- stratum = war,  not conflictFinal.   % war genre: forbidden that nobody ends at war
+:- stratum = calm, conflictFinal.       % calm genre: forbidden that anyone ends at war
+:- stratum = calm, hostileFinal.        % ...or even openly hostile
 ```
 
 For worlds grounded in real data (which may already contain a war — you
@@ -197,11 +197,11 @@ believable a story can possibly be.
 | 1 | A relationship **flip-flopping** back to a state it already had | Oscillation is the planner gaming the rules, not geopolitics |
 | 1 | Protests **relapsing** after being pacified once | Same flip-flop logic for the domestic strand: protest → crackdown → protest laps are the planner mining a restive population for plot |
 
-Each fine is written as a `pen(...)` fact plus one shared objective:
+Each fine is written as a `penalty(...)` fact plus one shared objective:
 
 ```prolog
-pen((bs, S, R, T), 2) :- sanctionAt(S, R, T), econAt(S, ES, T-1), ES <= 2.
-#minimize { W, T : pen(T, W) }.
+penalty((brokeSanctions, S, R, T), 2) :- sanctionEvent(S, R, T), economyAt(S, ES, T-1), ES <= 2.
+#minimize { W, T : penalty(T, W) }.
 ```
 
 Read: *"a 2-point penalty whenever S sanctions R while S's economy is at
@@ -259,7 +259,7 @@ One run per genre does this:
 2. **Enumerate in price bands.** All fingerprints achievable at the
    minimum → **likely**. Within minimum+4 → **possible**. Within
    minimum+12 → **tail risk**. (Each band is a hard cutoff using those
-   `pen` facts.)
+   `penalty` facts.)
 3. **Pick and polish.** Choose k futures across the bands (or `-k all`
    for every single one), re-solve each chosen fingerprint for its
    *cheapest* telling, and hand the plans to the narrator.
@@ -299,7 +299,7 @@ proved all of it in a few seconds.
 | **signature / fingerprint** | Final relations + memorable events; identity of a class |
 | **stratum / genre** | A hard constraint on the ending (war, calm, new-war, ...) |
 | **horizon** | Number of turns in the story |
-| **penalty / fine (`pen`)** | Points charged for a legal-but-odd move |
+| **penalty / fine (`penalty`)** | Points charged for a legal-but-odd move |
 | **tier** | Price band of a class: likely / possible / tail risk |
 | **`#project`** | Solver directive: "one solution per distinct fingerprint" |
 | **grounding (ASP)** | The solver expanding rules-with-variables into concrete rules |
