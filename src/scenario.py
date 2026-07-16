@@ -1,291 +1,212 @@
-"""Generated futures, wrapped: Scenario is one future (plan, trajectory,
-and analyst-ready prose); Portfolio is the collection plus everything the
-futures share — the board, the numbering, the leading indicators (a
-portfolio-relative property), and the output documents."""
-import json
+"""A scenario: one generated plan read as a story about the world.
 
-from unified_planning.model.fluent import get_all_fluent_exp
-from unified_planning.shortcuts    import SequentialSimulator
+Scenario(task, plan) wraps one validated plan with the two questions an
+analyst asks of it:
 
-import tempo
-from narrate import Narrator
+  narrate()              the story as text — where the world starts,
+                         what the run was asked for, and what happens,
+                         one sentence per event
+  probability(events)    how likely the story is against an observed
+                         GDELT event record (the events dict comes from
+                         GdeltGrounder.event_frequencies())
+"""
 
+import re
+from collections import defaultdict
 
-# --- leading indicators ---------------------------------------------------------
-#
-# A future's leading indicator is the earliest event that tells an analyst
-# THIS future is unfolding rather than any sibling in the portfolio.
-# Uniqueness is computed on what the news feed can distinguish, not on
-# internal action names: attack/strike/join-war between the same pair all
-# read as CAMEO root-19 war events, every sanction variant is root 17 —
-# an "indicator" separating two futures only by action name would not
-# separate them in GDELT. Each action therefore maps to its observable
-# class: (root code, the parameters visible in the feed, whether the event
-# is mutual — mutual events carry no direction in the news, so their
-# actors are order-normalized).
+from gdelt_grounding import GdeltGrounder
 
-OBSERVABLE = {
-    # action            root  visible params  mutual
-    'demand':            ('10', [0, 1],       False),
-    'divert':            ('10', [0, 1],       False),  # reads as a manufactured dispute
-    'condemn':           ('11', [0, 1],       False),
-    'threaten':          ('13', [0, 1],       False),
-    'impose-sanctions':  ('17', [0, 1],       False),
-    'sanction-dependent': ('17', [0, 1],      False),
-    'sanction-supplier': ('17', [0, 1],       False),
-    'mobilize':          ('15', [0],          False),  # the adversary is a licence, not an aiming
-    'back-ally':         ('15', [0, 1],       False),
-    'attack':            ('19', [0, 1],       False),
-    'strike':            ('19', [0, 1],       False),
-    'join-war':          ('19', [0, 1],       False),
-    'offensive':         ('19', [0, 1],       False),
-    'consult':           ('04', [0, 1],       True),
-    'mediate':           ('04', [0, 1, 2],    True),   # any brokered-talks trio reads alike
-    'mediate-conflict':  ('04', [0, 1, 2],    True),
-    'ceasefire':         ('08', [0, 1],       True),
-    'deescalate':        ('08', [0, 1],       True),   # root-08 dyad events blur direction
-    'negotiate':         ('05', [0, 1],       True),
-    'provide-aid':       ('07', [0, 1],       False),
-    'forge-ties':        ('06', [0, 1],       True),
-    'protest':           ('14', [1],          False),  # domestic: the country alone
-    'crackdown':         ('17', [0],          False),  # 175 repression; root column is 2-digit
-    'concede':           ('08', [0],          False),
-    # v8 de-escalation package
-    'demobilize':        ('08', [0],          False),  # 0872 demobilize armed forces
-    'recover':           ('06', [0],          False),  # weakest mapping: material-
-                                                       # cooperation activity around
-                                                       # the rebuilding country
-    'lift-sanctions':    ('08', [0, 1],       False),  # 0841 ease economic sanctions;
-                                                       # directional: imposer eases
-}
-
-
-def observable(name, params):
-    """The news-feed signature of one grounded event: (root, actors)."""
-    root, idxs, mutual = OBSERVABLE[name]
-    actors = [params[i] for i in idxs]
-    return (root, tuple(sorted(actors) if mutual else actors))
-
-
-def leading_indicators(observable_seqs):
-    """Per sequence: (step index, signature, ruled_out) for the earliest
-    event ruling out the most sibling sequences — a fully unique event
-    wins outright; on ties the earliest step wins (early divergence buys
-    warning time). ruled_out == 0 means no event separates this future
-    from its siblings at all (it differs only in where it lands). Returns
-    None for an empty sequence."""
-    indicators = []
-    for i, seq in enumerate(observable_seqs):
-        siblings = [set(s) for j, s in enumerate(observable_seqs) if j != i]
-        best = None
-        for t, sig in enumerate(seq):
-            ruled_out = sum(1 for s in siblings if sig not in s)
-            if best is None or ruled_out > best[2]:
-                best = (t, sig, ruled_out)
-                if ruled_out == len(siblings):
-                    break
-        indicators.append(best)
-    return indicators
-
-
-def stamp_indicators(scenarios):
-    """Compute the portfolio's leading indicators and attach one record to
-    each scenario (scenario.indicator; None when the plan is empty). Kept
-    separate from Portfolio so the backtest can stamp its bare Scenario
-    list too."""
-    results = leading_indicators([s.observables for s in scenarios])
-    for s, best in zip(scenarios, results):
-        if best is None:
-            continue
-        t, (root, actors), ruled_out = best
-        s.indicator = {
-            'step':       t + 1,
-            'action':     s.actions[t],
-            'cameo_root': root,
-            'actors':     list(actors),
-            'mutual':     OBSERVABLE[s.plan.actions[t].action.name][2],
-            'rules_out':  ruled_out,
-            'of':         len(scenarios) - 1,
-        }
-        if s.tempo:   # timeframe on: the window this step is expected in
-            when = s.tempo[t]
-            s.indicator.update(expected_lo=when['lo'],
-                               expected_day=when['day'],
-                               expected_hi=when['hi'])
 
 class Scenario:
-    """Everything derived from one generated future. Construction replays
-    the plan through the simulator and renders the prose pieces, so a
-    Scenario is complete the moment it exists: the stratum it was generated
-    under, the plan and its state trajectory, the final-state delta
-    (outcome), and the narrator's headline/narrative/landing. The
-    presentation methods return this future's slice of each output — the
-    numbering stays with the caller, who knows the portfolio order."""
 
-    def __init__(self, task, plan, stratum, narrator, timeframe=True):
-        self.stratum = stratum
-        self.plan    = plan
-        self.states  = self._simulate(task, plan)
-        self.actions = [str(a) for a in plan.actions]
-        self.outcome = self._changed_facts(task, self.states[0], self.states[-1])
-        self.observables = [observable(ai.action.name,
-                                       [str(p) for p in ai.actual_parameters])
-                            for ai in plan.actions]
-        # cumulative calendar windows per step, from the tempo priors —
-        # narration/scoring metadata only, never part of the class
-        # identity. Plans from temporal mode carry their fitted calendar
-        # (plan.tempo_spans); the typical day then follows it.
-        # timeframe=False keeps the future timeless everywhere (briefs,
-        # records, indicator expectations) — the standalone reasoner
-        # (src/timeframe.py) can re-derive the windows later from the
-        # recorded actions.
-        self.tempo = (tempo.timeline([ai.action.name for ai in plan.actions],
-                                     getattr(plan, 'tempo_spans', None))
-                      if timeframe else None)
-        self.indicator = None   # stamped by stamp_indicators (portfolio-relative)
-        self.watch     = None   # its prose rendering, stamped by Portfolio
-        self.tier      = None   # plausibility tier, stamped by the caller
-        self.headline, self.narrative, self.landing = \
-            narrator.brief(plan, self.states, stratum)
-    
-    def _simulate(self, task, plan):
-        """Replay the plan; returns the state trajectory (initial state first)."""
-        states = []
-        with SequentialSimulator(task) as sim:
-            state = sim.get_initial_state()
-            states.append(state)
-            for ai in plan.actions:
-                assert sim.is_applicable(state, ai.action, ai.actual_parameters), \
-                    f'generated action not applicable: {ai}'
-                state = sim.apply(state, ai.action, ai.actual_parameters)
-                states.append(state)
-        return states
+    # one sentence per event; {0}, {1}, ... are prettified parameters
+    TEMPLATES = {
+        'demand':           "{0} presses demands on {1}, souring relations",
+        'divert':           "facing unrest at home, {0}'s leadership manufactures a dispute with {1} to rally the public",
+        'condemn':          "{0} publicly condemns the repression in {1}, and relations sour",
+        'threaten':         "{0} issues open threats against {1} — relations turn hostile and channels close",
+        'impose-sanctions': "{0} imposes sanctions on {1}, biting into its economy and stoking popular discontent",
+        'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose",
+        'sanction-supplier': "{0} sanctions {1}, its own economic lifeline, paying a premium to cut a tie it depends on",
+        'mobilize':         "{0} mobilizes, citing its standoff with {1}",
+        'back-ally':        "{0} comes to the defense of its ally {2}, turning openly hostile toward {1}",
+        'join-war':         "{0} enters the war at {2}'s side, opening a new front against {1}",
+        'attack':           "{0}'s forces cross the border into {1}: open war",
+        'strike':           "{0} launches long-range strikes against {1}: open war",
+        'offensive':        "{0} presses a sustained offensive against {1}",
+        'consult':          "{0} and {1} open direct talks",
+        'mediate':          "{0} steps in to mediate between {1} and {2}, reopening channels",
+        'mediate-conflict': "{0} brokers wartime talks between {1} and {2}",
+        'ceasefire':        "a ceasefire takes hold between {0} and {1}",
+        'deescalate':       "{0} steps back from confrontation with {1}",
+        'negotiate':        "{0} and {1} talk their dispute back down to normal relations",
+        'provide-aid':      "{0} extends aid to {1}, drawing the two closer",
+        'forge-ties':       "{0} and {1} deepen their economic ties, becoming trading partners",
+        'protest':          "protests break out across {1}",
+        'crackdown':        "{0} cracks down on the protests",
+        'concede':          "{0} concedes to the protesters and enacts reforms",
+        'demobilize':       "{0} stands down from its war footing",
+        'recover':          "{0} turns to rebuilding at home",
+        'lift-sanctions':   "{0} lifts its sanctions on {1}",
+    }
 
-    def _changed_facts(self, task, init, final):
-        """The final-state delta as fact strings, one direction per symmetric
-        relation."""
-        # relations are symmetric by invariant: report one direction per pair
-        SYMMETRIC = {'neutral', 'tense', 'hostile', 'in-conflict', 'talks', 'partners'}
-        changed = []
-        for fluent in task.fluents:
-            for exp in get_all_fluent_exp(task, fluent):
-                args = [str(a) for a in exp.args]
-                if fluent.name in SYMMETRIC and args != sorted(args):
+    # how each action reads in the news feed: (CAMEO top-level root, the
+    # parameter positions visible in the feed, whether the event is
+    # mutual — mutual events carry no direction, so both orientations of
+    # the pair count). attack/strike/join-war all read as root-19 war
+    # events; every sanction variant is root 17.
+    OBSERVABLE = {
+        'demand':            ('10', [0, 1],    False),
+        'divert':            ('10', [0, 1],    False),
+        'condemn':           ('11', [0, 1],    False),
+        'threaten':          ('13', [0, 1],    False),
+        'impose-sanctions':  ('17', [0, 1],    False),
+        'sanction-dependent': ('17', [0, 1],   False),
+        'sanction-supplier': ('17', [0, 1],    False),
+        'mobilize':          ('15', [0],       False),
+        'back-ally':         ('15', [0, 1],    False),
+        'attack':            ('19', [0, 1],    False),
+        'strike':            ('19', [0, 1],    False),
+        'join-war':          ('19', [0, 1],    False),
+        'offensive':         ('19', [0, 1],    False),
+        'consult':           ('04', [0, 1],    True),
+        'mediate':           ('04', [0, 1, 2], True),
+        'mediate-conflict':  ('04', [0, 1, 2], True),
+        'ceasefire':         ('08', [0, 1],    True),
+        'deescalate':        ('08', [0, 1],    True),
+        'negotiate':         ('05', [0, 1],    True),
+        'provide-aid':       ('07', [0, 1],    False),
+        'forge-ties':        ('06', [0, 1],    True),
+        'protest':           ('14', [1],       False),   # domestic: country only
+        'crackdown':         ('17', [0],       False),
+        'concede':           ('08', [0],       False),
+        'demobilize':        ('08', [0],       False),
+        'recover':           ('06', [0],       False),
+        'lift-sanctions':    ('08', [0, 1],    False),
+    }
+
+    # opening-state phrasings for the dynamic relations
+    SYMMETRIC_PHRASES = {
+        'tense':       'relations between {0} and {1} are tense',
+        'hostile':     '{0} and {1} are openly hostile',
+        'in-conflict': '{0} and {1} are at war',
+        'partners':    '{0} and {1} are trading partners',
+        'talks':       '{0} and {1} have open channels',
+    }
+    DIRECTED_PHRASES = {
+        'sanctions': '{0} has sanctions on {1}',
+        'aid':       '{0} is providing aid to {1}',
+    }
+
+    # full country names that take the definite article in prose
+    ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
+                     'Philippines'}
+
+    def __init__(self, task, plan):
+        self.task = task
+        self.plan = plan
+
+    # --- wording helpers --------------------------------------------------
+
+    @classmethod
+    def pretty(cls, name):
+        """alden -> Alden, united-states -> the United States,
+        borvia-pop -> Borvia's population."""
+        name = str(name)
+        if name.endswith('-pop'):
+            return cls.pretty(name[:-4]) + "'s population"
+        full = ' '.join(w.capitalize() for w in name.split('-'))
+        return 'the ' + full if full in cls.ARTICLE_NAMES else full
+
+    @staticmethod
+    def _base(name):
+        """Compiled or-branch variants (<base>_<i>) and underscore
+        spellings fold back to the lifted action name."""
+        return re.sub(r'_\d+$', '', str(name)).replace('_', '-')
+
+    @staticmethod
+    def _sentence(text):
+        return text[0].upper() + text[1:] + '.'
+
+    # --- narration ----------------------------------------------------------
+
+    def narrate(self):
+        """The scenario as text: the opening state of the world, the
+        goal, then one sentence per event."""
+        lines = ['The world today:']
+        lines += [f'  - {p}' for p in self._setting()]
+        goals = self.task.goals
+        lines.append('The goal: ' + ('; '.join(str(g) for g in goals)
+                                     if goals else 'open-ended — no fixed '
+                                     'goal; this is one admissible future.'))
+        lines.append('The story:')
+        for t, ai in enumerate(self.plan.actions, 1):
+            params = [self.pretty(p) for p in ai.actual_parameters]
+            text = self.TEMPLATES.get(
+                self._base(ai.action.name),
+                self._base(ai.action.name) + ' (' + ', '.join(params) + ')')
+            lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
+        return '\n'.join(lines)
+
+    def _setting(self):
+        """Plain phrases for the dynamic opening state. Static traits
+        (adjacent, allied, dependent, ...) are scenario-invariant and
+        stay out of the telling."""
+        by_fluent, econ = defaultdict(list), {}
+        for expr, val in self.task.explicit_initial_values.items():
+            args = [str(a) for a in expr.args]
+            if expr.fluent().name == 'economy':
+                econ[args[0]] = val
+            elif val.is_true():
+                by_fluent[expr.fluent().name].append(args)
+
+        phrases, seen = [], set()
+        for name, phrase in self.SYMMETRIC_PHRASES.items():
+            for args in by_fluent.get(name, []):
+                pair = tuple(sorted(args))   # one phrase per symmetric pair
+                if (name, pair) in seen:
                     continue
-                before, after = init.get_value(exp), final.get_value(exp)
-                if before == after:
-                    continue
-                if fluent.type.is_bool_type():
-                    changed.append(str(exp) if after.is_true() else f'(not {exp})')
-                else:
-                    changed.append(f'{exp}: {before} -> {after}')
-        return changed
+                seen.add((name, pair))
+                phrases.append(phrase.format(*map(self.pretty, pair)))
+        for name, phrase in self.DIRECTED_PHRASES.items():
+            for args in by_fluent.get(name, []):
+                phrases.append(phrase.format(*map(self.pretty, args)))
+        for args in by_fluent.get('mobilized', []):
+            phrases.append(f'{self.pretty(args[0])} is on a war footing')
+        for args in by_fluent.get('discontent', []):
+            phrases.append(
+                f'popular discontent simmers in {self.pretty(args[1])}')
+        if econ:
+            phrases.append('economies: ' + ', '.join(
+                f'{self.pretty(c)} {v}' for c, v in sorted(econ.items())))
+        return phrases
 
-    def to_dict(self):
-        """The scenarios.json record: raw action strings kept for
-        traceability."""
-        return {
-            'stratum':   self.stratum,
-            'tier':      self.tier,
-            'headline':  self.headline,
-            'actions':   self.actions,
-            'outcome':   self.outcome,
-            'indicator': self.indicator,
-            'narrative': self.narrative,
-            'landing':   self.landing,
-            'tempo':     self.tempo,
-        }
+    # --- probability ----------------------------------------------------------
 
-    def timeline(self, number):
-        """The console block: numbered events, the outcome delta, and the
-        leading indicator (when stamped)."""
-        lines  = [f"--- scenario {number} [{self.stratum}] {self.headline}"]
-        lines += [f"  {t + 1:2}. {a}" for t, a in enumerate(self.actions)]
-        lines += [f"  => {'; '.join(self.outcome)}"]
-        if self.indicator:
-            i = self.indicator
-            lines += [f"  watch: {i['action']} @{i['step']} "
-                      f"(CAMEO {i['cameo_root']}, rules out {i['rules_out']}/{i['of']})"]
-        return "\n".join(lines)
+    def probability(self, event_counts, smoothing=20):
+        """Relative likelihood of the story against an observed event
+        record ({(actor, target, root): count}, from GdeltGrounder.
+        event_frequencies()): the product over steps of the smoothed
+        share of the acting pair's observed events that match the step's
+        CAMEO class. Use it to RANK scenarios of the same horizon — it
+        is not a calibrated probability. `smoothing` is the Laplace
+        prior (~ the number of CAMEO roots), so event classes the window
+        never showed keep a small nonzero chance. Mediation trios are
+        scored on the mediator and the first party."""
+        totals = defaultdict(int)
+        for (a, b, _), n in event_counts.items():
+            totals[(a, b)] += n
 
-    def brief_lines(self, number):
-        """This future's briefs.md section, as markdown lines."""
-        total = tempo.span(self.tempo)
-        lines = [
-            "",
-            "---",
-            "",
-            f"## {number}. {self.headline}",
-            "",
-            f"*{self.stratum} · {len(self.actions)} events"
-            + (f" · plausibility: {self.tier}" if self.tier else "")
-            + (f" · spans {tempo.fmt_when(*total)}" if total else "") + "*",
-            "",
-            self.narrative,
-            "",
-            f"**Where it lands"
-            + (f" — {tempo.fmt_when(*total)}" if total else "")
-            + f".** {self.landing}",
-        ]
-        if self.watch:
-            lines += ["", f"**Watch for.** {self.watch}"]
-        return lines
-
-
-class Portfolio:
-    """The generated portfolio: the Scenarios plus what every future
-    shares — the setting paragraph (a property of the problem, rendered
-    once from its initial state) and the strata layout. Owns the
-    portfolio-level presentation: numbered console timelines, the briefs.md
-    document, and the scenarios.json sidecar. The task passed in is only
-    read, so the caller can hand over the same parse it used elsewhere."""
-
-    def __init__(self, task, scenarios, strata, horizon):
-        self.scenarios = scenarios
-        self.strata    = strata
-        self.horizon   = horizon
-        narrator = Narrator(task)
-        with SequentialSimulator(task) as sim:
-            self.setting = narrator.setting(sim.get_initial_state())
-        # leading indicators are portfolio-relative: what discriminates a
-        # future depends on its siblings, so they stamp here, not in Scenario
-        stamp_indicators(scenarios)
-        for s in scenarios:
-            if s.indicator:
-                s.watch = narrator.watch_line(
-                    s.plan.actions[s.indicator['step'] - 1], s.indicator)
-                if s.indicator['rules_out'] and 'expected_day' in s.indicator:
-                    i = s.indicator
-                    s.watch += (' Expected ' + tempo.fmt_when(
-                        i['expected_lo'], i['expected_day'],
-                        i['expected_hi']) + '.')
-
-    def __len__(self):
-        return len(self.scenarios)
-
-    def timelines(self):
-        """The console dump: every scenario's numbered timeline."""
-        return "\n".join(s.timeline(i + 1)
-                         for i, s in enumerate(self.scenarios))
-
-    def briefs(self):
-        """The briefs.md document: a header locating the shared board,
-        then one brief per future."""
-        lines = [
-            "# Generated futures",
-            "",
-            f"*{len(self.scenarios)} diverse futures, {self.horizon} events "
-            f"each, spanning {', '.join(name for name, _ in self.strata)}.*",
-            "",
-            f"**The board.** {self.setting}",
-        ]
-        for i, s in enumerate(self.scenarios):
-            lines += s.brief_lines(i + 1)
-        return "\n".join(lines) + "\n"
-
-    def save(self, json_path, briefs_path):
-        """Write the scenarios.json sidecar and the briefs.md document."""
-        with open(json_path, "w") as f:
-            json.dump([s.to_dict() for s in self.scenarios], f, indent=2)
-        with open(briefs_path, "w") as f:
-            f.write(self.briefs())
+        p = 1.0
+        for ai in self.plan.actions:
+            root, idxs, mutual = self.OBSERVABLE[self._base(ai.action.name)]
+            params = [str(x) for x in ai.actual_parameters]
+            actors = [GdeltGrounder.to_code(params[i]) for i in idxs[:2]]
+            a, b = actors[0], actors[-1]    # domestic events key as (a, a)
+            n = event_counts.get((a, b, root), 0)
+            total = totals.get((a, b), 0)
+            if mutual and a != b:
+                n += event_counts.get((b, a, root), 0)
+                total += totals.get((b, a), 0)
+            p *= (n + 1) / (total + smoothing)
+        return p

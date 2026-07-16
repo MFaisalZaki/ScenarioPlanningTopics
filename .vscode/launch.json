@@ -2,6 +2,20 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "dev",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/main.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--gdelt", "USA", "CHN", "RUS", "UKR", "POL", "BLR",
+                "--k", "5"
+            ]
+        },
+        {
             "name": "Scenarios: toy world (war stratum, h=8)",
             "type": "debugpy",
             "request": "launch",

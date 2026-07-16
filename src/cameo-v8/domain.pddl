@@ -29,7 +29,7 @@
 ;;     landmark event instead of sanctions persisting forever.
 ;; The domain name stays cameo-toy: v7 problem files (and the GDELT
 ;; grounder's output) parse unchanged against v8 — v8 only adds actions.
-;; v7 remains frozen as the fbi-approach parity reference.
+;; v7 remains frozen as the previous reference model.
 ;;
 ;; Changes from v6: DEPENDENCE ASYMMETRY on the economic track. The
 ;; partners tie stays boolean and symmetric, but a curated static trait,

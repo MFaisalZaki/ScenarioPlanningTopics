@@ -1,18 +1,15 @@
-"""Ground a cameo-toy (v7) problem in real GDELT event data.
+"""Ground a cameo world in real GDELT event data.
 
-Downloads the GDELT 1.0 daily event exports for a lookback window, aggregates
-the dyadic events between the chosen countries, maps each pair onto the
-domain's escalation ladder, and writes a problem PDDL whose :init is the
-world as currently reported — so the FBI planner generates diverse futures
-from today's actual state.
+Downloads the GDELT 1.0 daily event exports for a lookback window,
+aggregates the dyadic events between the chosen countries, maps each pair
+onto the domain's escalation ladder, and populates the init state of an
+empty task parsed from the domain PDDL text — so the planner generates
+diverse futures from the world as currently reported.
 
-Usage:
-  python gdelt_grounding.py --countries USA CHN RUS UKR POL BLR --days 7 \
-      --out cameo-v7/problem-real.pddl
+Usage, from code:
 
-or from code, stdlib-only (no imports from the rest of the pipeline):
-
-  GdeltGrounder(countries, days=7, as_of="2026-07-09").ground(out_path)
+  task = GdeltGrounder(countries, days=7,
+                       as_of="2026-07-09").ground(domain_path)
 
 Status thresholds were calibrated on the week of 2026-06-23..07-06
 (mean Goldstein / QuadClass-4 share, symmetric per pair):
@@ -21,55 +18,36 @@ Status thresholds were calibrated on the week of 2026-06-23..07-06
   CHN-TWN +0.14 (q3 .22), RUS-USA +0.04   -> tense
   CAN-USA +1.87/.08                       -> cooperative
   CHN-USA +1.22/.10                       -> neutral
-Relations are written symmetrically (both directions get the same status),
-matching the behaviour space's symmetric-dyad assumption. Under v6's
-two-track relations a 'cooperative' verdict folds to neutral on the
-security ladder and joins the (partners ...) tie instead.
+Relations are set symmetrically (both directions get the same status),
+matching the behaviour space's symmetric-dyad assumption. A 'cooperative'
+verdict folds to neutral on the security ladder and joins the
+(partners ...) tie instead.
 
-On top of the data-derived relations, the grounding emits the cameo-v7
+On top of the data-derived relations, the grounding sets the cameo
 conventions from curated tables on the class (modelling knobs, not
 measurements — edit them in place or override them in a subclass):
   major-power / adjacent / allied / revisionist   static traits
   (= (economy c) n)      max(2, round((log2(GDP$B) + 2*log2(milex$B)) / 3.5))
-                         — a war-capability ladder: 2:1 milex:GDP log
-                         blend (milex carries deterrence and endurance,
-                         GDP keeps economic depth in view), floored at 2
-                         so small states stay actors; tuned against
-                         tests/test_calibration.py
-  (sanctions s t)        standing sanctions regimes, from the curated
-                         SANCTIONS table (directed)
-  (partners a b)         standing trade ties (symmetric, the v6 economic
-                         track): the curated TRADE_PARTNERS table plus
-                         every dyad whose event signal reaches the
-                         'cooperative' verdict
-  (dependent a b)        dependence asymmetry (directed, the v7 refinement
-                         of the track): "a needs b more", from the curated
-                         DEPENDENT table — prices who gets hurt worse when
-                         the tie is severed
+                         — a war-capability ladder: 2:1 milex:GDP log blend
+  (sanctions s t)        standing sanctions regimes (directed)
+  (partners a b)         standing trade ties (symmetric): the curated
+                         table plus every dyad whose event signal reaches
+                         the 'cooperative' verdict
+  (dependent a b)        dependence asymmetry (directed): "a needs b more"
   (talks s t)            open channels on tense-or-worse dyads where the
-                         consult share (CAMEO root 04) clears TALKS_SHARE —
-                         calibrated on 2026-07-03..09: live-channel dyads
-                         (RUS-USA .32, CHN-USA .34) sit well above
-                         channel-less ones (RUS-UKR .13, IND-PAK .10)
+                         consult share (CAMEO root 04) clears TALKS_SHARE
   one population group per country; (discontent ...) where protest events
-                         (root 14) are at least PROTEST_SHARE of the
-                         country's total event volume (median-volume bias
-                         fix: absolute counts only ever flagged the USA)
-                         and at least PROTEST_MIN events in the window
+                         (root 14) reach PROTEST_SHARE of the country's
+                         event volume and at least PROTEST_MIN events
   (mobilized c)          for countries currently party to an in-conflict
                          dyad: whoever is at war is on a war footing
 
-Country objects in the emitted problem are named by full country name
-(USA -> united-states, see COUNTRY_NAMES), so timelines and briefs read
-naturally; the .json sidecar and the GDELT plumbing keep the codes.
-narrate.Narrator.pretty() renders these names for prose ("united-states"
--> "the United States"). --countries accepts either form.
+Country objects are named by full country name (USA -> united-states,
+see COUNTRY_NAMES), so timelines and briefs read naturally.
 """
 
-import argparse
 import csv
 import io
-import json
 import math
 import sys
 import urllib.request
@@ -78,17 +56,20 @@ from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
+from unified_planning.io import PDDLReader
+from unified_planning.model import Object
+
 # GDELT 1.0 daily export, 0-based column indices
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
 COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 28, 29, 30
 
 
 class GdeltGrounder:
-    """One grounding request: countries and a lookback window in, problem
-    PDDL and a statistics sidecar out. The thresholds and curated trait
-    tables are class attributes, so a variant analysis (say, a Taiwan-strait
-    grounding that treats CHN as revisionist) is a subclass overriding a
-    table, not a copy of the module."""
+    """One grounding request: countries and a lookback window in, a
+    populated unified-planning task out. The thresholds and curated
+    trait tables are class attributes, so a variant analysis (say, a
+    Taiwan-strait grounding that treats CHN as revisionist) is a
+    subclass overriding a table, not a copy of the module."""
 
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
@@ -118,7 +99,7 @@ class GdeltGrounder:
         "AUS": "australia",
     }
 
-    # --- cameo-v7 trait tables (curated modelling knobs, CAMEO/ISO-3 codes) ---
+    # --- curated trait tables (modelling knobs, CAMEO/ISO-3 codes) ---
 
     # long-range strike reach (P5-style power projection)
     MAJOR_POWERS = {"USA", "CHN", "RUS", "GBR", "FRA"}
@@ -157,12 +138,11 @@ class GdeltGrounder:
         ("CHN", "PRK"), ("CHN", "PAK"),
     ]}
 
-    # standing trade partnerships (v6 economic track): top-tier bilateral
-    # goods trade (~$100B+/yr scale) or dominant-partner ties among the
-    # usual scenario actors — what the event stream cannot see. Dyads
-    # whose event signal reaches the 'cooperative' verdict join this set
-    # at emission, so data-visible friendships (CHN-RUS, CAN-USA) stay
-    # data-derived.
+    # standing trade partnerships: top-tier bilateral goods trade
+    # (~$100B+/yr scale) or dominant-partner ties among the usual scenario
+    # actors — what the event stream cannot see. Dyads whose event signal
+    # reaches the 'cooperative' verdict join this set at grounding, so
+    # data-visible friendships (CHN-RUS, CAN-USA) stay data-derived.
     TRADE_PARTNERS = {frozenset(p) for p in [
         ("USA", "CHN"), ("USA", "CAN"), ("USA", "MEX"), ("USA", "JPN"),
         ("USA", "KOR"), ("USA", "DEU"), ("USA", "GBR"), ("USA", "IND"),
@@ -174,13 +154,12 @@ class GdeltGrounder:
         ("RUS", "BLR"), ("RUS", "IND"),
     ]}
 
-    # dependence asymmetry (v7 economic track), directed (dependent,
-    # provider): "who needs whom more", recorded only where the asymmetry
-    # is stark — dominant-partner ties, not mere trade-share differences —
-    # and STRICTLY one direction per pair. Entangled peers (USA-CHN: stark
+    # dependence asymmetry, directed (dependent, provider): "who needs
+    # whom more", recorded only where the asymmetry is stark —
+    # dominant-partner ties, not mere trade-share differences — and
+    # STRICTLY one direction per pair. Entangled peers (USA-CHN: stark
     # dependence both ways) get no entry: mutual dependence is not
-    # asymmetry, so severing them stays symmetric pain. Read by the
-    # sanction-dependent / sanction-supplier severing variants.
+    # asymmetry, so severing them stays symmetric pain.
     DEPENDENT = {
         ("BLR", "RUS"), ("PRK", "CHN"), ("RUS", "CHN"),
         ("CAN", "USA"), ("MEX", "USA"),
@@ -222,6 +201,8 @@ class GdeltGrounder:
         "PAK": 10, "IRN": 8, "EGY": 6, "PRK": 5, "BLR": 1.5,
     }
     DEFAULT_MILEX_BILLIONS = 5   # unlisted countries: minor-military default
+    
+    EMPTY_TASK_STR = "(define (problem cameo-real)\n (:domain cameo-toy)\n (:objects )\n (:init )\n (:goal (and ))\n)"
 
     def __init__(self, countries, days=7, as_of=None):
         """countries: CAMEO/ISO-3 codes or full names, either form.
@@ -244,7 +225,7 @@ class GdeltGrounder:
 
     @classmethod
     def pddl_name(cls, code):
-        """The emitted PDDL object name for a country code."""
+        """The task object name for a country code."""
         return cls.COUNTRY_NAMES.get(code, code.lower())
 
     # --- data-to-domain mappings -------------------------------------------
@@ -338,22 +319,21 @@ class GdeltGrounder:
                     continue
         return dyads, protests, actor_events
 
-    def observed_roots(self):
-        """Observed event classes over this grounding window, for
-        leading-indicator scoring (src/backtest.py): {(actor, target,
-        root): [count, first event date as yyyymmdd int]}, ISO-3 codes.
-        Domestic events (target = self or empty) key as (a, a, root).
-        Unlike _aggregate's state estimation, this asks whether an event
-        class OCCURRED in the interval, so the event-date filter is the
-        window itself — re-mentions of older events do not count as
-        fresh occurrences."""
+    def event_frequencies(self):
+        """Observed event counts over the grounding window, for scenario
+        probability scoring (Scenario.probability):
+        {(actor, target, cameo_root): count}, ISO-3 codes. Domestic
+        events (target = self or empty) key as (a, a, root). Unlike
+        _aggregate's state estimation this asks how often an event class
+        OCCURRED, so the event-date filter is the window itself —
+        re-mentions of older events do not count."""
         wanted = set(self.countries)
         today = self.as_of or date.today()
         publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
                         for i in range(1, self.days + 1)]
         min_event_date = int((today - timedelta(days=self.days)).strftime("%Y%m%d"))
 
-        roots = {}
+        counts = defaultdict(int)
         for day in publish_days:
             raw = self._fetch_day(day)
             if raw is None:
@@ -362,63 +342,52 @@ class GdeltGrounder:
                                 delimiter="\t")
             for row in reader:
                 try:
-                    sqldate = int(row[COL_SQLDATE])
-                    if sqldate < min_event_date:
+                    if int(row[COL_SQLDATE]) < min_event_date:
                         continue
                     a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
                     if a not in wanted:
                         continue
                     if b in (a, ""):
-                        key = (a, a, row[COL_ROOT])
-                    elif b in wanted:
-                        key = (a, b, row[COL_ROOT])
-                    else:
+                        b = a
+                    elif b not in wanted:
                         continue
-                    entry = roots.setdefault(key, [0, sqldate])
-                    entry[0] += 1
-                    entry[1] = min(entry[1], sqldate)
+                    counts[(a, b, row[COL_ROOT])] += 1
                 except (IndexError, ValueError):
                     continue
-        return roots
+        return dict(counts)
 
-    # --- problem assembly ----------------------------------------------------
+    # --- task assembly ----------------------------------------------------
 
-    def problem(self, name="cameo-real"):
-        """(problem PDDL text, stats dict) for this grounding request."""
+    def ground(self, domain, name="cameo-real"):
+        """Parse the domain PDDL file into an empty task, populate its
+        init state from the GDELT window and the trait tables, and attach
+        the gdeltGold heat facts (a scoring signal for realism.lp, fed to
+        the planner as extra_facts — not world state) on task.gdelt_heat.
+        Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
-        statuses, talks, stats_out = {}, [], {}
+        statuses, talks, heat = {}, [], []
         for i, a in enumerate(countries):
             for b in countries[i + 1:]:
                 n, gold_sum, q3, q4, c04 = dyads.get(tuple(sorted((a, b))),
                                                      [0, 0.0, 0, 0, 0])
                 if n < self.MIN_DYAD_EVENTS:
-                    status = "neutral"
-                    stats_out[f"{a}-{b}"] = {"events": n, "status": status,
-                                             "note": "below MIN_DYAD_EVENTS"}
-                else:
-                    mean_gold = gold_sum / n
-                    status = self.classify(mean_gold, q3 / n, q4 / n)
-                    stats_out[f"{a}-{b}"] = {
-                        "events": n, "mean_goldstein": round(mean_gold, 2),
-                        "q3_share": round(q3 / n, 2), "q4_share": round(q4 / n, 2),
-                        "q04_share": round(c04 / n, 2), "status": status}
-                    # channels: only meaningful (and only read by the domain's
-                    # de-escalation actions) on tense-or-worse dyads
-                    if (status in ("tense", "hostile", "in-conflict")
-                            and c04 / n >= self.TALKS_SHARE):
-                        talks.append((a, b))
+                    statuses[(a, b)] = "neutral"
+                    continue
+                status = self.classify(gold_sum / n, q3 / n, q4 / n)
                 statuses[(a, b)] = status
+                heat.append((a, b, round(10 * gold_sum / n)))
+                # channels: only meaningful (and only read by the domain's
+                # de-escalation actions) on tense-or-worse dyads
+                if (status in ("tense", "hostile", "in-conflict")
+                        and c04 / n >= self.TALKS_SHARE):
+                    talks.append((a, b))
 
         unrest = sorted(c for c in countries
                         if protests.get(c, 0) >= self.PROTEST_MIN
                         and protests.get(c, 0) / max(actor_events.get(c, 0), 1)
                             >= self.PROTEST_SHARE)
-        for c in countries:
-            stats_out.setdefault("protests", {})[c] = {
-                "count": protests.get(c, 0),
-                "share": round(protests.get(c, 0) / max(actor_events.get(c, 0), 1), 4)}
 
         cset    = set(countries)
         majors  = sorted(cset & self.MAJOR_POWERS)
@@ -429,100 +398,64 @@ class GdeltGrounder:
         econ    = {c: self.economy(c) for c in countries}
         at_war  = sorted({c for pair, s in statuses.items()
                           if s == "in-conflict" for c in pair})
-        # two-track split (v6): a 'cooperative' event verdict is a
-        # partnership signal, not a security level — it joins the curated
-        # trade table on the partners tie and folds to neutral on the ladder
+        # two-track split: a 'cooperative' event verdict is a partnership
+        # signal, not a security level — it joins the curated trade table
+        # on the partners tie and folds to neutral on the ladder
         partner_pairs = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
                                 if p <= cset}
                                | {tuple(sorted(pair)) for pair, s in statuses.items()
                                   if s == "cooperative"})
-        # dependence asymmetry (v7): directed, curated-only — the event
-        # stream has no notion of who needs whom more
+        # dependence asymmetry: directed, curated-only — the event stream
+        # has no notion of who needs whom more
         deps = sorted((a, b) for a, b in self.DEPENDENT
                       if a in cset and b in cset)
         ladder = {pair: ("neutral" if s == "cooperative" else s)
                   for pair, s in statuses.items()}
-        stats_out["traits"] = {
-            "major-power": majors, "revisionist": revis,
-            "adjacent": [list(p) for p in adj], "allied": [list(p) for p in allies],
-            "partners": [list(p) for p in partner_pairs],
-            "dependent": [list(p) for p in deps],
-            "sanctions": [list(p) for p in sancs], "talks": [list(p) for p in talks],
-            "economy": econ, "mobilized": at_war, "discontent": unrest}
 
-        objs = {c: self.pddl_name(c) for c in countries}
-        window = f"last {self.days} days" + (f" as of {self.as_of}" if self.as_of else "")
-        lines = [f";; generated by gdelt_grounding.py (cameo-v7) — window: {window},",
-                 f";; countries: {' '.join(countries)}; see the .json sidecar for",
-                 ";; the per-dyad statistics behind each status and the traits.",
-                 "",
-                 f"(define (problem {name})",
-                 "  (:domain cameo-toy)",
-                 "  (:objects",
-                 f"    {' '.join(objs[c] for c in countries)} - country",
-                 f"    {' '.join(objs[c] + '-pop' for c in countries)} - group",
-                 "  )", "", "  (:init"]
+        task = PDDLReader().parse_problem_string(open(domain, 'r').read(), None)
+        task.name = name
+        country_t, group_t = task.user_type("country"), task.user_type("group")
+        objs = {c: Object(self.pddl_name(c), country_t) for c in countries}
+        pops = {c: Object(self.pddl_name(c) + "-pop", group_t) for c in countries}
+        task.add_objects(list(objs.values()) + list(pops.values()))
+
+        def hold(fluent, *cs):
+            task.set_initial_value(task.fluent(fluent)(*(objs[c] for c in cs)), True)
+
         for (a, b), status in ladder.items():
-            lines.append(f"    ({status} {objs[a]} {objs[b]}) "
-                         f"({status} {objs[b]} {objs[a]})")
+            hold(status, a, b)
+            hold(status, b, a)
         for c in majors:
-            lines.append(f"    (major-power {objs[c]})")
+            hold("major-power", c)
         for c in revis:
-            lines.append(f"    (revisionist {objs[c]})")
+            hold("revisionist", c)
         for a, b in adj:
-            lines.append(f"    (adjacent {objs[a]} {objs[b]}) (adjacent {objs[b]} {objs[a]})")
+            hold("adjacent", a, b)
+            hold("adjacent", b, a)
         for a, b in allies:
-            lines.append(f"    (allied {objs[a]} {objs[b]}) (allied {objs[b]} {objs[a]})")
+            hold("allied", a, b)
+            hold("allied", b, a)
         for a, b in partner_pairs:
-            lines.append(f"    (partners {objs[a]} {objs[b]}) (partners {objs[b]} {objs[a]})")
+            hold("partners", a, b)
+            hold("partners", b, a)
         for a, b in deps:
-            lines.append(f"    (dependent {objs[a]} {objs[b]})")
+            hold("dependent", a, b)
         for s, t in sancs:
-            lines.append(f"    (sanctions {objs[s]} {objs[t]})")
+            hold("sanctions", s, t)
         for a, b in talks:
-            lines.append(f"    (talks {objs[a]} {objs[b]}) (talks {objs[b]} {objs[a]})")
+            hold("talks", a, b)
+            hold("talks", b, a)
         for c in at_war:
-            lines.append(f"    (mobilized {objs[c]})")
+            hold("mobilized", c)
         for c in countries:
-            lines.append(f"    (= (economy {objs[c]}) {econ[c]})")
-        for c in countries:
-            lines.append(f"    (population-of {objs[c]}-pop {objs[c]})")
+            task.set_initial_value(task.fluent("economy")(objs[c]), econ[c])
+            task.set_initial_value(
+                task.fluent("population-of")(pops[c], objs[c]), True)
         for c in unrest:
-            lines.append(f"    (discontent {objs[c]}-pop {objs[c]})")
-        lines += ["  )", "", "  (:goal (and ))", ")", ""]
-        return "\n".join(lines), stats_out
-
-    def ground(self, out):
-        """Build the problem from GDELT and write it (plus the .json
-        sidecar). Returns the stats dict."""
-        pddl, stats = self.problem()
-        out = Path(out)
-        out.write_text(pddl)
-        out.with_suffix(".json").write_text(json.dumps(stats, indent=2))
-        return stats
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--countries", nargs="+", required=True,
-                    help="CAMEO/ISO-3 codes or full names, "
-                         "e.g. USA china russia ukraine")
-    ap.add_argument("--days", type=int, default=7, help="lookback window")
-    ap.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
-                    help="anchor the lookback window at this date instead of "
-                         "today (reproducible regeneration from cache)")
-    ap.add_argument("--out", type=Path, required=True, help="problem PDDL path")
-    args = ap.parse_args()
-
-    stats = GdeltGrounder(args.countries, days=args.days, as_of=args.as_of).ground(args.out)
-
-    print(f"wrote {args.out} (stats: {args.out.with_suffix('.json')})")
-    for dyad, s in stats.items():
-        if dyad not in ("protests", "traits"):
-            print(f"  {dyad}: {s['status']}  {s}")
-    print(f"  protests: {stats.get('protests')}")
-    print(f"  traits:   {stats.get('traits')}")
-
-
-if __name__ == "__main__":
-    main()
+            task.set_initial_value(
+                task.fluent("discontent")(pops[c], objs[c]), True)
+        task.gdelt_heat = "\n".join(
+            f'gdeltGold(constant("{self.pddl_name(a).replace("-", "_")}"), '
+            f'constant("{self.pddl_name(b).replace("-", "_")}"), {g}).'
+            for a, b, g in heat) or None
+        return task
