@@ -372,6 +372,9 @@ class GdeltGrounder:
         the scenario-generation attributes ASPScenarioGenerator reads:
           task.gdelt_heat      gdeltGold/3 facts for plausibility.lp (a
                                scoring signal — not world state)
+          task.event_record    the observed event counts (event_
+                               frequencies()) — likelihood.lp's surprise
+                               floor and Scenario scoring both read it
           task.dyad_statuses / task.dyad_heat   the grounded ladder and
                                heat by PDDL object names, for reporting
         The grounder deliberately does NOT pick a focal question: every
@@ -478,4 +481,5 @@ class GdeltGrounder:
                               for (a, b), s in ladder.items()}
         task.dyad_heat = {(self.pddl_name(a), self.pddl_name(b)): g
                           for a, b, g in heat}
+        task.event_record = self.event_frequencies()
         return task

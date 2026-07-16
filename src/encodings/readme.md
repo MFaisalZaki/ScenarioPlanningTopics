@@ -59,6 +59,8 @@ fixed order on top of ASPPlanner's base encoding:
 | 3 | `focus.lp` | Topic control: the story must be about the question asked |
 | 4 | `plausibility.lp` | Reality check: unlikely moves are priced, not banned |
 | 5 | `dimensions.lp` | Summarizing: reduce each story to its one-line signature |
+| 6 | `likelihood.lp` | Reality floor: beats wildly against the observed record are out |
+| — | `minimize-surprise.lp` | The optimizing twin's objective (never in the harvest) |
 
 The order matters: later files use vocabulary (like "an event happened at
 step t" or "who is in the cast") defined by earlier ones. Running the
@@ -182,7 +184,12 @@ every story, as a set of "signature" facts:
 - who ends on a war footing;
 - each economy's direction over the story (up / down / flat);
 - whether the story *settled* (reached a resting point) or is still
-  *open* at the window's edge.
+  *open* at the window's edge;
+- each dyad's stance **change** over the story (its ladder shift, and
+  trade ties forged or severed) — the outcome-first query surface: the
+  optimizing twin can be asked, for every possible stance change, for
+  the most plausible story that realizes it, ranking "who is likely to
+  go to war, who warms up" probability-first.
 
 The solver can then be told to enumerate one story **per signature**
 rather than one per move sequence, collapsing thousands of near-duplicates
@@ -191,6 +198,36 @@ observation that the many imaginable futures fall into a small number of
 archetypes. This is the behaviour-planning view of diversity: define the
 space of *behaviours* that matter, then keep one best witness per
 behaviour class.
+
+### `likelihood.lp` — the observed record as a floor, never a target
+
+The Python side already scores every story's likelihood against the
+observed event record; this file gives the solver the same numbers, as
+integer "surprise" weights per event class per country pair (the
+negative log of the smoothed observed share — small for routine beats,
+large for beats the news window argues against). They are used for one
+thing only during generation: a **floor**. A single beat whose surprise
+exceeds the ceiling — an event class never once observed between two
+countries the window covered very heavily — is thrown out before it
+wastes any budget. Deliberately *not* a target: telling the solver to
+maximize likelihood would turn scenario generation into forecasting,
+and every future would collapse onto the most-reported strand repeating
+itself. Rare-but-conceivable beats survive the floor by design; they
+are the plausible surprises the whole exercise exists to find.
+
+### `minimize-surprise.lp` — the optimizing twin
+
+A one-statement file that turns the surprise weights into a solver
+objective. It is **never loaded in the harvesting stack** (see above);
+a separate generator (`SurpriseMinimizer`) uses it for the two queries
+where optimization cannot hurt diversity, because what is being asked
+for is already fixed: *the most likely story answering one question*
+(the forecast baseline against which the surprises are measured), and
+*the most plausible re-telling of a future the harvest already found* —
+same question, same one-line signature, minimum surprise. The second
+fixes a real defect of sampling: which witness of a behaviour class the
+enumeration happens to return is search-order arbitrary; re-solving the
+class with the objective returns its best face.
 
 ## Small glossary
 

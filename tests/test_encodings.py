@@ -12,7 +12,7 @@ from collections import Counter
 import pytest
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import ASPScenarioGenerator, SurpriseMinimizer
 from scenario import Scenario
 
 
@@ -189,10 +189,85 @@ def test_sweep_asks_every_question():
     assert answered == {('alden', 'borvia'), ('borvia', 'cedra')}
 
 
-def test_signatures_partition(task):
-    """Every story carries a non-empty behaviour signature, and the
-    signatures genuinely partition the enumeration (fewer classes than
-    stories)."""
+def test_signatures_and_behaviour_classes_partition(task):
+    """Every story carries a non-empty signature and behaviour class,
+    and the behaviour classes are the COARSER partition — stance
+    changes only, no fine-grained end-state dressing."""
     all_sols = ASPScenarioGenerator(task, horizon=2).scenarios(k=None)
     assert all(s.signature for s in all_sols), 'empty signature'
-    assert len({s.signature for s in all_sols}) < len(all_sols)
+    assert all(s.behaviour for s in all_sols), 'empty behaviour class'
+    n_classes = len({s.behaviour for s in all_sols})
+    assert n_classes < len(all_sols)
+    assert n_classes <= len({s.signature for s in all_sols})
+
+
+def test_event_cost_facts_mirror_probability():
+    """The compiled weights are -100*log10 of the exact smoothed shares
+    probability() multiplies."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)
+    task.event_record = {('BORVIA', 'ALDEN', '10'): 30,
+                         ('BORVIA', 'ALDEN', '19'): 70}
+    facts = Scenario.event_cost_facts(task)
+    # demand borvia->alden: share (30+1)/(100+20) -> -100*log10 = 59
+    assert 'eventCost("demand", constant("borvia"), constant("alden"), 59).' in facts
+    # attack borvia->alden: share (70+1)/(100+20) -> 23
+    assert 'eventCost("attack", constant("borvia"), constant("alden"), 23).' in facts
+    # unobserved pair falls back to the uniform prior: 1/20 -> 130
+    assert 'eventCost("demand", constant("alden"), constant("cedra"), 130).' in facts
+    # solo events are keyed on the actor twice
+    assert 'eventCost("recover", constant("cedra"), constant("cedra"), 130).' in facts
+
+
+def test_surprise_floor_prunes_the_absurd():
+    """A beat whose event class was never observed on a very heavily
+    observed pair dies at the floor; the same beat on an unobserved
+    pair survives (the uniform prior is not absurd)."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)
+    # heavy record between cedra and borvia, none of it root 06
+    task.event_record = {('CEDRA', 'BORVIA', '10'): 3000}
+    sols = ASPScenarioGenerator(task, horizon=2).scenarios(k=1500)
+    seen = {(base, frozenset(params)) for s in sols for base, params in events(s)}
+    assert ('forge-ties', frozenset({'cedra', 'borvia'})) not in seen, \
+        'never-observed class on a heavy pair survived the floor'
+    assert ('forge-ties', frozenset({'alden', 'borvia'})) in seen, \
+        'the floor over-pruned: unobserved pairs must keep the uniform prior'
+
+
+def test_outlook_ranks_reachable_stance_changes():
+    """The outcome-first query: every returned outcome is realized by
+    its story (the outcome atom is in the story's signature), the list
+    is most-likely-first, and stance changes unreachable in the window
+    (anything on the allied, partnered, neutral alden-cedra dyad at
+    horizon 2) are absent."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)
+    task.event_record = {('BORVIA', 'ALDEN', '10'): 30}
+    minimizer = SurpriseMinimizer(task, horizon=2)
+    outlook = minimizer.outlook(budget=10.0)
+    assert outlook, 'no stance change found reachable'
+    for symbol, s in outlook:
+        assert str(symbol) in s.signature, 'story does not realize its outcome'
+        assert len(s.plan.actions) == 2, 'outlook story shorter than the window'
+    surprises = [s.surprise for _, s in outlook]
+    assert surprises == sorted(surprises), 'outlook not most-likely-first'
+    assert not any('cedra' in str(sym) and 'alden' in str(sym)
+                   for sym, _ in outlook), 'unreachable outcome reported'
+    # the observed demand stream keeps borvia-alden souring on the board
+    assert any('sigShift' in str(sym) and 'alden' in str(sym)
+               and 'borvia' in str(sym) and 'tense' in str(sym)
+               for sym, _ in outlook), 'the data-supported shift is missing'
+
+
+def test_best_witness_stays_in_class_and_is_no_worse():
+    """The optimizing twin re-tells a sampled story within its exact
+    (question, behaviour class) at minimum surprise."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)
+    task.focal = FOCAL
+    task.event_record = {('BORVIA', 'ALDEN', '10'): 30,
+                         ('BORVIA', 'ALDEN', '13'): 10}
+    sampled = ASPScenarioGenerator(task, horizon=HORIZON).scenarios(k=300)
+    polisher = SurpriseMinimizer(task, horizon=HORIZON)
+    for s in sampled[:10]:
+        b = polisher.best_witness(s)
+        assert b.question == s.question
+        assert b.behaviour == s.behaviour, 'witness escaped its class'
+        assert b.probability(task.event_record) >= s.probability(task.event_record) - 1e-12

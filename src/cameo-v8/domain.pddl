@@ -451,7 +451,7 @@
   (:action recover
     :parameters (?c - country)
     :precondition (not (mobilized ?c))
-    :effect (increase (economy ?c) 1))
+    :effect (and (increase (economy ?c) 1)))
 
   ;; CAMEO 0841: Ease sanctions — explicit relief by the imposer, once
   ;; the dyad has cooled below hostility. The landmark event resolution
