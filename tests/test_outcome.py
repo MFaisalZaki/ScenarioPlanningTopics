@@ -120,6 +120,27 @@ def test_high_quiet_cost_extends_the_story():
     assert outcome.surprise == 9 + 130 + 130
 
 
+def test_require_change_forces_a_net_relation_change():
+    """A record dominated by cedra's domestic recovery makes the
+    state-neutral recover beat the optimum — a story that changes no
+    relation. task.require_change rules it out: the cheapest story
+    that nets a change is a single uniform-prior landmark beat."""
+    record = {('CEDRA', 'CEDRA', '06'): 80}
+
+    task = toy_task(record)
+    task.report_changes = True
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert events(outcome) == [('recover', ('cedra',))]
+    assert outcome.surprise == 9            # share (80+1)/(80+20)
+    assert outcome.changes == []            # nothing dyadic moved
+
+    task = toy_task(record)
+    task.require_change = True
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert outcome.surprise == 130          # uniform prior, one beat
+    assert outcome.changes                  # ...and it moved something
+
+
 def test_focal_forces_the_story_onto_the_focal_country():
     """The globally cheapest story (forge-ties cedra/borvia, surprise 9)
     changes nothing about alden — with alden focal it is off the table
