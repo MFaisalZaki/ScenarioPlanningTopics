@@ -157,7 +157,7 @@ penalty((flipFlop, "mobilized", C, T), 1) :- mobEnter(C, T), mobHeldEarlier(C, T
 %% land in the same objective, so "cost" always means the single total.
 %%
 %% The band(b) part is the driver's hard cost ceiling for tiered
-%% enumeration. It stays INERT until ASPDiversePlanner grounds it with a
+%% enumeration. It stays INERT until ASPScenarioGenerator grounds it with a
 %% concrete bound (multi-shot: `ctl.ground([('band', [b])])`) and flips
 %% the activeBound(b) external on. With a bound active, models costing
 %% more than b are UNSAT rather than merely suboptimal — which is what

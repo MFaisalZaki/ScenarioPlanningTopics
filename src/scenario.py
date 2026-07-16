@@ -1,7 +1,9 @@
 """A scenario: one generated plan read as a story about the world.
 
-Scenario(task, plan) wraps one validated plan with the two questions an
-analyst asks of it:
+Scenario(task, plan, penalties, signature) wraps one plan — plus the
+plausibility penalties and the behaviour signature its model carried
+(both from ASPScenarioGenerator.scenarios, both optional) — with the
+questions an analyst asks of it:
 
   narrate()              the story as text — where the world starts,
                          what the run was asked for, and what happens,
@@ -9,8 +11,13 @@ analyst asks of it:
   probability(events)    how likely the story is against an observed
                          GDELT event record (the events dict comes from
                          GdeltGrounder.event_frequencies())
+  score(events)          probability and penalties folded into one
+                         length-normalized realism rank
+  end_state()            the behaviour signature as the one-line
+                         summary a scenario is named by
 """
 
+import math
 import re
 from collections import defaultdict
 
@@ -102,9 +109,12 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan):
+    def __init__(self, task, plan, penalties=(), signature=frozenset()):
         self.task = task
         self.plan = plan
+        self.penalties = list(penalties)      # [(reason, step, weight), ...]
+        self.signature = frozenset(signature) # sig* atom strings; equal
+                                              # signatures = same behaviour class
 
     # --- wording helpers --------------------------------------------------
 
@@ -210,3 +220,36 @@ class Scenario:
                 total += totals.get((b, a), 0)
             p *= (n + 1) / (total + smoothing)
         return p
+
+    def score(self, event_counts, penalty_weight=0.4):
+        """Length-normalized realism: the log-likelihood of the story
+        against the observed event record minus the plausibility
+        penalties, per beat — stories of different lengths compare
+        fairly. Use it to RANK scenarios, like probability()."""
+        n = max(len(self.plan.actions), 1)
+        logp = math.log10(self.probability(event_counts))
+        return (logp - penalty_weight * sum(w for _, _, w in self.penalties)) / n
+
+    # --- end state -------------------------------------------------------
+
+    def end_state(self):
+        """The behaviour signature as an analyst's one-line summary —
+        the named end state the scenario runs to."""
+        phrases = []
+        for atom in sorted(self.signature):
+            names = [n.replace('_', ' ')
+                     for n in re.findall(r'constant\("([^"]+)"\)', atom)]
+            if atom.startswith('sigLevel') and 'neutral' not in atom:
+                level = re.findall(r'"(neutral|tense|hostile|in_conflict)"', atom)[0]
+                phrases.append(f'{names[0]}-{names[1]} {level.replace("_", " ")}')
+            elif atom.startswith('sigWar'):
+                phrases.append('new war entered')
+            elif atom.startswith('sigDomestic'):
+                phrases.append(f'{names[0]} {atom.rsplit(",", 1)[1].rstrip(")")}')
+            elif atom.startswith('sigMobilized'):
+                phrases.append(f'{names[0]} on war footing')
+            elif atom.startswith('sigEconTrend'):
+                phrases.append(f'{names[0]} economy {atom.rsplit(",", 1)[1].rstrip(")")}')
+            elif atom.startswith('sigEnd'):
+                phrases.append('settled' if 'settled' in atom else 'open at horizon')
+        return '; '.join(phrases)

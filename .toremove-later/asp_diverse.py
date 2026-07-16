@@ -38,7 +38,7 @@ ENC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encodings')
 ENCODINGS = ('signature.lp', 'shape.lp', 'strata.lp')
 
 
-class ASPDiversePlanner:
+class ASPScenarioGenerator:
     # cost distance from the stratum optimum that bounds each tier:
     # 'likely' is the optimum itself, 'possible' adds up to one moderate
     # implausibility (weights 1-4), 'tail risk' up to a grave one (e.g.

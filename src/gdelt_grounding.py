@@ -18,6 +18,8 @@ Status thresholds were calibrated on the week of 2026-06-23..07-06
   CHN-TWN +0.14 (q3 .22), RUS-USA +0.04   -> tense
   CAN-USA +1.87/.08                       -> cooperative
   CHN-USA +1.22/.10                       -> neutral
+  POL-USA +0.08/.25 (wk of 07-09)         -> tense, NOT hostile: the q4
+                                             route needs non-positive tone
 Relations are set symmetrically (both directions get the same status),
 matching the behaviour space's symmetric-dyad assumption. A 'cooperative'
 verdict folds to neutral on the security ladder and joins the
@@ -244,9 +246,15 @@ class GdeltGrounder:
 
     @staticmethod
     def classify(mean_gold, q3_share, q4_share):
+        """The q4 route into 'hostile' needs the tone to agree (non-positive
+        mean Goldstein): a burst of material-conflict codes on an otherwise
+        positive dyad is a news artifact, not hostility (POL-USA hit
+        +0.08/q4 .25 on the week of 2026-07-09 and must read tense, not
+        hostile). Tone alone still suffices — verbal-conflict-heavy dyads
+        with negative tone are hostile even with few quad-4 events."""
         if q4_share >= 0.30 and mean_gold <= -1.5:
             return "in-conflict"
-        if mean_gold <= -0.5 or q4_share >= 0.20:
+        if mean_gold <= -0.5 or (q4_share >= 0.20 and mean_gold <= 0):
             return "hostile"
         if mean_gold <= 0.75 or q3_share >= 0.18:
             return "tense"
@@ -358,11 +366,22 @@ class GdeltGrounder:
 
     # --- task assembly ----------------------------------------------------
 
+    # severity order of the security ladder, for picking the focal dyad
+    LEVEL_RANK = {"in-conflict": 3, "hostile": 2, "tense": 1, "neutral": 0}
+
     def ground(self, domain, name="cameo-real"):
         """Parse the domain PDDL file into an empty task, populate its
         init state from the GDELT window and the trait tables, and attach
-        the gdeltGold heat facts (a scoring signal for realism.lp, fed to
-        the planner as extra_facts — not world state) on task.gdelt_heat.
+        the scenario-generation attributes ASPScenarioGenerator reads:
+          task.gdelt_heat      gdeltGold/3 facts for plausibility.lp (a
+                               scoring signal — not world state)
+          task.focal           the default focal question for focus.lp —
+                               the worst dyad of the opening state
+                               (highest ladder level, most negative
+                               heat), None when everything is neutral;
+                               override it before planning to reframe
+          task.dyad_statuses / task.dyad_heat   the grounded ladder and
+                               heat by PDDL object names, for reporting
         Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
@@ -458,4 +477,17 @@ class GdeltGrounder:
             f'gdeltGold(constant("{self.pddl_name(a).replace("-", "_")}"), '
             f'constant("{self.pddl_name(b).replace("-", "_")}"), {g}).'
             for a, b, g in heat) or None
+        # the grounded ladder and heat, keyed by PDDL object names
+        task.dyad_statuses = {(self.pddl_name(a), self.pddl_name(b)): s
+                              for (a, b), s in ladder.items()}
+        task.dyad_heat = {(self.pddl_name(a), self.pddl_name(b)): g
+                          for a, b, g in heat}
+        # the default focal question: the worst dyad of the opening state
+        heat_by_pair = {(a, b): g for a, b, g in heat}
+        worst = min(ladder.items(),
+                    key=lambda kv: (-self.LEVEL_RANK.get(kv[1], 0),
+                                    heat_by_pair.get(kv[0], 0)),
+                    default=(None, "neutral"))
+        task.focal = (tuple(self.pddl_name(c) for c in worst[0])
+                      if self.LEVEL_RANK.get(worst[1], 0) > 0 else None)
         return task

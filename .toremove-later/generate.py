@@ -43,7 +43,7 @@ from unified_planning.io import PDDLReader
 from unified_planning.shortcuts import get_environment
 get_environment().credits_stream = None
 
-from asp_diverse import ASPDiversePlanner
+from asp_diverse import ASPScenarioGenerator
 from gdelt_grounding import GdeltGrounder
 from narrate import Narrator
 from scenario import Scenario, Portfolio
@@ -90,7 +90,7 @@ def report(task, stratum, horizon, k, mode, count, extra_facts=None,
     print(f"\n== {' | '.join(bits)} ==")
 
     t0 = time.perf_counter()
-    planner = ASPDiversePlanner(task, horizon=horizon, stratum=stratum,
+    planner = ASPScenarioGenerator(task, horizon=horizon, stratum=stratum,
                                 plausibility=(mode != 'coverage'),
                                 extra_facts=extra_facts,
                                 deadlines=deadlines, span_max=span_max)
@@ -111,7 +111,7 @@ def report(task, stratum, horizon, k, mode, count, extra_facts=None,
             notes.append(f"{stats['pricing_timeouts']} cost(s) unproven")
         suffix = f" [{'; '.join(notes)}]" if notes else ''
         print(f"{len(futures)} future(s) from {stats['classes']} classes "
-              f"within cost {stats['cost_min']}+{ASPDiversePlanner.BANDS[-1][1]} "
+              f"within cost {stats['cost_min']}+{ASPScenarioGenerator.BANDS[-1][1]} "
               f"(likely {sizes.get('likely', 0)} / possible {sizes.get('possible', 0)}"
               f" / tail risk {sizes.get('tail risk', 0)}){suffix} "
               f"(setup {t_setup:.1f}s, solve {t_solve:.1f}s)")
