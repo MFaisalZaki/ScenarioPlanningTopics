@@ -44,13 +44,23 @@ def test_event_cost_facts_encode_the_record():
     assert 'eventCost("recover", constant("cedra"), constant("cedra"), 130).' in facts
 
 
-def test_outcome_is_a_sound_full_window_story():
-    """The outcome fills the window, is one connected plot, and never
-    repeats an identical boolean-only beat."""
+# resting points a story may end on early — mirror of outcome.lp
+LANDMARKS = {'ceasefire', 'negotiate', 'deescalate', 'concede', 'crackdown',
+             'demobilize', 'lift-sanctions', 'recover', 'forge-ties',
+             'attack', 'strike', 'join-war',
+             'impose-sanctions', 'sanction-dependent', 'sanction-supplier'}
+
+
+def test_outcome_is_a_sound_story():
+    """The outcome is one connected plot within the window; if it ends
+    early it ends on a landmark; no identical boolean-only beat
+    repeats."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30})
     outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
     evs = events(outcome)
-    assert len(evs) == 4
+    assert 1 <= len(evs) <= 4
+    if len(evs) < 4:
+        assert evs[-1][0] in LANDMARKS, f'non-landmark early ending: {evs}'
     cast = set(evs[0][1])
     for base, params in evs[1:]:
         assert cast & set(params), f'unconnected event {base} in {evs}'
@@ -58,6 +68,18 @@ def test_outcome_is_a_sound_full_window_story():
     for (b1, p1), (b2, p2) in zip(evs, evs[1:]):
         assert (b1, set(p1)) != (b2, set(p2)) or b1 in (
             'recover', 'offensive', 'provide-aid'), f'repeated beat: {evs}'
+
+
+def test_outcome_settles_early_when_the_data_favors_it():
+    """With the record dominated by cedra-borvia cooperation, the most
+    plausible story is a single forge-ties beat and then quiet — a
+    shorter story multiplies fewer probabilities."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
+                               [('forge-ties', ('borvia', 'cedra'))])
+    # share (80+1)/(80+20) -> cost 9 -> probability 10^-0.09
+    assert outcome.surprise == 9
 
 
 def test_outcome_follows_the_data():

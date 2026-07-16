@@ -1,21 +1,26 @@
 %% outcome: the single most plausible sound story of the window.
 %%
-%% Bare-minimum scenario generation. The base sequential encoding fills
-%% every beat (exactly one event per step, no early stop); the rules
-%% here do two jobs:
+%% Bare-minimum scenario generation, on top of scenario-core.lp's
+%% pacing (at most one event per beat; a story may end before the
+%% horizon — fewer beats multiply fewer probabilities, so the most
+%% plausible outcome is often one that settles early). The rules here
+%% do two jobs:
 %%
 %%   SOUNDNESS — the story is one causally connected plot that moves
-%%   forward: every event after the first involves an actor already in
-%%   the cast or reads a fact an earlier event wrote; every beat
-%%   changes the world; no beat erases everything its predecessor did.
+%%   forward and ends at a resting point: every event after the first
+%%   involves an actor already in the cast or reads a fact an earlier
+%%   event wrote; every beat changes the world; no beat erases
+%%   everything its predecessor did; a story that stops early must
+%%   stop at a LANDMARK (a stabilizing move, or a punchline that is
+%%   itself the end state) — an open thread at the horizon is a
+%%   legitimate cliffhanger, the window simply ended.
 %%
 %%   PLAUSIBILITY — the observed GDELT record enters as integer
 %%   surprise weights (eventCost/4: -100 * log10 of each event class's
-%%   smoothed share on each acting pair, compiled by
-%%   Scenario.event_cost_facts — the same numbers probability()
-%%   multiplies). No single beat may be wildly against the record
-%%   (surpriseMax), and total surprise is MINIMIZED: the optimal model
-%%   is the most plausible story the world model admits.
+%%   smoothed share on each acting pair, compiled by the generator).
+%%   No single beat may be wildly against the record (surpriseMax),
+%%   and total surprise is MINIMIZED: the optimal model is the most
+%%   plausible story the world model admits, at whatever length.
 
 #script (python)
 import re
@@ -32,6 +37,16 @@ def base(name):
 
 #defined eventCost/4.
 #defined surpriseMax/1.
+
+% resting points a story may end on before the horizon:
+% stabilizing moves — the situation settles...
+landmark("ceasefire"). landmark("negotiate"). landmark("deescalate").
+landmark("concede").   landmark("crackdown"). landmark("demobilize").
+landmark("lift_sanctions"). landmark("recover"). landmark("forge_ties").
+% ...and punchline moves — the event is itself the end state
+landmark("attack"). landmark("strike"). landmark("join_war").
+landmark("impose_sanctions"). landmark("sanction_dependent").
+landmark("sanction_supplier").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)
@@ -75,7 +90,7 @@ wroteBefore(V, Val, t) :- wroteBefore(V, Val, t-1).
 connected(t) :- involves(t, C), castBefore(C, t).
 connected(t) :- occurs(A, t), precondition(A, V, Val), wroteBefore(V, Val, t).
 
-:- t > 1, not connected(t).
+:- acted(t), t > 1, not connected(t).
 
 % --- soundness: forward motion ------------------------------------------
 
@@ -92,13 +107,24 @@ numChanged(t) :- occurs(A, t), numEffect(A, _, D), D != 0.
 numChanged(t) :- occurs(A, t), numAssign(A, _, _).
 
 % every beat changes the world
-:- not someMark(t), not numChanged(t).
+:- acted(t), not someMark(t), not numChanged(t).
 
 % no beat erases EVERY mark its predecessor left — reversals need an
 % intervening beat
 flippedBack(V, t) :- flippedTo(V, _, t-1), flippedTo(V, _, t).
 survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
-:- someMark(t-1), not survivorOf(t-1).
+:- acted(t), someMark(t-1), not survivorOf(t-1).
+
+% --- soundness: landmark endings -----------------------------------------
+
+% the first quiet beat closes the story: its final event must be a
+% landmark (stories that run to the horizon never trigger this)
+:- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
+   not landmark(B).
+
+% no story ends mid-protest: an unanswered protest is a hanging thread
+:- stopped(t), acted(t-1),
+   holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
 
 % --- plausibility: the observed record --------------------------------
 

@@ -1,11 +1,13 @@
 """Generate the single most plausible outcome of a grounded cameo task.
 
 One control, one solve: compile the task with ASPPlanner, add the
-observed-record surprise weights (Scenario.event_cost_facts), load
-encodings/outcome.lp — soundness rules, a per-beat surprise floor, and
-a #minimize over total surprise — and return the optimal model as a
-Scenario. The base encoding's exactly-one-action rule stays: the story
-fills the whole window.
+observed-record surprise weights, load the two encodings —
+scenario-core.lp (at most one event per beat, a story may end before
+the horizon; the base encoding's exactly-one rule is filtered out) and
+outcome.lp (soundness rules, landmark endings, a per-beat surprise
+floor, and a #minimize over total surprise) — and return the optimal
+model as a Scenario: the most plausible sound story, at whatever
+length the probability favors.
 """
 
 import os
@@ -27,8 +29,13 @@ clingo.script.enable_python()
 
 class ASPScenarioGenerator:
 
-    ENCODING = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            'encodings', 'outcome.lp')
+    ENCODINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 'encodings')
+
+    # scenario-core supplies the pacing (at most one event per beat, a
+    # story may end early); outcome the soundness rules, the surprise
+    # floor and the objective
+    ENCODINGS = ('scenario-core.lp', 'outcome.lp')
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -82,16 +89,28 @@ class ASPScenarioGenerator:
         self.gdelt_grounder = gdelt_grounder
         self.planner = ASPPlanner(task, 'seq')
         
+        # scenario-core replaces the base encoding's exactly-one-action
+        # rule with an at-most-one choice plus stop mechanics
+        terms = [t for t in self.planner.encoding_terms()
+                 if not self._is_exactly_one_occurs(t)]
+
         self.ctl = clingo.Control(['--models=0'])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], self._facts())
-        self.ctl.add('base', [], '\n'.join(map(str, self.planner.encoding_terms())))
-        self.ctl.load(self.ENCODING)
+        self.ctl.add('base', [], '\n'.join(map(str, terms)))
+        for name in self.ENCODINGS:
+            self.ctl.load(os.path.join(self.ENCODINGS_DIR, name))
 
         parts = [('base', []), ('check', [clingo.Number(horizon)])]
         parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
         self.ctl.ground(parts)
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(horizon)]), True)
+
+    @staticmethod
+    def _is_exactly_one_occurs(term):
+        """The base encoding's `1 {occurs(A, t) : action(A)} 1.` choice."""
+        head = getattr(term, 'head', None)
+        return head is not None and '{' in head and 'occurs' in head
 
     def _facts(self):
         """The observed record as eventCost/4 facts plus the floor."""
