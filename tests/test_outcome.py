@@ -1,0 +1,75 @@
+"""Anchor tests for the bare-minimal pipeline: one grounded task in,
+the single most plausible sound story out. Runs on the static toy
+problem (alden/borvia/cedra) — no network, fast."""
+
+import os
+
+import pytest
+from unified_planning.io import PDDLReader
+
+from asp_scenario_generator import ASPScenarioGenerator
+from scenario import Scenario
+
+HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
+DOMAIN = os.path.join(HERE, 'cameo-v8', 'domain.pddl')
+PROBLEM = os.path.join(HERE, 'cameo-v7', 'problem.pddl')
+
+
+def toy_task(record=None):
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)
+    if record:
+        task.event_record = record
+    return task
+
+
+def events(scenario):
+    return [(Scenario._base(ai.action.name),
+             tuple(str(p) for p in ai.actual_parameters))
+            for ai in scenario.plan.actions]
+
+
+def test_event_cost_facts_encode_the_record():
+    """The compiled weights are -100*log10 of the smoothed observed
+    shares — the objective the solver sums per beat."""
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
+                     ('BORVIA', 'ALDEN', '19'): 70})
+    facts = ASPScenarioGenerator(task, horizon=1)._event_cost_facts(task)
+    # demand borvia->alden: share (30+1)/(100+20) -> -100*log10 = 59
+    assert 'eventCost("demand", constant("borvia"), constant("alden"), 59).' in facts
+    # attack borvia->alden: share (70+1)/(100+20) -> 23
+    assert 'eventCost("attack", constant("borvia"), constant("alden"), 23).' in facts
+    # unobserved pair falls back to the uniform prior: 1/20 -> 130
+    assert 'eventCost("demand", constant("alden"), constant("cedra"), 130).' in facts
+    # solo events are keyed on the actor twice
+    assert 'eventCost("recover", constant("cedra"), constant("cedra"), 130).' in facts
+
+
+def test_outcome_is_a_sound_full_window_story():
+    """The outcome fills the window, is one connected plot, and never
+    repeats an identical boolean-only beat."""
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 30})
+    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
+    evs = events(outcome)
+    assert len(evs) == 4
+    cast = set(evs[0][1])
+    for base, params in evs[1:]:
+        assert cast & set(params), f'unconnected event {base} in {evs}'
+        cast |= set(params)
+    for (b1, p1), (b2, p2) in zip(evs, evs[1:]):
+        assert (b1, set(p1)) != (b2, set(p2)) or b1 in (
+            'recover', 'offensive', 'provide-aid'), f'repeated beat: {evs}'
+
+
+def test_outcome_follows_the_data():
+    """With a record dominated by borvia's demands and threats against
+    alden, the optimal two-beat story is exactly that escalation —
+    the objective is the probability, end to end."""
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
+                     ('BORVIA', 'ALDEN', '13'): 20})
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert events(outcome) == [('demand', ('borvia', 'alden')),
+                               ('threaten', ('borvia', 'alden'))]
+    # the solver's cost decodes to the story's likelihood:
+    # demand 31/70 (cost 35) * threaten 21/70 (cost 52) -> 10^(-87/100)
+    assert outcome.surprise == 87
+    assert abs(outcome.probability() - 10 ** -0.87) < 1e-9

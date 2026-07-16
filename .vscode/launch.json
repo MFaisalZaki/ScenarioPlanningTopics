@@ -12,7 +12,6 @@
             "justMyCode": false,
             "args": [
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "POL", "BLR",
-                "--k", "5"
             ]
         },
         {

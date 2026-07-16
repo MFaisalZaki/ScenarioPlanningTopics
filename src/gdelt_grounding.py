@@ -368,24 +368,14 @@ class GdeltGrounder:
 
     def ground(self, domain, name="cameo-real"):
         """Parse the domain PDDL file into an empty task, populate its
-        init state from the GDELT window and the trait tables, and attach
-        the scenario-generation attributes ASPScenarioGenerator reads:
-          task.gdelt_heat      gdeltGold/3 facts for plausibility.lp (a
-                               scoring signal — not world state)
-          task.event_record    the observed event counts (event_
-                               frequencies()) — likelihood.lp's surprise
-                               floor and Scenario scoring both read it
-          task.dyad_statuses / task.dyad_heat   the grounded ladder and
-                               heat by PDDL object names, for reporting
-        The grounder deliberately does NOT pick a focal question: every
-        story elects its own (focus.lp) — pre-asking one, even by
-        heuristic, is tunnel vision toward the already-burning strand.
-        Set task.focal to pin a question anyway.
-        Returns the task."""
+        init state from the GDELT window and the trait tables, and
+        attach task.event_record (the observed event counts, from
+        event_frequencies()) — the surprise weights the generator's
+        objective and floor are compiled from. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
-        statuses, talks, heat = {}, [], []
+        statuses, talks = {}, []
         for i, a in enumerate(countries):
             for b in countries[i + 1:]:
                 n, gold_sum, q3, q4, c04 = dyads.get(tuple(sorted((a, b))),
@@ -395,7 +385,6 @@ class GdeltGrounder:
                     continue
                 status = self.classify(gold_sum / n, q3 / n, q4 / n)
                 statuses[(a, b)] = status
-                heat.append((a, b, round(10 * gold_sum / n)))
                 # channels: only meaningful (and only read by the domain's
                 # de-escalation actions) on tense-or-worse dyads
                 if (status in ("tense", "hostile", "in-conflict")
@@ -472,14 +461,5 @@ class GdeltGrounder:
         for c in unrest:
             task.set_initial_value(
                 task.fluent("discontent")(pops[c], objs[c]), True)
-        task.gdelt_heat = "\n".join(
-            f'gdeltGold(constant("{self.pddl_name(a).replace("-", "_")}"), '
-            f'constant("{self.pddl_name(b).replace("-", "_")}"), {g}).'
-            for a, b, g in heat) or None
-        # the grounded ladder and heat, keyed by PDDL object names
-        task.dyad_statuses = {(self.pddl_name(a), self.pddl_name(b)): s
-                              for (a, b), s in ladder.items()}
-        task.dyad_heat = {(self.pddl_name(a), self.pddl_name(b)): g
-                          for a, b, g in heat}
         task.event_record = self.event_frequencies()
         return task
