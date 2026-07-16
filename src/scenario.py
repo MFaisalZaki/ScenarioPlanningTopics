@@ -7,6 +7,7 @@ import json
 from unified_planning.model.fluent import get_all_fluent_exp
 from unified_planning.shortcuts    import SequentialSimulator
 
+import tempo
 from narrate import Narrator
 
 
@@ -90,6 +91,7 @@ def stamp_indicators(scenarios):
         if best is None:
             continue
         t, (root, actors), ruled_out = best
+        when = s.tempo[t]   # the tempo layer's window for this step
         s.indicator = {
             'step':       t + 1,
             'action':     s.actions[t],
@@ -98,6 +100,9 @@ def stamp_indicators(scenarios):
             'mutual':     OBSERVABLE[s.plan.actions[t].action.name][2],
             'rules_out':  ruled_out,
             'of':         len(scenarios) - 1,
+            'expected_lo':  when['lo'],
+            'expected_day': when['day'],
+            'expected_hi':  when['hi'],
         }
 
 class Scenario:
@@ -118,6 +123,9 @@ class Scenario:
         self.observables = [observable(ai.action.name,
                                        [str(p) for p in ai.actual_parameters])
                             for ai in plan.actions]
+        # cumulative calendar windows per step, from the tempo priors —
+        # narration/scoring metadata only, never part of the class identity
+        self.tempo = tempo.timeline([ai.action.name for ai in plan.actions])
         self.indicator = None   # stamped by stamp_indicators (portfolio-relative)
         self.watch     = None   # its prose rendering, stamped by Portfolio
         self.tier      = None   # plausibility tier, stamped by the caller
@@ -169,6 +177,7 @@ class Scenario:
             'indicator': self.indicator,
             'narrative': self.narrative,
             'landing':   self.landing,
+            'tempo':     self.tempo,
         }
 
     def timeline(self, number):
@@ -185,6 +194,7 @@ class Scenario:
 
     def brief_lines(self, number):
         """This future's briefs.md section, as markdown lines."""
+        total = tempo.span(self.tempo)
         lines = [
             "",
             "---",
@@ -192,11 +202,14 @@ class Scenario:
             f"## {number}. {self.headline}",
             "",
             f"*{self.stratum} · {len(self.actions)} events"
-            + (f" · plausibility: {self.tier}" if self.tier else "") + "*",
+            + (f" · plausibility: {self.tier}" if self.tier else "")
+            + (f" · spans {tempo.fmt_when(*total)}" if total else "") + "*",
             "",
             self.narrative,
             "",
-            f"**Where it lands.** {self.landing}",
+            f"**Where it lands"
+            + (f" — {tempo.fmt_when(*total)}" if total else "")
+            + f".** {self.landing}",
         ]
         if self.watch:
             lines += ["", f"**Watch for.** {self.watch}"]
@@ -225,6 +238,11 @@ class Portfolio:
             if s.indicator:
                 s.watch = narrator.watch_line(
                     s.plan.actions[s.indicator['step'] - 1], s.indicator)
+                if s.indicator['rules_out']:
+                    i = s.indicator
+                    s.watch += (' Expected ' + tempo.fmt_when(
+                        i['expected_lo'], i['expected_day'],
+                        i['expected_hi']) + '.')
 
     def __len__(self):
         return len(self.scenarios)

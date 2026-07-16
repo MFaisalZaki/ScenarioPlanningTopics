@@ -21,33 +21,56 @@
     "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland",
     "distance": 8,
     "indicator": {
-      "step": 2,
-      "action": "impose-sanctions(ukraine, belarus, belarus-pop)",
-      "cameo_root": "17",
+      "step": 1,
+      "action": "provide-aid(united-states, belarus)",
+      "cameo_root": "07",
       "actors": [
-        "ukraine",
+        "united-states",
         "belarus"
       ],
       "mutual": false,
       "rules_out": 7,
-      "of": 7
+      "of": 7,
+      "expected_lo": 3,
+      "expected_day": 7,
+      "expected_hi": 14
     },
     "indicator_fired": false,
-    "indicator_first": null
+    "indicator_first": null,
+    "span": {
+      "action": "provide-aid",
+      "lo": 50,
+      "day": 105,
+      "hi": 234
+    },
+    "timing": {
+      "realized_day": null,
+      "verdict": "window_closed_unfired",
+      "error": null
+    }
   },
   "skill": 1,
   "tier_nearest": {
     "likely": 8,
-    "possible": 9
+    "possible": 8
+  },
+  "timing_summary": {
+    "fired_scored": 1,
+    "in_window": 0,
+    "early": 1,
+    "late": 0,
+    "window_closed_unfired": 2,
+    "standing_excluded": 5,
+    "mean_error_days": -48.0
   },
   "strata_stats": {
     "new-war": {
-      "classes": 62,
+      "classes": 81,
       "cost_min": 0,
       "tier_sizes": {
         "likely": 26,
-        "possible": 21,
-        "tail risk": 15
+        "possible": 27,
+        "tail risk": 28
       },
       "truncated": [
         "likely",
@@ -56,12 +79,12 @@
       ]
     },
     "escalation": {
-      "classes": 72,
+      "classes": 85,
       "cost_min": 0,
       "tier_sizes": {
         "likely": 41,
-        "possible": 18,
-        "tail risk": 13
+        "possible": 28,
+        "tail risk": 16
       },
       "truncated": [
         "likely",
@@ -70,12 +93,12 @@
       ]
     },
     "resolution": {
-      "classes": 43,
+      "classes": 47,
       "cost_min": 0,
       "tier_sizes": {
         "likely": 14,
-        "possible": 21,
-        "tail risk": 8
+        "possible": 17,
+        "tail risk": 16
       },
       "truncated": [
         "likely",
@@ -84,12 +107,12 @@
       ]
     },
     "frozen": {
-      "classes": 60,
+      "classes": 50,
       "cost_min": 0,
       "tier_sizes": {
         "likely": 29,
-        "possible": 22,
-        "tail risk": 9
+        "possible": 7,
+        "tail risk": 14
       },
       "truncated": [
         "likely",
@@ -145,16 +168,25 @@
       "cost": 0,
       "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland, Ukraine\u2013Belarus",
       "indicator": {
-        "step": 10,
-        "action": "join-war(belarus, ukraine, russia, ukraine-pop)",
+        "step": 2,
+        "action": "offensive(poland, russia, russia-pop)",
         "cameo_root": "19",
         "actors": [
-          "belarus",
-          "ukraine"
+          "poland",
+          "russia"
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 14,
+        "expected_day": 28,
+        "expected_hi": 60
+      },
+      "span": {
+        "action": "provide-aid",
+        "lo": 43,
+        "day": 94,
+        "hi": 204
       },
       "levels": {
         "BLR-CHN": 0,
@@ -175,28 +207,42 @@
       },
       "distance": 9,
       "indicator_fired": true,
-      "indicator_first": 20260624
+      "indicator_first": 20260623,
+      "timing": {
+        "realized_day": null,
+        "verdict": "standing_class",
+        "error": null
+      }
     },
     {
       "stratum": "new-war",
-      "tier": "possible",
-      "cost": 2,
-      "headline": "War: Ukraine invades Belarus",
+      "tier": "likely",
+      "cost": 0,
+      "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland, Ukraine\u2013Belarus, Poland\u2013Belarus",
       "indicator": {
-        "step": 2,
-        "action": "attack(ukraine, belarus, belarus-pop)",
-        "cameo_root": "19",
+        "step": 10,
+        "action": "sanction-dependent(russia, belarus, belarus-pop)",
+        "cameo_root": "17",
         "actors": [
-          "ukraine",
+          "russia",
           "belarus"
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 47,
+        "expected_day": 100,
+        "expected_hi": 218
+      },
+      "span": {
+        "action": "sanction-dependent",
+        "lo": 47,
+        "day": 100,
+        "hi": 218
       },
       "levels": {
         "BLR-CHN": 0,
-        "BLR-POL": 2,
+        "BLR-POL": 3,
         "BLR-RUS": 2,
         "BLR-UKR": 3,
         "BLR-USA": 0,
@@ -205,15 +251,20 @@
         "CHN-UKR": 0,
         "CHN-USA": 0,
         "POL-RUS": 3,
-        "POL-UKR": 1,
+        "POL-UKR": 0,
         "POL-USA": 0,
         "RUS-UKR": 3,
-        "RUS-USA": 1,
+        "RUS-USA": 0,
         "UKR-USA": 0
       },
-      "distance": 9,
+      "distance": 12,
       "indicator_fired": true,
-      "indicator_first": 20260624
+      "indicator_first": 20260702,
+      "timing": {
+        "realized_day": null,
+        "verdict": "standing_class",
+        "error": null
+      }
     },
     {
       "stratum": "escalation",
@@ -221,16 +272,25 @@
       "cost": 0,
       "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland, Poland\u2013Belarus",
       "indicator": {
-        "step": 6,
-        "action": "forge-ties(poland, china)",
-        "cameo_root": "06",
+        "step": 8,
+        "action": "demand(russia, united-states)",
+        "cameo_root": "10",
         "actors": [
-          "china",
-          "poland"
+          "russia",
+          "united-states"
         ],
-        "mutual": true,
+        "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 26,
+        "expected_day": 56,
+        "expected_hi": 126
+      },
+      "span": {
+        "action": "threaten",
+        "lo": 28,
+        "day": 62,
+        "hi": 140
       },
       "levels": {
         "BLR-CHN": 0,
@@ -250,8 +310,13 @@
         "UKR-USA": 0
       },
       "distance": 11,
-      "indicator_fired": false,
-      "indicator_first": null
+      "indicator_fired": true,
+      "indicator_first": 20260701,
+      "timing": {
+        "realized_day": 8,
+        "verdict": "early",
+        "error": -48
+      }
     },
     {
       "stratum": "escalation",
@@ -259,16 +324,25 @@
       "cost": 0,
       "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland",
       "indicator": {
-        "step": 1,
-        "action": "threaten(poland, ukraine)",
-        "cameo_root": "13",
+        "step": 6,
+        "action": "back-ally(united-states, russia, poland)",
+        "cameo_root": "15",
         "actors": [
-          "poland",
-          "ukraine"
+          "united-states",
+          "russia"
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 14,
+        "expected_day": 34,
+        "expected_hi": 84
+      },
+      "span": {
+        "action": "threaten",
+        "lo": 22,
+        "day": 52,
+        "hi": 133
       },
       "levels": {
         "BLR-CHN": 0,
@@ -281,15 +355,20 @@
         "CHN-UKR": 0,
         "CHN-USA": 0,
         "POL-RUS": 3,
-        "POL-UKR": 2,
+        "POL-UKR": 1,
         "POL-USA": 0,
         "RUS-UKR": 3,
         "RUS-USA": 2,
         "UKR-USA": 0
       },
-      "distance": 10,
+      "distance": 9,
       "indicator_fired": true,
-      "indicator_first": 20260630
+      "indicator_first": 20260626,
+      "timing": {
+        "realized_day": null,
+        "verdict": "standing_class",
+        "error": null
+      }
     },
     {
       "stratum": "resolution",
@@ -297,16 +376,25 @@
       "cost": 0,
       "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland",
       "indicator": {
-        "step": 2,
-        "action": "impose-sanctions(ukraine, belarus, belarus-pop)",
-        "cameo_root": "17",
+        "step": 1,
+        "action": "provide-aid(united-states, belarus)",
+        "cameo_root": "07",
         "actors": [
-          "ukraine",
+          "united-states",
           "belarus"
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 3,
+        "expected_day": 7,
+        "expected_hi": 14
+      },
+      "span": {
+        "action": "provide-aid",
+        "lo": 50,
+        "day": 105,
+        "hi": 234
       },
       "levels": {
         "BLR-CHN": 0,
@@ -327,24 +415,38 @@
       },
       "distance": 8,
       "indicator_fired": false,
-      "indicator_first": null
+      "indicator_first": null,
+      "timing": {
+        "realized_day": null,
+        "verdict": "window_closed_unfired",
+        "error": null
+      }
     },
     {
       "stratum": "resolution",
-      "tier": "likely",
-      "cost": 0,
+      "tier": "possible",
+      "cost": 1,
       "headline": "War: Russia\u2013Ukraine, Russia\u2013Poland",
       "indicator": {
-        "step": 2,
-        "action": "forge-ties(united-states, ukraine)",
-        "cameo_root": "06",
+        "step": 1,
+        "action": "back-ally(united-states, belarus, poland)",
+        "cameo_root": "15",
         "actors": [
-          "ukraine",
-          "united-states"
+          "united-states",
+          "belarus"
         ],
-        "mutual": true,
+        "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 1,
+        "expected_day": 3,
+        "expected_hi": 7
+      },
+      "span": {
+        "action": "negotiate",
+        "lo": 54,
+        "day": 111,
+        "hi": 252
       },
       "levels": {
         "BLR-CHN": 0,
@@ -364,8 +466,13 @@
         "UKR-USA": 0
       },
       "distance": 8,
-      "indicator_fired": true,
-      "indicator_first": 20260625
+      "indicator_fired": false,
+      "indicator_first": null,
+      "timing": {
+        "realized_day": null,
+        "verdict": "window_closed_unfired",
+        "error": null
+      }
     },
     {
       "stratum": "frozen",
@@ -373,7 +480,7 @@
       "cost": 0,
       "headline": "The war endures: Russia\u2013Ukraine, Russia\u2013Poland, Poland\u2013Belarus",
       "indicator": {
-        "step": 3,
+        "step": 1,
         "action": "offensive(poland, belarus, belarus-pop)",
         "cameo_root": "19",
         "actors": [
@@ -382,7 +489,16 @@
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 7,
+        "expected_day": 14,
+        "expected_hi": 30
+      },
+      "span": {
+        "action": "forge-ties",
+        "lo": 60,
+        "day": 122,
+        "hi": 268
       },
       "levels": {
         "BLR-CHN": 0,
@@ -403,7 +519,12 @@
       },
       "distance": 9,
       "indicator_fired": false,
-      "indicator_first": null
+      "indicator_first": null,
+      "timing": {
+        "realized_day": null,
+        "verdict": "standing_class",
+        "error": null
+      }
     },
     {
       "stratum": "frozen",
@@ -411,15 +532,24 @@
       "cost": 0,
       "headline": "The war endures: Russia\u2013Ukraine, Russia\u2013Poland, Poland\u2013Belarus",
       "indicator": {
-        "step": 9,
-        "action": "protest(ukraine-pop, ukraine)",
-        "cameo_root": "14",
+        "step": 6,
+        "action": "crackdown(ukraine, ukraine-pop)",
+        "cameo_root": "17",
         "actors": [
           "ukraine"
         ],
         "mutual": false,
         "rules_out": 7,
-        "of": 7
+        "of": 7,
+        "expected_lo": 26,
+        "expected_day": 55,
+        "expected_hi": 118
+      },
+      "span": {
+        "action": "crackdown",
+        "lo": 36,
+        "day": 78,
+        "hi": 176
       },
       "levels": {
         "BLR-CHN": 0,
@@ -440,7 +570,12 @@
       },
       "distance": 8,
       "indicator_fired": true,
-      "indicator_first": 20260623
+      "indicator_first": 20260623,
+      "timing": {
+        "realized_day": null,
+        "verdict": "standing_class",
+        "error": null
+      }
     }
   ],
   "realized_flags": {

@@ -34,6 +34,18 @@ coverage and sharpness:
                      never leaving the likely tier means the bands are too
                      forgiving to discriminate. This is the feedback loop
                      the hand-set weights were waiting for.
+  indicator timing   the tempo layer (tempo.py) stamps every indicator
+                     with a predicted day window; each FIRED indicator
+                     yields a (predicted, realized) day pair, scored here:
+                     inside/early/late vs the window, plus signed error.
+                     A quiet indicator whose window closed inside the
+                     realized interval is a timing miss of its own kind
+                     (predicted to have fired by now); one whose window is
+                     still open at interval end is unresolved, not wrong.
+                     Caveat: common event classes (standing-war sanctions)
+                     fire on day one of any window — only rare indicator
+                     classes carry real timing signal, so read the mean
+                     error across windows, not any single row.
 
 Scored set: the security ladder only. Curated statics (partners table,
 alliances) don't move at these horizons; talks/discontent/mobilized are
@@ -131,6 +143,52 @@ def covered_moves(lv0, lvR, future_levels):
     return covered, missed
 
 
+def indicator_timing(indicator, fired, first_yyyymmdd, t0, delta,
+                     standing=False):
+    """The tempo verdict for one scored indicator: a dict with
+    'realized_day' (days after t0; None when quiet), and 'verdict' in
+    {'in_window', 'early', 'late', 'window_closed_unfired', 'open',
+    'standing_class'} plus 'error' (realized - predicted typical day,
+    timed cases only). `standing` marks an indicator whose event class
+    was ALREADY firing in the lookback window before t0 — it recurs on
+    its own schedule, so its firing date carries no timing signal and it
+    is excluded from the error statistics. Returns None when the
+    indicator is unscorable or carries no tempo stamp (older records)."""
+    if not indicator or fired is None or 'expected_day' not in indicator:
+        return None
+    lo, typ, hi = (indicator['expected_lo'], indicator['expected_day'],
+                   indicator['expected_hi'])
+    if standing:
+        return {'realized_day': None, 'verdict': 'standing_class',
+                'error': None}
+    if not fired:
+        # quiet: a closed window is a miss, an open one is unresolved
+        verdict = 'window_closed_unfired' if hi <= delta else 'open'
+        return {'realized_day': None, 'verdict': verdict, 'error': None}
+    d = str(first_yyyymmdd)
+    realized = (date(int(d[:4]), int(d[4:6]), int(d[6:8])) - t0).days
+    verdict = ('early' if realized < lo else
+               'late' if realized > hi else 'in_window')
+    return {'realized_day': realized, 'verdict': verdict,
+            'error': realized - typ}
+
+
+def indicator_keys(indicator, code_by_pddl):
+    """The observed_roots() lookup keys for one indicator's event class
+    (empty when unscorable) — shared by the fired scan and the
+    standing-class check."""
+    if not indicator:
+        return []
+    root = indicator["cameo_root"]
+    actors = [code_by_pddl.get(a, a) for a in indicator["actors"]]
+    if len(actors) == 1:
+        return [(actors[0], actors[0], root)]
+    if len(actors) == 2:
+        a, b = actors
+        return [(a, b, root)] + ([(b, a, root)] if indicator["mutual"] else [])
+    return []
+
+
 def indicator_fired(indicator, roots, code_by_pddl):
     """(fired, first event date) for one future's leading indicator
     against a realized interval's observed event classes (the grounder's
@@ -138,16 +196,8 @@ def indicator_fired(indicator, roots, code_by_pddl):
     unscorable: no indicator at all, or a 3+-actor signature (a mediation
     trio has no single dyadic query). Mutual indicators match either
     direction; domestic ones use the grounder's self-target keying."""
-    if not indicator:
-        return None, None
-    root = indicator["cameo_root"]
-    actors = [code_by_pddl.get(a, a) for a in indicator["actors"]]
-    if len(actors) == 1:
-        keys = [(actors[0], actors[0], root)]
-    elif len(actors) == 2:
-        a, b = actors
-        keys = [(a, b, root)] + ([(b, a, root)] if indicator["mutual"] else [])
-    else:
+    keys = indicator_keys(indicator, code_by_pddl)
+    if not keys:
         return None, None
     hits = [roots[k] for k in keys if k in roots]
     if not hits:
@@ -234,6 +284,7 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
     code_by_pddl = {v: k for k, v in pddl_by_code.items()}
     futures = [{"stratum": s.stratum, "tier": s.tier, "cost": s.cost,
                 "headline": s.headline, "indicator": s.indicator,
+                "span": s.tempo[-1] if s.tempo else None,
                 "levels": state_levels(task, s.states[-1], pddl_by_code)}
                for task, s in portfolio]
 
@@ -242,10 +293,16 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
     persistence = distance(lv0, lvR)
     print(f"  scanning the {delta}-day realized interval for indicator events")
     realized_roots = GdeltGrounder(countries, days=delta, as_of=t1).observed_roots()
+    baseline_roots = start.observed_roots()   # standing behaviour before t0
     for f in futures:
         f["distance"] = distance(f["levels"], lvR)
         f["indicator_fired"], f["indicator_first"] = \
             indicator_fired(f["indicator"], realized_roots, code_by_pddl)
+        standing = any(k in baseline_roots
+                       for k in indicator_keys(f["indicator"], code_by_pddl))
+        f["timing"] = indicator_timing(f["indicator"], f["indicator_fired"],
+                                       f["indicator_first"], t0, delta,
+                                       standing=standing)
     nearest = min(futures, key=lambda f: f["distance"])
     skill = persistence - nearest["distance"]
     covered, missed = covered_moves(lv0, lvR, [f["levels"] for f in futures])
@@ -273,10 +330,20 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
     def fired_label(f):
         if f["indicator_fired"] is None:
             return "n/a"
+        t, i = f["timing"], f["indicator"]
         if not f["indicator_fired"]:
-            return "quiet"
+            return ("quiet (window ≈d{expected_lo}–{expected_hi} closed)"
+                    .format(**i) if t and t["verdict"] == "window_closed_unfired"
+                    else "quiet")
         d = str(f["indicator_first"])
-        return f"fired {d[:4]}-{d[4:6]}-{d[6:]}"
+        label = f"fired {d[:4]}-{d[4:6]}-{d[6:]}"
+        if t and t["verdict"] == "standing_class":
+            label += " (standing class — no timing signal)"
+        elif t:
+            label += (f" (d{t['realized_day']} vs ≈d{i['expected_day']}"
+                      f" [{i['expected_lo']}–{i['expected_hi']}]:"
+                      f" {t['verdict'].replace('_', ' ')})")
+        return label
 
     scorable = [f for f in futures if f["indicator_fired"] is not None]
     fired_n = sum(1 for f in scorable if f["indicator_fired"])
@@ -284,6 +351,36 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
     tier_line = ", ".join(f"{t} d={tier_nearest[t]}"
                           for t in ("likely", "possible", "tail risk")
                           if t in tier_nearest)
+
+    # tempo scoring: fired indicators vs their predicted windows
+    timed = [f["timing"] for f in futures if f["timing"]]
+    fired_t = [t for t in timed if t["realized_day"] is not None]
+    verdicts = {v: sum(1 for t in fired_t if t["verdict"] == v)
+                for v in ("in_window", "early", "late")}
+    closed_quiet = sum(1 for t in timed
+                       if t["verdict"] == "window_closed_unfired")
+    standing_n = sum(1 for t in timed if t["verdict"] == "standing_class")
+    errors = [t["error"] for t in fired_t]
+    mean_error = round(sum(errors) / len(errors), 1) if errors else None
+    timing_summary = {"fired_scored": len(fired_t), **verdicts,
+                      "window_closed_unfired": closed_quiet,
+                      "standing_excluded": standing_n,
+                      "mean_error_days": mean_error}
+    if fired_t or closed_quiet or standing_n:
+        timing_line = (f"{verdicts['in_window']}/{len(fired_t)} fired in "
+                       f"window, {verdicts['early']} early, "
+                       f"{verdicts['late']} late"
+                       + (f"; mean signed error {mean_error:+.1f}d "
+                          "(− = events came earlier than modeled)"
+                          if mean_error is not None else "")
+                       + (f"; {closed_quiet} predicted window(s) closed "
+                          "unfired" if closed_quiet else "")
+                       + (f"; {standing_n} standing class(es) excluded "
+                          "(already firing before the window — no timing "
+                          "signal)" if standing_n else ""))
+    else:
+        timing_line = "n/a (no tempo-scorable indicators this window)"
+    nspan = nearest["span"]
     lines = [
         f"# Backtest {tag}",
         "",
@@ -304,9 +401,13 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
         f"- **Tier calibration** (nearest per tier): {tier_line}",
         f"- **Nearest future's indicator**: {ind_label(nearest['indicator'])} "
         f"— {fired_label(nearest)}",
+        f"- **Nearest future's full span** (tempo priors): "
+        + (f"≈ day {nspan['day']} (range {nspan['lo']}–{nspan['hi']}) — "
+           f"scored {delta}d into it" if nspan else "n/a"),
         f"- **Indicators fired**: {fired_n}/{len(scorable)} scorable"
         + (f" ({len(futures) - len(scorable)} n/a)"
            if len(scorable) < len(futures) else ""),
+        f"- **Indicator timing** (tempo priors): {timing_line}",
         f"- **Class space**: " + "; ".join(
             f"{s} {st['classes']} classes"
             f" (L {st['tier_sizes'].get('likely', 0)}"
@@ -332,9 +433,11 @@ def run_window(countries, t0, delta, days, horizon, per_stratum, out_dir):
         "nearest": {k: nearest[k] for k in ("stratum", "tier", "cost",
                                             "headline", "distance",
                                             "indicator", "indicator_fired",
-                                            "indicator_first")},
+                                            "indicator_first", "span",
+                                            "timing")},
         "skill": skill,
         "tier_nearest": tier_nearest,
+        "timing_summary": timing_summary,
         "strata_stats": strata_stats,
         "indicators_fired": [fired_n, len(scorable)],
         "moves": {f"{d[0]}-{d[1]}": [lv0[d], lvR[d]] for d in covered + missed},
@@ -392,11 +495,19 @@ def main():
         tier_counts = {t: tiers.count(t)
                        for t in ("likely", "possible", "tail risk")
                        if t in tiers}
+        ts = [r["timing_summary"] for r in records]
+        fired_scored = sum(t["fired_scored"] for t in ts)
+        in_window = sum(t["in_window"] for t in ts)
+        errs = [t["mean_error_days"] for t in ts
+                if t["mean_error_days"] is not None]
+        timing_bit = (f", indicator timing {in_window}/{fired_scored} in "
+                      f"window (mean error {sum(errs) / len(errs):+.1f}d)"
+                      if fired_scored else "")
         print(f"\nsweep: {len(records)} windows, mean skill "
               f"{sum(skills) / len(skills):+.1f}, realized stratum populated "
               f"in {hits}/{len(records)}, nearest future's indicator fired "
               f"in {ind_hits}/{len(records)}, nearest-future tiers: "
-              f"{tier_counts}")
+              f"{tier_counts}{timing_bit}")
 
 
 if __name__ == "__main__":

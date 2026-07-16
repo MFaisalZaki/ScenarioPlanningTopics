@@ -388,6 +388,28 @@ README.
 > accumulate (move coverage was 1/6 on the 6-day window — the portfolio
 > concentrates on the RUS-UKR theater while reality moved many dyads
 > one rung).
+>
+> **Tempo layer (Level 1 temporal information), 2026-07-16.** The
+> encoding stays timeless; `src/tempo.py` adds calendar OUTSIDE the
+> solver: curated per-event latency priors (lo/typical/hi days since
+> the previous beat, a modelling-knob table like the grounder's),
+> cumulative timelines with bands on every Scenario (`scenario.tempo`,
+> in scenarios.json), span + landing-window + indicator-window stamps
+> in briefs.md, and a timing score in backtest.py — fired indicators
+> yield predicted-vs-realized day pairs; standing event classes
+> (already firing in the lookback before t0, detected via
+> observed_roots on the start grounder) are excluded as timing noise;
+> quiet indicators whose window closed inside the realized interval
+> count as misses. First sweep read: 5/6 fired indicators were
+> standing-class noise; the surviving signal says the priors run slow
+> for early-story beats (one fire 48d early, two windows closed
+> unfired) — a hypothesis for more windows, not yet a fit. Timing
+> never enters the signature or the penalty objective; Level 2
+> (solver-visible durations: `spans(T,D)` choice as witness detail,
+> tempo penalties at a separate #minimize priority, temporal strata
+> like "war within 30 days") is designed in the 2026-07-16 discussion
+> and deliberately not built until Level 1's calibration data says the
+> tempo table is worth trusting inside the solver.
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

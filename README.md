@@ -65,6 +65,18 @@ penalty weights). First sweep (2×14-day windows, June–July 2026): mean
 skill +2 vs persistence, realized stratum populated 2/2, nearest future
 in the *likely* tier both times. Not yet ported: the BDC parity referee.
 
+The planning encoding is timeless (a step is the next newsworthy beat);
+`src/tempo.py` adds the calendar OUTSIDE the solver: curated per-event
+latency priors roll up into cumulative day windows, so briefs carry a
+span ("spans ≈ week 7, weeks 3–16"), a landing window, and an expected
+window on each watch-for indicator — always bands, never dates, and
+never part of the behaviour signature. The backtest scores the priors:
+each fired indicator yields a predicted-vs-realized day pair
+(standing event classes that were already firing before the window are
+excluded as timing noise), and quiet indicators whose window closed
+count as timing misses. Sweep windows accumulate into the empirical fit
+that will eventually replace the hand-set table.
+
 ## Run
 
 ```sh
