@@ -76,7 +76,12 @@ class GdeltGrounder:
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
 
-    MIN_DYAD_EVENTS = 25     # thinner dyads default to neutral
+    MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window
+    THIN_LOOKBACK_FACTOR = 4  # ...this many times the days window; only
+                              # dyads still thin THERE default to neutral.
+                              # A pair that merely went quiet this week
+                              # keeps its standing level instead of
+                              # flapping to neutral and back (1 = off)
     PROTEST_SHARE = 0.008    # root-14 share of a country's events => discontent
     PROTEST_MIN = 10         # ...but never off fewer than this many protests
     TALKS_SHARE = 0.20       # root-04 share marking open channels on tense+ dyads
@@ -280,17 +285,19 @@ class GdeltGrounder:
         with zipfile.ZipFile(cached) as zf:
             return zf.read(zf.namelist()[0])
 
-    def _aggregate(self):
+    def _aggregate(self, days=None):
         """Per symmetric pair: event count, mean Goldstein, quad-3/4 shares,
         consult (root 04) count. Per country: within-country protest (root
         14) event count and total event volume as actor (for share
-        normalization)."""
+        normalization). days overrides the instance window (the thin-dyad
+        re-read)."""
+        days = self.days if days is None else days
         wanted = set(self.countries)
         today = self.as_of or date.today()
         publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
-                        for i in range(1, self.days + 1)]
+                        for i in range(1, days + 1)]
         # daily files also carry re-mentions of older events; keep the window tight
-        min_event_date = int((today - timedelta(days=2 * self.days)).strftime("%Y%m%d"))
+        min_event_date = int((today - timedelta(days=2 * days)).strftime("%Y%m%d"))
 
         dyads = defaultdict(lambda: [0, 0.0, 0, 0, 0])   # n, gold sum, q3, q4, c04
         protests = defaultdict(int)
@@ -375,11 +382,24 @@ class GdeltGrounder:
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
+        # the thin-dyad re-read: dyads too thin to classify this week
+        # get one longer look before defaulting to neutral — a pair
+        # that merely went quiet keeps its standing level
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(countries)
+                 for b in countries[i + 1:]]
+        long_dyads = None
+        if self.THIN_LOOKBACK_FACTOR > 1 and any(
+                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
+            long_dyads, _, _ = self._aggregate(
+                days=self.days * self.THIN_LOOKBACK_FACTOR)
+
         statuses, talks = {}, []
         for i, a in enumerate(countries):
             for b in countries[i + 1:]:
-                n, gold_sum, q3, q4, c04 = dyads.get(tuple(sorted((a, b))),
-                                                     [0, 0.0, 0, 0, 0])
+                stats = dyads.get(tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
+                if stats[0] < self.MIN_DYAD_EVENTS and long_dyads is not None:
+                    stats = long_dyads.get(tuple(sorted((a, b))), stats)
+                n, gold_sum, q3, q4, c04 = stats
                 if n < self.MIN_DYAD_EVENTS:
                     statuses[(a, b)] = "neutral"
                     continue

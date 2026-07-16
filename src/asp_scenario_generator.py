@@ -1,11 +1,11 @@
 """Generate the single most plausible outcome of a grounded cameo task.
 
 One control, one solve: compile the task with ASPPlanner, add the
-observed-record surprise weights, load the three encodings —
-scenario-core.lp (at most one event per beat, a story may end before
-the horizon; the base encoding's exactly-one rule is filtered out),
-outcome.lp (soundness rules, landmark endings, a per-beat surprise
-floor, and a #minimize over total surprise) and focal-shift.lp (when
+observed-record surprise weights, load the one encoding —
+outcome.lp: pacing (at most one event per beat, a story may end
+before the horizon; the base encoding's exactly-one rule is filtered
+out), soundness rules, landmark endings, a per-beat surprise floor, a
+#minimize over total surprise, and the focal-shift layer (when
 task.focal names a country, the story must leave that country's
 relation to someone changed, every beat must be justified toward that
 change — goal-anchored or read by a later justified beat — and the
@@ -36,11 +36,11 @@ class ASPScenarioGenerator:
     ENCODINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  'encodings')
 
-    # scenario-core supplies the pacing (at most one event per beat, a
-    # story may end early); outcome the soundness rules, the surprise
-    # floor and the objective; focal-shift the focal-country change
-    # constraint and report (inert without a focal)
-    ENCODINGS = ('scenario-core.lp', 'outcome.lp', 'focal-shift.lp')
+    # the whole encoding: pacing (at most one event per beat, a story
+    # may end early), the soundness rules, the surprise floor and
+    # objective, and the focal-country change constraint and report
+    # (inert without a focal)
+    ENCODING = 'outcome.lp'
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -94,8 +94,9 @@ class ASPScenarioGenerator:
         self.gdelt_grounder = gdelt_grounder
         self.planner = ASPPlanner(task, 'seq')
         
-        # scenario-core replaces the base encoding's exactly-one-action
-        # rule with an at-most-one choice plus stop mechanics
+        # the encoding's pacing section replaces the base encoding's
+        # exactly-one-action rule with an at-most-one choice plus stop
+        # mechanics
         terms = [t for t in self.planner.encoding_terms()
                  if not self._is_exactly_one_occurs(t)]
 
@@ -103,8 +104,7 @@ class ASPScenarioGenerator:
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], self._facts())
         self.ctl.add('base', [], '\n'.join(map(str, terms)))
-        for name in self.ENCODINGS:
-            self.ctl.load(os.path.join(self.ENCODINGS_DIR, name))
+        self.ctl.load(os.path.join(self.ENCODINGS_DIR, self.ENCODING))
 
         parts = [('base', []), ('check', [clingo.Number(horizon)])]
         parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
@@ -120,9 +120,13 @@ class ASPScenarioGenerator:
     def _facts(self):
         """The observed record as eventCost/4 facts plus the floor, and
         — when task.focal names a country (a PDDL object name, set by
-        main.py's --focal) — the focalCountry/1 fact focal-shift.lp
-        keys on, plus its opt-in breadth objective when
-        task.maximize_shifts is set."""
+        main.py's --focal) — the focalCountry/1 fact the encoding's
+        focal-shift section keys on, plus its opt-in breadth objective when
+        task.maximize_shifts is set. task.report_changes asks for the
+        net-relation-change report alone (constraint-free, e.g. for
+        backtesting an open-ended story); a focal always carries it.
+        task.quiet_cost (an int, surprise units) prices each quiet
+        beat, so stopping early is no longer free."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
         focal = getattr(self.task, 'focal', None)
@@ -130,6 +134,11 @@ class ASPScenarioGenerator:
             lines.append(f'focalCountry(constant("{focal.replace("-", "_")}")).')
             if getattr(self.task, 'maximize_shifts', False):
                 lines.append('maximizeLadderShifts.')
+        if getattr(self.task, 'report_changes', False):
+            lines.append('reportChanges.')
+        quiet = getattr(self.task, 'quiet_cost', None)
+        if quiet is not None:
+            lines.append(f'quietCost({int(quiet)}).')
         return '\n'.join(lines)
 
     def _event_cost_facts(self, task, smoothing=20, scale=100):
@@ -196,9 +205,10 @@ class ASPScenarioGenerator:
         return s.replace('_', '-')
 
     def _extract_changes(self, symbols):
-        """focal-shift.lp's report atoms as Scenario-ready tuples —
+        """The focal-shift section's report atoms as Scenario-ready tuples —
         ('shift', a, b, from, to) for ladder moves, ('gained'|'lost',
-        relation, a, b) for ties — empty without a focal country."""
+        relation, a, b) for ties — empty unless a focal country or
+        task.report_changes asked for the report."""
         changes = []
         for s in symbols:
             if s.match('shifted', 4):

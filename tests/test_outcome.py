@@ -97,6 +97,29 @@ def test_outcome_follows_the_data():
     assert abs(outcome.probability() - 10 ** -0.87) < 1e-9
 
 
+def test_quiet_beats_are_priced_when_asked():
+    """task.quiet_cost prices the window a story leaves quiet: the
+    optimal story is unchanged here, but its surprise now carries the
+    two quiet beats — probability = P(events) * P(quiet rest)."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    task.quiet_cost = 50
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
+                               [('forge-ties', ('borvia', 'cedra'))])
+    assert outcome.surprise == 9 + 2 * 50   # the story, plus two quiet beats
+
+
+def test_high_quiet_cost_extends_the_story():
+    """When quiet costs more than the uniform prior (130), filling the
+    window beats stopping: the same record now yields a full-horizon
+    story — forge-ties (9) plus two uniform-prior beats."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    task.quiet_cost = 200
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert len(events(outcome)) == 3
+    assert outcome.surprise == 9 + 130 + 130
+
+
 def test_focal_forces_the_story_onto_the_focal_country():
     """The globally cheapest story (forge-ties cedra/borvia, surprise 9)
     changes nothing about alden — with alden focal it is off the table
@@ -207,9 +230,20 @@ def test_maximize_shifts_widens_the_story():
     assert outcome.surprise == 330
 
 
+def test_report_changes_reads_the_open_ended_end_state():
+    """task.report_changes turns the net-change report on WITHOUT the
+    focal constraint: the optimum is the same story as the plain solve,
+    but its end-state delta is now readable off the model."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    task.report_changes = True
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert outcome.surprise == 9            # same optimum as the plain solve
+    assert outcome.changes == [('gained', 'partners', 'borvia', 'cedra')]
+
+
 def test_without_focal_the_pipeline_is_unchanged():
     """No focal country, no constraint, no report — the solve is the
-    same optimum as before focal-shift.lp existed."""
+    same optimum as before the focal-shift rules existed."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert outcome.surprise == 9            # same optimum as before

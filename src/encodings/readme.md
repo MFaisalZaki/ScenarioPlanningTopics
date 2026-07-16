@@ -18,8 +18,13 @@ The wider pipeline:
    admits (`src/asp_scenario_generator.py`, narrated by
    `src/scenario.py`).
 
-`outcome.lp` contains two rule groups:
+`outcome.lp` contains three rule groups:
 
+- **Pacing** — the horizon is a window, not a quota: at most one event
+  per beat (the base encoding's exactly-one-action rule is filtered
+  out by the driver), and a story may end before the horizon — fewer
+  beats multiply fewer probabilities, so the most plausible outcome
+  is often one that settles early.
 - **Soundness** — the story is one causally connected plot that moves
   forward: every event after the first involves an actor already in
   the cast or reacts to a fact an earlier event created; every beat
@@ -32,18 +37,26 @@ The wider pipeline:
   `Scenario.probability` multiplies, so the solver and the Python
   view agree). No single beat may be wildly against the record (the
   `surpriseMax` floor), and total surprise is **minimized** — the
-  optimum is the most plausible story.
+  optimum is the most plausible story. An opt-in `quietCost/1` fact
+  prices each beat the story leaves quiet, so stopping early is no
+  longer free and busy windows extend the story (`main.py`'s
+  `--quiet-cost`; the backtest sweeps it).
 
 The file also carries a small embedded Python helper that folds
 compiled action-variant names back to the names the weight table is
 written against.
 
-`focal-shift.lp` adds the optional focal-country question (`--focal`):
+A fourth group, **focal shift**, adds the optional focal-country
+question (`--focal`):
 when the driver supplies a `focalCountry/1` fact, the story must leave
 the focal country's relation to at least one other country changed at
 the end — a security-ladder shift, or a tie (partners, talks,
 sanctions, aid) gained or lost, net of reversals — and every net
-relation change is `#show`n for the end-of-story report. Focal
+relation change is `#show`n for the end-of-story report. The report
+has its own gate (`reportChanges`, implied by the focal fact and also
+emitted alone when the driver sets `task.report_changes` — how
+`src/backtest.py` reads the end state of open-ended stories,
+constraint-free). Focal
 stories are also **justified**: every beat must either write part of
 the answer (a surviving net focal change) or feed a later justified
 beat through a causal link (its write is read as a precondition, or
@@ -56,7 +69,7 @@ the tie-breaker picking the most plausible justified telling. A
 further `maximizeLadderShifts` fact (`--maximize-shifts`) adds a
 higher-priority objective: shift the focal ladder with as many
 countries as possible, and let the surprise minimum pick the telling
-among the widest stories. Without the facts the file is inert and the
+among the widest stories. Without the facts the group is inert and the
 solve is unchanged.
 
 ## References

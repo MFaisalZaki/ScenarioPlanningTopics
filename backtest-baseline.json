@@ -1,0 +1,1345 @@
+{
+  "config": {
+    "domain": "/Users/mustafafaisal/Developer/scenario-generation/bare-minimal-asp/src/cameo-v8/domain.pddl",
+    "gdelt": [
+      "USA",
+      "CHN",
+      "RUS",
+      "UKR",
+      "ISR",
+      "IRN"
+    ],
+    "start": "2026-05-01",
+    "end": "2026-07-03",
+    "stride": 7,
+    "days": 7,
+    "horizon": 5,
+    "budget": 15.0,
+    "out": "/Users/mustafafaisal/Developer/scenario-generation/bare-minimal-asp/backtest-baseline.json"
+  },
+  "anchors": [
+    {
+      "anchor": "2026-05-01",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "china",
+          "russia"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between China and the United States are tense\n  - relations between Russia and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between China and Russia are tense\n  - relations between China and Israel are tense\n  - relations between China and Iran are tense\n  - relations between Israel and Russia are tense\n  - relations between Israel and Ukraine are tense\n  - Iran and Ukraine are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Iran and Russia are trading partners\n  - China and the United States have open channels\n  - Russia and the United States have open channels\n  - Iran and the United States have open channels\n  - China and Russia have open channels\n  - China and Israel have open channels\n  - Israel and Russia have open channels\n  - Israel and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. China and Russia talk their dispute back down to normal relations.\nWhat changed:\n  - China / Russia: tense -> neutral",
+      "surprise": 89,
+      "probability": 0.1288249551693134,
+      "predicted": [
+        [
+          "shift",
+          "china",
+          "russia",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "iran",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "china",
+          "russia",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "neutral",
+          "hostile"
+        ],
+        [
+          "shift",
+          "china",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "israel",
+          "hostile",
+          "in-conflict"
+        ],
+        [
+          "shift",
+          "israel",
+          "russia",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "gained",
+          "talks",
+          "israel",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "russia"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "iran",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "gained",
+          "partners",
+          "china",
+          "iran"
+        ],
+        [
+          "gained",
+          "partners",
+          "ukraine",
+          "united-states"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 7,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 7,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "china",
+            "russia"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-05-08",
+      "status": "ok",
+      "events": [
+        [
+          "impose-sanctions",
+          "israel",
+          "russia",
+          "russia-pop"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Russia and the United States are tense\n  - relations between Israel and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between China and Israel are tense\n  - relations between Israel and Ukraine are tense\n  - China and Ukraine are openly hostile\n  - Israel and Russia are openly hostile\n  - Iran and Ukraine are openly hostile\n  - Russia and Ukraine are at war\n  - Iran and Israel are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Iran and Russia are trading partners\n  - Ukraine and the United States are trading partners\n  - Russia and the United States have open channels\n  - Israel and the United States have open channels\n  - China and Israel have open channels\n  - Israel and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Iran is on a war footing\n  - Israel is on a war footing\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - popular discontent simmers in Israel\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Israel imposes sanctions on Russia, biting into its economy and stoking popular discontent.\nWhat changed:\n  - Israel -> Russia: sanctions imposed",
+      "surprise": 88,
+      "probability": 0.1318256738556407,
+      "predicted": [
+        [
+          "gained",
+          "sanctions",
+          "israel",
+          "russia"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "hostile",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "israel",
+          "in-conflict",
+          "hostile"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "hostile",
+          "tense"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "gained",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "lost",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "china",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "partners",
+          "ukraine",
+          "united-states"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 0,
+          "actual": 4,
+          "dyad_hits": 0,
+          "direction_hits": 0,
+          "exact_hits": 0
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 4,
+          "hits": 0
+        },
+        "unscored": [
+          [
+            "gained",
+            "sanctions",
+            "israel",
+            "russia"
+          ]
+        ]
+      },
+      "beats": [
+        {
+          "beat": "impose-sanctions",
+          "pair": [
+            "israel",
+            "russia"
+          ],
+          "root": "17",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-05-15",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "china",
+          "israel"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Israel and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between China and Israel are tense\n  - relations between Israel and Ukraine are tense\n  - relations between Iran and Ukraine are tense\n  - Israel and Russia are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and Ukraine are trading partners\n  - China and the United States are trading partners\n  - Iran and Russia are trading partners\n  - Israel and the United States have open channels\n  - China and Israel have open channels\n  - Israel and Russia have open channels\n  - Israel and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. China and Israel talk their dispute back down to normal relations.\nWhat changed:\n  - China / Israel: tense -> neutral",
+      "surprise": 82,
+      "probability": 0.15135612484362082,
+      "predicted": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "israel",
+          "hostile",
+          "in-conflict"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "gained",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "gained",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "israel"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "lost",
+          "partners",
+          "china",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "partners",
+          "iran",
+          "russia"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 4,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 6,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "china",
+            "israel"
+          ],
+          "root": "05",
+          "occurred": false
+        }
+      ],
+      "beat_precision": 0.0
+    },
+    {
+      "anchor": "2026-05-22",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "israel",
+          "ukraine"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Russia and the United States are tense\n  - relations between Israel and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between Israel and Ukraine are tense\n  - Israel and Russia are openly hostile\n  - Iran and Ukraine are openly hostile\n  - Russia and Ukraine are at war\n  - Iran and Israel are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Russia and the United States have open channels\n  - Israel and the United States have open channels\n  - Israel and Ukraine have open channels\n  - Iran and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Iran is on a war footing\n  - Israel is on a war footing\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Israel and Ukraine talk their dispute back down to normal relations.\nWhat changed:\n  - Israel / Ukraine: tense -> neutral",
+      "surprise": 74,
+      "probability": 0.18197008586099836,
+      "predicted": [
+        [
+          "shift",
+          "israel",
+          "ukraine",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "iran",
+          "israel",
+          "in-conflict",
+          "hostile"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "hostile",
+          "tense"
+        ],
+        [
+          "shift",
+          "israel",
+          "russia",
+          "hostile",
+          "tense"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "gained",
+          "talks",
+          "iran",
+          "united-states"
+        ],
+        [
+          "gained",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "lost",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "iran",
+          "russia"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 4,
+          "dyad_hits": 0,
+          "direction_hits": 0,
+          "exact_hits": 0
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 6,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "israel",
+            "ukraine"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-05-29",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "united-states",
+          "israel"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Israel and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between Israel and Russia are tense\n  - relations between Israel and Ukraine are tense\n  - relations between Iran and Ukraine are tense\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Iran and Russia are trading partners\n  - Israel and the United States have open channels\n  - Iran and the United States have open channels\n  - Israel and Russia have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. The United States and Israel talk their dispute back down to normal relations.\nWhat changed:\n  - Israel / the United States: tense -> neutral",
+      "surprise": 88,
+      "probability": 0.1318256738556407,
+      "predicted": [
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "israel",
+          "russia",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "israel",
+          "ukraine",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "gained",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "iran",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "china",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "partners",
+          "china",
+          "iran"
+        ],
+        [
+          "lost",
+          "partners",
+          "iran",
+          "russia"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 6,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 6,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "united-states",
+            "israel"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-06-05",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "russia",
+          "united-states"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Russia and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between China and Israel are tense\n  - Israel and Russia are openly hostile\n  - Iran and Ukraine are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Russia are trading partners\n  - China and Ukraine are trading partners\n  - China and the United States are trading partners\n  - Russia and the United States have open channels\n  - Israel and Russia have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Russia and the United States talk their dispute back down to normal relations.\nWhat changed:\n  - Russia / the United States: tense -> neutral",
+      "surprise": 114,
+      "probability": 0.07244359600749903,
+      "predicted": [
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "china",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "iran",
+          "israel",
+          "hostile",
+          "in-conflict"
+        ],
+        [
+          "shift",
+          "iran",
+          "russia",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "iran",
+          "united-states",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "russia",
+          "ukraine",
+          "in-conflict",
+          "hostile"
+        ],
+        [
+          "gained",
+          "talks",
+          "china",
+          "ukraine"
+        ],
+        [
+          "gained",
+          "talks",
+          "china",
+          "united-states"
+        ],
+        [
+          "gained",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "gained",
+          "talks",
+          "israel",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "israel",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "partners",
+          "china",
+          "ukraine"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 8,
+          "dyad_hits": 0,
+          "direction_hits": 0,
+          "exact_hits": 0
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 6,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "russia",
+            "united-states"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-06-12",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "ukraine",
+          "china"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between China and the United States are tense\n  - relations between Russia and the United States are tense\n  - relations between Israel and the United States are tense\n  - relations between China and Ukraine are tense\n  - relations between Iran and Russia are tense\n  - Iran and the United States are openly hostile\n  - Russia and Ukraine are openly hostile\n  - Israel and Russia are openly hostile\n  - Iran and Ukraine are openly hostile\n  - Iran and Israel are at war\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Israel and Ukraine are trading partners\n  - China and the United States have open channels\n  - Russia and the United States have open channels\n  - Israel and the United States have open channels\n  - China and Ukraine have open channels\n  - Israel and Russia have open channels\n  - Iran and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Iran is on a war footing\n  - Israel is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Ukraine and China talk their dispute back down to normal relations.\nWhat changed:\n  - China / Ukraine: tense -> neutral",
+      "surprise": 75,
+      "probability": 0.1778279410038923,
+      "predicted": [
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "china",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "israel",
+          "in-conflict",
+          "hostile"
+        ],
+        [
+          "shift",
+          "iran",
+          "russia",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "hostile",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "united-states",
+          "hostile",
+          "neutral"
+        ],
+        [
+          "shift",
+          "russia",
+          "ukraine",
+          "hostile",
+          "in-conflict"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "gained",
+          "talks",
+          "russia",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "lost",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "china",
+          "iran"
+        ],
+        [
+          "gained",
+          "partners",
+          "iran",
+          "russia"
+        ],
+        [
+          "gained",
+          "partners",
+          "iran",
+          "united-states"
+        ],
+        [
+          "lost",
+          "partners",
+          "israel",
+          "ukraine"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 8,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 10,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "ukraine",
+            "china"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-06-19",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "united-states",
+          "israel"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Israel and the United States are tense\n  - Israel and Russia are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Iran and Russia are trading partners\n  - Iran and the United States are trading partners\n  - Israel and the United States have open channels\n  - Russia and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. The United States and Israel talk their dispute back down to normal relations.\nWhat changed:\n  - Israel / the United States: tense -> neutral",
+      "surprise": 94,
+      "probability": 0.1148153621496883,
+      "predicted": [
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "neutral",
+          "hostile"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "russia",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "gained",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "gained",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "russia",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "partners",
+          "iran",
+          "russia"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 3,
+          "dyad_hits": 0,
+          "direction_hits": 0,
+          "exact_hits": 0
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 4,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "united-states",
+            "israel"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-06-26",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "israel",
+          "united-states"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Russia and the United States are tense\n  - relations between Israel and the United States are tense\n  - relations between Iran and Ukraine are tense\n  - China and Israel are openly hostile\n  - Israel and Russia are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Iran and the United States are trading partners\n  - Russia and the United States have open channels\n  - Israel and the United States have open channels\n  - Iran and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Israel and the United States talk their dispute back down to normal relations.\nWhat changed:\n  - Israel / the United States: tense -> neutral",
+      "surprise": 87,
+      "probability": 0.13489628825916536,
+      "predicted": [
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "tense",
+          "in-conflict"
+        ],
+        [
+          "shift",
+          "iran",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "israel",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "ukraine",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "gained",
+          "talks",
+          "china",
+          "ukraine"
+        ],
+        [
+          "gained",
+          "talks",
+          "iran",
+          "united-states"
+        ],
+        [
+          "gained",
+          "talks",
+          "ukraine",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "iran",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "israel",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "lost",
+          "partners",
+          "iran",
+          "united-states"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 5,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 7,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "israel",
+            "united-states"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    },
+    {
+      "anchor": "2026-07-03",
+      "status": "ok",
+      "events": [
+        [
+          "negotiate",
+          "ukraine",
+          "united-states"
+        ]
+      ],
+      "narrative": "The world today:\n  - relations between Russia and the United States are tense\n  - relations between Ukraine and the United States are tense\n  - relations between Iran and the United States are tense\n  - relations between China and Ukraine are tense\n  - China and Israel are openly hostile\n  - Israel and Russia are openly hostile\n  - Iran and Israel are openly hostile\n  - Russia and Ukraine are at war\n  - Iran and Ukraine are at war\n  - China and Iran are trading partners\n  - China and Russia are trading partners\n  - China and the United States are trading partners\n  - Ukraine and the United States have open channels\n  - Iran and the United States have open channels\n  - China and Ukraine have open channels\n  - Russia has sanctions on Ukraine\n  - Ukraine has sanctions on Russia\n  - the United States has sanctions on Iran\n  - the United States has sanctions on Russia\n  - Iran is on a war footing\n  - Russia is on a war footing\n  - Ukraine is on a war footing\n  - economies: China 9, Iran 4, Israel 6, Russia 7, Ukraine 5, the United States 10\nThe story:\n   1. Ukraine and the United States talk their dispute back down to normal relations.\nWhat changed:\n  - Ukraine / the United States: tense -> neutral",
+      "surprise": 85,
+      "probability": 0.14125375446227545,
+      "predicted": [
+        [
+          "shift",
+          "ukraine",
+          "united-states",
+          "tense",
+          "neutral"
+        ]
+      ],
+      "actual": [
+        [
+          "shift",
+          "china",
+          "israel",
+          "hostile",
+          "tense"
+        ],
+        [
+          "shift",
+          "china",
+          "ukraine",
+          "tense",
+          "neutral"
+        ],
+        [
+          "shift",
+          "china",
+          "united-states",
+          "neutral",
+          "tense"
+        ],
+        [
+          "shift",
+          "iran",
+          "ukraine",
+          "in-conflict",
+          "neutral"
+        ],
+        [
+          "shift",
+          "iran",
+          "united-states",
+          "tense",
+          "hostile"
+        ],
+        [
+          "shift",
+          "israel",
+          "russia",
+          "hostile",
+          "tense"
+        ],
+        [
+          "shift",
+          "ukraine",
+          "united-states",
+          "tense",
+          "neutral"
+        ],
+        [
+          "gained",
+          "talks",
+          "china",
+          "israel"
+        ],
+        [
+          "gained",
+          "talks",
+          "china",
+          "united-states"
+        ],
+        [
+          "gained",
+          "talks",
+          "israel",
+          "russia"
+        ],
+        [
+          "gained",
+          "talks",
+          "russia",
+          "united-states"
+        ],
+        [
+          "lost",
+          "talks",
+          "china",
+          "ukraine"
+        ],
+        [
+          "lost",
+          "talks",
+          "ukraine",
+          "united-states"
+        ],
+        [
+          "gained",
+          "partners",
+          "iran",
+          "ukraine"
+        ]
+      ],
+      "state": {
+        "shift": {
+          "predicted": 1,
+          "actual": 7,
+          "dyad_hits": 1,
+          "direction_hits": 1,
+          "exact_hits": 1
+        },
+        "tie": {
+          "predicted": 0,
+          "actual": 7,
+          "hits": 0
+        },
+        "unscored": []
+      },
+      "beats": [
+        {
+          "beat": "negotiate",
+          "pair": [
+            "ukraine",
+            "united-states"
+          ],
+          "root": "05",
+          "occurred": true
+        }
+      ],
+      "beat_precision": 1.0
+    }
+  ],
+  "summary": {
+    "anchors_scored": 10,
+    "anchors_skipped": 0,
+    "shift": {
+      "predicted": 9,
+      "actual": 56,
+      "dyad_hits": 6,
+      "direction_hits": 6,
+      "exact_hits": 6
+    },
+    "tie": {
+      "predicted": 0,
+      "actual": 63,
+      "hits": 0
+    },
+    "beats": {
+      "predicted": 10,
+      "occurred": 9,
+      "precision": 0.9
+    },
+    "probability_rank_correlation": -0.29101262323732424,
+    "persistence_baseline": {
+      "hits": 0,
+      "misses": 119
+    }
+  }
+}
