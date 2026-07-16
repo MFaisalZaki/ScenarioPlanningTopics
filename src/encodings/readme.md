@@ -43,10 +43,19 @@ when the driver supplies a `focalCountry/1` fact, the story must leave
 the focal country's relation to at least one other country changed at
 the end — a security-ladder shift, or a tie (partners, talks,
 sanctions, aid) gained or lost, net of reversals — and every net
-relation change is `#show`n for the end-of-story report. A further
-`maximizeLadderShifts` fact (`--maximize-shifts`) adds a higher-
-priority objective: shift the focal ladder with as many countries as
-possible, and let the surprise minimum pick the most plausible telling
+relation change is `#show`n for the end-of-story report. Focal
+stories are also **justified**: every beat must either write part of
+the answer (a surviving net focal change) or feed a later justified
+beat through a causal link (its write is read as a precondition, or
+it moved a resource a later beat leans on). Relevance is structural
+rather than priced — a beat the record makes nearly free is still out
+if nothing needs it — and the goal defines done: focal stories may
+rest on any justified beat (the landmark endings apply only to the
+open-ended mode), while the surprise minimum remains underneath as
+the tie-breaker picking the most plausible justified telling. A
+further `maximizeLadderShifts` fact (`--maximize-shifts`) adds a
+higher-priority objective: shift the focal ladder with as many
+countries as possible, and let the surprise minimum pick the telling
 among the widest stories. Without the facts the file is inert and the
 solve is unchanged.
 

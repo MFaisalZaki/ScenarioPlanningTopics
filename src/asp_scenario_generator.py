@@ -7,10 +7,11 @@ the horizon; the base encoding's exactly-one rule is filtered out),
 outcome.lp (soundness rules, landmark endings, a per-beat surprise
 floor, and a #minimize over total surprise) and focal-shift.lp (when
 task.focal names a country, the story must leave that country's
-relation to someone changed, and the net relation changes are read
-off the model; inert otherwise) — and return the optimal model as a
-Scenario: the most plausible sound story, at whatever length the
-probability favors.
+relation to someone changed, every beat must be justified toward that
+change — goal-anchored or read by a later justified beat — and the
+net relation changes are read off the model; inert otherwise) — and
+return the optimal model as a Scenario: the most plausible sound
+story, at whatever length the probability favors.
 """
 
 import os

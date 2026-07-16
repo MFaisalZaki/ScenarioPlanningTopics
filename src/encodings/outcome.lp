@@ -118,9 +118,12 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
 % --- soundness: landmark endings -----------------------------------------
 
 % the first quiet beat closes the story: its final event must be a
-% landmark (stories that run to the horizon never trigger this)
+% landmark (stories that run to the horizon never trigger this). With
+% a focal country the goal defines done — a story may rest once every
+% beat is justified toward the focal change (focal-shift.lp) — so
+% landmarks govern only the open-ended telling
 :- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
-   not landmark(B).
+   not landmark(B), not hasFocal.
 
 % no story ends mid-protest: an unanswered protest is a hanging thread
 :- stopped(t), acted(t-1),

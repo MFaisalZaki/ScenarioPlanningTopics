@@ -100,39 +100,85 @@ def test_outcome_follows_the_data():
 def test_focal_forces_the_story_onto_the_focal_country():
     """The globally cheapest story (forge-ties cedra/borvia, surprise 9)
     changes nothing about alden — with alden focal it is off the table
-    and the cheapest qualifying story partners alden up instead."""
+    and the cheapest qualifying story is a single uniform-prior beat
+    that moves alden's standing (several tie at 130)."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.focal = 'alden'
     outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
-    assert events(outcome) in ([('forge-ties', ('alden', 'borvia'))],
-                               [('forge-ties', ('borvia', 'alden'))])
+    assert len(events(outcome)) == 1
     assert outcome.surprise == 130          # uniform prior, one beat
-    assert outcome.changes == [('gained', 'partners', 'alden', 'borvia')]
+    assert outcome.changes
+    assert all('alden' in c for c in outcome.changes)
 
 
 def test_focal_report_names_the_ladder_shift():
     """The focal story's report is where the relations stand at the
-    end: demand + threaten walks alden/borvia neutral -> hostile."""
+    end — and the goal defines done: the single demand IS the change,
+    no landmark settle required after it."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
                      ('BORVIA', 'ALDEN', '13'): 20})
     task.focal = 'borvia'
     outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
-    assert events(outcome) == [('demand', ('borvia', 'alden')),
-                               ('threaten', ('borvia', 'alden'))]
-    assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'hostile')]
+    assert events(outcome) == [('demand', ('borvia', 'alden'))]
+    # share (30+1)/(50+20) -> cost 35
+    assert outcome.surprise == 35
+    assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'tense')]
     assert 'What changed:' in outcome.narrate()
 
 
-def test_focal_changes_are_net_of_reversals():
-    """demand -> consult -> negotiate walks the ladder up and back home;
-    the reported change is the channel that opened, not the round trip."""
+def test_unjustified_settling_beats_are_gone():
+    """The record loves the demand -> consult -> negotiate round trip
+    (priced 159), but negotiate walks the ladder back to its opening
+    level: its writes are no part of the answer and nothing reads them,
+    so no legal focal story contains it — the story is the one
+    justified demand."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 50,
                      ('BORVIA', 'ALDEN', '04'): 40,
                      ('BORVIA', 'ALDEN', '05'): 40})
     task.focal = 'alden'
     outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=20)
-    assert outcome.surprise == 159          # 47 + 56 + 56
-    assert outcome.changes == [('gained', 'talks', 'alden', 'borvia')]
+    assert events(outcome) == [('demand', ('borvia', 'alden'))]
+    # share (50+1)/(130+20) -> cost 47
+    assert outcome.surprise == 47
+    assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'tense')]
+
+
+def test_justification_excludes_the_free_rider():
+    """A record dominated by cedra/borvia cooperation makes forge-ties
+    there cost 0 — the objective cannot price the padding out, but the
+    beat changes nothing about alden and supports nothing, so it is
+    structurally excluded."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 5000})
+    task.focal = 'alden'
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert len(events(outcome)) == 1
+    assert all('alden' in c for c in outcome.changes)
+
+
+def test_enabler_beats_are_justified_through_their_chain():
+    """Breadth demands alden's only reachable ladder shift, and on this
+    record the cheapest realizer is the condemn chain: protest and
+    crackdown change no dyad themselves but each is read by the next
+    beat, the aid transfer is itself a focal change standing in as the
+    spacer the no-reversal rule demands between protest and crackdown —
+    every beat justified, none a landmark."""
+    task = toy_task({('BORVIA', 'BORVIA', '14'): 60,
+                     ('BORVIA', 'BORVIA', '17'): 60,
+                     ('ALDEN', 'BORVIA', '11'): 60,
+                     ('BORVIA', 'ALDEN', '07'): 60})
+    task.focal = 'alden'
+    task.maximize_shifts = True
+    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
+    assert events(outcome) == [
+        ('protest', ('borvia-pop', 'borvia')),
+        ('provide-aid', ('borvia', 'alden')),
+        ('crackdown', ('borvia', 'borvia-pop')),
+        ('condemn', ('alden', 'borvia', 'borvia-pop'))]
+    assert outcome.surprise == 96           # 36 + 12 + 36 + 12
+    assert outcome.changes == [
+        ('shift', 'alden', 'borvia', 'neutral', 'tense'),
+        ('gained', 'aid', 'borvia', 'alden'),
+        ('gained', 'partners', 'alden', 'borvia')]
 
 
 def test_maximize_shifts_widens_the_story():
