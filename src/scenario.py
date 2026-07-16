@@ -91,7 +91,6 @@ def stamp_indicators(scenarios):
         if best is None:
             continue
         t, (root, actors), ruled_out = best
-        when = s.tempo[t]   # the tempo layer's window for this step
         s.indicator = {
             'step':       t + 1,
             'action':     s.actions[t],
@@ -100,10 +99,12 @@ def stamp_indicators(scenarios):
             'mutual':     OBSERVABLE[s.plan.actions[t].action.name][2],
             'rules_out':  ruled_out,
             'of':         len(scenarios) - 1,
-            'expected_lo':  when['lo'],
-            'expected_day': when['day'],
-            'expected_hi':  when['hi'],
         }
+        if s.tempo:   # timeframe on: the window this step is expected in
+            when = s.tempo[t]
+            s.indicator.update(expected_lo=when['lo'],
+                               expected_day=when['day'],
+                               expected_hi=when['hi'])
 
 class Scenario:
     """Everything derived from one generated future. Construction replays
@@ -114,7 +115,7 @@ class Scenario:
     presentation methods return this future's slice of each output — the
     numbering stays with the caller, who knows the portfolio order."""
 
-    def __init__(self, task, plan, stratum, narrator):
+    def __init__(self, task, plan, stratum, narrator, timeframe=True):
         self.stratum = stratum
         self.plan    = plan
         self.states  = self._simulate(task, plan)
@@ -124,8 +125,16 @@ class Scenario:
                                        [str(p) for p in ai.actual_parameters])
                             for ai in plan.actions]
         # cumulative calendar windows per step, from the tempo priors —
-        # narration/scoring metadata only, never part of the class identity
-        self.tempo = tempo.timeline([ai.action.name for ai in plan.actions])
+        # narration/scoring metadata only, never part of the class
+        # identity. Plans from temporal mode carry their fitted calendar
+        # (plan.tempo_spans); the typical day then follows it.
+        # timeframe=False keeps the future timeless everywhere (briefs,
+        # records, indicator expectations) — the standalone reasoner
+        # (src/timeframe.py) can re-derive the windows later from the
+        # recorded actions.
+        self.tempo = (tempo.timeline([ai.action.name for ai in plan.actions],
+                                     getattr(plan, 'tempo_spans', None))
+                      if timeframe else None)
         self.indicator = None   # stamped by stamp_indicators (portfolio-relative)
         self.watch     = None   # its prose rendering, stamped by Portfolio
         self.tier      = None   # plausibility tier, stamped by the caller
@@ -238,7 +247,7 @@ class Portfolio:
             if s.indicator:
                 s.watch = narrator.watch_line(
                     s.plan.actions[s.indicator['step'] - 1], s.indicator)
-                if s.indicator['rules_out']:
+                if s.indicator['rules_out'] and 'expected_day' in s.indicator:
                     i = s.indicator
                     s.watch += (' Expected ' + tempo.fmt_when(
                         i['expected_lo'], i['expected_day'],

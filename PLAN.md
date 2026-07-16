@@ -404,12 +404,44 @@ README.
 > standing-class noise; the surviving signal says the priors run slow
 > for early-story beats (one fire 48d early, two windows closed
 > unfired) — a hypothesis for more windows, not yet a fit. Timing
-> never enters the signature or the penalty objective; Level 2
-> (solver-visible durations: `spans(T,D)` choice as witness detail,
-> tempo penalties at a separate #minimize priority, temporal strata
-> like "war within 30 days") is designed in the 2026-07-16 discussion
-> and deliberately not built until Level 1's calibration data says the
-> tempo table is worth trusting inside the solver.
+> never enters the signature or the penalty objective.
+>
+> **Level 2 (temporal constraints), same day.** `src/encodings/tempo.lp`
+> + driver temporal mode (`deadlines={'war': 7}`, `span_max=30`;
+> generate.py `--deadline war=7 --span-max 30`): calendar constraints
+> prune classes no calendar can save. Two design iterations worth
+> remembering: (1) tempo deviation as a second #minimize priority was
+> semantically clean but ~10x wall clock (proving tempo-optimality per
+> pricing solve); (2) a spans(T,D) choice rule without the objective
+> was still ~5x (every SAT check searched the calendar space). The
+> shipped encoding grounds NO choice: every supported constraint is an
+> upper bound on a prefix of the story, so a feasible calendar exists
+> iff the all-lo calendar fits — minDay/2 is a deterministic function
+> of the action sequence and the constraints add zero nondeterminism
+> (8.7s on the toy war stratum vs 7s untimed). The most plausible
+> calendar of each surviving plan is fitted in Python (tempo.fit,
+> exact greedy for prefix caps) and stamped as plan.tempo_spans, which
+> Scenario/briefs follow. Upgrade path documented in the file: lower
+> bounds need the dual all-hi maxDay; genuinely coupled two-sided
+> windows need the choice encoding back. Semantics pinned in
+> tests/test_temporal.py (46 tests total); the flagship demo: the
+> cold-start toy board admits ZERO wars within 7 days (mobilize's lo
+> is 7 — you cannot credibly invade unmobilized), while the grounded
+> world, Russia and Ukraine already mobilized, admits 65+ classes.
+>
+> **Timeframe as a switchable, separable concern (user request, same
+> day).** The expectation layer now toggles: `generate.py
+> --no-timeframe` emits timeless futures (no tempo in briefs, records
+> or indicator watch lines; Scenario(timeframe=False)); solver-side
+> calendar constraints are independent of it. `src/timeframe.py` is
+> the standalone reasoner over a recorded scenarios.json — annotate
+> (--write) / strip (--strip --write) timing fields post hoc, and
+> answer calendar-feasibility queries (--deadline/--span-max) over the
+> RECORDED futures using the same lo-bound test as tempo.lp, with the
+> scope difference documented: post-hoc filtering covers what was
+> generated; only generate.py --deadline prunes the class space
+> exactly. Pure functions pinned in tests/test_timeframe.py (51 tests
+> total).
 
 **Phase 5 — what the port unlocks (not in scope until 0–4 land).**
 Plan-recognition grounding via explain-or-discard observations — the

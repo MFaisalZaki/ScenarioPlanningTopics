@@ -32,6 +32,8 @@ enable_python()   # the #script (python) block in signature.lp needs this
 
 from aspplanner.asp_planner import ASPPlanner
 
+import tempo
+
 ENC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'encodings')
 ENCODINGS = ('signature.lp', 'shape.lp', 'strata.lp')
 
@@ -45,9 +47,27 @@ class ASPDiversePlanner:
     BANDS = (('likely', 0), ('possible', 4), ('tail risk', 12))
 
     def __init__(self, task, horizon, stratum=None, plausibility=True,
-                 encodings=ENCODINGS, extra_facts=None):
+                 encodings=ENCODINGS, extra_facts=None,
+                 deadlines=None, span_max=None, temporal=None):
+        """deadlines / span_max / temporal=True switch on TEMPORAL MODE:
+        tempo.lp is loaded with the tempo priors as facts and each
+        step's duration becomes a solver choice (witness detail — never
+        part of the class identity, never priced: the cost vector stays
+        strategic-only). `deadlines` maps an event family to a day
+        budget ({'war': 30} — any of attack/strike/join-war within 30
+        days; any lifted action name is a one-member family); `span_max`
+        caps the whole story's calendar. Classes no calendar can save
+        are pruned from the space; with no constraint active the space
+        and every strategic cost are unchanged. Every returned plan
+        carries its most plausible calendar under the caps as
+        plan.tempo_spans (tempo.fit: closest to the typical priors —
+        computed in Python, where it is exact and free, instead of as a
+        second objective level, where proving it was ~10x wall clock)."""
         self.task = task
         self.plausibility = plausibility
+        self.temporal = bool(deadlines or span_max or temporal)
+        self._deadlines = deadlines or {}
+        self._span_max = span_max
         self.planner = ASPPlanner(task, 'seq')
 
         args = ['-c', f'horizon={horizon}',
@@ -55,10 +75,17 @@ class ASPDiversePlanner:
                 '--project', '--models=0']
         if plausibility:
             args += ['--opt-mode=optN']
+        if self.temporal:
+            args += ['-c', f'spanMax={span_max or 0}']
         self.ctl = clingo.Control(args)
 
         extra = list(encodings) + (
             ['plausibility.lp', 'realism.lp'] if plausibility else [])
+        if self.temporal:
+            extra.append('tempo.lp')
+            self.ctl.add('base', [], tempo.tempo_facts())
+            if deadlines:
+                self.ctl.add('base', [], self._deadline_facts(deadlines))
         self._grounded_bounds = set()   # band(b) parts grounded so far
         if extra_facts:
             self.ctl.add('base', [], extra_facts)
@@ -77,6 +104,37 @@ class ASPDiversePlanner:
         self.ctl.ground(parts)
         self.ctl.assign_external(
             clingo.Function('query', [clingo.Number(horizon)]), True)
+
+    @staticmethod
+    def _deadline_facts(deadlines):
+        """deadlineBy/2 + deadlineEvent/2 facts for tempo.lp, in the
+        compiled underscore spelling (families from tempo.FAMILIES)."""
+        facts = []
+        for name, days in deadlines.items():
+            facts.append(f'deadlineBy("{name}", {int(days)}).')
+            facts += [f'deadlineEvent("{name}", "{b.replace("-", "_")}").'
+                      for b in tempo.family_bases(name)]
+        return '\n'.join(facts)
+
+    def _attach_spans(self, plan):
+        """Stamp the plan's most plausible calendar under the active
+        caps (tempo.fit). Each deadline becomes a prefix cap at the
+        plan's EARLIEST family event — prefix sums are monotone, so
+        that is the least binding placement."""
+        if not self.temporal:
+            return plan
+        names = [ai.action.name for ai in plan.actions]
+        caps = []
+        if self._span_max:
+            caps.append((len(names), self._span_max))
+        for name, days in self._deadlines.items():
+            bases = tempo.family_bases(name)
+            idxs = [i for i, n in enumerate(names)
+                    if n.replace('_', '-') in bases]
+            if idxs:   # guaranteed for solver plans (deadlineMet)
+                caps.append((min(idxs) + 1, int(days)))
+        plan.tempo_spans = tempo.fit(names, caps)
+        return plan
 
     def class_count(self):
         """Exact number of behaviour classes in this stratum (of
@@ -104,7 +162,7 @@ class ASPDiversePlanner:
                 if self.plausibility and not model.optimality_proven:
                     continue    # improving candidates precede the optimum
                 symbols = set(model.symbols(shown=True))
-                plan = self.planner._extract_plan(symbols)
+                plan = self._attach_spans(self.planner._extract_plan(symbols))
                 ok, reason = self.planner.validate(plan)
                 assert ok, f'ASP model failed UP validation: {reason}'
                 signature = frozenset(str(s) for s in symbols
@@ -257,7 +315,8 @@ class ASPDiversePlanner:
                 # is #shown for exactly this).
                 results = []
                 for cls in classes:
-                    plan = self.planner._extract_plan(cls['syms'])
+                    plan = self._attach_spans(
+                        self.planner._extract_plan(cls['syms']))
                     ok, reason = self.planner.validate(plan)
                     assert ok, f'ASP model failed UP validation: {reason}'
                     cost = [sum(s.arguments[1].number for s in cls['syms']
@@ -306,7 +365,8 @@ class ASPDiversePlanner:
                     if not found:
                         continue   # budget elapsed before the first witness
                     symbols, cost = found[-1]
-                    plan = self.planner._extract_plan(symbols)
+                    plan = self._attach_spans(
+                        self.planner._extract_plan(symbols))
                     ok, reason = self.planner.validate(plan)
                     assert ok, f'ASP model failed UP validation: {reason}'
                     tier = cls['tier']

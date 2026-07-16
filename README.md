@@ -70,12 +70,34 @@ The planning encoding is timeless (a step is the next newsworthy beat);
 latency priors roll up into cumulative day windows, so briefs carry a
 span ("spans ≈ week 7, weeks 3–16"), a landing window, and an expected
 window on each watch-for indicator — always bands, never dates, and
-never part of the behaviour signature. The backtest scores the priors:
+never part of the behaviour signature. The expectation layer is
+switchable: `--no-timeframe` keeps futures timeless everywhere (briefs,
+records, watch lines), and `src/timeframe.py` is the separate reasoner
+that works on a recorded `scenarios.json` after the fact — annotate
+timeless records with windows (`--write`), strip them (`--strip
+--write`), or answer calendar-feasibility queries over the recorded
+futures (`--deadline war=21 --span-max 60`) with the same lo-bound test
+the solver encoding uses, no regeneration needed. The backtest scores the priors:
 each fired indicator yields a predicted-vs-realized day pair
 (standing event classes that were already firing before the window are
 excluded as timing noise), and quiet indicators whose window closed
 count as timing misses. Sweep windows accumulate into the empirical fit
 that will eventually replace the hand-set table.
+
+Time can also CONSTRAIN generation (`src/encodings/tempo.lp`, loaded
+only in temporal mode): `--deadline war=7` demands a war-opening event
+within 7 days, `--span-max 30` fits the whole story inside a month, and
+classes no calendar can save are pruned from the space. Because every
+supported constraint is an upper bound on a prefix of the story,
+feasibility is decided on each telling's lo-bound calendar — a
+deterministic test, no duration choices in the search — and the most
+plausible calendar of each surviving plan (closest to the typicals
+under the same caps, `tempo.fit`) is stamped back for the briefs.
+Timing never splits behaviour classes and never touches the strategic
+cost. The mechanics answer real questions: the cold-start toy board
+yields ZERO wars within a week (nobody starts mobilized, and
+mobilization's floor is 7 days), while the grounded world — Russia and
+Ukraine already mobilized — yields dozens.
 
 ## Run
 

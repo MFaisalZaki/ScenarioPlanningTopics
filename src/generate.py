@@ -98,14 +98,22 @@ MODE_LABEL = {'tiers': 'plausibility tiers', 'frontier': 'plausible frontier',
               'coverage': 'full class coverage'}
 
 
-def report(task, stratum, horizon, k, mode, count, extra_facts=None):
+def report(task, stratum, horizon, k, mode, count, extra_facts=None,
+           deadlines=None, span_max=None):
     label = stratum or 'none (unconstrained)'
-    print(f'\n== stratum {label} | horizon {horizon} | {MODE_LABEL[mode]} ==')
+    bits = [f'stratum {label}', f'horizon {horizon}', MODE_LABEL[mode]]
+    if deadlines:
+        bits.append('deadlines ' + ', '.join(f'{n}≤{d}d'
+                                             for n, d in deadlines.items()))
+    if span_max:
+        bits.append(f'span≤{span_max}d')
+    print(f"\n== {' | '.join(bits)} ==")
 
     t0 = time.perf_counter()
     planner = ASPDiversePlanner(task, horizon=horizon, stratum=stratum,
                                 plausibility=(mode != 'coverage'),
-                                extra_facts=extra_facts)
+                                extra_facts=extra_facts,
+                                deadlines=deadlines, span_max=span_max)
     t_setup = time.perf_counter() - t0
 
     t0 = time.perf_counter()
@@ -161,6 +169,15 @@ def k_futures(value):
     return None if value == 'all' else int(value)
 
 
+def deadline_arg(value):
+    """--deadline EVENT=DAYS ('war' = any of attack/strike/join_war)."""
+    name, _, days = value.partition('=')
+    if not days:
+        raise argparse.ArgumentTypeError(
+            f'expected EVENT=DAYS, got {value!r}')
+    return name, int(days)
+
+
 def main():
     p = argparse.ArgumentParser(
         description='Diverse scenario generation over the ASP behaviour space.')
@@ -196,6 +213,24 @@ def main():
     p.add_argument('--count', action='store_true',
                    help='also report the exact number of behaviour classes '
                         '(frontier/coverage modes; tiers report counts anyway)')
+    p.add_argument('--deadline', action='append', type=deadline_arg,
+                   metavar='EVENT=DAYS',
+                   help='temporal stratum: the event family must occur '
+                        "within DAYS of the horizon opening ('war' covers "
+                        'attack/strike/join-war; any lifted action name is '
+                        'a one-member family). Repeatable. Switches on '
+                        'temporal mode: step durations become solver '
+                        'choices and briefs use the chosen calendar')
+    p.add_argument('--span-max', type=int, metavar='DAYS',
+                   help='temporal mode: the whole story must fit inside '
+                        'this many days')
+    p.add_argument('--no-timeframe', dest='timeframe', action='store_false',
+                   help='keep the futures timeless: no calendar windows in '
+                        'briefs, records or watch lines (deadline/span '
+                        'constraints still prune — they are solver-side). '
+                        'Timeframe reasoning can be run separately later: '
+                        'src/timeframe.py annotates or queries a recorded '
+                        'scenarios.json')
     args = p.parse_args()
 
     problem = resolve_problem(args)
@@ -208,14 +243,18 @@ def main():
     print(f'world: {os.path.basename(problem)} | strata: {", ".join(strata)}'
           + (' | dyad heat: GDELT sidecar' if heat else ''))
 
+    deadlines = dict(args.deadline) if args.deadline else None
+
     t0 = time.perf_counter()
     narrator, scenarios = Narrator(task), []
     for s in strata:
         stratum = None if s == 'none' else s
         futures = report(task, stratum, args.horizon,
-                         args.futures, mode, args.count, extra_facts=heat)
+                         args.futures, mode, args.count, extra_facts=heat,
+                         deadlines=deadlines, span_max=args.span_max)
         for plan, _, _, tier in futures:
-            scenario = Scenario(task, plan, s, narrator)
+            scenario = Scenario(task, plan, s, narrator,
+                                timeframe=args.timeframe)
             scenario.tier = tier
             scenarios.append(scenario)
     print(f'\ntotal: {len(scenarios)} future(s) across {len(strata)} '

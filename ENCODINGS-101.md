@@ -1,6 +1,6 @@
 # The Encodings, Explained Simply
 
-This is the beginner-friendly tour of the five files in `src/encodings/`.
+This is the beginner-friendly tour of the six files in `src/encodings/`.
 No ASP experience assumed — if you've written any code and can read an
 `if` statement, you're fine. (The technical deep-dives live inside the
 `.lp` files themselves, and in Arabic in [EXPLANATION.ar.md](EXPLANATION.ar.md).)
@@ -13,7 +13,7 @@ This project answers: **"what are the genuinely different ways the next
 few weeks could go for these countries?"**
 
 Think of it like producing a season of short films about the same cast of
-countries. We need five crew members:
+countries. We need six crew members:
 
 | File | Crew role | Job |
 |---|---|---|
@@ -22,6 +22,7 @@ countries. We need five crew members:
 | `strata.lp` | The **genre picker** | Makes sure we get war films AND peace films |
 | `plausibility.lp` | The **believability judge** | Fines films for silly plot moves |
 | `realism.lp` | The **geopolitics fact-checker** | Fines films where the wrong country starts the wrong war |
+| `tempo.lp` | The **scheduler** (optional) | Cuts films whose plot can't physically fit the requested calendar |
 
 A solver called **clingo** reads all five files at once and generates the
 films. The first three files use *hard rules* ("this is forbidden"), the
@@ -247,6 +248,45 @@ like it.
 **Important:** expensive futures are **not deleted**. Tail risks are the
 whole point of scenario planning — they're enumerated, narrated, and
 *labelled* as tail risks instead of being presented as the default story.
+
+---
+
+## tempo.lp — can the plot fit the calendar? (optional)
+
+**The problem it solves.** The game has no clock — a "turn" is just the
+next newsworthy event. But analysts ask clock questions: *"show me the
+futures where a war starts within a week."* Each event type carries a
+curated pace estimate (in `src/tempo.py`): a demand lands in 1–5 days, a
+mobilization takes 7–30, an invasion follows in 2–14. This file loads
+only when you ask a clock question (`--deadline war=7`,
+`--span-max 30`) and throws out every future whose plot **cannot
+physically fit** the calendar even at top speed.
+
+**The trick that keeps it fast:** all clock questions are "…by day N"
+questions, so a future can make the date if and only if its *fastest*
+telling makes the date. The solver just sums each turn's minimum days —
+no new choices to search through:
+
+```prolog
+minDay(T, S) :- time(T), T > 0, S = #sum { Lo, T2 : stepLo(T2, Lo), T2 <= T }.
+:- deadlineBy(Id, _), not deadlineMet(Id).
+```
+
+The plausible calendar itself (how many days each scene *probably*
+took) is computed afterwards in Python and printed in the briefs
+("spans ≈ week 6", "Expected ≈ day 4").
+
+**A result worth savoring:** ask the toy world for a war within 7 days
+and you get **zero futures** — nobody starts mobilized, and mobilizing
+takes at least a week, so no invasion can credibly happen that fast.
+Ask the real grounded world — where Russia and Ukraine are already
+mobilized — and you get dozens. The clock constraint understands
+readiness.
+
+**Two things the scheduler never does:** it never *splits* futures (two
+tellings of one story on different calendars are the same future), and
+it never affects the fines (the cost of a story is about its moves, not
+its pace).
 
 ---
 
