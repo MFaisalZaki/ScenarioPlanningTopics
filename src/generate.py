@@ -50,7 +50,10 @@ from narrate import Narrator
 from scenario import Scenario, Portfolio
 
 HERE     = os.path.dirname(os.path.abspath(__file__))
-CAMEO_V7 = os.path.join(HERE, 'cameo-v7')
+CAMEO_V7 = os.path.join(HERE, 'cameo-v7')   # frozen fbi-approach parity ref;
+                                            # also home of the problem files
+CAMEO_V8 = os.path.join(HERE, 'cameo-v8')   # the live domain (v7 + the
+                                            # de-escalation package)
 
 ABSOLUTE_STRATA = ('war', 'crisis', 'calm')
 DELTA_STRATA    = ('new-war', 'escalation', 'resolution', 'frozen')
@@ -181,7 +184,10 @@ def deadline_arg(value):
 def main():
     p = argparse.ArgumentParser(
         description='Diverse scenario generation over the ASP behaviour space.')
-    p.add_argument('--domain', default=os.path.join(CAMEO_V7, 'domain.pddl'))
+    p.add_argument('--domain', default=os.path.join(CAMEO_V8, 'domain.pddl'),
+                   help='domain PDDL (default: cameo-v8, the live model; '
+                        'pass cameo-v7/domain.pddl for the frozen parity '
+                        'reference — problem files parse against both)')
     p.add_argument('--problem', help='problem PDDL (default: toy 3-country world)')
     p.add_argument('--real', action='store_true',
                    help='use the bundled 6-country GDELT-grounded snapshot')

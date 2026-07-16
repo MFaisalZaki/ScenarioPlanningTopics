@@ -176,6 +176,37 @@ class ASPDiversePlanner:
     # Tiered enumeration (MaxSMT semantics without frontier exclusion)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _sig_distance(a, b):
+        """Jaccard distance between two signatures (sets of sigStatus/
+        sigArc atoms): 0 = same story, 1 = nothing in common."""
+        if not (a or b):
+            return 0.0
+        return 1.0 - len(a & b) / len(a | b)
+
+    @classmethod
+    def _pick_spread(cls, pool, n, already):
+        """Up to n classes from pool, spread-first: each pick maximizes
+        the minimum signature distance to everything selected so far
+        (farthest-point traversal). The first pick of an empty context
+        keeps enumeration order (the band pass found it first for a
+        reason: it is the stratum's cheapest neighbourhood); ties also
+        break by enumeration order, so selection stays deterministic."""
+        chosen = []
+        pool = list(pool)
+        for _ in range(min(n, len(pool))):
+            anchor = already + chosen
+            if not anchor:
+                best = pool[0]
+            else:
+                best = max(pool, key=lambda c: (
+                    min(cls._sig_distance(c['sig'], s['sig'])
+                        for s in anchor),
+                    -pool.index(c)))
+            chosen.append(best)
+            pool.remove(best)
+        return chosen
+
     def _sig_universe(self):
         """Every ground signature atom the program admits — the assumable
         universe for pinning one behaviour class."""
@@ -226,10 +257,11 @@ class ASPDiversePlanner:
         are exhaustive modulo truncation, so first appearance means the
         class's own optimal cost falls in that band. The k selected
         classes (quota: half likely, a quarter possible, the rest tail
-        risk; backfilled in that order) are then re-solved with their
-        signature fixed as assumptions, which yields the class's exact
-        minimal cost AND its most plausible telling as the representative
-        plan. When that pricing solve proves the minimum (and the stratum
+        risk; backfilled in that order; WITHIN each tier chosen for
+        signature spread — farthest-point on Jaccard distance, not
+        enumeration order) are then re-solved with their signature fixed
+        as assumptions, which yields the class's exact minimal cost AND
+        its most plausible telling as the representative plan. When that pricing solve proves the minimum (and the stratum
         optimum itself was proven), the returned tier is re-derived from
         the exact cost: under band truncation a class can first APPEAR in
         a later band than its own optimum warrants (the earlier pass was
@@ -325,7 +357,13 @@ class ASPDiversePlanner:
                                     frozenset(str(s) for s in cls['sig']),
                                     cost, cls['tier']))
             else:
-                # selection: quotas by tier, backfilled likely -> tail
+                # selection: quotas by tier, backfilled likely -> tail;
+                # WITHIN each tier's take, classes are chosen for spread
+                # (farthest-point on signature distance vs everything
+                # already selected) rather than enumeration order — the
+                # BDC optimise(k) idea: enumeration order clusters near-
+                # identical stories, and k slots should not be spent on
+                # eight variants of one headline.
                 order = [t for t, _ in self.BANDS]
                 by_tier = {t: [c for c in classes if c['tier'] == t]
                            for t in order}
@@ -335,13 +373,12 @@ class ASPDiversePlanner:
                 selected = []
                 for tier in order:
                     take = min(quotas[tier], k - len(selected))
-                    selected += by_tier[tier][:take]
+                    selected += self._pick_spread(by_tier[tier], take,
+                                                  selected)
                 for tier in order:
-                    for c in by_tier[tier]:
-                        if len(selected) >= k:
-                            break
-                        if c not in selected:
-                            selected.append(c)
+                    pool = [c for c in by_tier[tier] if c not in selected]
+                    selected += self._pick_spread(pool, k - len(selected),
+                                                  selected)
 
                 # exact pricing + most plausible telling per selected class
                 # (projection-free again: optimize over the class's

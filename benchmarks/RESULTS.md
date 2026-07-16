@@ -69,6 +69,29 @@ multi-shot, so now apples-to-apples with the SMT stack:
   their class to zero-cost classmates — which is the intended MaxSMT
   semantics, not a gap.
 
+# cameo-v8 + spread selection (2026-07-16)
+
+The de-escalation package (demobilize / recover / lift-sanctions, two of
+them signature arcs) and spread-maximizing selection landed together:
+
+| measurement | v7 | v8 |
+|---|---|---|
+| toy war stratum, h=8, class count (`-k all`) | 339 | 600 (+77%) |
+| backtest 2026-07-08+6d move coverage | 1/6 | **4/6** |
+
+- The class inflation is the two new arcs (demobilize, lift_sanctions)
+  splitting de-escalation stories that v7 collapsed — priced in
+  deliberately: they are analyst-salient distinctions, and `resolution`
+  briefs now tell stand-down / sanctions-relief / rebuilding stories
+  that v7 structurally could not.
+- The move-coverage jump is spread selection (farthest-point on
+  signature distance inside each tier's quota) replacing enumeration
+  order: same k, same strata, same window — the portfolio just stops
+  spending slots on near-identical tellings of one theater.
+- Solve cost: the toy `-k all` war enumeration grew with the space
+  (~12s -> ~25s); per-stratum grounded runs stay inside the existing
+  band budgets.
+
 # Projection update (2026-07-15, same day)
 
 The forbid loop was replaced by clingo's native `#project` enumeration

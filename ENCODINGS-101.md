@@ -312,21 +312,23 @@ would tell you *this* future is unfolding.
 ```
 $ ./venv/bin/python src/generate.py --strata war --horizon 8 -k 3
 == stratum war | horizon 8 | plausibility tiers ==
-3 future(s) from 339 classes within cost 8+12 (likely 91 / possible 197 / tail risk 51)
+3 future(s) from 600 classes within cost 8+12 (likely 131 / possible 368 / tail risk 101)
 -- future 1 | likely | cost [8] --
    1. demand(borvia, alden)
    2. threaten(alden, borvia)
    ...
 ```
 
-339 genuinely different war-futures exist for the toy world; the cheapest
-ones cost 8 — a war *requires* one cold start (+6) in a world that begins
-at peace, and on this board every opening war is either a status-quo
-power acting against type (+2), a minnow punching up at the major (+3),
-or an attack on the major's protected ally (+5). The fine system is
-telling you the cheapest war is the provoked one: the revisionist
-pressures its neighbours until the status-quo major hits back. The solver
-proved all of it in a few seconds.
+600 genuinely different war-futures exist for the toy world (v8's
+stand-down and sanctions-relief events are memorable, so they split
+stories v7 collapsed); the cheapest ones cost 8 — a war *requires* one
+cold start (+6) in a world that begins at peace, and on this board every
+opening war is either a status-quo power acting against type (+2), a
+minnow punching up at the major (+3), or an attack on the major's
+protected ally (+5). The fine system is telling you the cheapest war is
+the provoked one: the revisionist pressures its neighbours until the
+status-quo major hits back. The solver proved all of it in a few
+seconds.
 
 ---
 

@@ -3,8 +3,18 @@
 Answer Set Programming port of the
 [fbi-approach](../fbi-approach) pipeline: clingo (via
 [ASPPlanner](https://github.com/MFaisalZaki/ASPPlanner)) replaces the
-SMT-based FBI planner as the diverse-planning engine. The world model
-(cameo-v7), GDELT grounding, narration, and backtesting layers carry over.
+SMT-based FBI planner as the diverse-planning engine. The GDELT
+grounding, narration, and backtesting layers carry over. The live world
+model is **cameo-v8** (`src/cameo-v8`): v7 plus the de-escalation
+package — `demobilize`, `recover`, `lift-sanctions` — closing v7's
+three ratchets (permanent mobilization, a shrink-only world economy,
+immortal sanctions), so resolution futures can finally tell stand-down
+/ relief / rebuilding stories. cameo-v7 stays frozen as the
+fbi-approach parity reference (problem files parse against both;
+`--domain` switches). Portfolio selection is spread-maximizing
+(farthest-point on signature distance inside each tier's quota, the BDC
+`optimise(k)` idea) instead of enumeration order — on the first
+backtest window this alone took realized-move coverage from 1/6 to 4/6.
 
 New to the project? Start with the beginner-friendly tour of the
 encodings in [ENCODINGS-101.md](ENCODINGS-101.md).

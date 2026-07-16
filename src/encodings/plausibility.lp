@@ -28,7 +28,8 @@
 %% charge, distinct tuples add up.
 %%
 %% The weight scale (shared with realism.lp — keep new rules on it):
-%% backwards-aid 4, wartime-gift 3, divert-at-ally 3, broke-sanctions 2,
+%% backwards-aid 4, wartime-gift 3, divert-at-ally 3,
+%% stand-down-under-fire 3, broke-sanctions 2, rebuild-under-fire 2,
 %% flip-flop 1. The driver's tier bands (optimum +4 = possible, +12 =
 %% tail risk) are calibrated against this scale: one moderate
 %% implausibility keeps a class "possible", a grave one (or a stack)
@@ -85,6 +86,23 @@ divertEvent(S, R, T) :- occurs(action((N, S, R, _)), T), baseOf(N, "divert").
 %% cycle — possible, but it should not be the default telling.
 penalty((divertAtAlly, S, R, T), 3) :- divertEvent(S, R, T), allied(S, R).
 
+%% The v8 de-escalation package (single-parameter matchers): the domain
+%% keeps these actions PERMISSIVE because its PDDL fragment cannot say
+%% "at war with nobody" (no universal preconditions) — the standing
+%% idiom is that this layer prices the odd cases instead.
+demobilizeEvent(S, T) :- occurs(action((N, S)), T), baseOf(N, "demobilize").
+recoverEvent(S, T)    :- occurs(action((N, S)), T), baseOf(N, "recover").
+
+% stand-down under fire (3): demobilizing while party to a live war
+%% WHY: unilaterally dropping the war footing mid-war is capitulation
+%% territory — tellable (exhaustion is real), never the default story.
+penalty((standDownUnderFire, S, T), 3) :- demobilizeEvent(S, T), atWar(S, T-1).
+% rebuild under fire (2): peacetime economics while party to a live war
+%% WHY: recover is gated on being unmobilized, but a country attacked
+%% while unarmed is at war all the same; a rebuilding programme under
+%% bombardment is an odd telling.
+penalty((rebuildUnderFire, S, T), 2) :- recoverEvent(S, T), atWar(S, T-1).
+
 %% ---- flip-flop damping (1) --------------------------------------------
 %% WHY: relations that oscillate (tense -> settled -> tense -> ...) read
 %% as the planner gaming the no-vacuous-steps rule, not as geopolitics.
@@ -124,6 +142,16 @@ protestTrue(P, G, T) :- holds(variable(("protesting", P, G)), value(variable(("p
 protestEnter(P, G, T) :- protestTrue(P, G, T), not protestTrue(P, G, T-1), time(T), T > 1.
 protestHeldEarlier(P, G, T) :- protestTrue(P, G, T2), time(T), T2 <= T - 2, time(T2).
 penalty((flipFlop, "protesting", P, G, T), 1) :- protestEnter(P, G, T), protestHeldEarlier(P, G, T).
+
+%% Mobilization is the third oscillator (v8 makes it reversible:
+%% mobilize <-> demobilize): re-arming after a stand-down within one
+%% horizon is a flip-flop lap like the others. Same re-entry test, same
+%% tag family (arity distinguishes the tuple shapes).
+
+mobTrue(C, T) :- holds(variable(("mobilized", C)), value(variable(("mobilized", C)), true), T).
+mobEnter(C, T) :- mobTrue(C, T), not mobTrue(C, T-1), time(T), T > 1.
+mobHeldEarlier(C, T) :- mobTrue(C, T2), time(T), T2 <= T - 2, time(T2).
+penalty((flipFlop, "mobilized", C, T), 1) :- mobEnter(C, T), mobHeldEarlier(C, T).
 
 %% ---- the objective and the tier ceiling --------------------------------
 %% One #minimize over every penalty/2 in the program — realism.lp's penalties

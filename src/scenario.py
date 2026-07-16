@@ -50,6 +50,13 @@ OBSERVABLE = {
     'protest':           ('14', [1],          False),  # domestic: the country alone
     'crackdown':         ('17', [0],          False),  # 175 repression; root column is 2-digit
     'concede':           ('08', [0],          False),
+    # v8 de-escalation package
+    'demobilize':        ('08', [0],          False),  # 0872 demobilize armed forces
+    'recover':           ('06', [0],          False),  # weakest mapping: material-
+                                                       # cooperation activity around
+                                                       # the rebuilding country
+    'lift-sanctions':    ('08', [0, 1],       False),  # 0841 ease economic sanctions;
+                                                       # directional: imposer eases
 }
 
 

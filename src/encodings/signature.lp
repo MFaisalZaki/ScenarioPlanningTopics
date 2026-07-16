@@ -124,14 +124,20 @@ sigStatus(N, A, B) :- holds(variable((N, A, B)), value(variable((N, A, B)), true
 %% Which events count as decisive, and how many leading parameters the
 %% news-reader actually distinguishes:
 %%   dyadicArc — dyadic events, tracked as (base, initiator, target). attack/
-%%          strike/join_war open wars; back_ally declares a side. The
-%%          remaining parameters (e.g. the target's population group, the
-%%          defended ally) are execution detail, not identity.
-%%   domesticArc — domestic-crisis resolutions, tracked by the acting country
-%%          alone: WHO conceded/cracked down/diverted is the story, the
-%%          population-group argument is bookkeeping.
+%%          strike/join_war open wars; back_ally declares a side;
+%%          lift_sanctions (v8) is the landmark of a resolution story.
+%%          The remaining parameters (e.g. the target's population group,
+%%          the defended ally) are execution detail, not identity.
+%%   domesticArc — country-level decisive moves, tracked by the acting
+%%          country alone: WHO conceded/cracked down/diverted is the
+%%          story (the population-group argument is bookkeeping), and
+%%          WHO stood down (v8 demobilize) is the reader-salient turn of
+%%          a de-escalation arc. recover is deliberately NOT an arc —
+%%          routine rebuilding is witness detail, not identity.
 dyadicArc("attack"). dyadicArc("strike"). dyadicArc("back_ally"). dyadicArc("join_war").
+dyadicArc("lift_sanctions").
 domesticArc("concede"). domesticArc("crackdown"). domesticArc("divert").
+domesticArc("demobilize").
 
 %% "Ever fired": the timestep is projected away (the `_`), because WHEN
 %% the decisive event happened is telling, not behaviour — that is what
@@ -141,6 +147,7 @@ domesticArc("concede"). domesticArc("crackdown"). domesticArc("divert").
 arcFired((B, X0, X1)) :- occurs(action((N, X0, X1)), _),       baseOf(N, B), dyadicArc(B).
 arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _)), _),    baseOf(N, B), dyadicArc(B).
 arcFired((B, X0, X1)) :- occurs(action((N, X0, X1, _, _)), _), baseOf(N, B), dyadicArc(B).
+arcFired((B, X0)) :- occurs(action((N, X0)), _),               baseOf(N, B), domesticArc(B).
 arcFired((B, X0)) :- occurs(action((N, X0, _)), _),            baseOf(N, B), domesticArc(B).
 arcFired((B, X0)) :- occurs(action((N, X0, _, _)), _),         baseOf(N, B), domesticArc(B).
 

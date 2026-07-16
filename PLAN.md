@@ -429,6 +429,34 @@ README.
 > is 7 — you cannot credibly invade unmobilized), while the grounded
 > world, Russia and Ukraine already mobilized, admits 65+ classes.
 >
+> **cameo-v8 + spread selection, 2026-07-16 (the "do all
+> recommendations" batch).** (1) Spread-maximizing selection in
+> priced_plans: within each tier's quota, classes are picked
+> farthest-point on signature Jaccard distance against everything
+> already selected (BDC optimise(k)); backtest 2026-07-08+6d move
+> coverage went 1/6 -> 4/6 with nothing else changed on that axis.
+> (2) src/cameo-v8: the de-escalation package — demobilize (0872),
+> recover (peacetime +1 economy), lift-sanctions (0841) — closing v7's
+> three ratchets (permanent mobilization, shrink-only economy,
+> immortal sanctions). Mechanics stay permissive where PDDL cannot
+> express "at war with nobody"; plausibility.lp prices the odd cases
+> (stand-down-under-fire 3, rebuild-under-fire 2) and damps
+> mobilize/demobilize cycling (flipFlop "mobilized"). demobilize and
+> lift_sanctions are signature arcs (reader-salient turns of a
+> de-escalation story; recover deliberately not); toy war class space
+> grew 339 -> 600, priced in (benchmarks/RESULTS.md). v8 is the
+> default in generate.py and backtest.py; v7 is frozen for the parity
+> referee, and all pre-v8 test suites keep running against it.
+> (3) Tier-2 evidence ledger (alliance dynamics gate): the BLR-RUS
+> neutral->hostile move in the 06-30+14d window is REAL in the sidecar
+> but thin — 75 events (vs 321 two weeks prior), mean Goldstein still
+> +0.48, verdict driven entirely by q4_share 0.24. One mixed
+> observation: gate stays closed; it also suggests classify() could
+> carry a confidence flag for thin weeks with contradictory
+> Goldstein/quad signals. Next Tier-2 candidates unchanged: dynamic
+> alliances, then war aims/occupation, both demand-driven by the
+> missed-moves ledger.
+>
 > **Timeframe as a switchable, separable concern (user request, same
 > day).** The expectation layer now toggles: `generate.py
 > --no-timeframe` emits timeless futures (no tempo in briefs, records

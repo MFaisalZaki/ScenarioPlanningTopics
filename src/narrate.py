@@ -60,12 +60,16 @@ class Narrator:
         'protest':          "protests break out across {1}",
         'crackdown':        "{0} cracks down on the protests",
         'concede':          "{0} concedes to the protesters and enacts reforms",
+        # v8 de-escalation package
+        'demobilize':       "{0} stands down from its war footing",
+        'recover':          "{0} turns to rebuilding at home",
+        'lift-sanctions':   "{0} lifts its sanctions on {1}",
     }
 
     # events whose economy movements are worth annotating in-line
     ECON_EVENTS = {'impose-sanctions', 'sanction-dependent',
                    'sanction-supplier', 'mobilize', 'attack', 'strike',
-                   'join-war', 'offensive', 'provide-aid'}
+                   'join-war', 'offensive', 'provide-aid', 'recover'}
 
     # gerund phrasings for leading-indicator watch lines ("Watch for: …");
     # {0}, {1}, ... are prettified action parameters, as in TEMPLATES
@@ -94,6 +98,10 @@ class Narrator:
         'protest':          "protests breaking out across {1}",
         'crackdown':        "{0} cracking down on protests",
         'concede':          "{0} conceding to protesters",
+        # v8 de-escalation package
+        'demobilize':       "{0} demobilizing",
+        'recover':          "{0} turning to economic rebuilding",
+        'lift-sanctions':   "{0} lifting its sanctions on {1}",
     }
 
     # full country names that take the definite article in prose

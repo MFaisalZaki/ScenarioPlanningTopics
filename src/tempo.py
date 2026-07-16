@@ -68,6 +68,11 @@ TYPICAL_DAYS = {
     'protest':            (1, 3, 7),
     'crackdown':          (1, 3, 7),
     'concede':            (2, 7, 21),
+    # v8 de-escalation package: stand-downs and relief take weeks,
+    # rebuilding is the slowest beat on the board
+    'demobilize':         (7, 14, 30),
+    'recover':            (14, 30, 60),
+    'lift-sanctions':     (3, 7, 21),
 }
 
 # unlisted actions (future domain versions): a middling week-scale beat

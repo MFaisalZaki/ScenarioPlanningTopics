@@ -88,7 +88,8 @@ from narrate import Narrator
 from scenario import Scenario, stamp_indicators
 
 HERE = Path(__file__).resolve().parent
-DOMAIN = HERE / "cameo-v7" / "domain.pddl"
+DOMAIN = HERE / "cameo-v8" / "domain.pddl"   # the live model; problem
+                                             # files still live in cameo-v7
 
 # the security ladder, index = severity; 'cooperative' verdicts fold to 0
 LEVEL_INDEX = {"neutral": 0, "cooperative": 0, "tense": 1, "hostile": 2,
