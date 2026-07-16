@@ -4,19 +4,34 @@ import os
 from globals import CAMEO_V7, CAMEO_V8
 from gdelt_grounding import GdeltGrounder
 from asp_scenario_generator import ASPScenarioGenerator
+from scenario import Scenario
 
 
 def main(args):
 
+    # the focal country is one member of the grounded world
+    countries = list(args.gdelt)
+    focal_code = None
+    if args.focal:
+        focal_code = GdeltGrounder.to_code(args.focal)
+        if focal_code not in [GdeltGrounder.to_code(c) for c in countries]:
+            countries.append(focal_code)
+
     # ground the GDELT data into a PDDL problem file
-    grounder = GdeltGrounder(args.gdelt, days=args.days, as_of=args.as_of)
+    grounder = GdeltGrounder(countries, days=args.days, as_of=args.as_of)
     task = grounder.ground(args.domain)
+    if focal_code:
+        task.focal = grounder.pddl_name(focal_code)
 
     # solve for the single most plausible sound story of the window
     outcome = ASPScenarioGenerator(task, horizon=args.horizon, gdelt_grounder=grounder).outcome(
         budget=args.budget)
     if outcome is None:
-        print('no sound story exists for this window')
+        if focal_code:
+            print(f"no sound story changes {Scenario.pretty(task.focal)}'s "
+                  f"standing with anyone within the window")
+        else:
+            print('no sound story exists for this window')
         return
     print(outcome.narrate())
     print(f'probability ~ {outcome.probability():.2e}')
@@ -31,5 +46,8 @@ if __name__ == '__main__':
     p.add_argument('--as-of', metavar='YYYY-MM-DD', help='anchor the GDELT window at this date instead of today (reproducible regeneration from the cache)')
     p.add_argument('--horizon', type=int, default=5, help='story length in beats (default 5)')
     p.add_argument('--budget', type=float, default=30.0, help='seconds of optimization; the best story found stands in if the optimum is not proven in time (default 30)')
+    p.add_argument('--focal', metavar='COUNTRY', help='focus on this country (ISO-3 code or full name): find the most plausible story in which its relation to someone has changed by the end, and report every relation that moved')
     args = p.parse_args()
+    if args.focal and not args.gdelt:
+        p.error('--focal needs --gdelt: the focal country is one member of a grounded world')
     main(args)

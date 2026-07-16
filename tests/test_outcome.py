@@ -95,3 +95,51 @@ def test_outcome_follows_the_data():
     # demand 31/70 (cost 35) * threaten 21/70 (cost 52) -> 10^(-87/100)
     assert outcome.surprise == 87
     assert abs(outcome.probability() - 10 ** -0.87) < 1e-9
+
+
+def test_focal_forces_the_story_onto_the_focal_country():
+    """The globally cheapest story (forge-ties cedra/borvia, surprise 9)
+    changes nothing about alden — with alden focal it is off the table
+    and the cheapest qualifying story partners alden up instead."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    task.focal = 'alden'
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert events(outcome) in ([('forge-ties', ('alden', 'borvia'))],
+                               [('forge-ties', ('borvia', 'alden'))])
+    assert outcome.surprise == 130          # uniform prior, one beat
+    assert outcome.changes == [('gained', 'partners', 'alden', 'borvia')]
+
+
+def test_focal_report_names_the_ladder_shift():
+    """The focal story's report is where the relations stand at the
+    end: demand + threaten walks alden/borvia neutral -> hostile."""
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
+                     ('BORVIA', 'ALDEN', '13'): 20})
+    task.focal = 'borvia'
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert events(outcome) == [('demand', ('borvia', 'alden')),
+                               ('threaten', ('borvia', 'alden'))]
+    assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'hostile')]
+    assert 'What changed:' in outcome.narrate()
+
+
+def test_focal_changes_are_net_of_reversals():
+    """demand -> consult -> negotiate walks the ladder up and back home;
+    the reported change is the channel that opened, not the round trip."""
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 50,
+                     ('BORVIA', 'ALDEN', '04'): 40,
+                     ('BORVIA', 'ALDEN', '05'): 40})
+    task.focal = 'alden'
+    outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=20)
+    assert outcome.surprise == 159          # 47 + 56 + 56
+    assert outcome.changes == [('gained', 'talks', 'alden', 'borvia')]
+
+
+def test_without_focal_the_pipeline_is_unchanged():
+    """No focal country, no constraint, no report — the solve is the
+    same optimum as before focal-shift.lp existed."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert outcome.surprise == 9            # same optimum as before
+    assert outcome.changes == []
+    assert 'What changed:' not in outcome.narrate()

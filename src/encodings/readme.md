@@ -38,6 +38,14 @@ The file also carries a small embedded Python helper that folds
 compiled action-variant names back to the names the weight table is
 written against.
 
+`focal-shift.lp` adds the optional focal-country question (`--focal`):
+when the driver supplies a `focalCountry/1` fact, the story must leave
+the focal country's relation to at least one other country changed at
+the end — a security-ladder shift, or a tie (partners, talks,
+sanctions, aid) gained or lost, net of reversals — and every net
+relation change is `#show`n for the end-of-story report. Without the
+fact the file is inert and the solve is unchanged.
+
 ## References
 
 - Schrodt, P. A. (2012). *CAMEO: Conflict and Mediation Event

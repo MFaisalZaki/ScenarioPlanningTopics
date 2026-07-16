@@ -57,15 +57,31 @@ class Scenario:
         'aid':       '{0} is providing aid to {1}',
     }
 
+    # how a net relation change reads in the end-of-story report
+    # ({0}/{1} prettified; symmetric pairs join with '/', directed '->')
+    CHANGE_PHRASES = {
+        ('gained', 'partners'):  '{0} / {1}: trade ties forged',
+        ('lost', 'partners'):    '{0} / {1}: trade ties severed',
+        ('gained', 'talks'):     '{0} / {1}: channels opened',
+        ('lost', 'talks'):       '{0} / {1}: channels cut',
+        ('gained', 'sanctions'): '{0} -> {1}: sanctions imposed',
+        ('lost', 'sanctions'):   '{0} -> {1}: sanctions lifted',
+        ('gained', 'aid'):       '{0} -> {1}: aid begins to flow',
+        ('lost', 'aid'):         '{0} -> {1}: aid cut off',
+    }
+
     # full country names that take the definite article in prose
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, surprise=None):
+    def __init__(self, task, plan, surprise=None, changes=None):
         self.task = task
         self.plan = plan
         self.surprise = surprise    # solver cost: -100*log10 of the story's
                                     # likelihood against the observed record
+        self.changes = changes or []    # net relation changes over the story
+                                        # (focal runs only): ('shift', a, b,
+                                        # from, to) / ('gained'|'lost', rel, a, b)
 
     def probability(self):
         """The story's likelihood, decoded from the solver's cost."""
@@ -96,8 +112,9 @@ class Scenario:
     # --- narration ----------------------------------------------------------
 
     def narrate(self):
-        """The scenario as text: the opening state of the world, then
-        one sentence per event."""
+        """The scenario as text: the opening state of the world, one
+        sentence per event, and — on focal runs — where the relations
+        stand at the end against the opening."""
         lines = ['The world today:']
         lines += [f'  - {p}' for p in self._setting()]
         lines.append('The story:')
@@ -107,7 +124,21 @@ class Scenario:
                 self._base(ai.action.name),
                 self._base(ai.action.name) + ' (' + ', '.join(params) + ')')
             lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
+        if self.changes:
+            lines.append('What changed:')
+            lines += ['  - ' + self._change_phrase(c) for c in self.changes]
         return '\n'.join(lines)
+
+    def _change_phrase(self, change):
+        """One net relation change as a report line."""
+        if change[0] == 'shift':
+            _, a, b, frm, to = change
+            line = (f'{self.pretty(a)} / {self.pretty(b)}: '
+                    f'{frm.replace("-", " ")} -> {to.replace("-", " ")}')
+            return line + (' (war)' if to == 'in-conflict' else '')
+        kind, rel, a, b = change
+        return self.CHANGE_PHRASES[(kind, rel)].format(
+            self.pretty(a), self.pretty(b))
 
     def _setting(self):
         """Plain phrases for the dynamic opening state. Static traits

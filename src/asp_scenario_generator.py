@@ -1,13 +1,16 @@
 """Generate the single most plausible outcome of a grounded cameo task.
 
 One control, one solve: compile the task with ASPPlanner, add the
-observed-record surprise weights, load the two encodings —
+observed-record surprise weights, load the three encodings —
 scenario-core.lp (at most one event per beat, a story may end before
-the horizon; the base encoding's exactly-one rule is filtered out) and
+the horizon; the base encoding's exactly-one rule is filtered out),
 outcome.lp (soundness rules, landmark endings, a per-beat surprise
-floor, and a #minimize over total surprise) — and return the optimal
-model as a Scenario: the most plausible sound story, at whatever
-length the probability favors.
+floor, and a #minimize over total surprise) and focal-shift.lp (when
+task.focal names a country, the story must leave that country's
+relation to someone changed, and the net relation changes are read
+off the model; inert otherwise) — and return the optimal model as a
+Scenario: the most plausible sound story, at whatever length the
+probability favors.
 """
 
 import os
@@ -34,8 +37,9 @@ class ASPScenarioGenerator:
 
     # scenario-core supplies the pacing (at most one event per beat, a
     # story may end early); outcome the soundness rules, the surprise
-    # floor and the objective
-    ENCODINGS = ('scenario-core.lp', 'outcome.lp')
+    # floor and the objective; focal-shift the focal-country change
+    # constraint and report (inert without a focal)
+    ENCODINGS = ('scenario-core.lp', 'outcome.lp', 'focal-shift.lp')
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -113,9 +117,16 @@ class ASPScenarioGenerator:
         return head is not None and '{' in head and 'occurs' in head
 
     def _facts(self):
-        """The observed record as eventCost/4 facts plus the floor."""
+        """The observed record as eventCost/4 facts plus the floor, and
+        — when task.focal names a country (a PDDL object name, set by
+        main.py's --focal) — the focalCountry/1 fact focal-shift.lp
+        keys on."""
         costs = self._event_cost_facts(self.task)
-        return f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).' if costs else ''
+        lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
+        focal = getattr(self.task, 'focal', None)
+        if focal:
+            lines.append(f'focalCountry(constant("{focal.replace("-", "_")}")).')
+        return '\n'.join(lines)
 
     def _event_cost_facts(self, task, smoothing=20, scale=100):
         """The observed event record (task.event_record, set by
@@ -172,6 +183,26 @@ class ASPScenarioGenerator:
                           for c in countries]
         return '\n'.join(lines)
 
+    @staticmethod
+    def _pddl(term):
+        """constant("united_states") or "in_conflict" back to the task
+        vocabulary: united-states, in-conflict."""
+        s = (term.string if term.type == clingo.SymbolType.String
+             else term.arguments[0].string)
+        return s.replace('_', '-')
+
+    def _extract_changes(self, symbols):
+        """focal-shift.lp's report atoms as Scenario-ready tuples —
+        ('shift', a, b, from, to) for ladder moves, ('gained'|'lost',
+        relation, a, b) for ties — empty without a focal country."""
+        changes = []
+        for s in symbols:
+            if s.match('shifted', 4):
+                changes.append(('shift', *map(self._pddl, s.arguments)))
+            elif s.match('gained', 3) or s.match('lost', 3):
+                changes.append((s.name, *map(self._pddl, s.arguments)))
+        return sorted(changes, key=lambda c: (c[0] != 'shift', c))
+
     def outcome(self, budget=None, validate=True):
         """The most plausible sound story of the window — the optimal
         model under the surprise objective, carrying the model's cost
@@ -193,10 +224,12 @@ class ASPScenarioGenerator:
                 model = handle.model()
                 if model is None:
                     break
+                shown = model.symbols(shown=True)
                 plan = self.planner._extract_plan(
-                    {s for s in model.symbols(shown=True) if s.match('occurs', 2)})
+                    {s for s in shown if s.match('occurs', 2)})
                 best = Scenario(self.task, plan,
-                                surprise=model.cost[0] if model.cost else 0)
+                                surprise=model.cost[0] if model.cost else 0,
+                                changes=self._extract_changes(shown))
                 if model.optimality_proven:
                     break
         if best is not None and validate:
