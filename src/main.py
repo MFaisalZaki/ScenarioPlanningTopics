@@ -3,7 +3,7 @@ import os
 
 from globals import CAMEO_V7, CAMEO_V8
 from gdelt_grounding import GdeltGrounder
-from asp_scenario_generator import ASPScenarioGenerator, RawEnumeration
+from asp_scenario_generator import ASPScenarioGenerator
 
 
 def main(args):
@@ -13,30 +13,35 @@ def main(args):
     task = grounder.ground(args.domain)
 
     # Step two, enumerate scenarios: sound stories over the horizon
-    # window (the grounder already picked the focal question; --focal
-    # reframes the run)
+    # window. Every story elects the question it answers; --focal pins
+    # one when an analyst insists on asking
     if args.focal:
         task.focal = tuple(args.focal)
-    if task.focal:
-        print(f'focal question: whither {task.focal[0]}-{task.focal[1]}?')
-    generator = RawEnumeration if args.raw else ASPScenarioGenerator
-    planner = generator(task, horizon=args.horizon, project=args.project)
-    scenarios = planner.scenarios(k=args.k, validate=False)
+        print(f'pinned question: whither {task.focal[0]}-{task.focal[1]}?')
+        
+    planner = ASPScenarioGenerator(task, horizon=args.horizon)
+    if args.raw or args.focal:
+        scenarios = planner.scenarios(k=args.k, validate=False)
+    else:
+        scenarios = planner.sweep(k=args.k, validate=False)
 
     # Step three, score each scenario against the observed event record
-    # and keep the best witness per behaviour class — two futures that
-    # end the same way are one scenario (raw mode carries no signatures,
-    # so every story stands alone there)
+    # and keep the best witness per (question, behaviour class) — two
+    # futures that answer the same question and end the same way are one
+    # scenario (raw mode carries neither, so every story stands alone)
     events = grounder.event_frequencies()
     classes = {}
     for i, s in enumerate(scenarios):
         rank = s.score(events)
-        key = s.signature or i
+        key = (s.question, s.signature) if s.signature else i
         if key not in classes or rank > classes[key][0]:
             classes[key] = (rank, s)
     ranked = sorted(classes.values(), key=lambda pair: -pair[0])
 
-    print(f'{len(scenarios)} stories in {len(classes)} behaviour classes')
+    questions = sorted({s.question for _, s in ranked if s.question})
+    print(f'{len(scenarios)} stories in {len(classes)} classes, raising '
+          f'{len(questions)} questions: '
+          + ('; '.join(f'{a}-{b}' for a, b in questions) or '(none)'))
     for i, (rank, s) in enumerate(ranked[:args.top], 1):
         ok, reason = planner.planner.validate(s.plan)
         assert ok, f'ASP model failed UP validation: {reason}'
@@ -59,8 +64,6 @@ if __name__ == '__main__':
     p.add_argument('--horizon', type=int, default=5, help='scenario window in beats (default 5); stories may end earlier, at a landmark')
     p.add_argument('--k', type=int, default=2000, help='cap the number of models to enumerate (default 2000)')
     p.add_argument('--top', type=int, default=10, help='behaviour classes to print (default 10)')
-    p.add_argument('--focal', nargs=2, metavar=('A', 'B'), help='the focal dyad (PDDL object names); default: the worst dyad of the opening state')
-    p.add_argument('--project', action='store_true', help='enumerate one model per behaviour class (clingo --project) instead of sampling')
-    p.add_argument('--raw', action='store_true', help='raw plan enumeration: no scenario encodings, fixed-length plans')
+    p.add_argument('--focal', nargs=2, metavar=('A', 'B'), help='pin the focal question to this dyad (PDDL object names); default: every story elects its own question')
     args = p.parse_args()
     main(args)

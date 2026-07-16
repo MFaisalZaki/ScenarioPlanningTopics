@@ -110,23 +110,35 @@ The file also contains a small embedded Python helper that maps compiled
 action names back to their human-readable base names, which the other
 files' rule tables are written against.
 
-### `focus.lp` — a scenario answers a focal question
+### `focus.lp` — every scenario elects the question it answers
 
 The first step of classical scenario planning (Schwartz, Schoemaker) is
 choosing the *focal issue*: scenarios are futures **of something** — say,
 "Russia–Ukraine over the next month" — not open-ended world simulations.
-The driver passes the chosen pair of countries in as a `focal(...)` fact;
-without one, this file does nothing. With one, it enforces:
+But a human-chosen question is a prior: it concentrates every future
+where the analyst is already looking, which is tunnel vision. Since this
+project's goal is to take the human out of the loop, the question is not
+an input here — it is **part of the answer**. Each story *elects* the
+pair of countries it is about, the election is emitted with the story,
+and the generator sweeps the whole question space (one solve per
+askable pair), so the output surfaces answers to questions nobody asked.
+A question may also come back with *no* sound answers — that silence is
+itself a finding. Whoever still wants to ask a specific question can pin
+the election (`--focal A B`).
 
-1. **The story opens on the focal strand** — the first event involves at
+For each story, relative to its elected (or pinned) question:
+
+1. **The story opens on its question** — the first event involves at
    least one of the focal countries.
-2. **The story touches the focal question** — at some point, an event
+2. **The story touches its question** — at some point, an event
    involves *both* focal countries. A story that never visits its own
    question is about something else.
 3. **Gated entry** — a new country may join the cast only if the opening
    state already couples it to someone in the story (an alliance, a shared
    border, trade, dependence, sanctions, open talks, or a standing
-   tension). Nobody wanders in from nowhere.
+   tension). Nobody wanders in from nowhere. The same coupling relation
+   defines which questions are *askable* in the first place — questions
+   are grounded in the world's structure, not free-floating.
 
 ### `plausibility.lp` — price the implausible, never forbid it
 

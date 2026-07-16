@@ -1,35 +1,33 @@
-%% focus: a scenario answers a focal question.
+%% focus: every scenario elects the question it answers.
 %%
-%% Scenario planning's first step (Schwartz, Schoemaker) is choosing the
-%% focal issue — scenarios are futures OF something, not world
-%% simulations. The driver passes the focal dyad as a fact:
+%% Classical scenario planning starts from a human-chosen focal issue
+%% (Schwartz, Schoemaker) — but a chosen question is a prior: it
+%% concentrates every future where someone is already looking, which is
+%% tunnel vision. Since this project's goal is to take the human out of
+%% the loop, the question here is not an input, it is PART OF THE
+%% ANSWER:
 %%
-%%   focal(constant("russia"), constant("ukraine")).
+%%   - each story ELECTS exactly one askable dyad as its focal strand
+%%     (askable = coupled in the opening state: alliance, border,
+%%     trade, dependence, sanctions, channels, or a standing tension —
+%%     questions are grounded in structure, not free-floating);
+%%   - the aboutness disciplines bind against the elected strand: the
+%%     story OPENS on it, TOUCHES it before it ends, and newcomers
+%%     enter the cast only through opening-state couplings;
+%%   - the election is #shown, so every model carries the question it
+%%     answers — enumeration surfaces answers to questions nobody
+%%     asked.
 %%
-%% via extra_facts (see GdeltGrounder task.dyad_statuses for picking
-%% one). Without a focal fact this file is inert.
-%%
-%% Disciplines:
-%%   1. the story OPENS on the focal strand: the first event involves a
-%%      focal country;
-%%   2. the story TOUCHES the focal dyad: at least one event involves
-%%      both focal countries — a story that never visits its own
-%%      question is about something else;
-%%   3. GATED ENTRY: a country joins the cast only if the opening state
-%%      couples it to someone already in the story (alliance, border,
-%%      trade, dependence, sanctions, channels, or a standing tension)
-%%      — nobody wanders in from nowhere.
+%% An ask/2 fact (task.focal via the driver / --focal) pins the
+%% election when an analyst does want a specific question.
 %%
 %% Requires scenario-core.lp and soundness.lp (acted, involves,
 %% castBefore).
 
 #program base.
 
-#defined focal/2.
-
-hasFocal :- focal(_, _).
-focalCountry(A) :- focal(A, _).
-focalCountry(B) :- focal(_, B).
+#defined ask/2.
+#show focal/2.
 
 % opening-state couplings, symmetric closure
 couplingRel("allied").  couplingRel("adjacent").    couplingRel("partners").
@@ -41,13 +39,26 @@ coupled(A, B) :- initialState(variable((R, A, B)), value(variable((R, A, B)), tr
                  couplingRel(R).
 coupled(B, A) :- coupled(A, B).
 
+% the questions worth asking: dyads the opening state couples
+askable(A, B) :- coupled(A, B), A < B.
+hasAskable :- askable(_, _).
+
+% every story answers exactly one question, elected freely unless pinned
+pinned :- ask(_, _).
+focal(A, B) :- ask(A, B).
+1 { focal(A, B) : askable(A, B) } 1 :- not pinned, hasAskable.
+
+hasFocal :- focal(_, _).
+focalCountry(A) :- focal(A, _).
+focalCountry(B) :- focal(_, B).
+
 #program step(t).
 
-% 1. the story opens on the focal strand
+% 1. the story opens on its own question
 focalOpening(t) :- involves(t, C), focalCountry(C).
 :- t == 1, acted(t), hasFocal, not focalOpening(t).
 
-% 2. the story touches the focal dyad before it ends
+% 2. the story touches its question before it ends
 touchedFocalBy(t) :- involves(t, A), involves(t, B), focal(A, B).
 touchedFocalBy(t) :- touchedFocalBy(t-1).
 :- stopped(t), acted(t-1), hasFocal, not touchedFocalBy(t-1).

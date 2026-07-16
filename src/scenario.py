@@ -109,9 +109,13 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, penalties=(), signature=frozenset()):
+    def __init__(self, task, plan, question=None, penalties=(),
+                 signature=frozenset()):
         self.task = task
         self.plan = plan
+        self.question = question              # the focal dyad this story
+                                              # elected (or was pinned) to
+                                              # answer, as PDDL names
         self.penalties = list(penalties)      # [(reason, step, weight), ...]
         self.signature = frozenset(signature) # sig* atom strings; equal
                                               # signatures = same behaviour class
@@ -145,6 +149,9 @@ class Scenario:
         goal, then one sentence per event."""
         lines = ['The world today:']
         lines += [f'  - {p}' for p in self._setting()]
+        if self.question:
+            lines.append('The question: whither {} and {}?'.format(
+                *map(self.pretty, self.question)))
         goals = self.task.goals
         lines.append('The goal: ' + ('; '.join(str(g) for g in goals)
                                      if goals else 'open-ended — no fixed '

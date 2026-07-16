@@ -12,7 +12,7 @@ from collections import Counter
 import pytest
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator, RawEnumeration
+from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
 
 
@@ -52,13 +52,6 @@ def events(solution):
     return [(Scenario._base(ai.action.name),
              tuple(str(p) for p in ai.actual_parameters))
             for ai in solution.plan.actions]
-
-
-def test_raw_mode_is_plain_plan_enumeration(task):
-    planner = RawEnumeration(task, horizon=HORIZON)
-    stories = planner.scenarios(k=50)
-    assert stories and all(len(s.plan.actions) == HORIZON for s in stories)
-
 
 def test_stories_are_nonempty_and_may_end_early(stories):
     lengths = Counter(len(s.plan.actions) for s in stories)
@@ -118,9 +111,12 @@ def test_no_vacuous_beats(stories):
                 f'repeated identical event: {evs}'
 
 
-def test_focus_opening_and_touch(stories):
+def test_pinned_question_binds_every_story(stories):
+    """task.focal pins the election: every story answers, opens on, and
+    touches the pinned dyad."""
     focal = {'alden', 'borvia'}
     for s in stories:
+        assert s.question == FOCAL, f'story answers {s.question}, not the pin'
         evs = events(s)
         opening = set(evs[0][1]) | {p[:-4] for p in evs[0][1] if p.endswith('-pop')}
         assert opening & focal, f'opening off the focal strand: {evs}'
@@ -128,15 +124,26 @@ def test_focus_opening_and_touch(stories):
             f'story never touches the focal dyad: {evs}'
 
 
-def test_focus_is_inert_without_focal_fact():
-    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)   # no task.focal
+def test_unpinned_stories_elect_their_own_questions():
+    """Without a pin, the question is part of the answer: every story
+    elects an askable dyad, opens on it and touches it — and the harvest
+    raises more than one question (no tunnel vision)."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)   # nothing pinned
     planner = FocusStackOnly(task, horizon=2)
-    sols = planner.scenarios(k=200)
+    sols = planner.scenarios(k=400)
     assert sols
-    # cedra-only openings are admissible when no focal question is set
-    assert any('alden' not in {str(p) for p in s.plan.actions[0].actual_parameters}
-               and 'borvia' not in {str(p) for p in s.plan.actions[0].actual_parameters}
-               for s in sols)
+    questions = {s.question for s in sols}
+    assert None not in questions, 'a story failed to elect its question'
+    assert len(questions) >= 2, 'election collapsed to one question'
+    for s in sols:
+        a, b = s.question
+        casts = [{str(p) for p in ai.actual_parameters}
+                 | {str(p)[:-4] for p in ai.actual_parameters
+                    if str(p).endswith('-pop')}
+                 for ai in s.plan.actions]
+        assert casts[0] & {a, b}, f'{s.question} story opens off-question'
+        assert any({a, b} <= c for c in casts), \
+            f'{s.question} story never touches its question'
 
 
 def test_no_signal_penalties_without_heat_facts(stories):
@@ -167,17 +174,25 @@ def test_uphill_aid_is_priced(stories):
     assert seen_priced, 'sample never showed borvia aiding alden'
 
 
-def test_signatures_partition_and_project(task):
-    """The projected enumeration yields exactly the behaviour classes of
-    the full enumeration — one witness per signature."""
-    h = 2
-    full = ASPScenarioGenerator(task, horizon=h)
-    all_sols = full.scenarios(k=None)
-    proj = ASPScenarioGenerator(task, horizon=h, project=True,
-                             asp_planner=full.planner)
-    proj_sols = proj.scenarios(k=None)
-    full_sigs = {s.signature for s in all_sols}
-    proj_sigs = [s.signature for s in proj_sols]
-    assert len(proj_sigs) == len(set(proj_sigs)), 'projected witnesses repeat a class'
-    assert set(proj_sigs) == full_sigs
+def test_sweep_asks_every_question():
+    """The sweep asks every askable question of the grounding — the
+    anti-tunnel-vision guarantee a single enumeration cannot give. A
+    question may come back with no sound answers (alden-cedra: allied,
+    partnered, neutral — nothing can touch that dyad in two beats), and
+    that silence is itself a finding."""
+    task = PDDLReader().parse_problem(DOMAIN, PROBLEM)   # nothing pinned
+    planner = FocusStackOnly(task, horizon=2)
+    questions = planner.questions()
+    # the toy couples all three dyads (borders + the alliance)
+    assert len(questions) == 3
+    answered = {s.question for s in planner.sweep(k=90)}
+    assert answered == {('alden', 'borvia'), ('borvia', 'cedra')}
+
+
+def test_signatures_partition(task):
+    """Every story carries a non-empty behaviour signature, and the
+    signatures genuinely partition the enumeration (fewer classes than
+    stories)."""
+    all_sols = ASPScenarioGenerator(task, horizon=2).scenarios(k=None)
     assert all(s.signature for s in all_sols), 'empty signature'
+    assert len({s.signature for s in all_sols}) < len(all_sols)

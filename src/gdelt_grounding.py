@@ -366,22 +366,18 @@ class GdeltGrounder:
 
     # --- task assembly ----------------------------------------------------
 
-    # severity order of the security ladder, for picking the focal dyad
-    LEVEL_RANK = {"in-conflict": 3, "hostile": 2, "tense": 1, "neutral": 0}
-
     def ground(self, domain, name="cameo-real"):
         """Parse the domain PDDL file into an empty task, populate its
         init state from the GDELT window and the trait tables, and attach
         the scenario-generation attributes ASPScenarioGenerator reads:
           task.gdelt_heat      gdeltGold/3 facts for plausibility.lp (a
                                scoring signal — not world state)
-          task.focal           the default focal question for focus.lp —
-                               the worst dyad of the opening state
-                               (highest ladder level, most negative
-                               heat), None when everything is neutral;
-                               override it before planning to reframe
           task.dyad_statuses / task.dyad_heat   the grounded ladder and
                                heat by PDDL object names, for reporting
+        The grounder deliberately does NOT pick a focal question: every
+        story elects its own (focus.lp) — pre-asking one, even by
+        heuristic, is tunnel vision toward the already-burning strand.
+        Set task.focal to pin a question anyway.
         Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
@@ -482,12 +478,4 @@ class GdeltGrounder:
                               for (a, b), s in ladder.items()}
         task.dyad_heat = {(self.pddl_name(a), self.pddl_name(b)): g
                           for a, b, g in heat}
-        # the default focal question: the worst dyad of the opening state
-        heat_by_pair = {(a, b): g for a, b, g in heat}
-        worst = min(ladder.items(),
-                    key=lambda kv: (-self.LEVEL_RANK.get(kv[1], 0),
-                                    heat_by_pair.get(kv[0], 0)),
-                    default=(None, "neutral"))
-        task.focal = (tuple(self.pddl_name(c) for c in worst[0])
-                      if self.LEVEL_RANK.get(worst[1], 0) > 0 else None)
         return task
