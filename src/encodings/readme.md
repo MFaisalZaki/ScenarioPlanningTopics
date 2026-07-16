@@ -43,8 +43,12 @@ when the driver supplies a `focalCountry/1` fact, the story must leave
 the focal country's relation to at least one other country changed at
 the end — a security-ladder shift, or a tie (partners, talks,
 sanctions, aid) gained or lost, net of reversals — and every net
-relation change is `#show`n for the end-of-story report. Without the
-fact the file is inert and the solve is unchanged.
+relation change is `#show`n for the end-of-story report. A further
+`maximizeLadderShifts` fact (`--maximize-shifts`) adds a higher-
+priority objective: shift the focal ladder with as many countries as
+possible, and let the surprise minimum pick the most plausible telling
+among the widest stories. Without the facts the file is inert and the
+solve is unchanged.
 
 ## References
 

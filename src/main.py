@@ -22,6 +22,7 @@ def main(args):
     task = grounder.ground(args.domain)
     if focal_code:
         task.focal = grounder.pddl_name(focal_code)
+        task.maximize_shifts = args.maximize_shifts
 
     # solve for the single most plausible sound story of the window
     outcome = ASPScenarioGenerator(task, horizon=args.horizon, gdelt_grounder=grounder).outcome(
@@ -47,7 +48,10 @@ if __name__ == '__main__':
     p.add_argument('--horizon', type=int, default=5, help='story length in beats (default 5)')
     p.add_argument('--budget', type=float, default=30.0, help='seconds of optimization; the best story found stands in if the optimum is not proven in time (default 30)')
     p.add_argument('--focal', metavar='COUNTRY', help='focus on this country (ISO-3 code or full name): find the most plausible story in which its relation to someone has changed by the end, and report every relation that moved')
+    p.add_argument('--maximize-shifts', action='store_true', help='with --focal: shift the security ladder between the focal country and as many countries as possible, and only then prefer the plausible — breadth outranks probability')
     args = p.parse_args()
     if args.focal and not args.gdelt:
         p.error('--focal needs --gdelt: the focal country is one member of a grounded world')
+    if args.maximize_shifts and not args.focal:
+        p.error('--maximize-shifts needs --focal: the breadth objective counts the focal ladder')
     main(args)

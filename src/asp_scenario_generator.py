@@ -120,12 +120,15 @@ class ASPScenarioGenerator:
         """The observed record as eventCost/4 facts plus the floor, and
         — when task.focal names a country (a PDDL object name, set by
         main.py's --focal) — the focalCountry/1 fact focal-shift.lp
-        keys on."""
+        keys on, plus its opt-in breadth objective when
+        task.maximize_shifts is set."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
         focal = getattr(self.task, 'focal', None)
         if focal:
             lines.append(f'focalCountry(constant("{focal.replace("-", "_")}")).')
+            if getattr(self.task, 'maximize_shifts', False):
+                lines.append('maximizeLadderShifts.')
         return '\n'.join(lines)
 
     def _event_cost_facts(self, task, smoothing=20, scale=100):
@@ -208,9 +211,14 @@ class ASPScenarioGenerator:
         model under the surprise objective, carrying the model's cost
         as Scenario.surprise (total -100*log10 probability: the solver
         computes the likelihood, nothing recomputes it in Python).
-        Anytime when budgeted: the best story found within `budget`
-        seconds stands in for the optimum. None if the task admits no
-        sound story."""
+        With task.maximize_shifts the cost vector grows a higher-
+        priority level — the (negated) count of countries the focal
+        ladder shifted with — which is dropped here so surprise stays
+        the surprise. Anytime when budgeted: the best story found
+        within `budget` seconds stands in for the optimum. None if the
+        task admits no sound story."""
+        spread = bool(getattr(self.task, 'focal', None)
+                      and getattr(self.task, 'maximize_shifts', False))
         best = None
         deadline = time.monotonic() + budget if budget is not None else None
         with self.ctl.solve(yield_=True, async_=True) as handle:
@@ -227,8 +235,9 @@ class ASPScenarioGenerator:
                 shown = model.symbols(shown=True)
                 plan = self.planner._extract_plan(
                     {s for s in shown if s.match('occurs', 2)})
+                costs = model.cost[1:] if spread else model.cost
                 best = Scenario(self.task, plan,
-                                surprise=model.cost[0] if model.cost else 0,
+                                surprise=costs[0] if costs else 0,
                                 changes=self._extract_changes(shown))
                 if model.optimality_proven:
                     break

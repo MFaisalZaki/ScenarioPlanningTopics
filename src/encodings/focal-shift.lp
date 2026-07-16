@@ -81,7 +81,7 @@ focalLadderMoved(A) :- shifted(A, B, _, _), focalCountry(B).
 % opt-in: shift the focal ladder with as many countries as possible;
 % this outranks the surprise minimum (outcome.lp, priority 0), which
 % then picks the most plausible telling among the widest stories
-#maximize { 1, C : focalLadderMoved(C), maximizeLadderShifts } @ 1.
+#maximize { 1@1, C : focalLadderMoved(C), maximizeLadderShifts }.
 
 % the focal country's standing with someone must be different at the end
 focalMoved :- focalLadderMoved(_).

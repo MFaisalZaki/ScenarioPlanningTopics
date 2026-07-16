@@ -135,6 +135,32 @@ def test_focal_changes_are_net_of_reversals():
     assert outcome.changes == [('gained', 'talks', 'alden', 'borvia')]
 
 
+def test_maximize_shifts_widens_the_story():
+    """Breadth outranks probability: plain focal settles for the cheap
+    forge-ties (one tie, no ladder movement), but with the objective on
+    the story must shift borvia's ladder with BOTH neighbors — two
+    demands, however much likelier the détente was."""
+    record = {('BORVIA', 'CEDRA', '06'): 80}
+
+    task = toy_task(record)
+    task.focal = 'borvia'
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert outcome.changes == [('gained', 'partners', 'borvia', 'cedra')]
+    assert outcome.surprise == 9
+
+    task = toy_task(record)
+    task.focal = 'borvia'
+    task.maximize_shifts = True
+    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    assert sorted(events(outcome)) == [('demand', ('borvia', 'alden')),
+                                       ('demand', ('borvia', 'cedra'))]
+    assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'tense'),
+                               ('shift', 'borvia', 'cedra', 'neutral', 'tense')]
+    # surprise stays the surprise: the breadth level is dropped from the
+    # cost vector. demand b->a 1/20 (130) * demand b->c 1/100 (200)
+    assert outcome.surprise == 330
+
+
 def test_without_focal_the_pipeline_is_unchanged():
     """No focal country, no constraint, no report — the solve is the
     same optimum as before focal-shift.lp existed."""
