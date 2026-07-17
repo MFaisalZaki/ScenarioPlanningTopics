@@ -107,10 +107,13 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, surprise=None, changes=None,
-                 telling_surprise=None, focal=None):
+                 telling_surprise=None, focal=None, utilities=None):
         self.focal = focal          # the solver-elected protagonist (only
                                     # set on --focal auto runs: the country
                                     # whose standing most plausibly changed)
+        self.utilities = utilities or []    # the utility ledger (utility
+                                            # runs only): (country, net
+                                            # delta), winners first
         self.task = task
         self.plan = plan
         self.surprise = surprise    # solver cost: -100*log10 of the story's
@@ -171,6 +174,10 @@ class Scenario:
         if self.changes:
             lines.append('What changed:')
             lines += ['  - ' + self._change_phrase(c) for c in self.changes]
+        if self.utilities:
+            lines.append('Winners and losers:')
+            lines += [f'  - {self.pretty(c)}: {d:+d}'
+                      for c, d in self.utilities]
         return '\n'.join(lines)
 
     def _change_phrase(self, change):

@@ -65,10 +65,12 @@ def test_expulsion_cuts_channels_without_escalating():
                      ('BORVIA', 'ALDEN', '16'): 60,
                      ('BORVIA', 'CEDRA', '10'): 60, **NOISE})
     outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
-    assert events(outcome) == [('demand', ('borvia', 'alden')),
-                               ('consult', ('borvia', 'alden')),
-                               ('demand', ('borvia', 'cedra')),
-                               ('expel-diplomats', ('borvia', 'alden'))]
+    evs = events(outcome)
+    assert evs[0] == ('demand', ('borvia', 'alden'))
+    # the consult is mutual: either orientation prices the same
+    assert evs[1][0] == 'consult' and set(evs[1][1]) == {'borvia', 'alden'}
+    assert evs[2] == ('demand', ('borvia', 'cedra'))
+    assert evs[3] == ('expel-diplomats', ('borvia', 'alden'))
     # borvia-alden beats: (60+1)/(180+20) -> 52; the interposed
     # demand on cedra: (60+1)/(60+20) -> 12
     assert outcome.surprise == 52 + 52 + 12 + 52

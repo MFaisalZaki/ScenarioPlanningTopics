@@ -36,7 +36,7 @@ class ASPScenarioGenerator:
     # the whole set — order is readability only, ASP does not care)
     ENCODINGS = ('pacing.lp', 'soundness.lp', 'plausibility.lp',
                  'report.lp', 'focal.lp', 'outcome-pricing.lp',
-                 'shapes.lp')
+                 'shapes.lp', 'utility.lp')
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -212,6 +212,31 @@ class ASPScenarioGenerator:
             lines.append(f'quietCost({int(quiet)}).')
         for shape in getattr(self.task, 'shapes', None) or ():
             lines.append(f'shape("{shape}").')
+        utilities = self._utility_facts(self.task)
+        if utilities:
+            lines.append(utilities)
+        return '\n'.join(lines)
+
+    def _utility_facts(self, task):
+        """task.utility_record ({'default': {feature: weight}, plus
+        per-country overrides keyed by PDDL name}, set from main.py's
+        --utilities JSON) compiled into utilityWeight/3 facts — the
+        encoding's rational-actor pricing — plus the utilityScale/1
+        exchange rate (task.utility_scale, surprise units per utility
+        point, default 1). The facts alone switch utility.lp on; a
+        feature name the encoding does not know admits no story."""
+        record = getattr(task, 'utility_record', None)
+        if not record:
+            return ''
+        default = record.get('default', {})
+        countries = [str(o.name) for o in task.objects(task.user_type('country'))]
+        lines = []
+        for c in sorted(countries):
+            weights = {**default, **record.get(c, {})}
+            for feature, weight in sorted(weights.items()):
+                lines.append(f'utilityWeight(constant("{c.replace("-", "_")}"), '
+                             f'"{feature}", {int(weight)}).')
+        lines.append(f'utilityScale({int(getattr(task, "utility_scale", 1))}).')
         return '\n'.join(lines)
 
     def _event_cost_facts(self, task, smoothing=20, scale=100):
@@ -367,12 +392,16 @@ class ASPScenarioGenerator:
                 elected = (next((self._pddl(s.arguments[0]) for s in shown
                                  if s.match('focalCountry', 1)), None)
                            if getattr(self.task, 'elect_focal', False) else None)
+                utilities = sorted(
+                    ((self._pddl(s.arguments[0]), s.arguments[1].number)
+                     for s in shown if s.match('utilityShift', 2)),
+                    key=lambda u: (-u[1], u[0]))
                 best = Scenario(self.task, plan,
                                 surprise=costs[0] if costs else 0,
                                 telling_surprise=(costs[1] if pricing
                                                   and len(costs) > 1 else None),
                                 changes=self._extract_changes(shown),
-                                focal=elected)
+                                focal=elected, utilities=utilities)
                 if model.optimality_proven:
                     break
         if best is not None and validate:

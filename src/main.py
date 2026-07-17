@@ -33,6 +33,14 @@ def main(args):
     if args.transitions:
         with open(args.transitions) as f:
             task.transition_record = json.load(f)
+    if args.utilities:
+        with open(args.utilities) as f:
+            raw = json.load(f)
+        task.utility_record = {
+            k if k == 'default'
+            else GdeltGrounder.pddl_name(GdeltGrounder.to_code(k)): v
+            for k, v in raw.items()}
+        task.utility_scale = args.utility_scale
     task.shapes = args.shape or []
 
     # solve for the single most plausible sound story of the window
@@ -61,6 +69,8 @@ if __name__ == '__main__':
     p.add_argument('--quiet-cost', type=int, help='surprise price of each quiet beat (-100*log10 of its probability): stopping early is no longer free, so busy windows extend the story (default: quiet is free)')
     p.add_argument('--transitions', metavar='JSON', help='transition-frequency file from transition_stats.py: price every dyad\'s net weekly outcome by its measured probability, above the beat-level surprise — the reported probability becomes the weekly outcome\'s')
     p.add_argument('--shape', action='append', choices=('escalation', 'crisis_diplomacy', 'multi_theater', 'plot'), help='constrain the story to this narrative shape (repeatable, composable): escalation — tension only rises and somewhere it rose; crisis_diplomacy — an escalation is answered on its own dyad; multi_theater — two beats share no participant; plot — every beat writes part of the week\'s net changes or feeds a later justified beat')
+    p.add_argument('--utilities', metavar='JSON', help='country utility weights ({"default": {feature: weight}, "COUNTRY": overrides}): beats that leave their own initiator worse off are priced in proportion to the loss, and the report gains a winners-and-losers ledger. With this on, the reported probability is a conviction score (surprise + scaled irrationality), no longer a pure likelihood')
+    p.add_argument('--utility-scale', type=int, default=1, help='surprise units per utility point lost by a beat\'s initiator (default 1); only meaningful with --utilities')
     p.add_argument('--focal', metavar='COUNTRY', help='focus on this country (ISO-3 code or full name): find the most plausible story in which its relation to someone has changed by the end, and report every relation that moved. Pass \'auto\' to let the solver ELECT the focal country — the member of the world whose standing most plausibly changes this window')
     p.add_argument('--maximize-shifts', action='store_true', help='with --focal: shift the security ladder between the focal country and as many countries as possible, and only then prefer the plausible — breadth outranks probability')
     args = p.parse_args()

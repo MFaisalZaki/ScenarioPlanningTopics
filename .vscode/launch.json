@@ -15,12 +15,13 @@
                 // "--focal", "USA", 
                 "--focal", "auto", 
                 "--maximize-shifts",
-                "--horizon", "10",
+                "--horizon", "5",
                 "--shape", "multi_theater",
                 "--shape", "plot",
                 "--shape", "crisis_diplomacy",
                 "--shape", "escalation",
-                "--budget", "50",
+                "--budget", "20",
+                "--utilities", "${workspaceFolder}/src/utilities-example.json"
                 // λ=60 / 90 / 130 / 200 (identical)
             ]
         }

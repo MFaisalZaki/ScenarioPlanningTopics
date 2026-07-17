@@ -15,6 +15,7 @@ together; every optional group is inert without its enabling fact:
 | `focal.lp` | the "what about X?" question; justification machinery | `focalCountry` / `electFocal` |
 | `outcome-pricing.lp` | weekly outcome priced by measured transitions | `transitionCost` facts |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
+| `utility.lp` | rational actors: self-harm priced, winners-and-losers ledger | `utilityWeight/3` facts |
 
 The wider pipeline:
 
@@ -142,6 +143,23 @@ nothing needs it. `maximizeLadderShifts` adds a top-priority breadth
 objective: shift the focal ladder with as many countries as possible,
 then let the lower levels pick the telling.
 
+### `utility.lp` (opt-in) — rational actors
+
+Every country gets an analyst-provided utility: a weighted sum over
+what the state says about it (economy, ties, ladder positions,
+sanctions on it, postures aimed at it, unrest — and `rival_economy`,
+a negative weight on hostile rivals' strength that makes coercion
+*instrumentally rational*: grinding a rival down counts for you).
+A beat that leaves its own **initiator** worse off is priced in
+proportion to the loss, at the same objective level as event
+surprise, scaled by `utilityScale` — self-harm is surprising, never
+forbidden. The report gains a winners-and-losers ledger
+(`utilityShift/2`): who ended the week better or worse off. Note:
+with utilities on, the reported probability decodes surprise *plus*
+scaled irrationality — a conviction score, no longer a pure
+likelihood. Rationality here is myopic (per-beat deltas); arcs that
+sacrifice now to win later pay a small surcharge at the sacrifice.
+
 ### `report.lp` — where the world stands when the window closes
 
 Gated on `reportChanges` (implied by a focal question, any shape, or
@@ -189,6 +207,8 @@ flags where meaningful.
 | `--maximize-shifts` | `maximizeLadderShifts` | breadth outranks plausibility (needs `--focal`) |
 | `--shape S` (repeatable) | `shape("S")` | constrain the story to the named shape(s); report on |
 | `--transitions FILE` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on; reported probability becomes the weekly outcome's; report on |
+| `--utilities FILE` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing on: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, and probability becomes a conviction score |
+| `--utility-scale N` | `utilityScale(N)` | surprise units per utility point lost (default 1) |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |
 

@@ -81,11 +81,14 @@ def test_a_front_stands_down_separately_and_nets_out():
     # directions pooled, (80+1)/(180+20) -> 39; mobilize and
     # demobilize, scored domestic, (60+1)/(120+20) -> 36
     assert outcome.surprise == 2 * 52 + 39 + 2 * 36
-    # the skirmish's discontent surfaces in the domestic report; the
-    # opened-and-closed front nets out of the dyadic one
+    # the skirmish's discontent surfaces in the domestic report — but
+    # only when the (mutual, either-orientation) clash targets alden:
+    # borvia's population starts the toy discontent already, so a
+    # borvia-targeted clash nets no domestic change
+    expected_dom = ([('dom-gained', 'discontent', 'alden')]
+                    if evs[3][1][1] == 'alden' else [])
     assert outcome.changes == [
-        ('shift', 'alden', 'borvia', 'neutral', 'hostile'),
-        ('dom-gained', 'discontent', 'alden')]
+        ('shift', 'alden', 'borvia', 'neutral', 'hostile')] + expected_dom
     assert 'stands down the forces' in outcome.narrate()
 
 
