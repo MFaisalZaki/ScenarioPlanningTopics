@@ -47,8 +47,11 @@ class Scenario:
         'expel-diplomats':  "{0} expels {1}'s diplomats, closing the channels between them",
         'arm-ally':         "{0} arms {1} against {2}, putting it on a war footing",
         'protest':          "protests break out across {1}",
+        'rise-up':          "the protests in {1} boil over into open uprising",
+        'yield-to-pressure': "under pressure from the streets, {0} accepts a ceasefire with {1}",
         'crackdown':        "{0} cracks down on the protests",
         'concede':          "{0} concedes to the protesters and enacts reforms",
+        'government-falls': "the government of {0} falls; a new leadership promises reform",
         'demobilize':       "{0} stands down from its war footing",
         'recover':          "{0} turns to rebuilding at home",
         'lift-sanctions':   "{0} lifts its sanctions on {1}",
@@ -83,6 +86,20 @@ class Scenario:
         ('lost', 'mobilized'):   '{0} -> {1}: forces stood down',
         ('gained', 'allied'):    '{0} / {1}: alliance formed',
         ('lost', 'allied'):      '{0} / {1}: alliance broken',
+    }
+
+    # how a net domestic change reads in the report ({0} is the country)
+    DOMESTIC_PHRASES = {
+        ('dom-gained', 'discontent'): 'popular discontent rises in {0}',
+        ('dom-lost', 'discontent'):   'the public mood in {0} settles',
+        ('dom-gained', 'protesting'): 'protests grip {0}',
+        ('dom-lost', 'protesting'):   'the protests in {0} subside',
+        ('dom-gained', 'repressed'):  '{0} turns to repression',
+        ('dom-lost', 'repressed'):    'the repression in {0} is lifted',
+        ('dom-gained', 'uprising'):   'open uprising in {0}',
+        ('dom-lost', 'uprising'):     'the uprising in {0} is over',
+        ('dom-gained', 'reformed'):   '{0} enacts reforms',
+        ('dom-lost', 'reformed'):     "{0}'s reforms are rolled back",
     }
 
     # full country names that take the definite article in prose
@@ -158,6 +175,9 @@ class Scenario:
             line = (f'{self.pretty(a)} / {self.pretty(b)}: '
                     f'{frm.replace("-", " ")} -> {to.replace("-", " ")}')
             return line + (' (war)' if to == 'in-conflict' else '')
+        if change[0] in ('dom-gained', 'dom-lost'):
+            kind, state, g = change
+            return self.DOMESTIC_PHRASES[(kind, state)].format(self.pretty(g))
         kind, rel, a, b = change
         return self.CHANGE_PHRASES[(kind, rel)].format(
             self.pretty(a), self.pretty(b))

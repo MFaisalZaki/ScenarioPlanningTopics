@@ -231,6 +231,7 @@ def test_enabler_beats_are_justified_through_their_chain():
     assert outcome.surprise == 96           # 36 + 12 + 36 + 12
     assert outcome.changes == [
         ('shift', 'alden', 'borvia', 'neutral', 'tense'),
+        ('dom-gained', 'repressed', 'borvia'),
         ('gained', 'aid', 'borvia', 'alden'),
         ('gained', 'partners', 'alden', 'borvia')]
 

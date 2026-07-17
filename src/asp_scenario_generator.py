@@ -77,8 +77,11 @@ class ASPScenarioGenerator:
         'defect-to':         ('16', [0, 1],    False),
         'renounce-alliance': ('16', [0, 1],    False),
         'protest':           ('14', [1],       False),   # domestic: country only
+        'rise-up':           ('14', [1],       False),
+        'yield-to-pressure': ('08', [0, 1],    True),
         'crackdown':         ('17', [0],       False),
         'concede':           ('08', [0],       False),
+        'government-falls':  ('14', [0],       False),
         'demobilize':        ('08', [0],       False),
         'recover':           ('06', [0],       False),
         'lift-sanctions':    ('08', [0, 1],    False),
@@ -203,12 +206,12 @@ class ASPScenarioGenerator:
                 # covers the unary demobilize of older domains
                 lines += [fact(base, a, t, w(a, a, root, False))
                           for a in countries for t in countries]
-            elif base == 'protest':          # (group, country), scored domestic
+            elif base in ('protest', 'rise-up'):     # (group, country)
                 lines += [fact(base, pop_of[g], g, w(g, g, root, False))
                           for g in countries if g in pop_of]
-            elif base in ('crackdown', 'concede'):   # (country, group)
+            elif base in ('crackdown', 'concede', 'government-falls'):
                 lines += [fact(base, g, pop_of[g], w(g, g, root, False))
-                          for g in countries if g in pop_of]
+                          for g in countries if g in pop_of]   # (country, group)
             else:                            # recover: solo actor
                 lines += [fact(base, c, c, w(c, c, root, False))
                           for c in countries]
@@ -267,6 +270,10 @@ class ASPScenarioGenerator:
                 changes.append(('shift', *map(self._pddl, s.arguments)))
             elif s.match('gained', 3) or s.match('lost', 3):
                 changes.append((s.name, *map(self._pddl, s.arguments)))
+            elif s.match('domesticGained', 2) or s.match('domesticLost', 2):
+                kind = ('dom-gained' if s.name == 'domesticGained'
+                        else 'dom-lost')
+                changes.append((kind, *map(self._pddl, s.arguments)))
         return sorted(changes, key=lambda c: (c[0] != 'shift', c))
 
     def outcome(self, budget=None, validate=True):

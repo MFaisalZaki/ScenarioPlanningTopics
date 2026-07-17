@@ -111,6 +111,10 @@ landmark("skirmish"). landmark("expel_diplomats"). landmark("arm_ally").
 % punchline ending
 landmark("form_alliance"). landmark("defect_to").
 landmark("renounce_alliance").
+% the v12 domestic tier: capitulation and collapse are resting points,
+% an uprising is a punchline cliffhanger
+landmark("yield_to_pressure"). landmark("rise_up").
+landmark("government_falls").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)
@@ -334,10 +338,22 @@ initTie(R, A, B)   :- hasReport, dirTie(R),
 numReads(A, V) :- needsJustification, numPrecondition(A, _, expr(V, _), _), V != none.
 numReads(A, V) :- needsJustification, numPrecondition(A, _, _, expr(V, _)), V != none.
 
+% the domestic vocabulary: per-country street states (group-shaped
+% except reformed), reported alongside the dyadic relations
+domState("discontent"). domState("protesting"). domState("repressed").
+domState("uprising").
+
+initDomestic(S, G) :- hasReport, domState(S),
+    initialState(variable((S, P, G)), value(variable((S, P, G)), true)).
+initDomestic("reformed", G) :- hasReport,
+    initialState(variable(("reformed", G)), value(variable(("reformed", G)), true)).
+
 % the report, read off the model by the driver
 #show shifted/4.
 #show gained/3.
 #show lost/3.
+#show domesticGained/2.
+#show domesticLost/2.
 
 #program step(t).
 
@@ -373,6 +389,15 @@ shifted(A, B, From, To) :- initLevel(A, B, From), endLevel(A, B, To),
 gained(R, A, B) :- endTie(R, A, B), not initTie(R, A, B).
 lost(R, A, B)   :- query(t), hasReport, initTie(R, A, B),
                    not endTie(R, A, B).
+
+% ...and where the street stands, per country
+endDomestic(S, G) :- query(t), hasReport, domState(S),
+    holds(variable((S, P, G)), value(variable((S, P, G)), true), t).
+endDomestic("reformed", G) :- query(t), hasReport,
+    holds(variable(("reformed", G)), value(variable(("reformed", G)), true), t).
+domesticGained(S, G) :- endDomestic(S, G), not initDomestic(S, G).
+domesticLost(S, G)   :- query(t), initDomestic(S, G),
+                        not endDomestic(S, G).
 
 % which net changes involve the focal country
 focalShift(A, B, To) :- shifted(A, B, _, To), focalCountry(A).

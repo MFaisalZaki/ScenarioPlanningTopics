@@ -43,7 +43,7 @@ import json
 import os
 from datetime import date, timedelta
 
-from globals import CAMEO_V11
+from globals import CAMEO_V12
 from gdelt_grounding import GdeltGrounder
 from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
@@ -134,7 +134,7 @@ def beat_keys(scenario):
         root, idxs, mutual = ASPScenarioGenerator.OBSERVABLE[base]
         if idxs[:2] == [0, 1]:
             a, b = params[0], params[1]
-        elif base == 'protest':                    # (group, country)
+        elif base in ('protest', 'rise-up'):       # (group, country)
             a = b = params[1]
         else:            # mobilize, crackdown, concede, demobilize, recover
             a = b = params[0]
@@ -334,8 +334,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(
         description='Rolling backtest: the most plausible story as of each '
                     'anchor date, scored against the world days later.')
-    p.add_argument('--domain', default=os.path.join(CAMEO_V11, 'domain.pddl'),
-                   help='domain PDDL (default: cameo-v11, the live model)')
+    p.add_argument('--domain', default=os.path.join(CAMEO_V12, 'domain.pddl'),
+                   help='domain PDDL (default: cameo-v12, the live model)')
     p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', required=True,
                    help='the grounded world (ISO-3 codes or full names)')
     p.add_argument('--start', required=True, metavar='YYYY-MM-DD',

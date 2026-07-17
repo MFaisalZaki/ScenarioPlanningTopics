@@ -81,8 +81,11 @@ def test_a_front_stands_down_separately_and_nets_out():
     # directions pooled, (80+1)/(180+20) -> 39; mobilize and
     # demobilize, scored domestic, (60+1)/(120+20) -> 36
     assert outcome.surprise == 2 * 52 + 39 + 2 * 36
+    # the skirmish's discontent surfaces in the domestic report; the
+    # opened-and-closed front nets out of the dyadic one
     assert outcome.changes == [
-        ('shift', 'alden', 'borvia', 'neutral', 'hostile')]
+        ('shift', 'alden', 'borvia', 'neutral', 'hostile'),
+        ('dom-gained', 'discontent', 'alden')]
     assert 'stands down the forces' in outcome.narrate()
 
 
@@ -106,4 +109,6 @@ def test_a_clash_radicalizes_the_public():
     # against alden's own record, (60+1)/(60+20) -> 12
     assert outcome.surprise == 3 * 52 + 12
     assert outcome.changes == [
-        ('shift', 'alden', 'borvia', 'neutral', 'hostile')]
+        ('shift', 'alden', 'borvia', 'neutral', 'hostile'),
+        ('dom-gained', 'discontent', 'alden'),
+        ('dom-gained', 'protesting', 'alden')]
