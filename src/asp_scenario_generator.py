@@ -1,17 +1,12 @@
 """Generate the single most plausible outcome of a grounded cameo task.
 
 One control, one solve: compile the task with ASPPlanner, add the
-observed-record surprise weights, load the one encoding —
-outcome.lp: pacing (at most one event per beat, a story may end
-before the horizon; the base encoding's exactly-one rule is filtered
-out), soundness rules, landmark endings, a per-beat surprise floor, a
-#minimize over total surprise, and the focal-shift layer (when
-task.focal names a country, the story must leave that country's
-relation to someone changed, every beat must be justified toward that
-change — goal-anchored or read by a later justified beat — and the
-net relation changes are read off the model; inert otherwise) — and
-return the optimal model as a Scenario: the most plausible sound
-story, at whatever length the probability favors.
+observed-record surprise weights, load the encodings (one file per
+rule group — pacing, soundness, plausibility, the report, the focal
+question, outcome pricing, story shapes; each file's header explains
+it and src/encodings/readme.md maps the set) — and return the
+optimal model as a Scenario: the most plausible sound story, at
+whatever length the probability favors.
 """
 
 import os
@@ -36,11 +31,12 @@ class ASPScenarioGenerator:
     ENCODINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  'encodings')
 
-    # the whole encoding: pacing (at most one event per beat, a story
-    # may end early), the soundness rules, the surprise floor and
-    # objective, and the focal-country change constraint and report
-    # (inert without a focal)
-    ENCODING = 'outcome.lp'
+    # the encoding, one file per rule group, always loaded together
+    # (each file's header explains it; src/encodings/readme.md maps
+    # the whole set — order is readability only, ASP does not care)
+    ENCODINGS = ('pacing.lp', 'soundness.lp', 'plausibility.lp',
+                 'report.lp', 'focal.lp', 'outcome-pricing.lp',
+                 'shapes.lp')
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -115,11 +111,40 @@ class ASPScenarioGenerator:
         terms = [t for t in self.planner.encoding_terms()
                  if not self._is_exactly_one_occurs(t)]
 
+        driver_facts = self._facts()
+        base_terms = '\n'.join(map(str, terms))
+        encoding_sections = []
+        for name in self.ENCODINGS:
+            with open(os.path.join(self.ENCODINGS_DIR, name)) as f:
+                encoding_sections += ['', f'%% ------- {name} -------',
+                                      f.read()]
+
+        # the exact program handed to clingo, kept for lp_program()
+        self._lp_program = '\n'.join((
+            f'%% Complete logic program of ASPScenarioGenerator '
+            f'(horizon {horizon}).',
+            '%% Multi-shot: ground parts base, step(1..horizon), '
+            'check(horizon), then',
+            f'%% assign the external query({horizon}) true to reproduce '
+            'the solve.',
+            '',
+            '%% ------- task facts (compiled by ASPPlanner) -------',
+            self.planner.task_facts,
+            '',
+            '%% ------- driver facts (record weights, option facts) -------',
+            driver_facts,
+            '',
+            '%% ------- base encoding (exactly-one rule filtered out) -------',
+            base_terms,
+            *encoding_sections,
+        ))
+
         self.ctl = clingo.Control(['--models=0'])
         self.ctl.add('base', [], self.planner.task_facts)
-        self.ctl.add('base', [], self._facts())
-        self.ctl.add('base', [], '\n'.join(map(str, terms)))
-        self.ctl.load(os.path.join(self.ENCODINGS_DIR, self.ENCODING))
+        self.ctl.add('base', [], driver_facts)
+        self.ctl.add('base', [], base_terms)
+        for name in self.ENCODINGS:
+            self.ctl.load(os.path.join(self.ENCODINGS_DIR, name))
 
         parts = [('base', []), ('check', [clingo.Number(horizon)])]
         parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
@@ -131,6 +156,27 @@ class ASPScenarioGenerator:
         """The base encoding's `1 {occurs(A, t) : action(A)} 1.` choice."""
         head = getattr(term, 'head', None)
         return head is not None and '{' in head and 'occurs' in head
+
+    def lp_program(self):
+        """The complete logic program this generator solves, verbatim
+        and in the order clingo received it: the compiled task facts,
+        the driver facts (the observed-record weights and every option
+        fact — focal, shapes, quiet cost, transitions, ...), the base
+        encoding with its exactly-one-action rule filtered out, and
+        every encoding file with a banner per file. A snapshot from
+        construction time, so it is exactly what was solved; the
+        header comment states the multi-shot parts and query external
+        needed to reproduce it."""
+        return self._lp_program
+
+    def dump_lp_program(self, destination):
+        """Write the complete logic program (see lp_program) to a file
+        path or file-like object (mirrors ASPPlanner.dump_lp_program)."""
+        if hasattr(destination, 'write'):
+            destination.write(self._lp_program)
+        else:
+            with open(destination, 'w') as f:
+                f.write(self._lp_program)
 
     def _facts(self):
         """The observed record as eventCost/4 facts plus the floor, and

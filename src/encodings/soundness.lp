@@ -1,0 +1,170 @@
+%% soundness.lp — the story is one causally connected plot.
+%%
+%% WHAT IT DOES: separates stories from mere event sequences. Every
+%% event after the first involves an actor already in the cast or
+%% reads a fact an earlier event wrote; every beat changes the world;
+%% no beat erases everything its predecessor did; no beat repeats its
+%% predecessor and no event is told more than twice; and a story that
+%% stops early must stop on a LANDMARK — a stabilizing move or a
+%% punchline that is itself the end state. An open thread at the
+%% horizon is a legitimate cliffhanger: the window simply ended.
+%%
+%% HOW: the rules read the compiled vocabulary — `occurs` (the event),
+%% `caused` (what it wrote), `holds` (world state) — and project the
+%% event's shape by action arity (eventName/involves). The embedded
+%% Python helper folds compiled or-branch variant names ("name_0",
+%% "name_1") back to the lifted action name that landmark facts and
+%% the weight table use. The closed-world rule at the bottom of the
+%% base part is load-bearing: the base encoding initializes holds/3
+%% from initialState/2 alone and the compiler leaves negative
+%% preconditions "on the runtime path", so a boolean fluent never
+%% true at the opening must hold false explicitly or every
+%% (not (fluent ...)) precondition on it is unsatisfiable at beat 1
+%% (inertia then carries the false forward).
+%%
+%% REQUIRES: acted/stopped from pacing.lp; needsJustification from
+%% focal.lp / shapes.lp (under justification the goal defines done,
+%% so the landmark gate stands down); the compiled task vocabulary.
+%% PROVIDES: eventName/2, involves/2, actionBase/2, trueAt/2 — read
+%% by plausibility.lp and the report/justification files.
+%% Always active (no enabling fact).
+
+#script (python)
+import re
+from clingo.symbol import String
+
+def base(name):
+    """Fold a compiled action-variant name back to the lifted name:
+    the disjunctive-conditions remover splits or-preconditions into
+    "name_0", "name_1", ... variants."""
+    return String(re.sub(r'_[0-9]+$', '', name.string))
+#end.
+
+#program base.
+
+% resting points a story may end on before the horizon:
+% stabilizing moves — the situation settles...
+landmark("ceasefire"). landmark("negotiate"). landmark("deescalate").
+landmark("concede").   landmark("crackdown"). landmark("demobilize").
+landmark("lift_sanctions"). landmark("recover"). landmark("forge_ties").
+% ...and punchline moves — the event is itself the end state
+landmark("attack"). landmark("strike"). landmark("join_war").
+landmark("impose_sanctions"). landmark("sanction_dependent").
+landmark("sanction_supplier").
+% the v9 incident tier: a clash, an expulsion, or an arms package is
+% a resting point too (names inert on older domains)
+landmark("skirmish"). landmark("expel_diplomats"). landmark("arm_ally").
+% the v11 realignments: a treaty, a defection, or a renunciation is a
+% punchline ending
+landmark("form_alliance"). landmark("defect_to").
+landmark("renounce_alliance").
+% the v12 domestic tier: capitulation and collapse are resting points,
+% an uprising is a punchline cliffhanger
+landmark("yield_to_pressure"). landmark("rise_up").
+landmark("government_falls").
+
+% compiled name -> lifted name, derived from the action rules the task
+% facts introduce (eventCost is keyed by the lifted vocabulary)
+actionName(N) :- action(action((N, _))).
+actionName(N) :- action(action((N, _, _))).
+actionName(N) :- action(action((N, _, _, _))).
+actionName(N) :- action(action((N, _, _, _, _))).
+actionBase(N, @base(N)) :- actionName(N).
+
+% explicit-true tracking starts at the opening state
+trueAt(V, 0) :- holds(V, value(V, true), 0).
+
+% closed-world falsity at the opening state: the base encoding
+% initializes holds/3 from initialState/2 alone, and the compiler
+% deliberately leaves negative preconditions "on the runtime path" —
+% so a boolean fluent never true in the opening state must hold false
+% explicitly, or every (not (fluent ...)) precondition on it is
+% unsatisfiable at beat 1 (inertia then carries the false forward)
+holds(V, value(V, false), 0) :- variable(V), not numVariable(V),
+                                not holds(V, value(V, true), 0).
+
+#program step(t).
+
+% --- event shape: name and participants, by action arity --------------
+
+eventName(t, N) :- occurs(action((N, _)), t).
+eventName(t, N) :- occurs(action((N, _, _)), t).
+eventName(t, N) :- occurs(action((N, _, _, _)), t).
+eventName(t, N) :- occurs(action((N, _, _, _, _)), t).
+
+involves(t, C) :- occurs(action((_, C)), t).
+involves(t, C) :- occurs(action((_, C, _)), t).
+involves(t, C) :- occurs(action((_, _, C)), t).
+involves(t, C) :- occurs(action((_, C, _, _)), t).
+involves(t, C) :- occurs(action((_, _, C, _)), t).
+involves(t, C) :- occurs(action((_, _, _, C)), t).
+involves(t, C) :- occurs(action((_, C, _, _, _)), t).
+involves(t, C) :- occurs(action((_, _, C, _, _)), t).
+involves(t, C) :- occurs(action((_, _, _, C, _)), t).
+involves(t, C) :- occurs(action((_, _, _, _, C)), t).
+
+% --- one connected plot -------------------------------------------------
+
+castBefore(C, t) :- involves(t-1, C).
+castBefore(C, t) :- castBefore(C, t-1).
+
+wroteBefore(V, Val, t) :- caused(V, Val, t-1).
+wroteBefore(V, Val, t) :- wroteBefore(V, Val, t-1).
+
+connected(t) :- involves(t, C), castBefore(C, t).
+connected(t) :- occurs(A, t), precondition(A, V, Val), wroteBefore(V, Val, t).
+
+:- acted(t), t > 1, not connected(t).
+
+% --- forward motion -----------------------------------------------------
+
+% boolean value flips (false is implicit until first made false, so
+% flips are detected against explicit-true tracking; numerics are
+% cumulative marks, not reversals)
+flippedTo(V, true, t)  :- caused(V, value(V, true), t), not trueAt(V, t-1),
+                          not numVariable(V).
+flippedTo(V, false, t) :- caused(V, value(V, false), t), trueAt(V, t-1).
+trueAt(V, t) :- holds(V, value(V, true), t).
+
+someMark(t)   :- flippedTo(_, _, t).
+numChanged(t) :- occurs(A, t), numEffect(A, _, D), D != 0.
+numChanged(t) :- occurs(A, t), numAssign(A, _, _).
+
+% every beat changes the world
+:- acted(t), not someMark(t), not numChanged(t).
+
+% no beat erases EVERY mark its predecessor left — reversals need an
+% intervening beat
+flippedBack(V, t) :- flippedTo(V, _, t-1), flippedTo(V, _, t).
+survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
+:- acted(t), someMark(t-1), not survivorOf(t-1).
+
+% --- landmark endings ---------------------------------------------------
+
+% the first quiet beat closes the story: its final event must be a
+% landmark (stories that run to the horizon never trigger this). Under
+% justification — a focal question, or shape("plot") — the goal
+% defines done: a story may rest once every beat is justified toward
+% its changes, so landmarks govern only the unjustified telling
+:- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
+   not landmark(B), not needsJustification.
+
+% no story ends mid-protest: an unanswered protest is a hanging thread
+:- stopped(t), acted(t-1),
+   holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
+
+% --- narrative repetition -----------------------------------------------
+
+% no beat repeats its predecessor: the same event twice in a row is a
+% continuation, not a development — something must happen in between.
+% (Identity is the compiled ground action; or-branch variants of one
+% action count separately — close enough in practice.) Boolean-only
+% repeats were already vacuous; this reins in the numeric-effect
+% actions (offensive, recover, provide-aid) the vacuity check exempts
+:- occurs(A, t), occurs(A, t-1).
+
+#program check(t).
+
+% ...and the third telling of the same event is padding, not plot: no
+% identical beat appears more than twice in one story
+:- query(t), action(A), 3 <= #count { T : occurs(A, T), T = 1..t }.

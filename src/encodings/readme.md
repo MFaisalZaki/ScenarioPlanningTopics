@@ -1,9 +1,20 @@
 # The outcome encoding
 
-One file, one job: `outcome.lp` turns a compiled planning task into a
-generator of **the single most plausible story** of a time window —
-one news-style event per beat, causally connected, priced against what
-the news actually reported.
+Seven files, one job: turn a compiled planning task into a generator
+of **the single most plausible story** of a time window — one
+news-style event per beat, causally connected, priced against what
+the news actually reported. One file per rule group, always loaded
+together; every optional group is inert without its enabling fact:
+
+| File | Job | Enabled by |
+|---|---|---|
+| `pacing.lp` | the horizon is a window, not a quota | always |
+| `soundness.lp` | one connected plot; landmarks; closed-world falsity | always |
+| `plausibility.lp` | the record prices every beat; the `#minimize` | the record (+ `quietCost`) |
+| `report.lp` | net changes at the window's close, `#show`n | `hasReport` (any asker) |
+| `focal.lp` | the "what about X?" question; justification machinery | `focalCountry` / `electFocal` |
+| `outcome-pricing.lp` | weekly outcome priced by measured transitions | `transitionCost` facts |
+| `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
 
 The wider pipeline:
 
@@ -15,8 +26,8 @@ The wider pipeline:
    CAMEO, a standard taxonomy for coding political events. The live
    model is `src/cameo-v12/` (earlier versions stay frozen alongside).
 3. **Solve.** The clingo solver fills the window subject to the rules
-   in `outcome.lp` and returns the optimal model — the most plausible
-   sound story the world model admits
+   in these encodings and returns the optimal model — the most
+   plausible sound story the world model admits
    (`src/asp_scenario_generator.py`, narrated by `src/scenario.py`).
 
 ## How the encoding works
@@ -29,7 +40,7 @@ effects. On top of those, a small vocabulary tells the story:
 - `occurs(A, t)` — event `A` happens at beat `t`. This is the one
   genuine *choice* the solver makes; everything else follows.
 - `holds(V, Val, t)` — what is true after beat `t`. Beat 0 is the
-  opening state; a **closed-world rule** in `outcome.lp` makes every
+  opening state; a **closed-world rule** in `soundness.lp` makes every
   boolean fact not true at the opening explicitly false, so
   "provided nothing …" preconditions work. (The ASPPlanner package
   leaves negative preconditions "on the runtime path"; this rule IS
@@ -43,7 +54,7 @@ opening state), `step(t)` (grounded once per beat), and `check(t)`
 grouped by job; every optional group is **inert unless its enabling
 fact is present**, so features cost nothing when unused.
 
-### Pacing — the horizon is a window, not a quota
+### `pacing.lp` — the horizon is a window, not a quota
 
 At most one event per beat (`{occurs(A,t) : action(A)} 1.` — the base
 encoding's exactly-one rule is filtered out by the driver); a beat
@@ -52,7 +63,7 @@ up after a pause), and the empty story is not a scenario. Fewer beats
 multiply fewer probabilities, so the most plausible outcome often
 settles early — unless quiet is priced (below).
 
-### Soundness — the story is one connected plot
+### `soundness.lp` — the story is one connected plot
 
 Encoded as constraints on `occurs`/`caused` chains:
 
@@ -71,7 +82,7 @@ Encoded as constraints on `occurs`/`caused` chains:
   justification (a focal question or `shape("plot")`) the goal
   defines done instead, and any justified beat may end the story.
 
-### Plausibility — the news record prices every beat
+### `plausibility.lp` — the news record prices every beat
 
 The observed event record enters as integer *surprise* weights
 (`eventCost/4`): −100·log10 of each event class's smoothed share on
@@ -85,7 +96,7 @@ P(events) · P(quiet rest of window). A small embedded Python helper
 (`@base`) folds compiled action-variant names (`name_0`, `name_1` from
 or-preconditions) back to the lifted names the weight table uses.
 
-### Outcome pricing (opt-in) — the weekly outcome outranks the telling
+### `outcome-pricing.lp` (opt-in) — the weekly outcome outranks the telling
 
 With `transitionCost/3`/`tieChangeCost/3` facts (measured
 week-over-week dyad-state transition frequencies, estimated by
@@ -96,7 +107,7 @@ the beat-level surprise: first the most probable weekly outcome the
 world model can realize, then the most plausible telling of it. The
 reported probability becomes the weekly outcome's.
 
-### Story shapes (opt-in) — narrative constraints, composable
+### `shapes.lp` (opt-in) — narrative constraints, composable
 
 Each `shape/1` fact carves which stories are admissible; the
 objectives still pick the most plausible telling *within* the shape,
@@ -114,7 +125,7 @@ and multiple shapes conjoin:
 A shape the encoding does not know admits no story at all rather than
 silently unconstraining.
 
-### Focal shift (opt-in) — the "what about X?" question
+### `focal.lp` (opt-in) — the "what about X?" question
 
 A `focalCountry/1` fact demands that the story leave the focal
 country's standing changed at the end. The analyst may name the
@@ -131,7 +142,7 @@ nothing needs it. `maximizeLadderShifts` adds a top-priority breadth
 objective: shift the focal ladder with as many countries as possible,
 then let the lower levels pick the telling.
 
-### The report — where the world stands when the window closes
+### `report.lp` — where the world stands when the window closes
 
 Gated on `reportChanges` (implied by a focal question, any shape, or
 outcome pricing; also requestable alone), the encoding derives and

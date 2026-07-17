@@ -45,12 +45,39 @@ def test_event_cost_facts_encode_the_record():
     assert 'eventCost("recover", constant("cedra"), constant("cedra"), 130).' in facts
 
 
-# resting points a story may end on early — mirror of outcome.lp
+# resting points a story may end on early — mirror of soundness.lp
 LANDMARKS = {'ceasefire', 'negotiate', 'deescalate', 'concede', 'crackdown',
              'demobilize', 'lift-sanctions', 'recover', 'forge-ties',
              'attack', 'strike', 'join-war',
              'impose-sanctions', 'sanction-dependent', 'sanction-supplier',
              'skirmish', 'expel-diplomats', 'arm-ally'}
+
+
+def test_dump_lp_program_is_the_solved_program():
+    """lp_program() is the exact program clingo received: task facts,
+    driver facts, the base encoding minus its exactly-one rule, and
+    outcome.lp — and dump_lp_program writes the same text."""
+    import io
+
+    task = toy_task({('BORVIA', 'ALDEN', '10'): 30})
+    task.quiet_cost = 90
+    gen = ASPScenarioGenerator(task, horizon=2)
+    program = gen.lp_program()
+    # driver facts: the record weights and the option fact
+    assert 'eventCost("demand", constant("borvia"), constant("alden"), 21).' in program
+    assert 'surpriseMax(300).' in program
+    assert 'quietCost(90).' in program
+    # task facts: a compiled action signature rule
+    assert 'action(action(("demand",S,T)))' in program
+    # the base encoding rides along minus the exactly-one rule...
+    assert '1 <= { occurs(Action,t): action(Action) } <= 1' not in program
+    # ...replaced by outcome.lp's at-most-one pacing choice
+    assert '{occurs(Action, t) : action(Action)} 1.' in program
+    assert '#minimize { W, t : stepCost(t, W) }.' in program
+
+    buf = io.StringIO()
+    gen.dump_lp_program(buf)
+    assert buf.getvalue() == program
 
 
 def test_outcome_is_a_sound_story():
