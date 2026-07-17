@@ -117,7 +117,12 @@ silently unconstraining.
 ### Focal shift (opt-in) — the "what about X?" question
 
 A `focalCountry/1` fact demands that the story leave the focal
-country's standing changed at the end — a security-ladder shift, or a
+country's standing changed at the end. The analyst may name the
+country, or pass `--focal auto` (an `electFocal` fact): the fact
+becomes a solver *choice* — exactly one country is elected focal, and
+since the objectives minimize surprise over that choice too, the
+elected country is the one whose standing most plausibly changes this
+window. Either way the story must leave that standing changed — a security-ladder shift, or a
 tie gained or lost, net of reversals. Focal stories are also
 **justified**: every beat writes part of the answer or feeds a later
 justified beat through a causal link — relevance is structural, not
@@ -169,6 +174,7 @@ flags where meaningful.
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
 | `--quiet-cost W` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story |
 | `--focal C` | `focalCountry(…)` | the story must change C's standing; every beat justified toward it; report on |
+| `--focal auto` | `electFocal` | the solver ELECTS the focal: exactly one country is chosen so that its most plausible standing-change story is cheapest — "whose position most plausibly moves this window?" |
 | `--maximize-shifts` | `maximizeLadderShifts` | breadth outranks plausibility (needs `--focal`) |
 | `--shape S` (repeatable) | `shape("S")` | constrain the story to the named shape(s); report on |
 | `--transitions FILE` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on; reported probability becomes the weekly outcome's; report on |

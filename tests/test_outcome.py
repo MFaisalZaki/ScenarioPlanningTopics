@@ -165,6 +165,23 @@ def test_focal_forces_the_story_onto_the_focal_country():
     assert all('alden' in c for c in outcome.changes)
 
 
+def test_elected_focal_is_the_most_plausible_mover():
+    """--focal auto: the solver elects the protagonist. Where forcing
+    alden costs the 130 uniform prior (the test above), the election
+    is free to pick whoever the record says moves — the forge-ties
+    pair — and the story is the cheap détente, credited to one of its
+    participants."""
+    task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
+    task.elect_focal = True
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
+                               [('forge-ties', ('borvia', 'cedra'))])
+    assert outcome.surprise == 9
+    assert outcome.focal in ('cedra', 'borvia')
+    assert outcome.changes == [('gained', 'partners', 'borvia', 'cedra')]
+    assert 'The week belongs to' in outcome.narrate()
+
+
 def test_focal_report_names_the_ladder_shift():
     """The focal story's report is where the relations stand at the
     end — and the goal defines done: the single demand IS the change,

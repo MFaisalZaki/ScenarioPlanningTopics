@@ -152,10 +152,13 @@ class ASPScenarioGenerator:
         if transitions:
             lines.append(transitions)
         focal = getattr(self.task, 'focal', None)
+        elected = not focal and getattr(self.task, 'elect_focal', False)
         if focal:
             lines.append(f'focalCountry(constant("{focal.replace("-", "_")}")).')
-            if getattr(self.task, 'maximize_shifts', False):
-                lines.append('maximizeLadderShifts.')
+        elif elected:
+            lines.append('electFocal.')
+        if (focal or elected) and getattr(self.task, 'maximize_shifts', False):
+            lines.append('maximizeLadderShifts.')
         if getattr(self.task, 'report_changes', False):
             lines.append('reportChanges.')
         quiet = getattr(self.task, 'quiet_cost', None)
@@ -315,11 +318,15 @@ class ASPScenarioGenerator:
                 plan = self.planner._extract_plan(
                     {s for s in shown if s.match('occurs', 2)})
                 costs = model.cost[1:] if spread else model.cost
+                elected = (next((self._pddl(s.arguments[0]) for s in shown
+                                 if s.match('focalCountry', 1)), None)
+                           if getattr(self.task, 'elect_focal', False) else None)
                 best = Scenario(self.task, plan,
                                 surprise=costs[0] if costs else 0,
                                 telling_surprise=(costs[1] if pricing
                                                   and len(costs) > 1 else None),
-                                changes=self._extract_changes(shown))
+                                changes=self._extract_changes(shown),
+                                focal=elected)
                 if model.optimality_proven:
                     break
         if best is not None and validate:

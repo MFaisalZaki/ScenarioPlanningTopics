@@ -107,7 +107,10 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, surprise=None, changes=None,
-                 telling_surprise=None):
+                 telling_surprise=None, focal=None):
+        self.focal = focal          # the solver-elected protagonist (only
+                                    # set on --focal auto runs: the country
+                                    # whose standing most plausibly changed)
         self.task = task
         self.plan = plan
         self.surprise = surprise    # solver cost: -100*log10 of the story's
@@ -163,6 +166,8 @@ class Scenario:
                     or self.TEMPLATES.get(
                         base, base + ' (' + ', '.join(params) + ')'))
             lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
+        if self.focal:
+            lines.append(f'The week belongs to {self.pretty(self.focal)}.')
         if self.changes:
             lines.append('What changed:')
             lines += ['  - ' + self._change_phrase(c) for c in self.changes]

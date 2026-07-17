@@ -304,7 +304,16 @@ stepCost(t, L) :- stopped(t), quietCost(L).
 #defined focalCountry/1.
 #defined maximizeLadderShifts/0.
 #defined reportChanges/0.
+#defined electFocal/0.
 hasFocal :- focalCountry(_).
+
+% the solver may elect the protagonist itself (main.py's --focal auto):
+% exactly one country becomes focal, and the objectives decide which —
+% the country whose standing most plausibly changes this window. Every
+% downstream focal rule (constraint, justification, report, breadth)
+% applies to the elected country unchanged.
+1 { focalCountry(C) : has(C, type("country")) } 1 :- electFocal.
+#show focalCountry/1.
 
 % a focal question always carries its report; the driver may also ask
 % for the report alone (reportChanges fact), constraint-free
