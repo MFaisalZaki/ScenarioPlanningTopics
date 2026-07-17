@@ -107,6 +107,10 @@ landmark("sanction_supplier").
 % the v9 incident tier: a clash, an expulsion, or an arms package is
 % a resting point too (names inert on older domains)
 landmark("skirmish"). landmark("expel_diplomats"). landmark("arm_ally").
+% the v11 realignments: a treaty, a defection, or a renunciation is a
+% punchline ending
+landmark("form_alliance"). landmark("defect_to").
+landmark("renounce_alliance").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)
@@ -118,6 +122,15 @@ actionBase(N, @base(N)) :- actionName(N).
 
 % explicit-true tracking starts at the opening state
 trueAt(V, 0) :- holds(V, value(V, true), 0).
+
+% closed-world falsity at the opening state: the base encoding
+% initializes holds/3 from initialState/2 alone, and the compiler
+% deliberately leaves negative preconditions "on the runtime path" —
+% so a boolean fluent never true in the opening state must hold false
+% explicitly, or every (not (fluent ...)) precondition on it is
+% unsatisfiable at beat 1 (inertia then carries the false forward)
+holds(V, value(V, false), 0) :- variable(V), not numVariable(V),
+                                not holds(V, value(V, true), 0).
 
 #program step(t).
 
@@ -183,11 +196,11 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
 % defines done: a story may rest once every beat is justified toward
 % its changes, so landmarks govern only the unjustified telling
 :- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
-   not landmark(B), not needsJustification.
+  not landmark(B), not needsJustification.
 
 % no story ends mid-protest: an unanswered protest is a hanging thread
 :- stopped(t), acted(t-1),
-   holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
+  holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
 
 % --- plausibility: the observed record --------------------------------
 
@@ -306,6 +319,7 @@ needsJustification :- shape("plot").
 % dyadic variables exist and the entry is inert)
 ladder("neutral"). ladder("tense"). ladder("hostile"). ladder("in_conflict").
 symTie("partners"). symTie("talks").
+symTie("allied").   % dynamic on cameo-v11; inert on older domains
 dirTie("sanctions"). dirTie("aid"). dirTie("mobilized").
 
 % where every dyad stands as the story opens

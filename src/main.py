@@ -2,7 +2,7 @@ import argparse
 import json
 import os
 
-from globals import CAMEO_V7, CAMEO_V10
+from globals import CAMEO_V7, CAMEO_V11
 from gdelt_grounding import GdeltGrounder
 from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
@@ -48,7 +48,7 @@ def main(args):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='The most plausible outcome of the observed world, as one story.')
 
-    p.add_argument('--domain', default=os.path.join(CAMEO_V10, 'domain.pddl'), help='domain PDDL (default: cameo-v10, the live model)')
+    p.add_argument('--domain', default=os.path.join(CAMEO_V11, 'domain.pddl'), help='domain PDDL (default: cameo-v11, the live model)')
     p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', help='ground the task from GDELT event data for these countries (ISO-3 codes or full names)')
     p.add_argument('--days', type=int, default=7, help='GDELT lookback window in days (default 7)')
     p.add_argument('--as-of', metavar='YYYY-MM-DD', help='anchor the GDELT window at this date instead of today (reproducible regeneration from the cache)')

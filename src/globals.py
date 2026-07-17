@@ -7,5 +7,7 @@ CAMEO_V8 = os.path.join(HERE, 'cameo-v8')   # frozen previous model (v7 +
                                             # the de-escalation package)
 CAMEO_V9 = os.path.join(HERE, 'cameo-v9')   # frozen previous model (v8 +
                                             # the incident tier)
-CAMEO_V10 = os.path.join(HERE, 'cameo-v10')  # the live domain (v9 +
+CAMEO_V10 = os.path.join(HERE, 'cameo-v10')  # frozen previous model (v9 +
                                              # directed mobilization)
+CAMEO_V11 = os.path.join(HERE, 'cameo-v11')  # the live domain (v10 +
+                                             # dynamic alliances)

@@ -40,6 +40,9 @@ class Scenario:
         'negotiate':        "{0} and {1} talk their dispute back down to normal relations",
         'provide-aid':      "{0} extends aid to {1}, drawing the two closer",
         'forge-ties':       "{0} and {1} deepen their economic ties, becoming trading partners",
+        'form-alliance':    "{0} and {1}, both menaced by {2}, seal a formal alliance",
+        'defect-to':        "{0} abandons its alliance with {1} and aligns with {2} instead",
+        'renounce-alliance': "{0} formally renounces its alliance with {1}",
         'skirmish':         "{0} and {1} clash along their border — a skirmish, short of open war",
         'expel-diplomats':  "{0} expels {1}'s diplomats, closing the channels between them",
         'arm-ally':         "{0} arms {1} against {2}, putting it on a war footing",
@@ -58,6 +61,7 @@ class Scenario:
         'in-conflict': '{0} and {1} are at war',
         'partners':    '{0} and {1} are trading partners',
         'talks':       '{0} and {1} have open channels',
+        'allied':      '{0} and {1} are allies',
     }
     DIRECTED_PHRASES = {
         'sanctions': '{0} has sanctions on {1}',
@@ -77,6 +81,8 @@ class Scenario:
         ('lost', 'aid'):         '{0} -> {1}: aid cut off',
         ('gained', 'mobilized'): '{0} -> {1}: forces massed',
         ('lost', 'mobilized'):   '{0} -> {1}: forces stood down',
+        ('gained', 'allied'):    '{0} / {1}: alliance formed',
+        ('lost', 'allied'):      '{0} / {1}: alliance broken',
     }
 
     # full country names that take the definite article in prose

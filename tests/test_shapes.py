@@ -62,7 +62,11 @@ def test_escalation_shape_bans_the_walk_back():
     task = toy_task(record, shapes=['escalation'])
     outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
     bases = sorted(e for e, _ in events(outcome))
-    assert bases == ['consult', 'demand', 'provide-aid']
+    assert 'negotiate' not in bases
+    # two escalation-safe tellings tie at 224: the second demand and
+    # the aid transfer both price at the 130 uniform prior
+    assert bases[:2] == ['consult', 'demand']
+    assert bases[2] in ('demand', 'provide-aid')
     assert outcome.surprise == 42 + 52 + 130
     assert any(c[0] == 'shift' for c in outcome.changes)
 

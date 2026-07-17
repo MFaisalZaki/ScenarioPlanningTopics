@@ -73,6 +73,9 @@ class ASPScenarioGenerator:
         'provide-aid':       ('07', [0, 1],    False),
         'sustain-ally':      ('07', [0, 1],    False),
         'forge-ties':        ('06', [0, 1],    True),
+        'form-alliance':     ('05', [0, 1],    True),
+        'defect-to':         ('16', [0, 1],    False),
+        'renounce-alliance': ('16', [0, 1],    False),
         'protest':           ('14', [1],       False),   # domestic: country only
         'crackdown':         ('17', [0],       False),
         'concede':           ('08', [0],       False),
