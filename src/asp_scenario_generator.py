@@ -126,9 +126,14 @@ class ASPScenarioGenerator:
         net-relation-change report alone (constraint-free, e.g. for
         backtesting an open-ended story); a focal always carries it.
         task.quiet_cost (an int, surprise units) prices each quiet
-        beat, so stopping early is no longer free."""
+        beat, so stopping early is no longer free. task.transition_record
+        (transition_stats.py counts) becomes transitionCost/tieChangeCost
+        facts — the encoding's outcome pricing."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
+        transitions = self._transition_cost_facts(self.task)
+        if transitions:
+            lines.append(transitions)
         focal = getattr(self.task, 'focal', None)
         if focal:
             lines.append(f'focalCountry(constant("{focal.replace("-", "_")}")).')
@@ -196,6 +201,40 @@ class ASPScenarioGenerator:
                           for c in countries]
         return '\n'.join(lines)
 
+    LADDER_LEVELS = ('neutral', 'tense', 'hostile', 'in-conflict')
+
+    def _transition_cost_facts(self, task, scale=100):
+        """task.transition_record (week-over-week dyad-state transition
+        counts pooled by transition_stats.py) compiled into
+        transitionCost/3 and tieChangeCost/3 facts: the integer
+        surprise -scale*log10 of each smoothed transition probability.
+        Ladder rows smooth over the four target levels; tie states
+        (present -> kept|lost, absent -> gained|none) over their two.
+        The facts alone switch the encoding's outcome pricing on."""
+        record = getattr(task, 'transition_record', None)
+        if not record:
+            return ''
+
+        def q(name):
+            return name.replace('-', '_')
+
+        lines = []
+        for frm in self.LADDER_LEVELS:
+            row = record['ladder'].get(frm, {})
+            total = sum(row.values())
+            for to in self.LADDER_LEVELS:
+                p = (row.get(to, 0) + 1) / (total + len(self.LADDER_LEVELS))
+                lines.append(f'transitionCost("{q(frm)}", "{q(to)}", '
+                             f'{round(-scale * math.log10(p))}).')
+        for rel, row in sorted(record['ties'].items()):
+            for outcomes in (('kept', 'lost'), ('gained', 'none')):
+                total = sum(row.get(c, 0) for c in outcomes)
+                for c in outcomes:
+                    p = (row.get(c, 0) + 1) / (total + 2)
+                    lines.append(f'tieChangeCost("{rel}", "{c}", '
+                                 f'{round(-scale * math.log10(p))}).')
+        return '\n'.join(lines)
+
     @staticmethod
     def _pddl(term):
         """constant("united_states") or "in_conflict" back to the task
@@ -222,14 +261,18 @@ class ASPScenarioGenerator:
         model under the surprise objective, carrying the model's cost
         as Scenario.surprise (total -100*log10 probability: the solver
         computes the likelihood, nothing recomputes it in Python).
-        With task.maximize_shifts the cost vector grows a higher-
-        priority level — the (negated) count of countries the focal
-        ladder shifted with — which is dropped here so surprise stays
-        the surprise. Anytime when budgeted: the best story found
-        within `budget` seconds stands in for the optimum. None if the
-        task admits no sound story."""
+        With task.transition_record the top cost level is the weekly
+        OUTCOME's surprise — Scenario.surprise (and probability)
+        decode it, and the beat-level tiebreak rides along as
+        Scenario.telling_surprise. With task.maximize_shifts the cost
+        vector grows a further higher-priority level — the (negated)
+        count of countries the focal ladder shifted with — which is
+        dropped here so surprise stays the surprise. Anytime when
+        budgeted: the best story found within `budget` seconds stands
+        in for the optimum. None if the task admits no sound story."""
         spread = bool(getattr(self.task, 'focal', None)
                       and getattr(self.task, 'maximize_shifts', False))
+        pricing = bool(getattr(self.task, 'transition_record', None))
         best = None
         deadline = time.monotonic() + budget if budget is not None else None
         with self.ctl.solve(yield_=True, async_=True) as handle:
@@ -249,6 +292,8 @@ class ASPScenarioGenerator:
                 costs = model.cost[1:] if spread else model.cost
                 best = Scenario(self.task, plan,
                                 surprise=costs[0] if costs else 0,
+                                telling_surprise=(costs[1] if pricing
+                                                  and len(costs) > 1 else None),
                                 changes=self._extract_changes(shown))
                 if model.optimality_proven:
                     break

@@ -3,6 +3,7 @@ the single most plausible sound story out. Runs on the static toy
 problem (alden/borvia/cedra) — no network, fast."""
 
 import os
+from collections import Counter
 
 import pytest
 from unified_planning.io import PDDLReader
@@ -118,6 +119,35 @@ def test_high_quiet_cost_extends_the_story():
     outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert len(events(outcome)) == 3
     assert outcome.surprise == 9 + 130 + 130
+
+
+def test_no_beat_repeats_its_predecessor():
+    """Free recover spam was the cheapest way to fill a priced window —
+    now the same event twice in a row is out: the story must weave
+    something else between the recoveries, and pays for it."""
+    task = toy_task({('CEDRA', 'CEDRA', '06'): 9999})
+    task.quiet_cost = 200
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    evs = events(outcome)
+    assert len(evs) == 3
+    assert evs[0] == ('recover', ('cedra',))
+    assert evs[2] == ('recover', ('cedra',))
+    assert evs[1] != evs[0]
+    assert outcome.surprise == 130          # the woven-in beat is the price
+
+
+def test_no_event_is_told_more_than_twice():
+    """At horizon 5 the free recover could still carry three beats in
+    alternation — the cap forces the story onto new material: two
+    recoveries at most, three full-price beats around them."""
+    task = toy_task({('CEDRA', 'CEDRA', '06'): 9999})
+    task.quiet_cost = 200
+    outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=20)
+    evs = events(outcome)
+    assert len(evs) == 5
+    assert max(Counter(evs).values()) <= 2
+    assert all(a != b for a, b in zip(evs, evs[1:]))
+    assert outcome.surprise == 390          # two free recovers + three 130s
 
 
 def test_focal_forces_the_story_onto_the_focal_country():

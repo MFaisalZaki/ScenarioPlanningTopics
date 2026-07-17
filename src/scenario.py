@@ -74,13 +74,19 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, surprise=None, changes=None):
+    def __init__(self, task, plan, surprise=None, changes=None,
+                 telling_surprise=None):
         self.task = task
         self.plan = plan
         self.surprise = surprise    # solver cost: -100*log10 of the story's
-                                    # likelihood against the observed record
+                                    # likelihood — beat-level against the
+                                    # observed record, or, under outcome
+                                    # pricing, the weekly outcome's
+        self.telling_surprise = telling_surprise    # under outcome pricing:
+                                                    # the beat-level tiebreak
+                                                    # cost of the telling
         self.changes = changes or []    # net relation changes over the story
-                                        # (focal runs only): ('shift', a, b,
+                                        # (report runs only): ('shift', a, b,
                                         # from, to) / ('gained'|'lost', rel, a, b)
 
     def probability(self):

@@ -373,14 +373,12 @@ class GdeltGrounder:
 
     # --- task assembly ----------------------------------------------------
 
-    def ground(self, domain, name="cameo-real"):
-        """Parse the domain PDDL file into an empty task, populate its
-        init state from the GDELT window and the trait tables, and
-        attach task.event_record (the observed event counts, from
-        event_frequencies()) — the surprise weights the generator's
-        objective and floor are compiled from. Returns the task."""
+    def _classify_dyads(self, dyads):
+        """The window's dyadic verdicts from aggregated stats: the
+        security-ladder level per pair ('cooperative' folds to
+        neutral), the talks pairs, and the partners pairs (the curated
+        trade table plus every 'cooperative' verdict)."""
         countries = self.countries
-        dyads, protests, actor_events = self._aggregate()
 
         # the thin-dyad re-read: dyads too thin to classify this week
         # get one longer look before defaulting to neutral — a pair
@@ -411,6 +409,38 @@ class GdeltGrounder:
                         and c04 / n >= self.TALKS_SHARE):
                     talks.append((a, b))
 
+        # two-track split: a 'cooperative' event verdict is a partnership
+        # signal, not a security level — it joins the curated trade table
+        # on the partners tie and folds to neutral on the ladder
+        cset = set(countries)
+        partner_pairs = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
+                                if p <= cset}
+                               | {tuple(sorted(pair)) for pair, s in statuses.items()
+                                  if s == "cooperative"})
+        ladder = {pair: ("neutral" if s == "cooperative" else s)
+                  for pair, s in statuses.items()}
+        return ladder, talks, partner_pairs
+
+    def dyad_relations(self):
+        """Classify the window without building a task: (ladder levels
+        per pair, talks pairs, partners pairs) — the same dyadic state
+        ground() writes into a task's opening state. This is the
+        transition estimator's instrument (transition_stats.py), so
+        estimated frequencies and grounded tasks agree by
+        construction."""
+        dyads, _, _ = self._aggregate()
+        return self._classify_dyads(dyads)
+
+    def ground(self, domain, name="cameo-real"):
+        """Parse the domain PDDL file into an empty task, populate its
+        init state from the GDELT window and the trait tables, and
+        attach task.event_record (the observed event counts, from
+        event_frequencies()) — the surprise weights the generator's
+        objective and floor are compiled from. Returns the task."""
+        countries = self.countries
+        dyads, protests, actor_events = self._aggregate()
+        ladder, talks, partner_pairs = self._classify_dyads(dyads)
+
         unrest = sorted(c for c in countries
                         if protests.get(c, 0) >= self.PROTEST_MIN
                         and protests.get(c, 0) / max(actor_events.get(c, 0), 1)
@@ -423,21 +453,12 @@ class GdeltGrounder:
         allies  = sorted(tuple(sorted(p)) for p in self.ALLIED if p <= cset)
         sancs   = sorted((s, t) for s, t in self.SANCTIONS if s in cset and t in cset)
         econ    = {c: self.economy(c) for c in countries}
-        at_war  = sorted({c for pair, s in statuses.items()
+        at_war  = sorted({c for pair, s in ladder.items()
                           if s == "in-conflict" for c in pair})
-        # two-track split: a 'cooperative' event verdict is a partnership
-        # signal, not a security level — it joins the curated trade table
-        # on the partners tie and folds to neutral on the ladder
-        partner_pairs = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
-                                if p <= cset}
-                               | {tuple(sorted(pair)) for pair, s in statuses.items()
-                                  if s == "cooperative"})
         # dependence asymmetry: directed, curated-only — the event stream
         # has no notion of who needs whom more
         deps = sorted((a, b) for a, b in self.DEPENDENT
                       if a in cset and b in cset)
-        ladder = {pair: ("neutral" if s == "cooperative" else s)
-                  for pair, s in statuses.items()}
 
         task = PDDLReader().parse_problem_string(open(domain, 'r').read(), None)
         task.name = name

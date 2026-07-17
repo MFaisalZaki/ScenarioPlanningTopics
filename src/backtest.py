@@ -188,7 +188,7 @@ def spearman(xs, ys):
 
 # --- the rolling loop -----------------------------------------------------
 
-def run_anchor(t, countries, args):
+def run_anchor(t, countries, args, transitions=None):
     """One anchor: predict at t (once per quiet cost), reground at
     t+days, score. Returns one record per quiet cost — the grounding
     work is shared across the sweep."""
@@ -199,6 +199,8 @@ def run_anchor(t, countries, args):
     if not task.event_record:
         return [{'anchor': anchor, 'status': 'no anchor data'}]
     task.report_changes = True
+    if transitions:
+        task.transition_record = transitions
 
     after = GdeltGrounder(countries, days=args.days,
                           as_of=t + timedelta(days=args.days))
@@ -301,10 +303,14 @@ def print_summary(s):
 
 def main(args):
     countries = list(args.gdelt)
+    transitions = None
+    if args.transitions:
+        with open(args.transitions) as f:
+            transitions = json.load(f)
     records, t = [], date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
     while t <= end:
-        records += run_anchor(t, countries, args)
+        records += run_anchor(t, countries, args, transitions)
         t += timedelta(days=args.stride)
 
     # one scorecard per swept quiet cost (data-skipped anchors have no
@@ -353,6 +359,11 @@ if __name__ == '__main__':
                         'each anchor is scored once per value; 0 = quiet '
                         'is free, the old behavior (default: one free-'
                         'quiet run)')
+    p.add_argument('--transitions', metavar='JSON',
+                   help='transition-frequency file from transition_stats.py: '
+                        'generate under outcome pricing (estimate it on '
+                        'weeks ending before --start, or the weights are '
+                        'fitted to the scored weeks)')
     p.add_argument('--out', default='backtest-results.json',
                    help='JSON results path (default: backtest-results.json)')
     args = p.parse_args()

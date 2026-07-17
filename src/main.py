@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 
 from globals import CAMEO_V7, CAMEO_V8
@@ -25,6 +26,9 @@ def main(args):
         task.maximize_shifts = args.maximize_shifts
     if args.quiet_cost is not None:
         task.quiet_cost = args.quiet_cost
+    if args.transitions:
+        with open(args.transitions) as f:
+            task.transition_record = json.load(f)
 
     # solve for the single most plausible sound story of the window
     outcome = ASPScenarioGenerator(task, horizon=args.horizon, gdelt_grounder=grounder).outcome(
@@ -50,6 +54,7 @@ if __name__ == '__main__':
     p.add_argument('--horizon', type=int, default=5, help='story length in beats (default 5)')
     p.add_argument('--budget', type=float, default=30.0, help='seconds of optimization; the best story found stands in if the optimum is not proven in time (default 30)')
     p.add_argument('--quiet-cost', type=int, help='surprise price of each quiet beat (-100*log10 of its probability): stopping early is no longer free, so busy windows extend the story (default: quiet is free)')
+    p.add_argument('--transitions', metavar='JSON', help='transition-frequency file from transition_stats.py: price every dyad\'s net weekly outcome by its measured probability, above the beat-level surprise — the reported probability becomes the weekly outcome\'s')
     p.add_argument('--focal', metavar='COUNTRY', help='focus on this country (ISO-3 code or full name): find the most plausible story in which its relation to someone has changed by the end, and report every relation that moved')
     p.add_argument('--maximize-shifts', action='store_true', help='with --focal: shift the security ladder between the focal country and as many countries as possible, and only then prefer the plausible — breadth outranks probability')
     args = p.parse_args()

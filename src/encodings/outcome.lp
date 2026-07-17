@@ -15,10 +15,12 @@
 %%   forward and ends at a resting point: every event after the first
 %%   involves an actor already in the cast or reads a fact an earlier
 %%   event wrote; every beat changes the world; no beat erases
-%%   everything its predecessor did; a story that stops early must
-%%   stop at a LANDMARK (a stabilizing move, or a punchline that is
-%%   itself the end state) — an open thread at the horizon is a
-%%   legitimate cliffhanger, the window simply ended.
+%%   everything its predecessor did; no beat repeats its predecessor,
+%%   and no event is told more than twice — repetition is padding,
+%%   not plot; a story that stops early must stop at a LANDMARK (a
+%%   stabilizing move, or a punchline that is itself the end state) —
+%%   an open thread at the horizon is a legitimate cliffhanger, the
+%%   window simply ended.
 %%
 %%   PLAUSIBILITY — the observed GDELT record enters as integer
 %%   surprise weights (eventCost/4: -100 * log10 of each event class's
@@ -35,6 +37,11 @@
 %%   standing, every beat must be justified toward that change, and
 %%   the net relation changes are #shown for the end-of-story report
 %%   (the section carries its own detailed header, below).
+%%
+%%   OUTCOME PRICING — optional, inert without transitionCost/3 facts:
+%%   every dyad's net weekly outcome is priced by measured
+%%   week-over-week transition frequencies and minimized above the
+%%   beat-level surprise (its own header, below).
 
 #script (python)
 import re
@@ -198,6 +205,22 @@ stepCost(t, L) :- stopped(t), quietCost(L).
 % the most plausible story wins
 #minimize { W, t : stepCost(t, W) }.
 
+% --- soundness: narrative repetition --------------------------------------
+
+% no beat repeats its predecessor: the same event twice in a row is a
+% continuation, not a development — something must happen in between.
+% (Identity is the compiled ground action; or-branch variants of one
+% action count separately — close enough in practice.) Boolean-only
+% repeats were already vacuous; this reins in the numeric-effect
+% actions (offensive, recover, provide-aid) the vacuity check exempts
+:- occurs(A, t), occurs(A, t-1).
+
+#program check(t).
+
+% ...and the third telling of the same event is padding, not plot: no
+% identical beat appears more than twice in one story
+:- query(t), action(A), 3 <= #count { T : occurs(A, T), T = 1..t }.
+
 %% ======================================================================
 %% FOCAL SHIFT: the story must move the focal country's standing.
 %%
@@ -234,8 +257,9 @@ stepCost(t, L) :- stopped(t), quietCost(L).
 %%   OBJECTIVE (opt-in) — a maximizeLadderShifts fact (main.py's
 %%   --maximize-shifts) puts the BREADTH of the focal country's ladder
 %%   movement above plausibility: maximize how many countries the focal
-%%   ladder ends shifted with (priority 1), and among the widest
-%%   stories let the surprise minimum (priority 0) pick the telling.
+%%   ladder ends shifted with (priority 2, the top), and among the
+%%   widest stories let the lower levels (outcome pricing at 1 when
+%%   present, the surprise minimum at 0) pick the telling.
 %%
 %% Symmetric relations (the ladder, partners, talks) are maintained in
 %% both directions by every action and initialised both ways, so one
@@ -332,9 +356,10 @@ focalLadderMoved(B) :- focalShift(A, B, _), focalCountry(A).
 focalLadderMoved(A) :- focalShift(A, B, _), focalCountry(B).
 
 % opt-in: shift the focal ladder with as many countries as possible;
-% this outranks the surprise minimum (priority 0, above), which then
-% picks the most plausible telling among the widest stories
-#maximize { 1@1, C : focalLadderMoved(C), maximizeLadderShifts }.
+% this outranks everything below — the outcome pricing (priority 1,
+% when its facts are present) and the surprise minimum (priority 0) —
+% which then pick the most plausible telling among the widest stories
+#maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
 
 % the focal country's standing with someone must be different at the end
 focalMoved :- focalLadderMoved(_).
@@ -359,3 +384,54 @@ justified(T1) :- supports(T1, T2), justified(T2).
 
 % every beat earns its place
 :- query(t), hasFocal, acted(T), not justified(T).
+
+%% ======================================================================
+%% OUTCOME PRICING: the weekly outcome, priced by measured transitions.
+%%
+%% Inert without transitionCost/3 facts (the driver compiles them from
+%% task.transition_record — week-over-week dyad-state transition
+%% counts pooled by transition_stats.py). With them, every dyad's net
+%% weekly outcome — its ladder transition (persistence is a transition
+%% too) and each symmetric tie kept/lost/gained/none — is priced at
+%% -100*log10 of its measured probability and MINIMIZED at priority 1,
+%% above the beat-level surprise: the solver first picks the most
+%% probable weekly outcome the world model can realize, then the most
+%% plausible telling of it. Scenario.probability then decodes the
+%% weekly outcome's probability; the telling's cost rides along one
+%% level down. Directed ties (sanctions, aid) are curated, not
+%% data-derived, so they carry no transition price. The facts imply
+%% the report gate: the outcome is read off the same initLevel /
+%% endLevel / initTie / endTie atoms the report derives.
+%% ======================================================================
+
+#program base.
+
+#defined transitionCost/3.
+#defined tieChangeCost/3.
+
+hasOutcomePricing :- transitionCost(_, _, _).
+hasReport :- hasOutcomePricing.
+
+% every dyad, bound from the opening ladder (exactly one level holds
+% per dyad by the domain invariant)
+dyad(A, B) :- initLevel(A, B, _).
+
+#program check(t).
+
+% each dyad's ladder outcome: where it opened -> where it closed
+outcomeCost("ladder", A, B, W) :- initLevel(A, B, From), endLevel(A, B, To),
+                                  transitionCost(From, To, W).
+
+% each dyad's symmetric-tie outcome (directed ties are unpriced)
+tieOutcome(R, A, B, "kept")   :- dyad(A, B), symTie(R),
+                                 initTie(R, A, B), endTie(R, A, B).
+tieOutcome(R, A, B, "lost")   :- dyad(A, B), symTie(R),
+                                 initTie(R, A, B), not endTie(R, A, B).
+tieOutcome(R, A, B, "gained") :- dyad(A, B), symTie(R),
+                                 not initTie(R, A, B), endTie(R, A, B).
+tieOutcome(R, A, B, "none")   :- dyad(A, B), symTie(R),
+                                 not initTie(R, A, B), not endTie(R, A, B).
+outcomeCost(R, A, B, W) :- tieOutcome(R, A, B, C), tieChangeCost(R, C, W).
+
+% the weekly outcome's probability outranks the telling's
+#minimize { W@1, K, A, B : outcomeCost(K, A, B, W) }.

@@ -29,7 +29,9 @@ The wider pipeline:
   forward: every event after the first involves an actor already in
   the cast or reacts to a fact an earlier event created; every beat
   changes the world; no beat erases everything its predecessor did
-  (reversals need an intervening beat).
+  (reversals need an intervening beat); no beat repeats its
+  predecessor, and no event is told more than twice — repetition is
+  padding, not plot.
 - **Plausibility** — the observed event record enters as integer
   *surprise* weights per event class per country pair (−100·log10 of
   the smoothed observed share, compiled by
@@ -46,7 +48,17 @@ The file also carries a small embedded Python helper that folds
 compiled action-variant names back to the names the weight table is
 written against.
 
-A fourth group, **focal shift**, adds the optional focal-country
+A fourth group, **outcome pricing** (inert without `transitionCost/3`
+facts), prices every dyad's net weekly outcome — its ladder
+transition, persistence included, and each symmetric tie
+kept/lost/gained/none — by measured week-over-week transition
+frequencies (`src/transition_stats.py`, attached via `--transitions`),
+minimized above the beat-level surprise: the solver first picks the
+most probable weekly outcome the world model can realize, then the
+most plausible telling of it, and the reported probability becomes
+the weekly outcome's.
+
+A fifth group, **focal shift**, adds the optional focal-country
 question (`--focal`):
 when the driver supplies a `focalCountry/1` fact, the story must leave
 the focal country's relation to at least one other country changed at
