@@ -145,20 +145,51 @@ then let the lower levels pick the telling.
 
 ### `utility.lp` (opt-in) — rational actors
 
-Every country gets an analyst-provided utility: a weighted sum over
-what the state says about it (economy, ties, ladder positions,
-sanctions on it, postures aimed at it, unrest — and `rival_economy`,
-a negative weight on hostile rivals' strength that makes coercion
-*instrumentally rational*: grinding a rival down counts for you).
-A beat that leaves its own **initiator** worse off is priced in
-proportion to the loss, at the same objective level as event
-surprise, scaled by `utilityScale` — self-harm is surprising, never
-forbidden. The report gains a winners-and-losers ledger
-(`utilityShift/2`): who ended the week better or worse off. Note:
-with utilities on, the reported probability decodes surprise *plus*
-scaled irrationality — a conviction score, no longer a pure
-likelihood. Rationality here is myopic (per-beat deltas); arcs that
-sacrifice now to win later pay a small surcharge at the sacrifice.
+Every country gets a utility: a weighted sum over what the world
+state says about it, recomputed at every beat. A beat that leaves its
+own **initiator** worse off is priced in proportion to the loss —
+at the same objective level as event surprise, scaled by
+`utilityScale` — so self-harm is surprising, never forbidden. The
+initiator is the event's first parameter (the same convention the
+news pricing uses; population moves like protests have no country
+initiator and carry no rationality price). The report gains a
+winners-and-losers ledger (`utilityShift/2`): each country's net
+utility change over the story.
+
+The weights arrive as `utilityWeight(Country, "feature", W)` facts.
+Each feature is something the encoding *counts* in the state; the
+weight says what one unit of it is worth to that country (positive =
+wants more of it, negative = wants less):
+
+| Feature | What it counts | One unit is |
+|---|---|---|
+| `economy` | the country's `economy` fluent | one point of national capacity |
+| `partners` | standing trade ties | one trade partnership |
+| `allied` | alliances | one ally |
+| `tense_dyad` | dyads the country sits in at *tense* | one standoff at that level (weight these negative) |
+| `hostile_dyad` | …at *hostile* | 〃 |
+| `war_dyad` | …at *in-conflict* | one war it is party to |
+| `sanctioned` | sanctions regimes imposed **on** it | one regime it is under |
+| `threatened` | force postures aimed **at** it (`mobilized B→C`, cameo-v10+) | one front pointed at it |
+| `unrest` | its active street states — discontent, protesting and uprising each count one, so deeper unrest counts more | one active unrest state |
+| `rival_economy` | each point of economy held by countries it is hostile-or-worse with | one point of a rival's strength — weight it **negative**: the rival's strength is your loss, so grinding it down is your gain. This single term is what makes coercion (sanctions, war) *instrumentally rational* rather than pure self-harm |
+
+A weight naming any other feature admits no story at all (the
+`knownFeature` guard) rather than silently pricing nothing.
+
+Where the weights come from, in `main.py`: `--utilities auto` (the
+default) fits them from observed GDELT behavior — revealed
+preference, `utility_stats.UtilityEstimator`, cached per window key —
+in surprise-calibrated units (`--utility-scale 1`); `--utilities
+FILE` takes a JSON of `{"default": {feature: weight}, "COUNTRY":
+overrides}` (see `src/utilities-example.json`); `--utilities off`
+disables the layer.
+
+Two honest caveats: with utilities on, the reported probability
+decodes surprise *plus* scaled irrationality — a conviction score,
+no longer a pure likelihood. And rationality here is myopic
+(per-beat deltas): an arc that sacrifices now to win later pays a
+small surcharge at the sacrifice.
 
 ### `report.lp` — where the world stands when the window closes
 
@@ -206,8 +237,8 @@ flags where meaningful.
 | `--focal auto` | `electFocal` | the solver ELECTS the focal: exactly one country is chosen so that its most plausible standing-change story is cheapest — "whose position most plausibly moves this window?" |
 | `--maximize-shifts` | `maximizeLadderShifts` | breadth outranks plausibility (needs `--focal`) |
 | `--shape S` (repeatable) | `shape("S")` | constrain the story to the named shape(s); report on |
-| `--transitions FILE` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on; reported probability becomes the weekly outcome's; report on |
-| `--utilities FILE` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing on: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, and probability becomes a conviction score |
+| `--transitions FILE` / `auto` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on (off by default — the persistence-heavy forecast mode); reported probability becomes the weekly outcome's; report on. `auto` estimates and caches |
+| `--utilities auto` (default) / `FILE` / `off` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached) |
 | `--utility-scale N` | `utilityScale(N)` | surprise units per utility point lost (default 1) |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |

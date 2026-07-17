@@ -220,6 +220,20 @@ class GdeltGrounder:
         self.days = days
         self.as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
 
+    @classmethod
+    def windows(cls, countries, weeks, days=7, as_of=None):
+        """Yield (window_end, grounder) for `weeks` consecutive windows
+        tiling back from as_of (default: today), oldest first — the
+        shared walking loop of every multi-window consumer (the
+        transition and utility estimators; the backtest walks
+        anchor/holdout pairs of its own). Each grounder is one
+        window's instrument; nothing downloads until it is read."""
+        end = (date.fromisoformat(as_of) if isinstance(as_of, str)
+               else (as_of or date.today()))
+        for k in range(weeks, 0, -1):
+            day = end - timedelta(days=days * (k - 1))
+            yield day, cls(countries, days=days, as_of=day)
+
     # --- naming -----------------------------------------------------------
 
     @classmethod

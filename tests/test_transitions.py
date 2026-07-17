@@ -6,7 +6,7 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from transition_stats import count_transitions
+from transition_stats import TransitionEstimator
 from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
 
@@ -37,7 +37,7 @@ def test_count_transitions_pools_dyads():
           {'talks': set(), 'partners': {('a', 'b')}})
     s2 = ({('a', 'b'): 'tense', ('a', 'c'): 'neutral'},
           {'talks': set(), 'partners': {('a', 'b')}})
-    c = count_transitions([s0, s1, s2])
+    c = TransitionEstimator().count_transitions([s0, s1, s2])
     assert c['ladder']['neutral']['tense'] == 1     # a-b, week 1
     assert c['ladder']['tense']['tense'] == 2       # a-c wk 1, a-b wk 2
     assert c['ladder']['tense']['neutral'] == 1     # a-c, week 2

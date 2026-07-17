@@ -46,6 +46,17 @@ def test_still_thin_dyads_default_to_neutral(monkeypatch):
     assert levels == {('ald', 'bor'): 'neutral'}
 
 
+def test_windows_tile_back_from_the_anchor():
+    """The shared multi-window walk: `weeks` windows spaced `days`
+    apart ending at as_of, oldest first, one grounder each — nothing
+    downloads at construction."""
+    ws = list(GdeltGrounder.windows(['ALD', 'BOR'], weeks=3, days=7,
+                                    as_of='2026-07-09'))
+    assert [d.isoformat() for d, _ in ws] == \
+        ['2026-06-25', '2026-07-02', '2026-07-09']
+    assert all(g.days == 7 and g.as_of == d for d, g in ws)
+
+
 def test_rich_dyads_never_trigger_the_reread(monkeypatch):
     """A dyad the current window can classify is classified from it —
     the longer window is not even read."""
