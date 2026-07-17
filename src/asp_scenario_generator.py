@@ -125,10 +125,8 @@ class ASPScenarioGenerator:
         task.maximize_shifts is set. task.report_changes asks for the
         net-relation-change report alone (constraint-free, e.g. for
         backtesting an open-ended story); a focal always carries it.
-        task.require_change demands that SOME dyad end changed — the
-        focal constraint without the focal. task.quiet_cost (an int,
-        surprise units) prices each quiet beat, so stopping early is
-        no longer free."""
+        task.quiet_cost (an int, surprise units) prices each quiet
+        beat, so stopping early is no longer free."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
         focal = getattr(self.task, 'focal', None)
@@ -138,8 +136,6 @@ class ASPScenarioGenerator:
                 lines.append('maximizeLadderShifts.')
         if getattr(self.task, 'report_changes', False):
             lines.append('reportChanges.')
-        if getattr(self.task, 'require_change', False):
-            lines.append('requireChange.')
         quiet = getattr(self.task, 'quiet_cost', None)
         if quiet is not None:
             lines.append(f'quietCost({int(quiet)}).')

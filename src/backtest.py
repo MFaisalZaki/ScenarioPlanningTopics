@@ -199,7 +199,6 @@ def run_anchor(t, countries, args):
     if not task.event_record:
         return [{'anchor': anchor, 'status': 'no anchor data'}]
     task.report_changes = True
-    task.require_change = args.require_change
 
     after = GdeltGrounder(countries, days=args.days,
                           as_of=t + timedelta(days=args.days))
@@ -354,10 +353,6 @@ if __name__ == '__main__':
                         'each anchor is scored once per value; 0 = quiet '
                         'is free, the old behavior (default: one free-'
                         'quiet run)')
-    p.add_argument('--require-change', action='store_true',
-                   help='generate under the requireChange constraint: '
-                        'every story must leave at least one net relation '
-                        'change')
     p.add_argument('--out', default='backtest-results.json',
                    help='JSON results path (default: backtest-results.json)')
     args = p.parse_args()

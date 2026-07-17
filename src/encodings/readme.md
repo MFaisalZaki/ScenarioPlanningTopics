@@ -56,9 +56,7 @@ relation change is `#show`n for the end-of-story report. The report
 has its own gate (`reportChanges`, implied by the focal fact and also
 emitted alone when the driver sets `task.report_changes` — how
 `src/backtest.py` reads the end state of open-ended stories,
-constraint-free). A `requireChange` fact (`task.require_change`,
-main.py's `--require-change`) is the focal-free generalization of the
-constraint: some dyad must end changed, whosever it is. Focal
+constraint-free). Focal
 stories are also **justified**: every beat must either write part of
 the answer (a surviving net focal change) or feed a later justified
 beat through a causal link (its write is read as a precondition, or

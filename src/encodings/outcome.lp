@@ -218,12 +218,7 @@ stepCost(t, L) :- stopped(t), quietCost(L).
 %%
 %%   CONSTRAINT — at least one of those changes involves the focal
 %%   country: the solve returns a sound story in which the focal
-%%   country's relation to someone is different at the end. A
-%%   requireChange fact (task.require_change) is the focal-free
-%%   generalization: SOME dyad must end changed, whosever it is —
-%%   "the most plausible story that actually says something" — with
-%%   no justification pruning, so priced filler (the war grinding on)
-%%   may still carry the story around its change.
+%%   country's relation to someone is different at the end.
 %%
 %%   JUSTIFICATION — every beat earns its place: an event is justified
 %%   if a write of its still stands as part of a net focal change when
@@ -259,15 +254,12 @@ stepCost(t, L) :- stopped(t), quietCost(L).
 #defined focalCountry/1.
 #defined maximizeLadderShifts/0.
 #defined reportChanges/0.
-#defined requireChange/0.
 hasFocal :- focalCountry(_).
 
 % a focal question always carries its report; the driver may also ask
-% for the report alone (reportChanges fact), constraint-free, and
-% requireChange needs it to know whether anything moved
+% for the report alone (reportChanges fact), constraint-free
 hasReport :- reportChanges.
 hasReport :- hasFocal.
-hasReport :- requireChange.
 
 % the dynamic dyadic vocabulary: the security ladder (exactly one
 % level holds per dyad), the symmetric ties, and the directed ties
@@ -349,12 +341,6 @@ focalMoved :- focalLadderMoved(_).
 focalMoved :- focalGain(_, _, _).
 focalMoved :- focalLoss(_, _, _).
 :- query(t), hasFocal, not focalMoved.
-
-% the focal-free generalization: SOMETHING must be different at the end
-anyMoved :- shifted(_, _, _, _).
-anyMoved :- gained(_, _, _).
-anyMoved :- lost(_, _, _).
-:- query(t), requireChange, not anyMoved.
 
 % the goal marks: the end-state values that realize a net focal change
 % (every mark has a writer — a net change is a departure from the
