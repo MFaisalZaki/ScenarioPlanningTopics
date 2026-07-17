@@ -1,102 +1,179 @@
 # The outcome encoding
 
-One file, one job: `outcome.lp` turns the raw "what could happen next?"
-machine into a generator of **the single most plausible story** of the
-window.
+One file, one job: `outcome.lp` turns a compiled planning task into a
+generator of **the single most plausible story** of a time window —
+one news-style event per beat, causally connected, priced against what
+the news actually reported.
 
 The wider pipeline:
 
 1. **Read the news.** Real, machine-coded news events are downloaded
-   from the GDELT database (see `src/gdelt_grounding.py`).
+   from the GDELT database (`src/gdelt_grounding.py`).
 2. **Set the board.** Those events are distilled into the opening state
    of a simplified world model whose action vocabulary (threaten,
    negotiate, impose sanctions, attack, cease fire, …) is based on
-   CAMEO, a standard taxonomy for coding political events.
-3. **Solve.** The clingo solver fills the window — exactly one event
-   per beat — subject to the rules in `outcome.lp`, and returns the
-   optimal model: the most plausible sound story the world model
-   admits (`src/asp_scenario_generator.py`, narrated by
-   `src/scenario.py`).
+   CAMEO, a standard taxonomy for coding political events. The live
+   model is `src/cameo-v12/` (earlier versions stay frozen alongside).
+3. **Solve.** The clingo solver fills the window subject to the rules
+   in `outcome.lp` and returns the optimal model — the most plausible
+   sound story the world model admits
+   (`src/asp_scenario_generator.py`, narrated by `src/scenario.py`).
 
-`outcome.lp` contains three rule groups:
+## How the encoding works
 
-- **Pacing** — the horizon is a window, not a quota: at most one event
-  per beat (the base encoding's exactly-one-action rule is filtered
-  out by the driver), and a story may end before the horizon — fewer
-  beats multiply fewer probabilities, so the most plausible outcome
-  is often one that settles early.
-- **Soundness** — the story is one causally connected plot that moves
-  forward: every event after the first involves an actor already in
-  the cast or reacts to a fact an earlier event created; every beat
-  changes the world; no beat erases everything its predecessor did
-  (reversals need an intervening beat); no beat repeats its
-  predecessor, and no event is told more than twice — repetition is
+The driver compiles the PDDL task into plain facts: every world fact
+becomes a term `variable(("hostile", "russia", "ukraine"))`, every
+ground action an `action(...)` term carrying its preconditions and
+effects. On top of those, a small vocabulary tells the story:
+
+- `occurs(A, t)` — event `A` happens at beat `t`. This is the one
+  genuine *choice* the solver makes; everything else follows.
+- `holds(V, Val, t)` — what is true after beat `t`. Beat 0 is the
+  opening state; a **closed-world rule** in `outcome.lp` makes every
+  boolean fact not true at the opening explicitly false, so
+  "provided nothing …" preconditions work. (The ASPPlanner package
+  leaves negative preconditions "on the runtime path"; this rule IS
+  that path.)
+- `caused(V, Val, t)` — what the beat-`t` event wrote. The rules read
+  writes, not just states: "who did what" matters to soundness.
+
+The program is split into clingo parts: `base` (vocabulary and the
+opening state), `step(t)` (grounded once per beat), and `check(t)`
+(end-of-window questions, gated on the external `query(t)`). Rules are
+grouped by job; every optional group is **inert unless its enabling
+fact is present**, so features cost nothing when unused.
+
+### Pacing — the horizon is a window, not a quota
+
+At most one event per beat (`{occurs(A,t) : action(A)} 1.` — the base
+encoding's exactly-one rule is filtered out by the driver); a beat
+with no event ends the story, a stop is a commitment (no picking back
+up after a pause), and the empty story is not a scenario. Fewer beats
+multiply fewer probabilities, so the most plausible outcome often
+settles early — unless quiet is priced (below).
+
+### Soundness — the story is one connected plot
+
+Encoded as constraints on `occurs`/`caused` chains:
+
+- **Connectivity**: every event after the first involves an actor
+  already in the cast, or reads a fact an earlier event wrote.
+- **Forward motion**: every beat changes the world (a no-op is not a
+  beat), and no beat erases *everything* its predecessor did —
+  reversals need an intervening beat.
+- **Narrative repetition**: no beat repeats its predecessor, and no
+  identical event is told more than twice per story — repetition is
   padding, not plot.
-- **Plausibility** — the observed event record enters as integer
-  *surprise* weights per event class per country pair (−100·log10 of
-  the smoothed observed share, compiled by
-  `Scenario.event_cost_facts`; the same numbers
-  `Scenario.probability` multiplies, so the solver and the Python
-  view agree). No single beat may be wildly against the record (the
-  `surpriseMax` floor), and total surprise is **minimized** — the
-  optimum is the most plausible story. An opt-in `quietCost/1` fact
-  prices each beat the story leaves quiet, so stopping early is no
-  longer free and busy windows extend the story (`main.py`'s
-  `--quiet-cost`; the backtest sweeps it).
+- **Endings**: a story that stops early must stop on a *landmark* (a
+  stabilizing move or a punchline — ceasefire, attack, a treaty, a
+  government falling …); an open thread at the horizon is a
+  legitimate cliffhanger. No story ends mid-protest. Under
+  justification (a focal question or `shape("plot")`) the goal
+  defines done instead, and any justified beat may end the story.
 
-The file also carries a small embedded Python helper that folds
-compiled action-variant names back to the names the weight table is
-written against.
+### Plausibility — the news record prices every beat
 
-A fourth group, **outcome pricing** (inert without `transitionCost/3`
-facts), prices every dyad's net weekly outcome — its ladder
-transition, persistence included, and each symmetric tie
-kept/lost/gained/none — by measured week-over-week transition
-frequencies (`src/transition_stats.py`, attached via `--transitions`),
-minimized above the beat-level surprise: the solver first picks the
-most probable weekly outcome the world model can realize, then the
-most plausible telling of it, and the reported probability becomes
-the weekly outcome's.
+The observed event record enters as integer *surprise* weights
+(`eventCost/4`): −100·log10 of each event class's smoothed share on
+each acting pair, compiled by the driver. The solver **minimizes
+total surprise**, so the optimal model's cost *is* the story's
+log-likelihood (probability = 10^(−cost/100)) — nothing recomputes it
+in Python. A `surpriseMax` floor prunes single beats wildly against
+the record. Opt-in, `quietCost/1` prices each beat the story leaves
+quiet: stopping early is no longer free, and the probability reads
+P(events) · P(quiet rest of window). A small embedded Python helper
+(`@base`) folds compiled action-variant names (`name_0`, `name_1` from
+or-preconditions) back to the lifted names the weight table uses.
 
-A fifth group, **story shapes** (inert without `shape/1` facts,
-main.py's `--shape`, repeatable and composable), carves which stories
-are admissible and lets the objectives pick the most plausible telling
-within the shape: `escalation` (tension only rises, and somewhere it
-actually rose), `crisis_diplomacy` (an escalation is answered on its
-own dyad — talks open there later, or the pair steps back down),
-`multi_theater` (two beats whose scored pairs share no participant)
-and `plot` (the story is one plot: every beat's surviving write is
-part of what the week ends up changing, or feeds a later justified
-beat through a causal link — the focal justification with the goal
-generalized to all net changes).
+### Outcome pricing (opt-in) — the weekly outcome outranks the telling
+
+With `transitionCost/3`/`tieChangeCost/3` facts (measured
+week-over-week dyad-state transition frequencies, estimated by
+`src/transition_stats.py`), every dyad's *net weekly outcome* — its
+ladder transition, persistence included, and each symmetric tie
+kept/lost/gained/none — is priced and minimized at a priority **above**
+the beat-level surprise: first the most probable weekly outcome the
+world model can realize, then the most plausible telling of it. The
+reported probability becomes the weekly outcome's.
+
+### Story shapes (opt-in) — narrative constraints, composable
+
+Each `shape/1` fact carves which stories are admissible; the
+objectives still pick the most plausible telling *within* the shape,
+and multiple shapes conjoin:
+
+- `escalation` — tension only rises, and somewhere it actually rose.
+- `crisis_diplomacy` — an escalation is answered on its own dyad:
+  talks open there later, or the pair steps back down.
+- `multi_theater` — two beats whose scored pairs share no participant.
+- `plot` — the story is ONE plot: every beat's surviving write is part
+  of what the week ends up changing, or feeds a later justified beat
+  through a causal link (the focal justification with the goal
+  generalized to all net changes).
+
 A shape the encoding does not know admits no story at all rather than
 silently unconstraining.
 
-A sixth group, **focal shift**, adds the optional focal-country
-question (`--focal`):
-when the driver supplies a `focalCountry/1` fact, the story must leave
-the focal country's relation to at least one other country changed at
-the end — a security-ladder shift, or a tie (partners, talks,
-sanctions, aid) gained or lost, net of reversals — and every net
-relation change is `#show`n for the end-of-story report. The report
-has its own gate (`reportChanges`, implied by the focal fact and also
-emitted alone when the driver sets `task.report_changes` — how
-`src/backtest.py` reads the end state of open-ended stories,
-constraint-free). Focal
-stories are also **justified**: every beat must either write part of
-the answer (a surviving net focal change) or feed a later justified
-beat through a causal link (its write is read as a precondition, or
-it moved a resource a later beat leans on). Relevance is structural
-rather than priced — a beat the record makes nearly free is still out
-if nothing needs it — and the goal defines done: focal stories may
-rest on any justified beat (the landmark endings apply only to the
-open-ended mode), while the surprise minimum remains underneath as
-the tie-breaker picking the most plausible justified telling. A
-further `maximizeLadderShifts` fact (`--maximize-shifts`) adds a
-higher-priority objective: shift the focal ladder with as many
-countries as possible, and let the surprise minimum pick the telling
-among the widest stories. Without the facts the group is inert and the
-solve is unchanged.
+### Focal shift (opt-in) — the "what about X?" question
+
+A `focalCountry/1` fact demands that the story leave the focal
+country's standing changed at the end — a security-ladder shift, or a
+tie gained or lost, net of reversals. Focal stories are also
+**justified**: every beat writes part of the answer or feeds a later
+justified beat through a causal link — relevance is structural, not
+priced, so a beat the record makes nearly free is still out if
+nothing needs it. `maximizeLadderShifts` adds a top-priority breadth
+objective: shift the focal ladder with as many countries as possible,
+then let the lower levels pick the telling.
+
+### The report — where the world stands when the window closes
+
+Gated on `reportChanges` (implied by a focal question, any shape, or
+outcome pricing; also requestable alone), the encoding derives and
+`#show`s the net changes the driver reads back:
+
+- `shifted/4` — each dyad's ladder move (neutral / tense / hostile /
+  in-conflict).
+- `gained/3`, `lost/3` — ties forged or cut: `partners`, `talks`,
+  `allied` (symmetric), `sanctions`, `aid`, `mobilized` (directed).
+- `domesticGained/2`, `domesticLost/2` — per-country street states:
+  discontent, protesting, repressed, uprising, reformed.
+
+These are pure derivation rules — requesting the report never changes
+which story is optimal.
+
+## The objective stack
+
+When several objectives are active they stack by priority; each level
+is decided before the next is consulted:
+
+| Priority | Objective | Enabled by |
+|---|---|---|
+| 2 | breadth: focal ladder shifted with as many countries as possible | `maximizeLadderShifts` |
+| 1 | the weekly outcome's probability | `transitionCost/3` facts |
+| 0 | the telling's beat-level surprise (+ priced quiet) | always |
+
+## Options → facts → effect
+
+Every knob reaches the encoding as facts emitted by the driver
+(`ASPScenarioGenerator._facts`); the table maps `main.py` flags to
+what actually changes in the solve. `backtest.py` shares the same
+flags where meaningful.
+
+| CLI option | Fact(s) emitted | Effect |
+|---|---|---|
+| `--gdelt C1 C2 …` | the task itself + `eventCost/4` + `surpriseMax(300)` | grounds the world from GDELT for these countries and prices every beat against the observed record |
+| `--days N` | (shapes the record) | lookback window; also the thin-dyad re-read base (4×N) |
+| `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
+| `--horizon N` | grounding of `step(1..N)` | the window length in beats (a maximum, not a quota) |
+| `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
+| `--quiet-cost W` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story |
+| `--focal C` | `focalCountry(…)` | the story must change C's standing; every beat justified toward it; report on |
+| `--maximize-shifts` | `maximizeLadderShifts` | breadth outranks plausibility (needs `--focal`) |
+| `--shape S` (repeatable) | `shape("S")` | constrain the story to the named shape(s); report on |
+| `--transitions FILE` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on; reported probability becomes the weekly outcome's; report on |
+| `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
+| *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |
 
 ## References
 
@@ -108,6 +185,9 @@ solve is unchanged.
   <https://www.gdeltproject.org>.
 - Goldstein, J. S. (1992). "A Conflict–Cooperation Scale for WEIS Events
   Data." *Journal of Conflict Resolution*, 36(2), 369–385.
+- Walt, S. M. (1987). *The Origins of Alliances.* Cornell University
+  Press. — balancing and bandwagoning, the two realignment behaviours
+  behind cameo-v11's `form-alliance` and `defect-to`.
 - Gebser, M., Kaminski, R., Kaufmann, B., & Schaub, T. (2019).
   "Multi-shot ASP Solving with clingo." *Theory and Practice of Logic
   Programming*, 19(1), 27–82. Tooling at <https://potassco.org>.
