@@ -49,7 +49,8 @@ def test_event_cost_facts_encode_the_record():
 LANDMARKS = {'ceasefire', 'negotiate', 'deescalate', 'concede', 'crackdown',
              'demobilize', 'lift-sanctions', 'recover', 'forge-ties',
              'attack', 'strike', 'join-war',
-             'impose-sanctions', 'sanction-dependent', 'sanction-supplier'}
+             'impose-sanctions', 'sanction-dependent', 'sanction-supplier',
+             'skirmish', 'expel-diplomats', 'arm-ally'}
 
 
 def test_outcome_is_a_sound_story():

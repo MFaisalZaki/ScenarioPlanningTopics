@@ -42,6 +42,12 @@
 %%   every dyad's net weekly outcome is priced by measured
 %%   week-over-week transition frequencies and minimized above the
 %%   beat-level surprise (its own header, below).
+%%
+%%   STORY SHAPES — optional, inert without shape/1 facts: opt-in
+%%   narrative constraints (escalation, crisis_diplomacy,
+%%   multi_theater) carving which stories are admissible; the
+%%   objectives pick the most plausible telling within the shape
+%%   (its own header, below).
 
 #script (python)
 import re
@@ -98,6 +104,9 @@ landmark("lift_sanctions"). landmark("recover"). landmark("forge_ties").
 landmark("attack"). landmark("strike"). landmark("join_war").
 landmark("impose_sanctions"). landmark("sanction_dependent").
 landmark("sanction_supplier").
+% the v9 incident tier: a clash, an expulsion, or an arms package is
+% a resting point too (names inert on older domains)
+landmark("skirmish"). landmark("expel_diplomats"). landmark("arm_ally").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)
@@ -435,3 +444,82 @@ outcomeCost(R, A, B, W) :- tieOutcome(R, A, B, C), tieChangeCost(R, C, W).
 
 % the weekly outcome's probability outranks the telling's
 #minimize { W@1, K, A, B : outcomeCost(K, A, B, W) }.
+
+%% ======================================================================
+%% STORY SHAPES: opt-in narrative constraints, selected by shape/1
+%% facts (task.shapes, main.py's --shape; repeatable and composable).
+%% Inert without them. A shape carves the admissible stories; the
+%% surprise minimum (and the outcome pricing, when present) still
+%% picks the most plausible telling WITHIN the shape:
+%%
+%%   shape("escalation")        tension only rises: some dyad ends
+%%                              higher on the ladder than it started,
+%%                              and no beat steps any dyad down
+%%   shape("crisis_diplomacy")  an escalation is answered on its own
+%%                              dyad: the pair that escalated later
+%%                              opens talks or steps back down
+%%   shape("multi_theater")     the story spans two disjoint theaters:
+%%                              two beats whose scored pairs share no
+%%                              participant (the cast-connectivity
+%%                              rule still applies, so the theaters
+%%                              must be bridged by a shared later
+%%                              participant or a read of a caused
+%%                              fact — small worlds may admit none)
+%% ======================================================================
+
+#program base.
+
+#defined shape/1.
+hasShape :- shape(_).
+
+% shapes read the report vocabulary (initLevel/endLevel)
+hasReport :- hasShape.
+
+% a shape must be one the encoding knows — a typo'd shape admits no
+% story at all rather than silently unconstraining
+knownShape("escalation"). knownShape("crisis_diplomacy").
+knownShape("multi_theater").
+:- shape(S), not knownShape(S).
+
+% the ladder as numbers, for direction of movement
+rank("neutral", 0). rank("tense", 1). rank("hostile", 2).
+rank("in_conflict", 3).
+
+% per-beat ladder and talks tracking, from the opening state on
+% (only ground when a shape asks)
+levelAt(A, B, L, 0) :- hasShape, ladder(L), A < B,
+    holds(variable((L, A, B)), value(variable((L, A, B)), true), 0).
+talksAt(A, B, 0) :- hasShape, A < B,
+    holds(variable(("talks", A, B)), value(variable(("talks", A, B)), true), 0).
+
+#program step(t).
+
+levelAt(A, B, L, t) :- hasShape, ladder(L), A < B,
+    holds(variable((L, A, B)), value(variable((L, A, B)), true), t).
+talksAt(A, B, t) :- hasShape, A < B,
+    holds(variable(("talks", A, B)), value(variable(("talks", A, B)), true), t).
+
+escalated(A, B, t)   :- levelAt(A, B, L1, t-1), levelAt(A, B, L2, t),
+                        rank(L1, R1), rank(L2, R2), R2 > R1.
+deescalated(A, B, t) :- levelAt(A, B, L1, t-1), levelAt(A, B, L2, t),
+                        rank(L1, R1), rank(L2, R2), R2 < R1.
+talksOpened(A, B, t) :- talksAt(A, B, t), not talksAt(A, B, t-1).
+
+#program check(t).
+
+% escalation: tension only rises, and somewhere it actually rose
+netEscalation :- initLevel(A, B, From), endLevel(A, B, To),
+                 rank(From, RF), rank(To, RT), RT > RF.
+:- shape("escalation"), not netEscalation.
+:- shape("escalation"), deescalated(_, _, _).
+
+% crisis diplomacy: some escalation is answered on its own dyad —
+% talks open there later, or the pair later steps back down
+answered :- escalated(A, B, T1), talksOpened(A, B, T2), T1 < T2.
+answered :- escalated(A, B, T1), deescalated(A, B, T2), T1 < T2.
+:- shape("crisis_diplomacy"), not answered.
+
+% multi-theater: two beats whose scored pairs share no participant
+twoTheaters :- costPair(T1, A1, B1), costPair(T2, A2, B2),
+               A1 != A2, A1 != B2, B1 != A2, B1 != B2.
+:- shape("multi_theater"), not twoTheaters.

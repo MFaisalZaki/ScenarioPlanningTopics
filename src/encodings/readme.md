@@ -58,7 +58,17 @@ most probable weekly outcome the world model can realize, then the
 most plausible telling of it, and the reported probability becomes
 the weekly outcome's.
 
-A fifth group, **focal shift**, adds the optional focal-country
+A fifth group, **story shapes** (inert without `shape/1` facts,
+main.py's `--shape`, repeatable and composable), carves which stories
+are admissible and lets the objectives pick the most plausible telling
+within the shape: `escalation` (tension only rises, and somewhere it
+actually rose), `crisis_diplomacy` (an escalation is answered on its
+own dyad — talks open there later, or the pair steps back down) and
+`multi_theater` (two beats whose scored pairs share no participant).
+A shape the encoding does not know admits no story at all rather than
+silently unconstraining.
+
+A sixth group, **focal shift**, adds the optional focal-country
 question (`--focal`):
 when the driver supplies a `focalCountry/1` fact, the story must leave
 the focal country's relation to at least one other country changed at

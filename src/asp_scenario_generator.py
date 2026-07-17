@@ -61,6 +61,9 @@ class ASPScenarioGenerator:
         'strike':            ('19', [0, 1],    False),
         'join-war':          ('19', [0, 1],    False),
         'offensive':         ('19', [0, 1],    False),
+        'skirmish':          ('19', [0, 1],    True),   # clashes read both ways
+        'expel-diplomats':   ('16', [0, 1],    False),
+        'arm-ally':          ('07', [0, 1],    False),
         'consult':           ('04', [0, 1],    True),
         'mediate':           ('04', [0, 1, 2], True),
         'mediate-conflict':  ('04', [0, 1, 2], True),
@@ -128,7 +131,9 @@ class ASPScenarioGenerator:
         task.quiet_cost (an int, surprise units) prices each quiet
         beat, so stopping early is no longer free. task.transition_record
         (transition_stats.py counts) becomes transitionCost/tieChangeCost
-        facts — the encoding's outcome pricing."""
+        facts — the encoding's outcome pricing. task.shapes (narrative
+        shape names, main.py's --shape) become shape/1 facts — the
+        encoding's story-shape constraints."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
         transitions = self._transition_cost_facts(self.task)
@@ -144,6 +149,8 @@ class ASPScenarioGenerator:
         quiet = getattr(self.task, 'quiet_cost', None)
         if quiet is not None:
             lines.append(f'quietCost({int(quiet)}).')
+        for shape in getattr(self.task, 'shapes', None) or ():
+            lines.append(f'shape("{shape}").')
         return '\n'.join(lines)
 
     def _event_cost_facts(self, task, smoothing=20, scale=100):

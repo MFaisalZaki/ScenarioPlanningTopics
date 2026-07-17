@@ -2,7 +2,7 @@ import argparse
 import json
 import os
 
-from globals import CAMEO_V7, CAMEO_V8
+from globals import CAMEO_V7, CAMEO_V9
 from gdelt_grounding import GdeltGrounder
 from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
@@ -29,6 +29,7 @@ def main(args):
     if args.transitions:
         with open(args.transitions) as f:
             task.transition_record = json.load(f)
+    task.shapes = args.shape or []
 
     # solve for the single most plausible sound story of the window
     outcome = ASPScenarioGenerator(task, horizon=args.horizon, gdelt_grounder=grounder).outcome(
@@ -47,7 +48,7 @@ def main(args):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='The most plausible outcome of the observed world, as one story.')
 
-    p.add_argument('--domain', default=os.path.join(CAMEO_V8, 'domain.pddl'), help='domain PDDL (default: cameo-v8, the live model)')
+    p.add_argument('--domain', default=os.path.join(CAMEO_V9, 'domain.pddl'), help='domain PDDL (default: cameo-v9, the live model)')
     p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', help='ground the task from GDELT event data for these countries (ISO-3 codes or full names)')
     p.add_argument('--days', type=int, default=7, help='GDELT lookback window in days (default 7)')
     p.add_argument('--as-of', metavar='YYYY-MM-DD', help='anchor the GDELT window at this date instead of today (reproducible regeneration from the cache)')
@@ -55,6 +56,7 @@ if __name__ == '__main__':
     p.add_argument('--budget', type=float, default=30.0, help='seconds of optimization; the best story found stands in if the optimum is not proven in time (default 30)')
     p.add_argument('--quiet-cost', type=int, help='surprise price of each quiet beat (-100*log10 of its probability): stopping early is no longer free, so busy windows extend the story (default: quiet is free)')
     p.add_argument('--transitions', metavar='JSON', help='transition-frequency file from transition_stats.py: price every dyad\'s net weekly outcome by its measured probability, above the beat-level surprise — the reported probability becomes the weekly outcome\'s')
+    p.add_argument('--shape', action='append', choices=('escalation', 'crisis_diplomacy', 'multi_theater'), help='constrain the story to this narrative shape (repeatable, composable): escalation — tension only rises and somewhere it rose; crisis_diplomacy — an escalation is answered on its own dyad; multi_theater — two beats share no participant')
     p.add_argument('--focal', metavar='COUNTRY', help='focus on this country (ISO-3 code or full name): find the most plausible story in which its relation to someone has changed by the end, and report every relation that moved')
     p.add_argument('--maximize-shifts', action='store_true', help='with --focal: shift the security ladder between the focal country and as many countries as possible, and only then prefer the plausible — breadth outranks probability')
     args = p.parse_args()
