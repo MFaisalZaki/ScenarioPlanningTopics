@@ -21,7 +21,7 @@ import clingo
 import clingo.script
 
 from collections import defaultdict
-from aspplanner.asp_planner import ASPPlanner
+from aspplanner.asp_planner import ASPPlanner, CompilationKind
 
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
@@ -102,7 +102,12 @@ class ASPScenarioGenerator:
         self.task = task
         self.horizon = horizon
         self.gdelt_grounder = gdelt_grounder
-        self.planner = ASPPlanner(task, 'seq')
+
+        compilationlist = []
+        compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
+        compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
+
+        self.planner = ASPPlanner(task, 'seq', compilationlist)
         
         # the encoding's pacing section replaces the base encoding's
         # exactly-one-action rule with an at-most-one choice plus stop
