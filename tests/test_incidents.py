@@ -43,9 +43,11 @@ def test_skirmish_is_war_texture_without_war():
                      ('BORVIA', 'ALDEN', '13'): 50,
                      ('BORVIA', 'ALDEN', '19'): 50, **NOISE})
     outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
-    assert events(outcome) == [('demand', ('borvia', 'alden')),
-                               ('threaten', ('borvia', 'alden')),
-                               ('skirmish', ('borvia', 'alden'))]
+    evs = events(outcome)
+    assert evs[:2] == [('demand', ('borvia', 'alden')),
+                       ('threaten', ('borvia', 'alden'))]
+    # the clash is mutual: either orientation prices the same
+    assert evs[2][0] == 'skirmish' and set(evs[2][1]) == {'borvia', 'alden'}
     # each beat: share (50+1)/(150+20) -> cost 52
     assert outcome.surprise == 3 * 52
     assert outcome.changes == [

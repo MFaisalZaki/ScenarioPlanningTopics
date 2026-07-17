@@ -493,8 +493,17 @@ class GdeltGrounder:
         for a, b in talks:
             hold("talks", a, b)
             hold("talks", b, a)
-        for c in at_war:
-            hold("mobilized", c)
+        # whoever is at war has forces massed: nationally (unary
+        # mobilized, v9 and earlier) or per in-conflict front (directed,
+        # v10) — branch on the parsed domain's fluent arity
+        if len(task.fluent("mobilized").signature) == 1:
+            for c in at_war:
+                hold("mobilized", c)
+        else:
+            for (a, b), s in ladder.items():
+                if s == "in-conflict":
+                    hold("mobilized", a, b)
+                    hold("mobilized", b, a)
         for c in countries:
             task.set_initial_value(task.fluent("economy")(objs[c]), econ[c])
             task.set_initial_value(

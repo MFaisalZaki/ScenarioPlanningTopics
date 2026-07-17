@@ -14,7 +14,8 @@
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "POL", "BLR",
                 "--focal", "USA", 
                 "--maximize-shifts",
-                "--horizon", "8"
+                "--horizon", "5",
+                "--shape", "multi_theater"
                 // λ=60 / 90 / 130 / 200 (identical)
             ]
         }

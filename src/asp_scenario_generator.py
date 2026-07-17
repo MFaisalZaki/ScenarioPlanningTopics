@@ -71,6 +71,7 @@ class ASPScenarioGenerator:
         'deescalate':        ('08', [0, 1],    True),
         'negotiate':         ('05', [0, 1],    True),
         'provide-aid':       ('07', [0, 1],    False),
+        'sustain-ally':      ('07', [0, 1],    False),
         'forge-ties':        ('06', [0, 1],    True),
         'protest':           ('14', [1],       False),   # domestic: country only
         'crackdown':         ('17', [0],       False),
@@ -194,16 +195,18 @@ class ASPScenarioGenerator:
             if idxs[:2] == [0, 1]:           # dyadic: scored on the acting pair
                 lines += [fact(base, a, b, w(a, b, root, mutual))
                           for a in countries for b in countries if a != b]
-            elif base == 'mobilize':         # scored domestic, aimed anywhere
+            elif base in ('mobilize', 'demobilize'):
+                # scored domestic, any front — the (a, a) key also
+                # covers the unary demobilize of older domains
                 lines += [fact(base, a, t, w(a, a, root, False))
-                          for a in countries for t in countries if a != t]
+                          for a in countries for t in countries]
             elif base == 'protest':          # (group, country), scored domestic
                 lines += [fact(base, pop_of[g], g, w(g, g, root, False))
                           for g in countries if g in pop_of]
             elif base in ('crackdown', 'concede'):   # (country, group)
                 lines += [fact(base, g, pop_of[g], w(g, g, root, False))
                           for g in countries if g in pop_of]
-            else:                            # demobilize, recover: solo actor
+            else:                            # recover: solo actor
                 lines += [fact(base, c, c, w(c, c, root, False))
                           for c in countries]
         return '\n'.join(lines)

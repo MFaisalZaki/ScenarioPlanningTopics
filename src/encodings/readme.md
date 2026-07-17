@@ -63,8 +63,12 @@ main.py's `--shape`, repeatable and composable), carves which stories
 are admissible and lets the objectives pick the most plausible telling
 within the shape: `escalation` (tension only rises, and somewhere it
 actually rose), `crisis_diplomacy` (an escalation is answered on its
-own dyad — talks open there later, or the pair steps back down) and
-`multi_theater` (two beats whose scored pairs share no participant).
+own dyad — talks open there later, or the pair steps back down),
+`multi_theater` (two beats whose scored pairs share no participant)
+and `plot` (the story is one plot: every beat's surviving write is
+part of what the week ends up changing, or feeds a later justified
+beat through a causal link — the focal justification with the goal
+generalized to all net changes).
 A shape the encoding does not know admits no story at all rather than
 silently unconstraining.
 

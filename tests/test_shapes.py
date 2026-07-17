@@ -79,6 +79,44 @@ def test_crisis_diplomacy_answers_the_escalation():
     assert ('gained', 'talks', 'alden', 'borvia') in outcome.changes
 
 
+def test_plot_shape_prunes_the_unjustified_ending():
+    """The record loves the demand -> consult -> negotiate round trip,
+    but negotiate walks everything back: its writes are no part of the
+    week's net changes and nothing reads them. Under shape('plot') the
+    story sheds it and RESTS on the justified consult — no landmark
+    needed, the goal defines done — paying one quiet beat instead."""
+    record = {('BORVIA', 'ALDEN', '10'): 500,
+              ('BORVIA', 'ALDEN', '04'): 400,
+              ('BORVIA', 'ALDEN', '05'): 400,
+              ('CEDRA', 'BORVIA', '19'): 200,
+              ('ALDEN', 'ALDEN', '11'): 200,
+              ('BORVIA', 'BORVIA', '11'): 200,
+              ('CEDRA', 'CEDRA', '11'): 200}
+    task = toy_task(record, shapes=['plot'])
+    task.quiet_cost = 90
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    assert [e for e, _ in events(outcome)] == ['demand', 'consult']
+    assert outcome.surprise == 42 + 52 + 90      # ...plus the quiet rest
+    assert outcome.changes == [
+        ('shift', 'alden', 'borvia', 'neutral', 'tense'),
+        ('gained', 'talks', 'alden', 'borvia')]
+
+
+def test_plot_keeps_the_enabler_through_its_causal_link():
+    """A free recover writes only numbers — no net relation change —
+    yet under shape('plot') it survives when a later justified beat
+    LEANS on it: the aid transfer reads the economy the recovery
+    raised, so the recovery is part of the plot."""
+    task = toy_task({('CEDRA', 'CEDRA', '06'): 9999}, shapes=['plot'])
+    task.quiet_cost = 200
+    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    bases = [e for e, _ in events(outcome)]
+    assert len(bases) == 3
+    assert bases[0] == 'recover'                 # justified via the read
+    assert 'provide-aid' in bases                # ...by the beat that reads it
+    assert outcome.surprise == 0 + 130 + 130
+
+
 def test_multi_theater_needs_a_world_big_enough():
     """Two beats sharing no participant cannot both hook into a
     three-country cast within two beats — the shape admits no sound

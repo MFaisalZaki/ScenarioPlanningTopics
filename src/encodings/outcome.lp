@@ -178,12 +178,12 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
 % --- soundness: landmark endings -----------------------------------------
 
 % the first quiet beat closes the story: its final event must be a
-% landmark (stories that run to the horizon never trigger this). With
-% a focal country the goal defines done — a story may rest once every
-% beat is justified toward the focal change (the focal-shift section)
-% — so landmarks govern only the open-ended telling
+% landmark (stories that run to the horizon never trigger this). Under
+% justification — a focal question, or shape("plot") — the goal
+% defines done: a story may rest once every beat is justified toward
+% its changes, so landmarks govern only the unjustified telling
 :- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
-   not landmark(B), not hasFocal.
+   not landmark(B), not needsJustification.
 
 % no story ends mid-protest: an unanswered protest is a hanging thread
 :- stopped(t), acted(t-1),
@@ -294,11 +294,19 @@ hasFocal :- focalCountry(_).
 hasReport :- reportChanges.
 hasReport :- hasFocal.
 
+% the justification machinery runs for a focal question and for
+% shape("plot") — the open-ended "one plot" telling (see the story
+% shapes section)
+needsJustification :- hasFocal.
+needsJustification :- shape("plot").
+
 % the dynamic dyadic vocabulary: the security ladder (exactly one
 % level holds per dyad), the symmetric ties, and the directed ties
+% (mobilized is directed on cameo-v10; on older unary domains no such
+% dyadic variables exist and the entry is inert)
 ladder("neutral"). ladder("tense"). ladder("hostile"). ladder("in_conflict").
 symTie("partners"). symTie("talks").
-dirTie("sanctions"). dirTie("aid").
+dirTie("sanctions"). dirTie("aid"). dirTie("mobilized").
 
 % where every dyad stands as the story opens
 initLevel(A, B, L) :- hasReport, ladder(L), A < B,
@@ -309,8 +317,8 @@ initTie(R, A, B)   :- hasReport, dirTie(R),
     initialState(variable((R, A, B)), value(variable((R, A, B)), true)).
 
 % the numeric fluents each action reads (either comparison side)
-numReads(A, V) :- hasFocal, numPrecondition(A, _, expr(V, _), _), V != none.
-numReads(A, V) :- hasFocal, numPrecondition(A, _, _, expr(V, _)), V != none.
+numReads(A, V) :- needsJustification, numPrecondition(A, _, expr(V, _), _), V != none.
+numReads(A, V) :- needsJustification, numPrecondition(A, _, _, expr(V, _)), V != none.
 
 % the report, read off the model by the driver
 #show shifted/4.
@@ -321,8 +329,8 @@ numReads(A, V) :- hasFocal, numPrecondition(A, _, _, expr(V, _)), V != none.
 
 % the surviving write: T1 wrote (V, Val) and nothing has touched V
 % since — as of t, T1's mark still stands
-causedAny(V, t) :- caused(V, _, t), hasFocal, not numVariable(V).
-writer(V, Val, t, t) :- caused(V, Val, t), hasFocal, not numVariable(V).
+causedAny(V, t) :- caused(V, _, t), needsJustification, not numVariable(V).
+writer(V, Val, t, t) :- caused(V, Val, t), needsJustification, not numVariable(V).
 writer(V, Val, T1, t) :- writer(V, Val, T1, t-1), not causedAny(V, t).
 
 % causal link: the event at t reads a fact whose standing writer is T1,
@@ -331,8 +339,8 @@ supports(T1, t) :- occurs(A, t), precondition(A, V, Val),
                    writer(V, Val, T1, t-1).
 supports(T1, t) :- occurs(A, t), numReads(A, V), numWrote(V, T1), T1 < t.
 
-numWrote(V, t) :- hasFocal, occurs(A, t), numEffect(A, V, D), D != 0.
-numWrote(V, t) :- hasFocal, occurs(A, t), numAssign(A, V, _).
+numWrote(V, t) :- needsJustification, occurs(A, t), numEffect(A, V, D), D != 0.
+numWrote(V, t) :- needsJustification, occurs(A, t), numAssign(A, V, _).
 
 #program check(t).
 
@@ -465,6 +473,15 @@ outcomeCost(R, A, B, W) :- tieOutcome(R, A, B, C), tieChangeCost(R, C, W).
 %%                              must be bridged by a shared later
 %%                              participant or a read of a caused
 %%                              fact — small worlds may admit none)
+%%   shape("plot")              the story is ONE plot: every beat's
+%%                              surviving write is part of what the
+%%                              week ends up changing, or feeds a
+%%                              later justified beat through a causal
+%%                              link — the focal justification with
+%%                              the goal generalized to ALL net
+%%                              changes (and, as with a focal, the
+%%                              goal defines done: a plot may rest on
+%%                              any justified beat, landmark or not)
 %% ======================================================================
 
 #program base.
@@ -478,7 +495,7 @@ hasReport :- hasShape.
 % a shape must be one the encoding knows — a typo'd shape admits no
 % story at all rather than silently unconstraining
 knownShape("escalation"). knownShape("crisis_diplomacy").
-knownShape("multi_theater").
+knownShape("multi_theater"). knownShape("plot").
 :- shape(S), not knownShape(S).
 
 % the ladder as numbers, for direction of movement
@@ -523,3 +540,17 @@ answered :- escalated(A, B, T1), deescalated(A, B, T2), T1 < T2.
 twoTheaters :- costPair(T1, A1, B1), costPair(T2, A2, B2),
                A1 != A2, A1 != B2, B1 != A2, B1 != B2.
 :- shape("multi_theater"), not twoTheaters.
+
+% plot: the goal is EVERYTHING the week ends up changing — the focal
+% goal marks generalized to every net change, feeding the shared
+% justification machinery (writer/supports/justified, gated on
+% needsJustification in the focal section)
+goalMark(variable((L, A, B)), value(variable((L, A, B)), true))  :- shape("plot"), shifted(A, B, _, L).
+goalMark(variable((L, B, A)), value(variable((L, B, A)), true))  :- shape("plot"), shifted(A, B, _, L).
+goalMark(variable((R, A, B)), value(variable((R, A, B)), true))  :- shape("plot"), gained(R, A, B).
+goalMark(variable((R, B, A)), value(variable((R, B, A)), true))  :- shape("plot"), gained(R, A, B), symTie(R).
+goalMark(variable((R, A, B)), value(variable((R, A, B)), false)) :- shape("plot"), lost(R, A, B).
+goalMark(variable((R, B, A)), value(variable((R, B, A)), false)) :- shape("plot"), lost(R, A, B), symTie(R).
+
+% every beat earns its place in the plot
+:- query(t), shape("plot"), acted(T), not justified(T).

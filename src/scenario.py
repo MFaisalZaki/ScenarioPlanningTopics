@@ -13,7 +13,9 @@ from collections import defaultdict
 
 class Scenario:
 
-    # one sentence per event; {0}, {1}, ... are prettified parameters
+    # one sentence per event; {0}, {1}, ... are prettified parameters.
+    # A (name, arity) key overrides the plain name for domains that
+    # changed an action's signature (directed demobilize, cameo-v10)
     TEMPLATES = {
         'demand':           "{0} presses demands on {1}, souring relations",
         'divert':           "facing unrest at home, {0}'s leadership manufactures a dispute with {1} to rally the public",
@@ -22,7 +24,9 @@ class Scenario:
         'impose-sanctions': "{0} imposes sanctions on {1}, biting into its economy and stoking popular discontent",
         'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose",
         'sanction-supplier': "{0} sanctions {1}, its own economic lifeline, paying a premium to cut a tie it depends on",
-        'mobilize':         "{0} mobilizes, citing its standoff with {1}",
+        'mobilize':         "{0} masses forces against {1}",
+        'sustain-ally':     "{0} keeps aid flowing to {1}, funding its front against {2}",
+        ('demobilize', 2):  "{0} stands down the forces it had massed against {1}",
         'back-ally':        "{0} comes to the defense of its ally {2}, turning openly hostile toward {1}",
         'join-war':         "{0} enters the war at {2}'s side, opening a new front against {1}",
         'attack':           "{0}'s forces cross the border into {1}: open war",
@@ -71,6 +75,8 @@ class Scenario:
         ('lost', 'sanctions'):   '{0} -> {1}: sanctions lifted',
         ('gained', 'aid'):       '{0} -> {1}: aid begins to flow',
         ('lost', 'aid'):         '{0} -> {1}: aid cut off',
+        ('gained', 'mobilized'): '{0} -> {1}: forces massed',
+        ('lost', 'mobilized'):   '{0} -> {1}: forces stood down',
     }
 
     # full country names that take the definite article in prose
@@ -129,9 +135,10 @@ class Scenario:
         lines.append('The story:')
         for t, ai in enumerate(self.plan.actions, 1):
             params = [self.pretty(p) for p in ai.actual_parameters]
-            text = self.TEMPLATES.get(
-                self._base(ai.action.name),
-                self._base(ai.action.name) + ' (' + ', '.join(params) + ')')
+            base = self._base(ai.action.name)
+            text = (self.TEMPLATES.get((base, len(params)))
+                    or self.TEMPLATES.get(
+                        base, base + ' (' + ', '.join(params) + ')'))
             lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
         if self.changes:
             lines.append('What changed:')
@@ -173,7 +180,10 @@ class Scenario:
             for args in by_fluent.get(name, []):
                 phrases.append(phrase.format(*map(self.pretty, args)))
         for args in by_fluent.get('mobilized', []):
-            phrases.append(f'{self.pretty(args[0])} is on a war footing')
+            phrases.append(
+                f'{self.pretty(args[0])} has forces massed against '
+                f'{self.pretty(args[1])}' if len(args) == 2 else
+                f'{self.pretty(args[0])} is on a war footing')
         for args in by_fluent.get('discontent', []):
             phrases.append(
                 f'popular discontent simmers in {self.pretty(args[1])}')
