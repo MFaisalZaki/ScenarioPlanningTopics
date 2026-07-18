@@ -269,11 +269,9 @@ class CAMEOScenarioGenerator:
         computes the likelihood, nothing recomputes it in Python).
         With task.transition_record the top cost level is the weekly
         OUTCOME's surprise — Scenario.surprise (and probability)
-        decode it, and the beat-level tiebreak rides along as
-        Scenario.telling_surprise. Anytime when budgeted: the best
-        story found within `budget` seconds stands in for the optimum.
-        None if the task admits no sound story."""
-        pricing = bool(getattr(self.task, 'transition_record', None))
+        decode it. Anytime when budgeted: the best story found within
+        `budget` seconds stands in for the optimum. None if the task
+        admits no sound story."""
         # with breadth on (maximizeLadderShifts — the standing default,
         # but subclasses may strip defaults.lp) the top cost level is
         # the breadth maximum, dropped below so surprise stays the
@@ -300,7 +298,6 @@ class CAMEOScenarioGenerator:
                 best = Scenario(
                     self.task, plan,
                     surprise=costs[0] if costs else 0,
-                    telling_surprise=(costs[1] if pricing and len(costs) > 1 else None),
                     changes=sorted(
                         (tuple(a.string for a in s.arguments)
                          for s in shown if s.name == 'change'),

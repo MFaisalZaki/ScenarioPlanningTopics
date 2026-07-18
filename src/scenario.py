@@ -120,7 +120,7 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, surprise=None, changes=None,
-                 telling_surprise=None, focal=None, utilities=None):
+                 focal=None, utilities=None):
         self.focal = focal          # the solver-elected protagonist (elect
                                     # runs — the standing default: the country
                                     # whose standing most plausibly changed)
@@ -133,9 +133,6 @@ class Scenario:
                                     # likelihood — beat-level against the
                                     # observed record, or, under outcome
                                     # pricing, the weekly outcome's
-        self.telling_surprise = telling_surprise    # under outcome pricing:
-                                                    # the beat-level tiebreak
-                                                    # cost of the telling
         self.changes = changes or []    # net relation changes over the story
                                         # (report runs only): ('shift', a, b,
                                         # from, to) / ('gained'|'lost', rel, a, b)
@@ -146,24 +143,21 @@ class Scenario:
 
     # --- wording helpers --------------------------------------------------
 
-    @classmethod
-    def pretty(cls, name):
+    def pretty(self, name):
         """alden -> Alden, united-states -> the United States,
         borvia-pop -> Borvia's population."""
         name = str(name)
         if name.endswith('-pop'):
-            return cls.pretty(name[:-4]) + "'s population"
+            return self.pretty(name[:-4]) + "'s population"
         full = ' '.join(w.capitalize() for w in name.split('-'))
-        return 'the ' + full if full in cls.ARTICLE_NAMES else full
+        return 'the ' + full if full in self.ARTICLE_NAMES else full
 
-    @staticmethod
-    def _base(name):
+    def _base(self, name):
         """Compiled or-branch variants (<base>_<i>) and underscore
         spellings fold back to the lifted action name."""
         return re.sub(r'_\d+$', '', str(name)).replace('_', '-')
 
-    @staticmethod
-    def _sentence(text):
+    def _sentence(self, text):
         return text[0].upper() + text[1:] + '.'
 
     # --- narration ----------------------------------------------------------
