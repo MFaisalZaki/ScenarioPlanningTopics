@@ -11,9 +11,9 @@ to reproduce all of it.
 > compared against the `surpriseMax` floor (a beat over it is out),
 > nothing is summed or minimized over them, and no story carries a
 > likelihood. Which admissible story comes back is decided by
-> structure — the focal question, the breadth objective, the four
-> shapes. The weights shown below are *admissibility checks*, not
-> prices paid.
+> structure — the focal question, the breadth objective, the
+> tightest-telling beat minimum, the four shapes. The weights shown
+> below are *admissibility checks*, not prices paid.
 
 The setup is the three-country toy world
 ([`../cameo-v7/problem.pddl`](../cameo-v7/problem.pddl): alden the
@@ -40,16 +40,14 @@ against the record (the floor is 300; the weight's only job is to
 sit under it):
 
 ```
- 1. Borvia presses demands on Alden.                demand(borvia,alden)   170
- 2. Borvia issues open threats against Alden.       threaten(borvia,alden) 170
- 3. Protests break out across Borvia.               protest(borvia)        130
- 4. Cedra steps in to mediate between Alden
-    and Borvia, reopening channels.                 mediate(cedra,a,b)     148
- 5. Facing unrest at home, Borvia's leadership
-    manufactures a dispute with Cedra.              divert(borvia,cedra)   130
+ 1. Alden turns to rebuilding at home.              recover(alden)            130
+ 2. Alden extends aid to Borvia.                    provide-aid(alden,borvia) 185
+ 3. Borvia presses demands on Alden.                demand(borvia,alden)      170
+ 4. Borvia presses demands on Cedra.                demand(borvia,cedra)      130
+ 5. Borvia and Cedra open direct talks.             consult(borvia,cedra)     160
 The week belongs to Borvia.                         (elected focal)
-What changed: alden/borvia neutral→hostile; borvia/cedra neutral→tense;
-              alden/borvia channels opened
+What changed: alden/borvia neutral→tense; borvia/cedra neutral→tense;
+              alden→borvia aid; alden/borvia partners; borvia/cedra talks
 ```
 
 ## The staircase
@@ -64,12 +62,12 @@ or preferred — not what it costs, because nothing costs anything:
 | engine floor (pacing + soundness + realism) | `forge-ties(borvia, cedra)` — one admissible beat, any would do |
 | + focal election | `forge-ties(alden, borvia)` — borvia elected; its standing changed by a tie |
 | + breadth objective | `demand(borvia, cedra)`, `demand(borvia, alden)` — two ladder shifts, the maximum |
-| + all four shapes (the standing question) | the five-beat story above |
+| + all four shapes + the tightest telling (the standing question) | the five-beat story above — and five is the proven minimum |
 
-Constraints carve the space of admissible stories; the one objective
-(breadth) chooses within what survives; with no objective active the
-first admissible story simply stands. The sections below follow that
-order.
+Constraints carve the space of admissible stories; the objectives —
+breadth first, then the fewest beats — choose within what survives;
+with no objective active the first admissible story simply stands.
+The sections below follow that order.
 
 ## Rule batch zero: the world model's own gates
 
@@ -92,19 +90,21 @@ the encodings say what is a story.**
 
 ## `defaults.lp` — the question being asked
 
-Six facts and the floor rules:
+Seven facts and the floor rules:
 
 ```prolog
-electFocal.  maximizeLadderShifts.
+electFocal.  maximizeLadderShifts.  tightestTelling.
 shape("escalation").  shape("crisis_diplomacy").
 shape("multi_theater").  shape("plot").
 surpriseMax(300) :- not hasPriors.   surpriseMax(500) :- hasPriors.
+pairFloor(200)   :- hasPairHist.
 ```
 
 This file is why the five-beat story differs from the one-beat
 engine floor: it switches on the focal question, the breadth
-objective, all four narrative shapes and the realism floor. Delete
-a fact here and you climb down the staircase.
+objective, the tightest-telling beat minimum, all four narrative
+shapes and the realism floors. Delete a fact here and you climb
+down the staircase.
 
 ## `pacing.lp` — the horizon is a window, not a quota
 
@@ -113,12 +113,16 @@ stop is a commitment (no resuming after a pause); the empty story is
 not a scenario.
 
 **In this solve:** it defines the candidate space — stories of one
-to five beats. With nothing minimized, a short story is not
-"cheaper" than a long one: the engine floor returns a one-beat week
-because the first admissible story the solver finds is enough, and
-the full question returns a five-beat week because breadth and the
-shapes *need* five beats — every beat is there because some
-constraint demands it, never for color.
+to five beats — and, under `tightestTelling`, supplies the beat
+minimum (`#minimize { 1@1, t : acted(t), ... }`, priority 1, below
+breadth). The engine floor returns a one-beat week because the
+first admissible story the solver finds is enough; the full
+question returns a five-beat week because breadth and the shapes
+*need* five beats and the beat minimum refuses a sixth — every beat
+is there because some constraint demands it, never for color, and
+now that is enforced rather than hoped: with beats unpriced, any
+lasting change would otherwise be self-justifying padding under
+`shape("plot")`.
 
 ## `soundness.lp` — the story is one connected plot
 
@@ -132,10 +136,10 @@ connectivity, forward motion, repetition limits, endings.
 
 - *Connectivity* — every beat after the first must involve an actor
   already in the cast or read a fact an earlier beat wrote. The
-  final story passes cleanly: borvia opens and stays on stage; beat
-  4 brings cedra in *against* the alden–borvia crisis. A candidate
-  like `recover(cedra)` then `demand(borvia, alden)` is killed here
-  — beat 2 shares no cast with beat 1 and reads nothing it wrote.
+  final story passes narrowly: alden opens (beats 1–2), and beat 3
+  brings borvia in *through alden*. A candidate like
+  `recover(alden)` then `demand(borvia, cedra)` is killed here —
+  beat 2 shares no cast with beat 1 and reads nothing it wrote.
 - *Endings* — the engine floor's one-beat story had to end on a
   **landmark**, and `forge-ties` is one (a stabilizing move). The
   full story ends at the horizon — a legitimate cliffhanger, no
@@ -161,11 +165,11 @@ bridge, and a single constraint delivers the verdict:
 
 | Beat | Weight | Floor 300 |
 |---|---|---|
-| `demand(borvia, alden)` | 170 | in — unseen class on a pair with 30 reports |
-| `threaten(borvia, alden)` | 170 | in — same pair, same reasoning |
-| `protest(borvia)` | 130 | in — the flat unseen weight: borvia's street made no news |
-| `mediate(cedra, alden, borvia)` | 148 | in — mutual, both orientations pooled |
-| `divert(borvia, cedra)` | 130 | in — unseen on a silent pair |
+| `recover(alden)` | 130 | in — the flat unseen weight: alden made no domestic news |
+| `provide-aid(alden, borvia)` | 185 | in — unseen class on a pair with 50 reports |
+| `demand(borvia, alden)` | 170 | in — unseen on a pair with 30 reports |
+| `demand(borvia, cedra)` | 130 | in — unseen on a silent orientation |
+| `consult(borvia, cedra)` | 160 | in — mutual, both orientations pooled |
 
 On this 115-event toy record nothing weighs past 300 — the floor
 stands guard idle, and that is honest: it prunes classes the record
@@ -191,14 +195,14 @@ ladder moves, `"gained"`/`"lost"` for ties,
 `"dom-gained"`/`"dom-lost"` for street states (shown in the task's
 dash spelling via `@pddl`, `soundness.lp`).
 
-**In this solve** it derived the three lines under "What changed" —
+**In this solve** it derived the five lines under "What changed" —
 and, more importantly, those derived atoms are the *raw material*
 of every batch below: the focal constraint, the breadth count, the
 escalation check and the plot's goal marks all read the report
-vocabulary. Note what it did *not* show: beat 3's protests were
-consumed by beat 5's diversion (rally-around-the-flag is `divert`'s
-precondition and effect), so no street line survives to the report
-— it is NET of reversals.
+vocabulary. A change made mid-story and undone by the end would
+show nothing — the report is NET of reversals — and under the
+tightest telling such a beat rarely survives anyway: a reversed
+write justifies nothing and buys no breadth.
 
 ## `focal.lp` — the question, the election, the justification
 
@@ -241,16 +245,19 @@ backwards from the goal marks; and every beat must be justified.
 The chain for the final story:
 
 ```
-demand(b,a)  ──tense read──▶  threaten(b,a)  ──▶ goal: a/b neutral→hostile
-protest(borvia) ──protesting read──▶ divert(b,c) ──▶ goal: b/c neutral→tense
-mediate(c,a,b) ─────────────────────────────────▶ goal: a/b channels opened
+recover(alden)  ──economy (numeric read)──▶  provide-aid(alden,borvia) ──▶ goal: aid, partners
+demand(borvia,alden)  ──────────────────────────────────────────────────▶ goal: a/b shift
+demand(borvia,cedra)  ──────────────────────────────────────────────────▶ goal: b/c shift
+consult(borvia,cedra) ──────────────────────────────────────────────────▶ goal: b/c talks
 ```
 
-Beat 3 is the one earning its place indirectly: the protests write
-no net change themselves (beat 5 consumes them), but `divert`'s
-precondition *reads* the protesting street — unrest at home is what
-makes the manufactured dispute tellable. A causal link, not
-decoration.
+Beat 1 is the one earning its place indirectly: `recover` writes
+only a number, but `provide-aid`'s precondition *reads* alden's
+economy, so the rebuilding *funds the aid* — a causal link, not
+decoration. (And under the tightest telling that link is
+load-bearing twice over: an unjustified recover would violate the
+plot shape, and a justified-but-needless one would cost a beat the
+minimum refuses.)
 
 ## `shapes.lp` — four carving knives, conjoined
 
@@ -258,32 +265,36 @@ Each shape is one derived marker plus one integrity constraint; all
 four hold at once. What each one did here:
 
 - **escalation** (`:- shape("escalation"), deescalated(_,_,_).` plus
-  "somewhere it rose"): three escalations, no step-downs. It is why
-  no `negotiate`/`deescalate` beat can appear — and why beat 4's
-  mediation is the *only* conciliatory gesture available: reopening
-  talks is not a ladder move.
+  "somewhere it rose"): both demands step a dyad up, nothing steps
+  down. It is why no `negotiate`/`deescalate` beat can appear — and
+  why beat 5's consult is the *only* conciliatory gesture
+  available: opening talks is not a ladder move.
 - **crisis_diplomacy** (some escalation answered on its own dyad):
-  beats 1–2 escalate alden–borvia to hostile, beat 4 opens talks
-  *there* — cedra mediates the crisis on the dyad that had it. One
-  answered escalation suffices; beat 5's stays open, a legitimate
+  beat 4 escalates borvia–cedra, beat 5 opens talks *there*. One
+  answered escalation suffices — beat 3's stays open, a legitimate
   cliffhanger.
 - **multi_theater** (two beats whose scored pairs share no
-  participant): beat 3 is scored on borvia's street, beat 4 on
-  (cedra, alden) — disjoint. This is the shape that forces the
-  story off the single alden–borvia rail.
+  participant): beat 1 is scored on (alden, alden), beat 4 on
+  (borvia, cedra) — disjoint. This is the shape that *forces the
+  second theater into existence*: every other beat touches borvia.
 - **plot** (every beat justified toward the week's net changes —
   the focal machinery with the goal generalized): the chain above.
 
-**What the shapes killed.** The breadth rung's two-demand week is
-the concrete example: `demand(b,c)` + `demand(b,a)` satisfies
-breadth but dies three deaths under the standing question —
-multi_theater (borvia is in both scored pairs), crisis_diplomacy
-(two escalations, neither answered), and it takes the five-beat
-completion above to satisfy all four shapes at once. The shapes
-also interact with the window: at horizon 2 the conjunction is
-**unsatisfiable** — crisis_diplomacy needs both beats on one dyad,
-multi_theater needs them disjoint — and clingo proves UNSAT rather
-than bending a shape.
+**What the shapes killed — and what the beat minimum killed.** The
+breadth rung's two-demand week is the concrete example:
+`demand(b,c)` + `demand(b,a)` satisfies breadth but dies under the
+standing question — multi_theater (borvia is in both scored pairs)
+and crisis_diplomacy (two escalations, neither answered) — and it
+takes the five-beat completion above to satisfy all four shapes at
+once: the answer beat, and a justified non-borvia beat with its own
+justifier. Five is therefore the *minimum*, and the tightest
+telling makes it the *maximum* too: a sixth admissible beat (every
+lasting change self-justifies under plot) would have been legal
+padding before, and is refused now. The shapes also interact with
+the window: at horizon 2 the conjunction is **unsatisfiable** —
+crisis_diplomacy needs both beats on one dyad, multi_theater needs
+them disjoint — and clingo proves UNSAT rather than bending a
+shape.
 
 ## `grounding.lp` — inert here, and what it would do
 

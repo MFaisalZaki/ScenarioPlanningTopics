@@ -16,7 +16,7 @@ generator asks the full question with no flags:
 |---|---|---|
 | `grounding.lp` | the opening state itself, derived from the raw news aggregates | `dyadStat/7` (`task.dyad_record`) |
 | `defaults.lp` | the standing configuration: elected focal, lexicographic breadth, all four shapes, the realism floor — as facts | always |
-| `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls` | always |
+| `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls`; the tightest-telling beat minimum | always (`tightestTelling` switches on the beat minimum) |
 | `soundness.lp` | one connected plot; landmarks (lull-aware); horizon-scaled repetition cap; closed-world falsity | always |
 | `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor. A gate, not an objective | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
 | `report.lp` | net changes at the window's close, `#show`n | `hasReport` (any asker) |
@@ -126,7 +126,12 @@ with no event ends the story, a stop is a commitment (no picking back
 up after a pause), and the empty story is not a scenario. The window
 is how long the world gets, not how long the story must be: extra
 beats appear when a constraint needs them (a shape, the focal
-question, breadth), and a story may rest early on a landmark.
+question, breadth), a story may rest early on a landmark — and
+under `tightestTelling` (a standing default) the beat count is
+*minimized* below breadth: beats are unpriced, so without it any
+lasting change is self-justifying padding and the window simply
+fills; with it, the widest admissible week is told in the fewest
+beats that carry it.
 
 Under **`allowLulls`** (driver-emitted on horizons above 6) the
 commitment relaxes: a mid-story quiet beat is a slow week, legal,
@@ -309,12 +314,13 @@ default — is one line:
 ```
 
 Shift the focal ladder with as many distinct countries as the world
-model, the shapes and the envelope together admit. It is the
-engine's *only* standing objective: probability never gets a vote,
-because none is computed. What checks its ambition is the floor —
-a widening beat over `surpriseMax` is inadmissible however much
+model, the shapes and the envelope together admit. It is the top of
+the standing stack — above the tightest-telling beat minimum
+(pacing.lp, priority 1): probability never gets a vote, because
+none is computed. What checks its ambition is the floor — a
+widening beat over `surpriseMax` is inadmissible however much
 breadth it would buy (`tests/test_breadth.py` pins exactly that
-veto).
+veto, and the padding trim beside it).
 
 ### `utility.lp` (opt-in) — rational actors
 
@@ -417,26 +423,31 @@ an objective, and no probability is computed anywhere:
 | Priority | Objective | Statement | Enabled by |
 |---|---|---|---|
 | 2 | breadth: the focal ladder shifted with as many countries as possible | `#maximize { 1@2, C : focalLadderMoved(C), ... }` | `maximizeLadderShifts` (a standing default) |
+| 1 | the tightest telling: fewest acted beats | `#minimize { 1@1, t : acted(t), ... }` | `tightestTelling` (a standing default) |
 | 0 | irrationality: initiator self-harm, summed | `#minimize { D, t, "irrationality" : irrational(t, D) }` | `defaultWeight`/`countryWeight` facts (opt-in) |
 
-With neither enabled (a bare test, defaults stripped) nothing is
-optimized at all: the solve is pure satisfaction and the first sound
-admissible story is the answer — one admissible story is as good as
-another.
+The middle level exists because beats are unpriced: any beat whose
+effect survives to the report is self-justifying under
+`shape("plot")`, so without it the window fills with admissible
+padding. With it, every beat must buy breadth, satisfy a shape, or
+scaffold a beat that does. With nothing enabled (a bare test,
+defaults stripped) nothing is optimized at all: the solve is pure
+satisfaction and the first sound admissible story is the answer —
+one admissible story is as good as another.
 
 **Worked example** (the standing question on the toy window —
 `tests/test_standing.py` pins it). The record: alden and borvia
 traded war reports, cedra talked at everyone. Breadth asks for the
 focal ladder to end shifted with as many countries as possible; on
 three countries the maximum is two, and the envelope admits a week
-that reaches it — so the engine tells a five-beat, two-shift week:
-borvia presses alden (neutral→tense), threatens it (tense→hostile),
-protests erupt at home, cedra mediates the alden–borvia crisis
-(answering the escalation on its own dyad), and borvia manufactures
-a dispute with cedra to rally the public (the second theater, and
-the second shift). Every beat is justified toward what the week ends
-up changing, every beat sits inside the floor — and no number claims
-to say how likely all that is.
+that reaches it; the tightest telling then trims the week to the
+five beats that carry it — alden rebuilds at home, extends aid to
+borvia (the rebuilding funds it), borvia presses demands on alden
+and on cedra (the two shifts), and borvia and cedra open direct
+talks (the answered escalation). Five is provably the minimum:
+two shifts, one answer, one second theater, one justification for
+it. Every beat sits inside the floor — and no number claims to say
+how likely all that is.
 
 ## Options → facts → effect
 
@@ -457,7 +468,7 @@ what actually changes in the solve.
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if the breadth optimum is not proven |
 | *(API only)* `task.allow_lulls` | `allowLulls` | force lull pacing at short horizons (tests, experiments) |
 | *(API only)* `task.prior_record` | as `--history-weeks` | hand-fed base rates — the estimator's shape, any source |
-| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors), `pairFloor(200)` (under pair history) | every run elects the focal ("whose standing can this window move the most?"), breadth is the one objective, all four shapes hold, and the realism floor and pair-history gate stand; edit `defaults.lp` to change the standing question |
+| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `tightestTelling`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors), `pairFloor(200)` (under pair history) | every run elects the focal ("whose standing can this window move the most?"), breadth tops the stack with the beat minimum under it, all four shapes hold, and the realism floor and pair-history gate stand; edit `defaults.lp` to change the standing question |
 | *(API only)* `ground(domain)` | (changes the compiled task) | which world model tells the story (the driver passes the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
 | *(API only)* `task.extra_facts` | verbatim | raw facts per run — how the tests set standing-question facts (`electFocal`, `maximizeLadderShifts`, `surpriseMax`) and pin stories (`force_beat`) with `defaults.lp` stripped |

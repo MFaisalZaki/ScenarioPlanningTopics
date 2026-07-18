@@ -36,6 +36,17 @@ def test_the_floor_vetoes_the_widening():
     assert sum(c[0] == 'shift' for c in outcome.changes) == 1
 
 
+def test_tightest_telling_drops_the_padding():
+    # breadth wants two shifts; two beats deliver them. With beats
+    # unpriced a third self-justifying beat is admissible padding —
+    # the beat minimum at priority 1 (below breadth) trims to
+    # exactly the two that carry the week
+    outcome = solve(horizon=3,
+                    facts=['maximizeLadderShifts.', 'tightestTelling.'])
+    assert sum(c[0] == 'shift' for c in outcome.changes) == 2
+    assert len(events(outcome)) == 2
+
+
 def test_without_an_objective_any_sound_story_stands():
     # electFocal alone: no optimization is grounded, so the first
     # sound story is the answer — the focal question still binds

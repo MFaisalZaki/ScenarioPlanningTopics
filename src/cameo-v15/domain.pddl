@@ -68,7 +68,9 @@
 ;;     form-alliance now refuses hostile dyads, open hostility (and
 ;;     formal condemnation of an ally's own war) refuses standing
 ;;     alliances. Allies still quarrel below the threshold; crossing
-;;     it takes a renounce-alliance beat first.
+;;     it takes a renounce-alliance beat first. And arm-ally runs
+;;     down the economy gradient -- patrons arm clients, never the
+;;     reverse.
 ;; v14 remains frozen as the previous reference model.
 ;;
 ;; The cumulative v7 -> v14 change history this header used to repeat
@@ -570,11 +572,16 @@
   ;; war footing at its own expense: the client gets the posture
   ;; without paying mobilize's cost — deterrence bought from outside.
   ;; ?adv is the licensing adversary (like mobilize's ?t): the ally
-  ;; must actually be threatened for the arms to flow
+  ;; must actually be threatened for the arms to flow. The arming
+  ;; runs DOWN the economy gradient (v15): patrons arm clients,
+  ;; never the reverse — without the gate the solver armed the
+  ;; United States twice. Equal-economy peers cannot arm each other;
+  ;; their aid flows through provide-aid/sustain-ally instead
   (:action arm-ally
     :parameters (?s ?t ?adv - country)
     :precondition (and (allied ?s ?t) (not (mobilized ?t ?adv))
                        (or (hostile ?t ?adv) (in-conflict ?t ?adv))
+                       (> (economy ?s) (economy ?t))
                        (>= (economy ?s) 1)
                        (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
     :effect (and (mobilized ?t ?adv)

@@ -3,19 +3,22 @@
 %% WHAT IT DOES: every solve asks the full question by default — the
 %% solver ELECTS the focal country (electFocal), the story shifts
 %% the focal ladder with as many countries as the world admits
-%% (maximizeLadderShifts — the one objective: breadth, lexicographic),
-%% all four narrative shapes constrain the story, and the surprise
-%% floor stands. The engine generates a REALISTIC scenario and
-%% deliberately attaches no probability to it: the record and the
-%% archive gate what any beat may tell (realism.lp's envelope), and
-%% structure — breadth, shapes, justification — picks the story
-%% among the admissible. Encoding-level configuration, so the
-%% product needs no flags; a focalCountry/1 fact added here would
-%% satisfy the election's exactly-one choice, so naming beats
-%% electing.
+%% (maximizeLadderShifts — breadth, lexicographic, the top of the
+%% stack), told in as few beats as carry it (tightestTelling —
+%% priority 1: every beat buys breadth, satisfies a shape, or
+%% scaffolds one that does), all four narrative shapes constrain
+%% the story, and the realism floors stand. The engine generates a
+%% REALISTIC scenario and deliberately attaches no probability to
+%% it: the record and the archive gate what any beat may tell
+%% (realism.lp's envelope), and structure — breadth, tightness,
+%% shapes, justification — picks the story among the admissible.
+%% Encoding-level configuration, so the product needs no flags; a
+%% focalCountry/1 fact added here would satisfy the election's
+%% exactly-one choice, so naming beats electing.
 
 electFocal.
 maximizeLadderShifts.
+tightestTelling.
 shape("escalation").
 shape("crisis_diplomacy").
 shape("multi_theater").

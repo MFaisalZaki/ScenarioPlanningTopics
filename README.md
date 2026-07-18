@@ -201,7 +201,7 @@ inert without its enabling fact, so features cost nothing unused:
 | File | Job | Enabled by |
 |---|---|---|
 | `defaults.lp` | the standing question, as facts: elected focal, lexicographic breadth, all four shapes, the realism floor | always (tests strip it) |
-| `pacing.lp` | the horizon is a window, not a quota: at most one event per beat; a quiet beat ends the story — or, on long horizons, is a legal pause (`allowLulls`) | always |
+| `pacing.lp` | the horizon is a window, not a quota: at most one event per beat; a quiet beat ends the story — or, on long horizons, is a legal pause (`allowLulls`); the tightest-telling beat minimum | always (`tightestTelling` switches on the beat minimum) |
 | `soundness.lp` | one connected plot: connectivity, forward motion, horizon-scaled repetition cap, landmark endings (lull-aware) | always |
 | `realism.lp` | the record admits every beat — weights blended toward the archive's per-level base rates, conditioned on the pair's ladder level at the previous beat, pruned at the floor. A gate, not an objective | the record (`rootPrior` facts switch on the conditional envelope) |
 | `report.lp` | net changes at the window's close, `#show`n | any asker |
@@ -209,11 +209,12 @@ inert without its enabling fact, so features cost nothing unused:
 | `shapes.lp` | narrative constraints: escalation, crisis_diplomacy, multi_theater, plot | `shape/1` facts |
 | `utility.lp` | rational actors: initiator self-harm penalized, winners-and-losers ledger | `utilityWeight/3` facts |
 
-`defaults.lp` is why the product needs no flags: six facts —
-`electFocal`, `maximizeLadderShifts`, and the four shapes — make
-every solve ask the full question. Change the standing question by
-editing that file; the per-feature machinery stays opt-in underneath
-(that is how the tests exercise each rule group in isolation).
+`defaults.lp` is why the product needs no flags: seven facts —
+`electFocal`, `maximizeLadderShifts`, `tightestTelling`, and the
+four shapes — make every solve ask the full question. Change the
+standing question by editing that file; the per-feature machinery
+stays opt-in underneath (that is how the tests exercise each rule
+group in isolation).
 
 ## Step 3 — the solve
 
@@ -222,14 +223,15 @@ structure is optimized:
 
 | Priority | Objective |
 |---|---|
-| 2 | **breadth** (the standing objective): the focal ladder ends shifted with as many distinct countries as the world model, the shapes and the envelope together admit |
-| 0 | irrationality (with `--utilities` only): among the widest admissible weeks, the most rational telling |
+| 2 | **breadth** (the top of the stack): the focal ladder ends shifted with as many distinct countries as the world model, the shapes and the envelope together admit |
+| 1 | **the tightest telling**: among the widest admissible weeks, the fewest acted beats — every beat must buy breadth, satisfy a shape, or scaffold a beat that does; self-justifying padding drops out |
+| 0 | irrationality (with `--utilities` only): at the widest and tightest, the most rational telling |
 
 With no objective active (a bare test) the solve is pure
 satisfaction and the first sound admissible story stands — one
 admissible story is as good as another. The solve is *anytime*: the
-best story found within `--budget` seconds stands in if the breadth
-optimum is not proven.
+best story found within `--budget` seconds stands in if the optimum
+is not proven.
 
 Here is the toy solve, verbatim:
 
@@ -240,16 +242,18 @@ The world today:
   - popular discontent simmers in Borvia
   - economies: Alden 8, Borvia 5, Cedra 3
 The story:
-   1. Borvia presses demands on Alden, souring relations.
-   2. Borvia issues open threats against Alden — relations turn hostile and channels close.
-   3. Protests break out across Borvia.
-   4. Cedra steps in to mediate between Alden and Borvia, reopening channels.
-   5. Facing unrest at home, Borvia's leadership manufactures a dispute with Cedra to rally the public.
+   1. Alden turns to rebuilding at home.
+   2. Alden extends aid to Borvia, drawing the two closer.
+   3. Borvia presses demands on Alden, souring relations.
+   4. Borvia presses demands on Cedra, souring relations.
+   5. Borvia and Cedra open direct talks.
 The week belongs to Borvia.
 What changed:
-  - Alden / Borvia: neutral -> hostile
+  - Alden / Borvia: neutral -> tense
   - Borvia / Cedra: neutral -> tense
-  - Alden / Borvia: channels opened
+  - Alden -> Borvia: aid begins to flow
+  - Alden / Borvia: trade ties forged
+  - Borvia / Cedra: channels opened
 ```
 
 Reading it against the machinery, every clause of the standing
@@ -264,27 +268,32 @@ question is visible:
   with alden *and* cedra — the maximum a three-country world allows.
   Nothing prices the widening; what checks it is the envelope (every
   beat must sit inside the floor) and the shapes below.
-- **escalation** (`shapes.lp`): tension only rises — alden/borvia
-  climbs two rungs, borvia/cedra one, none steps down.
-- **crisis_diplomacy**: the alden–borvia escalation of beats 1–2 is
-  answered on its own dyad — beat 4 reopens channels exactly there.
-- **multi_theater**: beat 3 (borvia's street) and beat 4
-  (cedra–alden mediation pair) share no participant.
+- **The tightest telling** (`tightestTelling`): five beats is the
+  *minimum* this question admits — two shifts need two demand beats,
+  the answered escalation a third, the second theater a fourth, and
+  the fourth's justification a fifth. A sixth admissible beat would
+  simply be padding, and the beat minimum refuses it.
+- **escalation** (`shapes.lp`): tension only rises — two dyads step
+  neutral→tense, none steps down.
+- **crisis_diplomacy**: the borvia–cedra escalation of beat 4 is
+  answered on its own dyad — beat 5 opens talks exactly there
+  (beat 3's stays open: a legitimate cliffhanger).
+- **multi_theater**: beat 1 (alden, at home) and beat 4
+  (borvia–cedra) share no participant.
 - **plot** (justification, shared with `focal.lp`): every beat earns
-  its place — the protests of beat 3 are not filler, they are what
-  makes beat 5's manufactured dispute tellable (`divert` reads the
-  protesting street and consumes it: rally-around-the-flag); the
-  demand hands `threaten` its tense dyad; the mediation writes the
-  channel the report shows.
+  its place — alden's rebuilding (beat 1) is not filler, it funds
+  the aid of beat 2 through the economy it restored (a causal link
+  the encoding tracks via `writer`/`supports`); the aid is part of
+  what the week ends up changing; the demands write the ladder
+  shifts, the talks the channel.
 - **Soundness**: each beat after the first involves an actor already
   in the cast or reads a fact an earlier beat wrote; every beat
-  changes the world; the story ends at the horizon — a legitimate
-  cliffhanger, no landmark needed.
+  changes the world; the story ends at the horizon.
 
 And no number claims to say how likely all that is — by design: the
 week is *admissible* against the record and the archive, sound as a
-story, and maximal in breadth; its probability the engine
-deliberately does not compute.
+story, maximal in breadth and minimal in length; its probability the
+engine deliberately does not compute.
 
 ## The sandbox dump
 

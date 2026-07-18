@@ -100,12 +100,13 @@ focalLoss(R, A, B)   :- lost(R, A, B), focalCountry(B).
 focalLadderMoved(B) :- focalShift(A, B, _), focalCountry(A).
 focalLadderMoved(A) :- focalShift(A, B, _), focalCountry(B).
 
-% the standing objective (maximizeLadderShifts — defaults.lp):
-% shift the focal ladder with as many countries as possible, among
-% the stories the realism envelope and the shapes admit. Priority 2
-% keeps it above utility.lp's irrationality minimum (priority 0,
-% when its facts are present): the widest admissible week first,
-% the most rational telling of it second
+% the top of the standing stack (maximizeLadderShifts —
+% defaults.lp): shift the focal ladder with as many countries as
+% possible, among the stories the realism envelope and the shapes
+% admit. Priority 2 keeps it above the tightest-telling beat
+% minimum (pacing.lp, priority 1) and utility.lp's irrationality
+% minimum (priority 0): the widest admissible week first, in the
+% fewest beats, at the most rational telling
 #maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
 
 % the focal country's standing with someone must be different at the end

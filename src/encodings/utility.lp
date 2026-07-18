@@ -17,11 +17,12 @@
 %% tracking); the initiator of each beat is its first parameter — the
 %% same convention the news scoring uses, so population groups
 %% "initiate" protests and domestic eruptions go unpenalized here.
-%% The penalty is minimized at priority 0, below the breadth
-%% objective (focal.lp, priority 2): the widest admissible week
-%% first, the most rational telling of it second. The end-of-story
-%% ledger (utilityShift/2, #shown) reports who won and lost the
-%% week.
+%% The penalty is minimized at priority 0, the bottom of the stack —
+%% below breadth (focal.lp, priority 2) and the tightest-telling
+%% beat minimum (pacing.lp, priority 1): the widest admissible week,
+%% in the fewest beats, at the most rational telling. The
+%% end-of-story ledger (utilityShift/2, #shown) reports who won and
+%% lost the week.
 %%
 %% FEATURES (weights per country — the pooled default enters as
 %% defaultWeight/2, per-country overrides as countryWeight/3, dumped

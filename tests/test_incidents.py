@@ -141,6 +141,26 @@ def test_standing_wars_carry_their_aggressor_of_record():
     assert solve(allied_task) is None
 
 
+def test_arming_runs_down_the_economy_gradient():
+    # alden (8) and cedra (3) are allies, both hostile with borvia:
+    # the patron may arm the client...
+    def hostile_world():
+        task = v15()
+        for c in ('alden', 'cedra'):
+            set_pair(task, 'neutral', c, 'borvia', False)
+            set_pair(task, 'hostile', c, 'borvia')
+        return task
+    task = hostile_world()
+    task.extra_facts = force_beat(1, 'arm_ally', 'alden', 'cedra')
+    outcome = solve(task)
+    assert events(outcome) == [('arm-ally', ('alden', 'cedra', 'borvia'))]
+    assert 'Alden arms Cedra against Borvia' in outcome.narrate()
+    # ...the client may not arm the patron
+    task = hostile_world()
+    task.extra_facts = force_beat(1, 'arm_ally', 'cedra', 'alden')
+    assert solve(task) is None
+
+
 def test_landmarks_decide_what_may_rest_early():
     # a one-beat liberation may leave the rest of the window quiet —
     # liberate is a resting point...

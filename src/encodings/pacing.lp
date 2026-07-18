@@ -18,12 +18,23 @@
 %% business (landmark endings); this file only supplies the
 %% mechanics.
 %%
+%% THE TIGHTEST TELLING (tightestTelling — a standing default,
+%% defaults.lp): with beats unpriced, any beat whose effect survives
+%% to the report is self-justifying under shape("plot"), so nothing
+%% stops the window filling with admissible padding. This objective
+%% restores the discipline structurally: minimize the number of
+%% acted beats at priority 1 — BELOW breadth (focal.lp, priority 2),
+%% ABOVE irrationality (utility.lp, priority 0) — so the solver
+%% tells the widest admissible week in the fewest beats: every beat
+%% must buy breadth, satisfy a shape, or scaffold a beat that does.
+%%
 %% REQUIRES: action/1 from the compiled task facts.
 %% PROVIDES: acted/1 and stopped/1, read by nearly every other file.
 %% Always active (no enabling fact); allowLulls relaxes the
-%% commitment.
+%% commitment; tightestTelling switches on the beat minimum.
 
 #defined allowLulls/0.
+#defined tightestTelling/0.
 
 #program step(t).
 
@@ -42,3 +53,8 @@ stopped(t) :- not acted(t).
 % forbids a LEADING lull, which is pure symmetry breaking: a story
 % that starts late is the same story told later
 :- stopped(t), t == 1.
+
+% the tightest telling: among the widest admissible weeks (breadth,
+% priority 2), the one with the fewest beats — padding that buys no
+% breadth and serves no shape drops out
+#minimize { 1@1, t : acted(t), tightestTelling }.
