@@ -7,7 +7,7 @@ from collections import Counter
 
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 from scenario import Scenario
 
 HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
@@ -33,7 +33,7 @@ def test_event_cost_facts_encode_the_record():
     shares — the objective the solver sums per beat."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
                      ('BORVIA', 'ALDEN', '19'): 70})
-    facts = ASPScenarioGenerator(task, horizon=1)._event_cost_facts(task)
+    facts = CAMEOScenarioGenerator(task, horizon=1)._event_cost_facts(task)
     # demand borvia->alden: share (30+1)/(100+20) -> -100*log10 = 59
     assert 'eventCost("demand", constant("borvia"), constant("alden"), 59).' in facts
     # attack borvia->alden: share (70+1)/(100+20) -> 23
@@ -60,7 +60,7 @@ def test_dump_lp_program_is_the_solved_program():
 
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30})
     task.quiet_cost = 90
-    gen = ASPScenarioGenerator(task, horizon=2)
+    gen = CAMEOScenarioGenerator(task, horizon=2)
     program = gen.lp_program()
     # driver facts: the record weights and the option fact
     assert 'eventCost("demand", constant("borvia"), constant("alden"), 21).' in program
@@ -84,7 +84,7 @@ def test_outcome_is_a_sound_story():
     early it ends on a landmark; no identical boolean-only beat
     repeats."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30})
-    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=4).outcome(budget=20)
     evs = events(outcome)
     assert 1 <= len(evs) <= 4
     if len(evs) < 4:
@@ -103,7 +103,7 @@ def test_outcome_settles_early_when_the_data_favors_it():
     plausible story is a single forge-ties beat and then quiet — a
     shorter story multiplies fewer probabilities."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
                                [('forge-ties', ('borvia', 'cedra'))])
     # share (80+1)/(80+20) -> cost 9 -> probability 10^-0.09
@@ -116,7 +116,7 @@ def test_outcome_follows_the_data():
     the objective is the probability, end to end."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
                      ('BORVIA', 'ALDEN', '13'): 20})
-    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'alden')),
                                ('threaten', ('borvia', 'alden'))]
     # the solver's cost decodes to the story's likelihood:
@@ -131,7 +131,7 @@ def test_quiet_beats_are_priced_when_asked():
     two quiet beats — probability = P(events) * P(quiet rest)."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.quiet_cost = 50
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
                                [('forge-ties', ('borvia', 'cedra'))])
     assert outcome.surprise == 9 + 2 * 50   # the story, plus two quiet beats
@@ -143,7 +143,7 @@ def test_high_quiet_cost_extends_the_story():
     story — forge-ties (9) plus two uniform-prior beats."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.quiet_cost = 200
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert len(events(outcome)) == 3
     assert outcome.surprise == 9 + 130 + 130
 
@@ -154,7 +154,7 @@ def test_no_beat_repeats_its_predecessor():
     something else between the recoveries, and pays for it."""
     task = toy_task({('CEDRA', 'CEDRA', '06'): 9999})
     task.quiet_cost = 200
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     evs = events(outcome)
     assert len(evs) == 3
     assert evs[0] == ('recover', ('cedra',))
@@ -169,7 +169,7 @@ def test_no_event_is_told_more_than_twice():
     recoveries at most, three full-price beats around them."""
     task = toy_task({('CEDRA', 'CEDRA', '06'): 9999})
     task.quiet_cost = 200
-    outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=5).outcome(budget=20)
     evs = events(outcome)
     assert len(evs) == 5
     assert max(Counter(evs).values()) <= 2
@@ -184,7 +184,7 @@ def test_focal_forces_the_story_onto_the_focal_country():
     that moves alden's standing (several tie at 130)."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.focal = 'alden'
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert len(events(outcome)) == 1
     assert outcome.surprise == 130          # uniform prior, one beat
     assert outcome.changes
@@ -199,7 +199,7 @@ def test_elected_focal_is_the_most_plausible_mover():
     participants."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.elect_focal = True
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert events(outcome) in ([('forge-ties', ('cedra', 'borvia'))],
                                [('forge-ties', ('borvia', 'cedra'))])
     assert outcome.surprise == 9
@@ -215,7 +215,7 @@ def test_focal_report_names_the_ladder_shift():
     task = toy_task({('BORVIA', 'ALDEN', '10'): 30,
                      ('BORVIA', 'ALDEN', '13'): 20})
     task.focal = 'borvia'
-    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'alden'))]
     # share (30+1)/(50+20) -> cost 35
     assert outcome.surprise == 35
@@ -233,7 +233,7 @@ def test_unjustified_settling_beats_are_gone():
                      ('BORVIA', 'ALDEN', '04'): 40,
                      ('BORVIA', 'ALDEN', '05'): 40})
     task.focal = 'alden'
-    outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=5).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'alden'))]
     # share (50+1)/(130+20) -> cost 47
     assert outcome.surprise == 47
@@ -247,7 +247,7 @@ def test_justification_excludes_the_free_rider():
     structurally excluded."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 5000})
     task.focal = 'alden'
-    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
     assert len(events(outcome)) == 1
     assert all('alden' in c for c in outcome.changes)
 
@@ -265,7 +265,7 @@ def test_enabler_beats_are_justified_through_their_chain():
                      ('BORVIA', 'ALDEN', '07'): 60})
     task.focal = 'alden'
     task.maximize_shifts = True
-    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=4).outcome(budget=20)
     assert events(outcome) == [
         ('protest', ('borvia-pop', 'borvia')),
         ('provide-aid', ('borvia', 'alden')),
@@ -288,14 +288,14 @@ def test_maximize_shifts_widens_the_story():
 
     task = toy_task(record)
     task.focal = 'borvia'
-    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
     assert outcome.changes == [('gained', 'partners', 'borvia', 'cedra')]
     assert outcome.surprise == 9
 
     task = toy_task(record)
     task.focal = 'borvia'
     task.maximize_shifts = True
-    outcome = ASPScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
     assert sorted(events(outcome)) == [('demand', ('borvia', 'alden')),
                                        ('demand', ('borvia', 'cedra'))]
     assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'tense'),
@@ -311,7 +311,7 @@ def test_report_changes_reads_the_open_ended_end_state():
     but its end-state delta is now readable off the model."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
     task.report_changes = True
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert outcome.surprise == 9            # same optimum as the plain solve
     assert outcome.changes == [('gained', 'partners', 'borvia', 'cedra')]
 
@@ -320,7 +320,7 @@ def test_without_focal_the_pipeline_is_unchanged():
     """No focal country, no constraint, no report — the solve is the
     same optimum as before the focal-shift rules existed."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80})
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert outcome.surprise == 9            # same optimum as before
     assert outcome.changes == []
     assert 'What changed:' not in outcome.narrate()

@@ -8,7 +8,7 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 from scenario import Scenario
 
 HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
@@ -42,7 +42,7 @@ def test_skirmish_is_war_texture_without_war():
     task = toy_task({('BORVIA', 'ALDEN', '10'): 50,
                      ('BORVIA', 'ALDEN', '13'): 50,
                      ('BORVIA', 'ALDEN', '19'): 50, **NOISE})
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     evs = events(outcome)
     assert evs[:2] == [('demand', ('borvia', 'alden')),
                        ('threaten', ('borvia', 'alden'))]
@@ -64,7 +64,7 @@ def test_expulsion_cuts_channels_without_escalating():
                      ('BORVIA', 'ALDEN', '04'): 60,
                      ('BORVIA', 'ALDEN', '16'): 60,
                      ('BORVIA', 'CEDRA', '10'): 60, **NOISE})
-    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=4).outcome(budget=20)
     evs = events(outcome)
     assert evs[0] == ('demand', ('borvia', 'alden'))
     # the consult is mutual: either orientation prices the same
@@ -87,7 +87,7 @@ def test_arm_ally_buys_deterrence_from_outside():
                      ('BORVIA', 'CEDRA', '13'): 50,
                      ('ALDEN', 'CEDRA', '07'): 50,
                      ('BORVIA', 'ALDEN', '11'): 200, **NOISE})
-    outcome = ASPScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'cedra')),
                                ('threaten', ('borvia', 'cedra')),
                                ('arm-ally', ('alden', 'cedra', 'borvia'))]

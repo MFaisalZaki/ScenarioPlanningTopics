@@ -6,7 +6,7 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 from scenario import Scenario
 
 HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
@@ -39,7 +39,7 @@ def test_a_country_can_mobilize_on_two_fronts():
                      # solo-beat noise: a lone recover may not undercut
                      ('ALDEN', 'ALDEN', '11'): 200,
                      ('CEDRA', 'CEDRA', '11'): 200})
-    outcome = ASPScenarioGenerator(task, horizon=6).outcome(budget=30)
+    outcome = CAMEOScenarioGenerator(task, horizon=6).outcome(budget=30)
     evs = events(outcome)
     assert sorted(e for e, _ in evs) == ['demand', 'demand', 'mobilize',
                                          'mobilize', 'threaten', 'threaten']
@@ -70,7 +70,7 @@ def test_a_front_stands_down_separately_and_nets_out():
                      ('BORVIA', 'BORVIA', '15'): 60,
                      ('BORVIA', 'BORVIA', '08'): 60})
     task.quiet_cost = 200
-    outcome = ASPScenarioGenerator(task, horizon=5).outcome(budget=30)
+    outcome = CAMEOScenarioGenerator(task, horizon=5).outcome(budget=30)
     evs = events(outcome)
     assert [e for e, _ in evs] == ['demand', 'threaten', 'mobilize',
                                    'skirmish', 'demobilize']
@@ -102,7 +102,7 @@ def test_a_clash_radicalizes_the_public():
                      ('BORVIA', 'ALDEN', '19'): 50,
                      ('ALDEN', 'ALDEN', '14'): 60})
     task.quiet_cost = 200
-    outcome = ASPScenarioGenerator(task, horizon=4).outcome(budget=30)
+    outcome = CAMEOScenarioGenerator(task, horizon=4).outcome(budget=30)
     assert events(outcome) == [
         ('demand', ('borvia', 'alden')),
         ('threaten', ('borvia', 'alden')),

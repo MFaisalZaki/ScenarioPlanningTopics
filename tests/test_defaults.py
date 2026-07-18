@@ -8,18 +8,18 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 
 HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
 DOMAIN = os.path.join(HERE, 'cameo-v8', 'domain.pddl')
 PROBLEM = os.path.join(HERE, 'cameo-v7', 'problem.pddl')
 
 
-class DefaultsGenerator(ASPScenarioGenerator):
+class DefaultsGenerator(CAMEOScenarioGenerator):
     """The shipped encoding set (dedupes, so it holds whether or not
     conftest already stripped defaults.lp from the base class)."""
     ENCODINGS = ('defaults.lp',) + tuple(
-        e for e in ASPScenarioGenerator.ENCODINGS if e != 'defaults.lp')
+        e for e in CAMEOScenarioGenerator.ENCODINGS if e != 'defaults.lp')
 
 
 def toy_task():
@@ -63,7 +63,7 @@ def test_the_bare_engine_stays_unconstrained():
     """Without defaults.lp (the suite's configuration) nothing elects
     a focal or enforces a shape — the base class the other test files
     exercise really is the bare engine."""
-    gen = ASPScenarioGenerator(toy_task(), horizon=1)
+    gen = CAMEOScenarioGenerator(toy_task(), horizon=1)
     assert 'defaults.lp' not in gen.ENCODINGS
     assert not gen._has_fact('electFocal')
     assert not gen._has_fact('maximizeLadderShifts')

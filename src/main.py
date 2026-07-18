@@ -4,7 +4,7 @@ from datetime import date
 
 from globals import CAMEO_V12
 from gdelt_grounding import GdeltGrounder
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -19,7 +19,7 @@ def main(args):
 
     # the standing question — elected focal, breadth, all four
     # narrative shapes — is encoding-level (src/encodings/defaults.lp)
-    generator = ASPScenarioGenerator(task, horizon=args.horizon,
+    generator = CAMEOScenarioGenerator(task, horizon=args.horizon,
                                      gdelt_grounder=grounder)
 
     # before solving, the complete clingo-ready program lands in

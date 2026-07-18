@@ -26,7 +26,7 @@ from scenario import Scenario
 clingo.script.enable_python()
 
 
-class ASPScenarioGenerator:
+class CAMEOScenarioGenerator:
 
     ENCODINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  'encodings')
@@ -124,7 +124,7 @@ class ASPScenarioGenerator:
 
         # the exact program handed to clingo, kept for lp_program()
         self._lp_program = '\n'.join((
-            f'%% Complete logic program of ASPScenarioGenerator '
+            f'%% Complete logic program of CAMEOScenarioGenerator '
             f'(horizon {horizon}).',
             '%% Directly runnable — `clingo <this file>` (a python-enabled '
             'clingo build):',

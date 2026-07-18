@@ -20,6 +20,10 @@ generator asks the full question with no flags:
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
 | `utility.lp` | rational actors: self-harm priced, winners-and-losers ledger | `utilityWeight/3` facts |
 
+([`walkthrough.md`](walkthrough.md) takes one toy solve apart rule
+batch by rule batch — what each file carved, derived, priced or
+chose, with the staircase of optima as batches are added.)
+
 The wider pipeline:
 
 1. **Read the news.** Real, machine-coded news events are downloaded
@@ -233,7 +237,7 @@ is decided before the next is consulted:
 Every knob reaches the encoding as facts — the standing question
 (elected focal, breadth, all four shapes) as `defaults.lp`'s own
 facts, everything task-dependent emitted by the driver
-(`ASPScenarioGenerator._facts`); the table maps `main.py` flags to
+(`CAMEOScenarioGenerator._facts`); the table maps `main.py` flags to
 what actually changes in the solve. `backtest.py` shares the same
 flags where meaningful.
 

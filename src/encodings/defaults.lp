@@ -10,7 +10,7 @@
 %% its focalCountry fact satisfies the election's exactly-one choice.
 %%
 %% Tests exercise the bare engine — conftest.py drops this file from
-%% ASPScenarioGenerator.ENCODINGS so every feature is tested in
+%% CAMEOScenarioGenerator.ENCODINGS so every feature is tested in
 %% isolation; tests/test_defaults.py covers this configuration.
 
 electFocal.

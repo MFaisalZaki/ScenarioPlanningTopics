@@ -17,7 +17,7 @@ instrument — and score the story against what actually happened:
   BEATS — for each story event, did an event of its CAMEO root occur
   on its scored pair during the holdout week (the T+days grounding's
   own event record)? The scored pair mirrors how the beat was priced
-  (ASPScenarioGenerator.OBSERVABLE).
+  (CAMEOScenarioGenerator.OBSERVABLE).
 
   RANK CHECK — across anchors, Spearman rank correlation between each
   story's probability and its beat precision: do likelier stories
@@ -45,7 +45,7 @@ from datetime import date, timedelta
 
 from globals import CAMEO_V12
 from gdelt_grounding import GdeltGrounder
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 from scenario import Scenario
 
 LADDER = ('neutral', 'tense', 'hostile', 'in-conflict')
@@ -124,14 +124,14 @@ def score_state(predicted, actual):
 
 def beat_keys(scenario):
     """Each story beat as (base, a, b, root, mutual) — the pair and
-    CAMEO root its pricing used (mirrors ASPScenarioGenerator.OBSERVABLE:
+    CAMEO root its pricing used (mirrors CAMEOScenarioGenerator.OBSERVABLE:
     dyadic beats score on their first two parameters, domestic beats on
     the country alone)."""
     keys = []
     for ai in scenario.plan.actions:
         base = Scenario._base(ai.action.name)
         params = [str(p) for p in ai.actual_parameters]
-        root, idxs, mutual = ASPScenarioGenerator.OBSERVABLE[base]
+        root, idxs, mutual = CAMEOScenarioGenerator.OBSERVABLE[base]
         if idxs[:2] == [0, 1]:
             a, b = params[0], params[1]
         elif base in ('protest', 'rise-up'):       # (group, country)
@@ -213,7 +213,7 @@ def run_anchor(t, countries, args, transitions=None):
     for lam in (args.quiet_cost or [None]):
         tag = '' if lam is None else f' [quiet={lam}]'
         task.quiet_cost = lam
-        outcome = ASPScenarioGenerator(task, horizon=args.horizon,
+        outcome = CAMEOScenarioGenerator(task, horizon=args.horizon,
                                        gdelt_grounder=grounder).outcome(budget=args.budget)
         if outcome is None:
             records.append({'anchor': anchor, 'quiet_cost': lam,

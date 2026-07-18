@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 # task attribute, in isolation. The standing configuration facts
 # (defaults.lp: elected focal, breadth, all four shapes) are dropped
 # here and covered by tests/test_defaults.py instead.
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 
-ASPScenarioGenerator.ENCODINGS = tuple(
-    e for e in ASPScenarioGenerator.ENCODINGS if e != 'defaults.lp')
+CAMEOScenarioGenerator.ENCODINGS = tuple(
+    e for e in CAMEOScenarioGenerator.ENCODINGS if e != 'defaults.lp')

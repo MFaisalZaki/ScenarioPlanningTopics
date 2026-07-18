@@ -6,7 +6,7 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from asp_scenario_generator import ASPScenarioGenerator
+from asp_scenario_generator import CAMEOScenarioGenerator
 from scenario import Scenario
 
 HERE = os.path.join(os.path.dirname(__file__), '..', 'src')
@@ -38,12 +38,12 @@ def test_irrationality_flips_the_story():
     """The news record loves borvia's demand (4 vs the détente's 7) —
     but a utility that hates tension makes the demand cost its own
     initiator dearly, and the rational détente wins instead."""
-    outcome = ASPScenarioGenerator(toy_task(), horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(toy_task(), horizon=1).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'alden'))]
     assert outcome.surprise == 4
 
     task = toy_task(utilities={'default': {'tense_dyad': -200}})
-    outcome = ASPScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
     base, params = events(outcome)[0]
     assert base == 'forge-ties' and set(params) == {'cedra', 'borvia'}
     assert outcome.surprise == 7            # no tension created: no penalty
@@ -55,7 +55,7 @@ def test_mild_irrationality_prices_but_keeps_the_story():
     cheaper than the détente — and the ledger reports both parties of
     the new tense dyad ending the week worse off."""
     task = toy_task(utilities={'default': {'tense_dyad': -2}})
-    outcome = ASPScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('demand', ('borvia', 'alden'))]
     assert outcome.surprise == 4 + 2
     assert outcome.utilities == [('alden', -2), ('borvia', -2)]
@@ -88,14 +88,14 @@ def test_rival_pain_makes_coercion_rational():
     the rival's loss counts for the imposer (penalty 5). The ledger
     shows the asymmetry: the target hurts more than the imposer."""
     task = micro_task({'default': {'economy': 10}})
-    outcome = ASPScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [
         ('impose-sanctions', ('alden', 'borvia', 'borvia-pop'))]
     assert outcome.surprise == 9 + 10       # share (80+1)/(80+20), plus self-harm
 
     task = micro_task({'default': {'economy': 10},
                        'alden': {'economy': 10, 'rival_economy': -5}})
-    outcome = ASPScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [
         ('impose-sanctions', ('alden', 'borvia', 'borvia-pop'))]
     assert outcome.surprise == 9 + 5        # the rival's pain offsets half
