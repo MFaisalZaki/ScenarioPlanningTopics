@@ -33,6 +33,8 @@ class Scenario:
         'attack':           "{0}'s forces cross the border into {1}: open war",
         'strike':           "{0} launches long-range strikes against {1}: open war",
         'offensive':        "{0} presses a sustained offensive against {1}",
+        'occupy':           "{0}'s troops move in: {1} is under occupation",
+        'withdraw':         "{0} withdraws its forces from {1}",
         'consult':          "{0} and {1} open direct talks",
         'mediate':          "{0} steps in to mediate between {1} and {2}, reopening channels",
         'mediate-conflict': "{0} brokers wartime talks between {1} and {2}",
@@ -56,6 +58,7 @@ class Scenario:
         'crush-uprising':   "{0} crushes the uprising by force",
         'concede':          "{0} concedes to the protesters and enacts reforms",
         'ease-repression':  "{0} eases its grip, lifting the repression",
+        'backslide':        "{0} rolls back its reforms, and old grievances return",
         'government-falls': "the government of {0} falls; a new leadership promises reform",
         'demobilize':       "{0} stands down from its war footing",
         'recover':          "{0} turns to rebuilding at home",
@@ -76,6 +79,7 @@ class Scenario:
     DIRECTED_PHRASES = {
         'sanctions': '{0} has sanctions on {1}',
         'aid':       '{0} is providing aid to {1}',
+        'occupies':  '{0} occupies {1}',
     }
 
     # how a net relation change reads in the end-of-story report
@@ -93,6 +97,8 @@ class Scenario:
         ('lost', 'mobilized'):   '{0} -> {1}: forces stood down',
         ('gained', 'allied'):    '{0} / {1}: alliance formed',
         ('lost', 'allied'):      '{0} / {1}: alliance broken',
+        ('gained', 'occupies'):  '{0} -> {1}: territory occupied',
+        ('lost', 'occupies'):    '{0} -> {1}: the occupation ends',
     }
 
     # how a net domestic change reads in the report ({0} is the country)

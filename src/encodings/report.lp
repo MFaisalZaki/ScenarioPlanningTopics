@@ -5,8 +5,9 @@
 %% back as Scenario.changes:
 %%   shifted/4        each dyad's security-ladder move
 %%   gained/3, lost/3 ties forged or cut — partners, talks, allied
-%%                    (symmetric) and sanctions, aid, mobilized
-%%                    (directed; mobilized is dyadic on cameo-v10+)
+%%                    (symmetric) and sanctions, aid, mobilized,
+%%                    occupies (directed; mobilized is dyadic on
+%%                    cameo-v10+, occupies exists on cameo-v14+)
 %%   domesticGained/2, domesticLost/2
 %%                    per-country street states — discontent,
 %%                    protesting, repressed, uprising, reformed
@@ -40,6 +41,7 @@ ladder("neutral"). ladder("tense"). ladder("hostile"). ladder("in_conflict").
 symTie("partners"). symTie("talks").
 symTie("allied").   % dynamic on cameo-v11; inert on older domains
 dirTie("sanctions"). dirTie("aid"). dirTie("mobilized").
+dirTie("occupies").  % dynamic on cameo-v14; inert on older domains
 
 % where every dyad stands as the story opens
 initLevel(A, B, L) :- hasReport, ladder(L), A < B,

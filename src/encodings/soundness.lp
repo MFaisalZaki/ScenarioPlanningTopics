@@ -82,6 +82,9 @@ landmark("government_falls").
 landmark("surrender"). landmark("crush_uprising").
 landmark("ease_repression"). landmark("cut_aid").
 landmark("reject_mediation"). landmark("reward_reform").
+% the v14 stakes: an occupation is a punchline, a withdrawal a
+% resting point, a rollback of reforms a punchline cliffhanger
+landmark("occupy"). landmark("withdraw"). landmark("backslide").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)

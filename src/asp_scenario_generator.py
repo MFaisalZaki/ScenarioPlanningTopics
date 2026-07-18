@@ -61,6 +61,7 @@ class CAMEOScenarioGenerator:
         'strike':            ('19', [0, 1],    False),
         'join-war':          ('19', [0, 1],    False),
         'offensive':         ('19', [0, 1],    False),
+        'occupy':            ('19', [0, 1],    False),
         'skirmish':          ('19', [0, 1],    True),   # clashes read both ways
         'expel-diplomats':   ('16', [0, 1],    False),
         'cut-aid':           ('16', [0, 1],    False),
@@ -84,6 +85,7 @@ class CAMEOScenarioGenerator:
         'yield-to-pressure': ('08', [0, 1],    True),
         'crackdown':         ('17', [0],       False),
         'crush-uprising':    ('17', [0],       False),
+        'backslide':         ('17', [0],       False),
         'concede':           ('08', [0],       False),
         'ease-repression':   ('08', [0],       False),
         'government-falls':  ('14', [0],       False),
@@ -91,6 +93,7 @@ class CAMEOScenarioGenerator:
         'recover':           ('06', [0],       False),
         'lift-sanctions':    ('08', [0, 1],    False),
         'reward-reform':     ('08', [0, 1],    False),
+        'withdraw':          ('08', [0, 1],    False),
     }
 
     # the surprise floor: a beat whose -100*log10 smoothed observed
@@ -99,7 +102,7 @@ class CAMEOScenarioGenerator:
     SURPRISE_MAX = 300
 
     HERE = os.path.dirname(os.path.abspath(__file__))
-    DOMAINFILE = os.path.join(HERE, 'cameo-v13', 'domain.pddl')  # the live model
+    DOMAINFILE = os.path.join(HERE, 'cameo-v14', 'domain.pddl')  # the live model
 
     def __init__(self, countries: list, as_of: str, **args):
         """The product route: ground the live model (DOMAINFILE) from
@@ -336,7 +339,7 @@ class CAMEOScenarioGenerator:
                 lines += [fact(base, pop_of[g], g, w(g, g, root, False))
                           for g in countries if g in pop_of]
             elif base in ('crackdown', 'crush-uprising', 'concede',
-                          'ease-repression', 'government-falls'):
+                          'ease-repression', 'government-falls', 'backslide'):
                 lines += [fact(base, g, pop_of[g], w(g, g, root, False))
                           for g in countries if g in pop_of]   # (country, group)
             else:                            # recover: solo actor
