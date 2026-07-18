@@ -19,8 +19,11 @@ task.event_record = {('ALDEN', 'BORVIA', '19'): 40,   # war events
                      ('CEDRA', 'BORVIA', '10'): 20,   # demands
                      ('CEDRA', 'CEDRA', '06'): 15,    # domestic cooperation
                      ('ALDEN', 'CEDRA', '17'): 10}    # sanctions pressure
-outcome = CAMEOScenarioGenerator(task, horizon=5).outcome()
+outcome = generate(CAMEOScenarioGenerator, task, horizon=5).outcome()
 ```
+
+(`generate` is the four-line shim from [Reproduce it](#reproduce-it):
+a generator over a pre-grounded task, no GDELT round trip.)
 
 And this is what the full engine returns — the story the rest of
 this document takes apart:
@@ -252,6 +255,21 @@ horizon 2 the conjunction is **unsatisfiable** — crisis_diplomacy
 needs both beats on one dyad, multi_theater needs them disjoint —
 and clingo proves UNSAT rather than bending a shape.
 
+## `grounding.lp` — inert here, and what it would do
+
+The toy hands the solver a handwritten opening state
+(`problem.pddl`: all dyads neutral, borvia's street discontent) and
+no `task.dyad_record`, so this file contributed nothing — by design:
+without `dyadStat/7` facts every rule in it is inert, and a
+handwritten problem keeps its own board. On a GDELT-grounded task
+the board itself would be derived here: a fact like
+`dyadStat(constant("alden"), constant("borvia"), 50, -10000, 5, 20, 15)`
+(50 events, mean tone −2.0, q4 share .40, 15 consults) opens the
+dyad at **in-conflict with open channels**, `mobilized` follows by
+rule, and the verdicts land as `initialState/2` atoms the driver
+copies back onto the UP task — so validation and narration see the
+same derived world.
+
 ## `outcome-pricing.lp` — inert here, and what it would do
 
 No `ladderCount`/`tieCount` facts were attached, so this file contributed
@@ -267,14 +285,15 @@ outcome's.
 
 ## `utility.lp` — inert here, and what it would do
 
-No utility-weight facts either (`main.py` currently grounds with
-`utilities='off'`). Switched on (a weights JSON via
-`ground(..., utilities=PATH)`), every beat that leaves its own
-initiator worse off by the weighted state features would add scaled
-surprise — borvia's demands, which raise its own `tense_dyad` count,
-would each carry a rationality surcharge unless its weights say it
-minds tension little — and the report would gain a winners-and-losers
-ledger (`utilityShift/2`).
+No utility-weight facts either (`include_utilities` is off by
+default). Switched on (`ground(..., include_utilities=True)` —
+`UtilityEstimator` learns the weights from the grounding window's
+own revealed choices, shrunk toward its `PRIOR` profile), every beat
+that leaves its own initiator worse off by the weighted state
+features would add scaled surprise — borvia's demands, which raise
+its own `tense_dyad` count, would each carry a rationality surcharge
+unless its weights say it minds tension little — and the report
+would gain a winners-and-losers ledger (`utilityShift/2`).
 
 ## Reproduce it
 
