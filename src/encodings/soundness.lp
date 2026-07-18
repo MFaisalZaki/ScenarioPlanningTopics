@@ -76,6 +76,12 @@ landmark("renounce_alliance").
 % an uprising is a punchline cliffhanger
 landmark("yield_to_pressure"). landmark("rise_up").
 landmark("government_falls").
+% the v13 loop-closers: a surrender, a crushed uprising, an amnesty,
+% an aid cutoff, a walk-out or relief-for-reform is an ending;
+% condemn-aggression is an opener, deliberately absent
+landmark("surrender"). landmark("crush_uprising").
+landmark("ease_repression"). landmark("cut_aid").
+landmark("reject_mediation"). landmark("reward_reform").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)

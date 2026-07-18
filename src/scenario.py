@@ -20,6 +20,7 @@ class Scenario:
         'demand':           "{0} presses demands on {1}, souring relations",
         'divert':           "facing unrest at home, {0}'s leadership manufactures a dispute with {1} to rally the public",
         'condemn':          "{0} publicly condemns the repression in {1}, and relations sour",
+        'condemn-aggression': "{0} condemns {1}'s war on {2}, and relations with {1} sour",
         'threaten':         "{0} issues open threats against {1} — relations turn hostile and channels close",
         'impose-sanctions': "{0} imposes sanctions on {1}, biting into its economy and stoking popular discontent",
         'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose",
@@ -36,6 +37,8 @@ class Scenario:
         'mediate':          "{0} steps in to mediate between {1} and {2}, reopening channels",
         'mediate-conflict': "{0} brokers wartime talks between {1} and {2}",
         'ceasefire':        "a ceasefire takes hold between {0} and {1}",
+        'surrender':        "its war chest empty, {0} capitulates to {1}",
+        'reject-mediation': "{0} walks out of the talks with {1}: mediation collapses",
         'deescalate':       "{0} steps back from confrontation with {1}",
         'negotiate':        "{0} and {1} talk their dispute back down to normal relations",
         'provide-aid':      "{0} extends aid to {1}, drawing the two closer",
@@ -50,11 +53,15 @@ class Scenario:
         'rise-up':          "the protests in {1} boil over into open uprising",
         'yield-to-pressure': "under pressure from the streets, {0} accepts a ceasefire with {1}",
         'crackdown':        "{0} cracks down on the protests",
+        'crush-uprising':   "{0} crushes the uprising by force",
         'concede':          "{0} concedes to the protesters and enacts reforms",
+        'ease-repression':  "{0} eases its grip, lifting the repression",
         'government-falls': "the government of {0} falls; a new leadership promises reform",
         'demobilize':       "{0} stands down from its war footing",
         'recover':          "{0} turns to rebuilding at home",
         'lift-sanctions':   "{0} lifts its sanctions on {1}",
+        'cut-aid':          "{0} cuts off its aid to {1}",
+        'reward-reform':    "{0} lifts its sanctions on {1}, rewarding the reforms",
     }
 
     # opening-state phrasings for the dynamic relations

@@ -50,6 +50,7 @@ class CAMEOScenarioGenerator:
         'demand':            ('10', [0, 1],    False),
         'divert':            ('10', [0, 1],    False),
         'condemn':           ('11', [0, 1],    False),
+        'condemn-aggression': ('11', [0, 1],   False),
         'threaten':          ('13', [0, 1],    False),
         'impose-sanctions':  ('17', [0, 1],    False),
         'sanction-dependent': ('17', [0, 1],   False),
@@ -62,11 +63,14 @@ class CAMEOScenarioGenerator:
         'offensive':         ('19', [0, 1],    False),
         'skirmish':          ('19', [0, 1],    True),   # clashes read both ways
         'expel-diplomats':   ('16', [0, 1],    False),
+        'cut-aid':           ('16', [0, 1],    False),
+        'reject-mediation':  ('12', [0, 1],    False),
         'arm-ally':          ('07', [0, 1],    False),
         'consult':           ('04', [0, 1],    True),
         'mediate':           ('04', [0, 1, 2], True),
         'mediate-conflict':  ('04', [0, 1, 2], True),
         'ceasefire':         ('08', [0, 1],    True),
+        'surrender':         ('08', [0, 1],    True),
         'deescalate':        ('08', [0, 1],    True),
         'negotiate':         ('05', [0, 1],    True),
         'provide-aid':       ('07', [0, 1],    False),
@@ -79,11 +83,14 @@ class CAMEOScenarioGenerator:
         'rise-up':           ('14', [1],       False),
         'yield-to-pressure': ('08', [0, 1],    True),
         'crackdown':         ('17', [0],       False),
+        'crush-uprising':    ('17', [0],       False),
         'concede':           ('08', [0],       False),
+        'ease-repression':   ('08', [0],       False),
         'government-falls':  ('14', [0],       False),
         'demobilize':        ('08', [0],       False),
         'recover':           ('06', [0],       False),
         'lift-sanctions':    ('08', [0, 1],    False),
+        'reward-reform':     ('08', [0, 1],    False),
     }
 
     # the surprise floor: a beat whose -100*log10 smoothed observed
@@ -91,22 +98,20 @@ class CAMEOScenarioGenerator:
     # observed on very heavily observed pairs (share < 1/1000)
     SURPRISE_MAX = 300
 
-    def __init__(self, task, horizon, gdelt_grounder=GdeltGrounder):
-        """task: a grounded cameo task; task.event_record (set by
-        GdeltGrounder.ground) becomes the surprise weights the
-        objective minimizes and the floor prunes by.
-        gdelt_grounder: the grounder whose country-code mapping keys
-        the record (to_code is a classmethod, so the class itself is
-        the default — pass the instance when subclassing changed it)."""
-        self.task = task
-        self.horizon = horizon
-        self.gdelt_grounder = gdelt_grounder
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    DOMAINFILE = os.path.join(HERE, 'cameo-v12', 'domain.pddl')  # the live model
 
-        compilationlist = []
+    def __init__(self, countries: list, as_of: str, **args):
+        
+        self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
+        self.task = self.gdelt_grounder.ground(self.DOMAINFILE, utilities=args.get('utilities', 'off'))
+        self.horizon = args.get('horizon', 5)
+
+        compilationlist  = []
         compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
         compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
-        self.planner = ASPPlanner(task, 'seq', compilationlist)
+        self.planner = ASPPlanner(self.task, 'seq', compilationlist)
 
         # the encoding's pacing section replaces the base encoding's
         # exactly-one-action rule with an at-most-one choice plus stop
@@ -125,7 +130,7 @@ class CAMEOScenarioGenerator:
         # the exact program handed to clingo, kept for lp_program()
         self._lp_program = '\n'.join((
             f'%% Complete logic program of CAMEOScenarioGenerator '
-            f'(horizon {horizon}).',
+            f'(horizon {self.horizon}).',
             '%% Directly runnable — `clingo <this file>` (a python-enabled '
             'clingo build):',
             '%% the #script main in the soundness section grounds base, '
@@ -138,7 +143,7 @@ class CAMEOScenarioGenerator:
             'enable_python; \\',
             '%%   enable_python(); from clingo.application import *; \\',
             '%%   clingo_main(Application(), [\'<this file>\'])"',
-            f'#const horizon={horizon}.',
+            f'#const horizon={self.horizon}.',
             '',
             '%% ------- task facts (compiled by ASPPlanner) -------',
             self.planner.task_facts,
@@ -158,10 +163,10 @@ class CAMEOScenarioGenerator:
         for name in self.ENCODINGS:
             self.ctl.load(os.path.join(self.ENCODINGS_DIR, name))
 
-        parts = [('base', []), ('check', [clingo.Number(horizon)])]
-        parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
+        parts  = [('base', []), ('check', [clingo.Number(self.horizon)])]
+        parts += [('step', [clingo.Number(t)]) for t in range(1, self.horizon + 1)]
         self.ctl.ground(parts)
-        self.ctl.assign_external(clingo.Function('query', [clingo.Number(horizon)]), True)
+        self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
     @staticmethod
     def _is_exactly_one_occurs(term):
@@ -304,7 +309,8 @@ class CAMEOScenarioGenerator:
             elif base in ('protest', 'rise-up'):     # (group, country)
                 lines += [fact(base, pop_of[g], g, w(g, g, root, False))
                           for g in countries if g in pop_of]
-            elif base in ('crackdown', 'concede', 'government-falls'):
+            elif base in ('crackdown', 'crush-uprising', 'concede',
+                          'ease-repression', 'government-falls'):
                 lines += [fact(base, g, pop_of[g], w(g, g, root, False))
                           for g in countries if g in pop_of]   # (country, group)
             else:                            # recover: solo actor
@@ -421,8 +427,7 @@ class CAMEOScenarioGenerator:
                     key=lambda u: (-u[1], u[0]))
                 best = Scenario(self.task, plan,
                                 surprise=costs[0] if costs else 0,
-                                telling_surprise=(costs[1] if pricing
-                                                  and len(costs) > 1 else None),
+                                telling_surprise=(costs[1] if pricing and len(costs) > 1 else None),
                                 changes=self._extract_changes(shown),
                                 focal=elected, utilities=utilities)
                 if model.optimality_proven:

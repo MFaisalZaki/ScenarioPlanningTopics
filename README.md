@@ -11,10 +11,10 @@ shaped account of the window, not a point forecast.
 
 Everything of substance lives in two places:
 
-- **the world model** — a PDDL domain (`src/cameo-v12/`, the live
+- **the world model** — a PDDL domain (`src/cameo-v13/`, the live
   version) whose actions abstract the CAMEO event taxonomy: demand,
   threaten, impose-sanctions, attack, ceasefire, form-alliance,
-  protest, government-falls, … 37 actions in all;
+  protest, government-falls, … 44 actions in all;
 - **the encodings** — one ASP file per rule group in
   `src/encodings/` (mapped in detail by
   [`src/encodings/readme.md`](src/encodings/readme.md), the deep

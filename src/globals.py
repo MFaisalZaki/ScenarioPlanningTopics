@@ -11,5 +11,7 @@ CAMEO_V10 = os.path.join(HERE, 'cameo-v10')  # frozen previous model (v9 +
                                              # directed mobilization)
 CAMEO_V11 = os.path.join(HERE, 'cameo-v11')  # frozen previous model (v10 +
                                              # dynamic alliances)
-CAMEO_V12 = os.path.join(HERE, 'cameo-v12')  # the live domain (v11 +
+CAMEO_V12 = os.path.join(HERE, 'cameo-v12')  # frozen previous model (v11 +
                                              # domestic depth)
+CAMEO_V13 = os.path.join(HERE, 'cameo-v13')  # the live domain (v12 +
+                                             # the loop closures)

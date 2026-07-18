@@ -32,7 +32,7 @@ The wider pipeline:
    of a simplified world model whose action vocabulary (threaten,
    negotiate, impose sanctions, attack, cease fire, …) is based on
    CAMEO, a standard taxonomy for coding political events. The live
-   model is `src/cameo-v12/` (earlier versions stay frozen alongside).
+   model is `src/cameo-v13/` (earlier versions stay frozen alongside).
 3. **Solve.** The clingo solver fills the window subject to the rules
    in these encodings and returns the optimal model — the most
    plausible sound story the world model admits

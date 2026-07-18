@@ -71,7 +71,7 @@ from pathlib import Path
 from unified_planning.io import PDDLReader
 from unified_planning.model import Object
 
-from globals import CAMEO_V12
+from globals import CAMEO_V13
 
 # GDELT 1.0 daily export, 0-based column indices
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
@@ -762,7 +762,7 @@ class GdeltGrounder:
         print(f'fitting utilities from {weeks} windows ending {end} '
               f'(one-time; cached for reuse)...')
         if domain is None:
-            domain = Path(CAMEO_V12) / 'domain.pddl'
+            domain = Path(CAMEO_V13) / 'domain.pddl'
         if prior is None:
             with open(Path(__file__).resolve().parent
                       / 'utilities-example.json') as f:
