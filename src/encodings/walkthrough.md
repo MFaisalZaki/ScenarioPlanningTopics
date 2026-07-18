@@ -6,6 +6,17 @@ carved away, what it derived, what it priced, what it chose. Every
 number below is real solver output; the last section has the script
 to reproduce all of it.
 
+> **A note on the breadth objective.** This walkthrough's staircase
+> uses the *lexicographic* breadth fact, `maximizeLadderShifts` —
+> breadth above everything, the wide week at any price — because it
+> makes each batch's contribution starkest. The shipped standing
+> question has since moved to `breadthBonus(50)` (breadth as an
+> exchange rate at the surprise level; see readme.md), under which
+> this same window resolves to a four-beat, one-shift week at 514.
+> Both optima are pinned by `tests/test_standing.py`; every solve
+> below still reproduces exactly with the facts shown in
+> [Reproduce it](#reproduce-it).
+
 The setup is the three-country toy world
 ([`../cameo-v7/problem.pddl`](../cameo-v7/problem.pddl): alden the
 status-quo major power, borvia the revisionist in the middle, cedra

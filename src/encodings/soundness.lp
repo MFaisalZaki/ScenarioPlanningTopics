@@ -190,12 +190,14 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
 % landmark (stories that run to the horizon never trigger this). Under
 % justification — a focal question, or shape("plot") — the goal
 % defines done: a story may rest once every beat is justified toward
-% its changes, so landmarks govern only the unjustified telling
+% its changes, so landmarks govern only the unjustified telling.
+% Under allowLulls quiet no longer marks the end — the lull-aware
+% ending rules in the check part take over
 :- stopped(t), acted(t-1), eventName(t-1, N), actionBase(N, B),
-   not landmark(B), not needsJustification.
+   not landmark(B), not needsJustification, not allowLulls.
 
 % no story ends mid-protest: an unanswered protest is a hanging thread
-:- stopped(t), acted(t-1),
+:- stopped(t), acted(t-1), not allowLulls,
    holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
 
 % --- narrative repetition -----------------------------------------------
@@ -210,6 +212,27 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
 
 #program check(t).
 
-% ...and the third telling of the same event is padding, not plot: no
-% identical beat appears more than twice in one story
-:- query(t), action(A), 3 <= #count { T : occurs(A, T), T = 1..t }.
+% ...and repeated tellings of the same event are padding, not plot:
+% the cap scales with the window — two tellings up to horizon 11
+% (bit-for-bit the old rule), one more for every four beats beyond
+% (t here IS the horizon: check(t) grounds at query time)
+repCap(2)   :- query(t), t/4 <= 2.
+repCap(t/4) :- query(t), t/4 > 2.
+:- query(t), action(A), repCap(C),
+   C + 1 <= #count { T : occurs(A, T), T = 1..t }.
+
+% --- endings across lulls -----------------------------------------------
+
+% under lulls quiet no longer marks the end: the story ends at its
+% LAST event, and only that ending answers to the landmark gate — an
+% interior lull is a pause, not a resting point. A story whose last
+% event sits at the horizon is still a legitimate cliffhanger (T < t)
+actedAfter(T) :- query(t), allowLulls, acted(T2), T = 1..t, T2 > T.
+lastActed(T)  :- query(t), allowLulls, acted(T), not actedAfter(T).
+
+:- query(t), allowLulls, lastActed(T), T < t, eventName(T, N),
+   actionBase(N, B), not landmark(B), not needsJustification.
+
+% ...and no story ENDS mid-protest — though a lull may pause one
+:- query(t), allowLulls, lastActed(T), T < t,
+   holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), T).

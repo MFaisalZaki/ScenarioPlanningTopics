@@ -101,14 +101,30 @@ class CAMEOScenarioGenerator:
         """The product route: ground the live model (DOMAINFILE) from
         GDELT for these countries (ISO-3 codes or full names; as_of
         anchors the window) and compile the solver. Options in args:
-        horizon (story length in beats, default 5) and
-        include_utilities (learn the rational-actor weights from
-        GDELT behavior and price self-harm; default False)."""
+        horizon (story length in beats — beats are weeks; default 5,
+        practical ceiling ~13, one quarter), history_weeks (walk that
+        many past windows for the realism base rates — root priors,
+        quiet share, transition counts; default 26, 0 skips the walk
+        and reproduces the bare record pricing) and include_utilities
+        (learn the rational-actor weights from GDELT behavior and
+        price self-harm; default False)."""
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(
             self.DOMAINFILE,
-            include_utilities=args.get('include_utilities', False))
+            include_utilities=args.get('include_utilities', False),
+            history_weeks=args.get('history_weeks', 26))
         self._compile(task, args.get('horizon', 5))
+
+    @classmethod
+    def from_task(cls, task, horizon=5):
+        """The API/test route: compile an already-grounded (or
+        hand-built) task — records ride on the task object exactly as
+        ground() attaches them."""
+        self = cls.__new__(cls)
+        self.gdelt_grounder = GdeltGrounder(
+            [str(o.name) for o in task.objects(task.user_type('country'))])
+        self._compile(task, horizon)
+        return self
 
     def _compile(self, task, horizon):
         """The shared tail of both constructors: compile the task with
@@ -201,19 +217,22 @@ class CAMEOScenarioGenerator:
         grounding; the encodings derive the surprise weights
         themselves: the news-feed table (OBSERVABLE)
         as observable/3 + mutualEvent/1 and task.event_record as
-        observed/4 for plausibility.lp; task.transition_record
-        (week-over-week transition counts) as ladderCount/3 +
-        tieCount/3 for outcome-pricing.lp; task.utility_record as
-        defaultWeight/2 + countryWeight/3 for utility.lp. Plus the two
-        per-task options: task.report_changes asks for the
-        net-relation-change report alone (constraint-free, e.g. for
-        scoring an open-ended story) and task.quiet_cost;
-        task.dyad_record (the raw dyad/protest aggregates) as
-        dyadStat/7 + dyadStatLong/7 + protests/2 + actorEvents/2 +
-        minDyadEvents/1, from which grounding.lp derives the dynamic
-        opening state
-        (an int, surprise units) prices each quiet beat, so stopping
-        early is no longer free."""
+        observed/4 for plausibility.lp; task.prior_record (the
+        historical base rates) as dense rootPrior/4 + quietCount/2,
+        the priors plausibility.lp blends the week's record toward;
+        task.transition_record (week-over-week transition counts) as
+        ladderCount/3 + tieCount/3 for outcome-pricing.lp;
+        task.utility_record as defaultWeight/2 + countryWeight/3 for
+        utility.lp; task.dyad_record (the raw dyad/protest
+        aggregates) as dyadStat/7 + dyadStatLong/7 + protests/2 +
+        actorEvents/2 + minDyadEvents/1, from which grounding.lp
+        derives the dynamic opening state. Plus the option facts:
+        task.report_changes asks for the net-relation-change report
+        alone (constraint-free, e.g. for scoring an open-ended
+        story); task.quiet_cost (an int, surprise units) overrides
+        the derived quiet price; allowLulls goes out on long horizons
+        (or task.allow_lulls) when quiet is priced; beatDays/1 states
+        the beat stride."""
         task = self.task
         lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
                  for base, (root, kind, _) in sorted(self.OBSERVABLE.items())]
@@ -251,6 +270,24 @@ class CAMEOScenarioGenerator:
                   for rel, row in sorted(transitions.get('ties', {}).items())
                   for outcome, n in sorted(row.items())]
 
+        # the historical base rates (task.prior_record), emitted DENSE:
+        # one row per scored root and ladder level (plus the domestic
+        # pool "any"), K=0 rows included, M the level's all-root
+        # volume — plausibility.lp's blend needs the full conditional
+        # (a missing row would leave a beat unpriced, which its guard
+        # turns into UNSAT rather than a free beat)
+        prior = getattr(task, 'prior_record', None) or {}
+        if prior:
+            k_of, m_of = prior.get('roots', {}), prior.get('levels', {})
+            lines += [f'rootPrior("{root}", @q("{level}"), '
+                      f'{k_of.get((root, level), 0)}, {m_of.get(level, 0)}).'
+                      for root in sorted({r for r, _, _ in self.OBSERVABLE.values()})
+                      for level in ('neutral', 'tense', 'hostile',
+                                    'in-conflict', 'any')]
+            q, w = prior.get('quiet', (0, 0))
+            if w:
+                lines.append(f'quietCount({int(q)}, {int(w)}).')
+
         for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
             lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else
                       f'countryWeight(constant(@q("{c}")), "{f}", {int(w)}).'
@@ -260,6 +297,24 @@ class CAMEOScenarioGenerator:
             lines.append('reportChanges.')
         if getattr(task, 'quiet_cost', None) is not None:
             lines.append(f'quietCost({int(task.quiet_cost)}).')
+
+        # long windows pace differently: quiet beats mid-story become
+        # legal (and priced — pacing.lp/plausibility.lp; the encoding
+        # rejects unpriced lulls loudly). task.allow_lulls forces the
+        # relaxation on for short-horizon experiments
+        quiet_priced = (bool(prior.get('quiet', (0, 0))[1]) if prior else False
+                        ) or getattr(task, 'quiet_cost', None) is not None
+        if quiet_priced and (getattr(task, 'allow_lulls', False)
+                             or self.horizon > 6):
+            lines.append('allowLulls.')
+
+        # the beat stride, for self-describing dumps and reports
+        lines.append(f'beatDays({int(self.gdelt_grounder.days)}).')
+
+        # raw fact strings riding on the task verbatim — how tests
+        # (which strip defaults.lp) set standing-question facts like
+        # electFocal or breadthBonus per run
+        lines += [str(f) for f in (getattr(task, 'extra_facts', None) or [])]
         return '\n'.join(lines)
 
     def outcome(self, budget=None, validate=True):
@@ -307,7 +362,10 @@ class CAMEOScenarioGenerator:
                     utilities=sorted(
                         ((s.arguments[0].string, s.arguments[1].number)
                          for s in shown if s.match('utilityShift', 2)),
-                        key=lambda u: (-u[1], u[0])))
+                        key=lambda u: (-u[1], u[0])),
+                    beats=sorted(s.arguments[1].number for s in shown
+                                 if s.match('occurs', 2)),
+                    horizon=self.horizon)
                 if model.optimality_proven:
                     break
         if best is not None and validate:

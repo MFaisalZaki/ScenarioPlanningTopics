@@ -120,7 +120,7 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, surprise=None, changes=None,
-                 focal=None, utilities=None):
+                 focal=None, utilities=None, beats=None, horizon=None):
         self.focal = focal          # the solver-elected protagonist (elect
                                     # runs — the standing default: the country
                                     # whose standing most plausibly changed)
@@ -132,14 +132,30 @@ class Scenario:
         self.surprise = surprise    # solver cost: -100*log10 of the story's
                                     # likelihood — beat-level against the
                                     # observed record, or, under outcome
-                                    # pricing, the weekly outcome's
+                                    # pricing, the window outcome's
         self.changes = changes or []    # net relation changes over the story
                                         # (report runs only): ('shift', a, b,
                                         # from, to) / ('gained'|'lost', rel, a, b)
+        self.beats = beats or []    # the acted beat numbers, in plan order —
+                                    # gaps are lulls (allowLulls runs only)
+        self.horizon = horizon      # the window length in beats (beats are
+                                    # weeks), for the narration's span word
+
+    def span(self):
+        """What the window reads as in prose: the default 5-beat story
+        tells a week of headlines; longer horizons read as their
+        calendar span (beats are weeks)."""
+        h = self.horizon or 0
+        return 'week' if h <= 6 else 'month' if h <= 9 else 'quarter'
 
     def probability(self):
-        """The story's likelihood, decoded from the solver's cost."""
-        return 10 ** (-self.surprise / 100) if self.surprise is not None else None
+        """The story's likelihood, decoded from the solver's cost —
+        clamped at 1: a breadth bonus (focal.lp) can push the model
+        cost negative, and then the number is a conviction score, not
+        a pure likelihood."""
+        if self.surprise is None:
+            return None
+        return min(10 ** (-self.surprise / 100), 1.0)
 
     # --- wording helpers --------------------------------------------------
 
@@ -169,7 +185,15 @@ class Scenario:
         lines = ['The world today:']
         lines += [f'  - {p}' for p in self._setting()]
         lines.append('The story:')
-        for t, ai in enumerate(self.plan.actions, 1):
+        beats = (self.beats if len(self.beats) == len(self.plan.actions)
+                 else range(1, len(self.plan.actions) + 1))
+        last_beat = 0
+        for t, (beat, ai) in enumerate(zip(beats, self.plan.actions), 1):
+            gap = beat - last_beat - 1
+            if gap > 0:      # an interior lull (allowLulls runs only)
+                lines.append('      — a quiet week passes' if gap == 1
+                             else f'      — {gap} quiet weeks pass')
+            last_beat = beat
             params = [self.pretty(p) for p in ai.actual_parameters]
             base = self._base(ai.action.name)
             text = (self.TEMPLATES.get((base, len(params)))
@@ -177,7 +201,8 @@ class Scenario:
                         base, base + ' (' + ', '.join(params) + ')'))
             lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
         if self.focal:
-            lines.append(f'The week belongs to {self.pretty(self.focal)}.')
+            lines.append(f'The {self.span()} belongs to '
+                         f'{self.pretty(self.focal)}.')
         if self.changes:
             lines.append('What changed:')
             lines += ['  - ' + self._change_phrase(c) for c in self.changes]

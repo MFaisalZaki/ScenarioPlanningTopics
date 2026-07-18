@@ -11,13 +11,13 @@ generator asks the full question with no flags:
 | File | Job | Enabled by |
 |---|---|---|
 | `grounding.lp` | the opening state itself, derived from the raw news aggregates | `dyadStat/7` (`task.dyad_record`) |
-| `defaults.lp` | the standing configuration: elected focal, breadth, all four shapes, the surprise floor — as facts | always |
-| `pacing.lp` | the horizon is a window, not a quota | always |
-| `soundness.lp` | one connected plot; landmarks; closed-world falsity | always |
-| `plausibility.lp` | the record prices every beat; the `#minimize` | `observed/4` counts (+ `quietCost`) |
+| `defaults.lp` | the standing configuration: elected focal, the breadth exchange rate, all four shapes, the surprise floor — as facts | always |
+| `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls` | always |
+| `soundness.lp` | one connected plot; landmarks (lull-aware); horizon-scaled repetition cap; closed-world falsity | always |
+| `plausibility.lp` | the record prices every beat — blended toward per-level base rates and conditioned on the pair's level at the previous beat; the quiet price; the `#minimize` | `observed/4` counts; `rootPrior/4` counts switch on the conditional pricing (`task.prior_record`) |
 | `report.lp` | net changes at the window's close, `#show`n | `hasReport` (any asker) |
-| `focal.lp` | the "what about X?" question; justification machinery | `focalCountry` / `electFocal` |
-| `outcome-pricing.lp` | weekly outcome priced by measured transitions | `ladderCount`/`tieCount` counts |
+| `focal.lp` | the "what about X?" question; justification machinery; the breadth bonus | `focalCountry` / `electFocal` |
+| `outcome-pricing.lp` | the window outcome priced by measured transitions | `ladderCount`/`tieCount` counts (`task.transition_record`, fed by the history walk) |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
 | `utility.lp` | rational actors: self-harm priced, winners-and-losers ledger | `defaultWeight`/`countryWeight` facts |
 
@@ -116,12 +116,22 @@ up after a pause), and the empty story is not a scenario. Fewer beats
 multiply fewer probabilities, so the most plausible outcome often
 settles early — unless quiet is priced (below).
 
+Under **`allowLulls`** (driver-emitted on horizons above 6 whenever a
+quiet price exists) the commitment relaxes: a mid-story quiet beat is
+a slow week, legal and priced, and the story's end is its *last
+event* (the lull-aware ending rules in `soundness.lp`'s check part
+take over the landmark gate; the leading lull stays forbidden — pure
+symmetry breaking). Unpriced lulls are loud UNSAT, never free
+stretching.
+
 **Example.** With horizon 5, `occurs` at beats 1 and 2 and nothing at
 beat 3 is a two-beat story — beats 4–5 must stay quiet (no resuming).
 Since each event's probability is < 1, a 2-beat story is never more
 expensive than the same 2 beats plus a third: extra beats must be
 *forced* by a constraint (a shape, the focal question), never chosen
-for color.
+for color. At horizon 13 with `allowLulls` and a quiet price of 30,
+`recover — quiet — recover` is a legal three-beat span costing
+34 + 30 + 34: the pause is bought, not smuggled.
 
 ### `soundness.lp` — the story is one connected plot
 
@@ -190,17 +200,57 @@ of the two beats' smoothed shares. Minimizing the sum of surprises
 IS maximizing the story's probability; the solver's model cost needs
 no post-processing.
 
-### `outcome-pricing.lp` (opt-in) — the weekly outcome outranks the telling
+**With base rates — the conditional table.** The uniform smoothing
+above has an honest weakness: it prices the never-observed flat —
+attack between two silent countries reads 130 ≈ 5% a week, orders of
+magnitude too cheap, and *cheaper* than on a busy pair. With
+`rootPrior/4` facts (dumped dense from `task.prior_record`: on
+dyad-windows standing at each ladder level, how often each root got
+reported the following window, plus the domestic pool `"any"`), the
+table gains a level column and the blend replaces the flat +1:
+
+```prolog
+eventCost(E, A, B, L, @blend(N, T, K, M, RC, ESS)) :-
+    observable(E, R, "dyadic"), not mutualEvent(E), A != B,
+    pairN(A, B, R, N), pairTotal(A, B, T), ladder(L),
+    rootPrior(R, L, K, M), rootCount(RC), ess(ESS).
+```
+
+`@blend` shrinks the week's pair share toward the prior share
+p0 = (K+1)/(M+RC) with equivalent sample size 10 (`priorEss/1`
+overrides): share = (N + 10·p0)/(T + 10). And the join goes
+*dynamic* — `stepCost` reads the pair's level **at beat t−1**
+(`pairLevelAt`, pricing's own ungated copy of the per-beat ladder
+track), so a story that escalates a dyad reprices every later beat
+on it: attack-from-neutral costs the archive's rare tail (~400,
+under the priors-mode `surpriseMax(500)`), the same attack after two
+escalating beats costs the hostile row's price. The solver reasons
+about escalation making war cheaper — that is the point. Under
+priors every event beat must find a price: a prior table missing a
+root admits **no story** (the `priced` guard) rather than telling
+free beats. With no `rootPrior` facts the bare `eventCost/4` table
+above stands, bit-for-bit.
+
+**The quiet price.** `quietPrice/1` is derived the same way —
+`@surprise(Q, W, 2)` over `quietCount(Q, W)`, the archive's share of
+dyad-windows with nothing reported — and an explicit `quietCost/1`
+fact overrides the derivation. Every quiet beat costs it: stopping
+early buys its remaining quiet, and under `allowLulls` a mid-story
+pause buys its week, so the probability always reads
+P(events) · P(quiet beats).
+
+### `outcome-pricing.lp` — the window outcome outranks the telling
 
 With `ladderCount/3`/`tieCount/3` facts (raw week-over-week dyad-state
-transition counts, attached as `task.transition_record`; the
-smoothed `transitionCost`/`tieChangeCost` weights are derived in the
-encoding), every dyad's *net weekly outcome* — its
+transition counts, attached as `task.transition_record` — the
+history walk feeds them by default, `--history-weeks 0` withholds
+them; the smoothed `transitionCost`/`tieChangeCost` weights are
+derived in the encoding), every dyad's *net window outcome* — its
 ladder transition, persistence included, and each symmetric tie
 kept/lost/gained/none — is priced and minimized at a priority **above**
-the beat-level surprise: first the most probable weekly outcome the
+the beat-level surprise: first the most probable window outcome the
 world model can realize, then the most plausible telling of it. The
-reported probability becomes the weekly outcome's.
+reported probability becomes the window outcome's.
 
 **Example.** History says hostile dyads stayed hostile 90 weeks out
 of 100 and went to war in 8. With smoothing 4:
@@ -260,23 +310,32 @@ tie gained or lost, net of reversals. Focal stories are also
 **justified**: every beat writes part of the answer or feeds a later
 justified beat through a causal link — relevance is structural, not
 priced, so a beat the record makes nearly free is still out if
-nothing needs it. `maximizeLadderShifts` (also a standing
-default) adds a top-priority breadth objective: shift the focal
-ladder with as many countries as possible, then let the lower levels
-pick the telling.
+nothing needs it. `breadthBonus(50)` (a standing default) makes
+breadth an *exchange rate*: each distinct country the focal ladder
+ends shifted with earns 50 surprise back at the same level the
+telling pays, so wide weeks win exactly when the record supports the
+widening. The legacy `maximizeLadderShifts` fact instead puts
+breadth at priority 2, lexicographic — and, when present, disables
+the bonus.
 
-**Example.** The breadth objective is one line:
+**Example.** The two breadth objectives are one line each:
 
 ```prolog
 #maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
+#minimize { -W@0, C, "breadth" : focalLadderMoved(C), breadthBonus(W),
+            not maximizeLadderShifts }.
 ```
 
-— at priority 2, score 1 per *distinct country* the focal's ladder
-ends shifted with. If borvia is elected, a story shifting
-borvia–alden *and* borvia–cedra scores 2 and beats every one-shift
-story, no matter how much cheaper the one-shift story is at
-priority 0: higher levels are decided first, absolutely. Surprise
-only picks the cheapest *among* the two-shift stories.
+Under the bonus, a second shift whose cheapest widening beat costs
+102 is *not* taken at `breadthBonus(50)` (it earns 50, costs 102)
+and *is* taken at `breadthBonus(200)` — plausibility can veto drama,
+at a price the backtest can tune. Under the legacy fact a two-shift
+story beats every one-shift story no matter how much cheaper the
+one-shift telling is: higher levels are decided first, absolutely.
+One caveat rides with the bonus: it is *inside* the priority-0 cost,
+so a wide cheap week can push the model cost negative —
+`Scenario.probability` clamps at 1 and the number reads as a
+conviction score (utility.lp's caveat, same shape).
 
 ### `utility.lp` (opt-in) — rational actors
 
@@ -383,23 +442,24 @@ single point at a higher level beats any saving at a lower one.
 
 | Priority | Objective | Statement | Enabled by |
 |---|---|---|---|
-| 2 | breadth: focal ladder shifted with as many countries as possible | `#maximize { 1@2, C : focalLadderMoved(C), ... }` | `maximizeLadderShifts` (a standing default) |
-| 1 | the weekly outcome's probability | `#minimize { W@1, ... : outcomeCost(...) }` | `ladderCount/3` facts |
-| 0 | the telling's beat-level surprise + priced quiet + irrationality (one summed level) | `#minimize { W, t : stepCost(t, W) }` and utility's irrationality minimize | always |
+| 2 | *(legacy)* breadth: focal ladder shifted with as many countries as possible | `#maximize { 1@2, C : focalLadderMoved(C), ... }` | `maximizeLadderShifts` |
+| 1 | the window outcome's probability | `#minimize { W@1, ... : outcomeCost(...) }` | `ladderCount/3` facts (fed by the history walk) |
+| 0 | the telling's beat-level surprise + priced quiet + the breadth bonus + irrationality (one summed level) | `#minimize { W, t : stepCost(t, W) }`, the breadth `#minimize { -W@0, ... }`, utility's irrationality minimize | always |
 
 **Worked example** (the walkthrough's real numbers). On the toy
 window the engine floor's optimum is the one-beat `recover(cedra)`
-at surprise 34. Turn on the focal election and breadth: a
+at surprise 34. Under the LEGACY lexicographic breadth, a
 two-`demand` story shifting borvia's ladder with BOTH neighbours
 scores 2 at priority 2, so it wins even though its telling costs
-300 — priority 0 never gets a vote against a breadth point. Add the
-four shapes and the cheapest surviving two-shift telling needs five
-beats: 654. Reading it back: each level *bought* something, and the
-ledger is exact — breadth bought the wider week for
-10^((300−130)/100) ≈ ×50 of probability, the shapes bought narrative
-coherence for another 10^((654−300)/100) ≈ ×3500 — and the solver's
-final cost still decodes as the story's probability,
-10^(−654/100) ≈ 2.9·10⁻⁷.
+300 — priority 0 never gets a vote against a breadth point; with the
+four shapes the cheapest surviving two-shift telling needs five
+beats: 654 (breadth bought the wider week for ×50 of probability,
+the shapes another ×3500). Under the STANDING `breadthBonus(50)` the
+same window resolves differently: the second shift's cheapest
+widening beats cost more than the 50 they earn, so the optimum is
+the four-beat one-shift week at 514 — ×25 more probable than the
+wide telling the legacy mode forces. Both numbers are pinned by
+`tests/test_standing.py`.
 
 ## Options → facts → effect
 
@@ -414,14 +474,17 @@ what actually changes in the solve.
 | `--gdelt C1 C2 …` | the task itself + `observed/4` counts (+ the `observable/3` table) | grounds the world from GDELT for these countries and prices every beat against the observed record |
 | *(automatic)* `task.dyad_record` | `dyadStat/7`, `dyadStatLong/7`, `protests/2`, `actorEvents/2`, `minDyadEvents/1` | `grounding.lp` derives the dynamic opening state from the raw aggregates inside the solve; the driver copies it back onto the UP task for validation and narration |
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
-| `--horizon N` | grounding of `step(1..N)` | the window length in beats (a maximum, not a quota) |
+| `--horizon N` | grounding of `step(1..N)`; `allowLulls` above 6 (quiet priced) | the window length in beats — beats are weeks (a maximum, not a quota); long horizons pace with priced lulls and a scaled repetition cap |
+| `--history-weeks N` (default 26) | dense `rootPrior/4`, `quietCount/2`, `ladderCount/3`, `tieCount/3` (`task.prior_record` + `task.transition_record`, the `HistoryEstimator` walk) | the realism base rates: pricing goes level-conditional and prior-blended, quiet gets its measured price, and outcome pricing switches on — reported probability becomes the window outcome's. `0` = the bare record pricing |
+| `--utilities` (`ground(include_utilities=True)`) | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. The weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
-| *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment) |
-| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax(300)` | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, all four shapes hold, and the surprise floor stands; edit `defaults.lp` to change the standing question |
-| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. The record is week-over-week transition counts, externally estimated |
-| *(API only)* `ground(include_utilities=True)` | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. The weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
+| *(API only)* `task.quiet_cost` | `quietCost(W)` | overrides the derived quiet price: each quiet beat costs W surprise |
+| *(API only)* `task.allow_lulls` | `allowLulls` (quiet priced) | force lull pacing at short horizons (tests, experiments) |
+| *(API only)* `task.prior_record` / `task.transition_record` | as `--history-weeks` | hand-fed base rates — the estimator's shape, any source |
+| *(default, `defaults.lp`)* | `electFocal`, `breadthBonus(50)`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors) | every run elects the focal ("whose position most plausibly moves this window?"), breadth trades at 50 surprise per shifted country, all four shapes hold, and the surprise floor stands; a `maximizeLadderShifts` fact restores lexicographic breadth; edit `defaults.lp` to change the standing question |
 | *(API only)* `ground(domain)` | (changes the compiled task) | which world model tells the story (the driver passes the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
+| *(API only)* `task.extra_facts` | verbatim | raw standing-question facts per run — how the tests set `electFocal`/`breadthBonus` with `defaults.lp` stripped |
 
 ## References
 

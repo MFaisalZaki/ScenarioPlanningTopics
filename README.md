@@ -1,13 +1,16 @@
 # The bare-minimal scenario engine
 
 This project turns last week's news into **the single most plausible
-story of the week** — one news-style event per beat, causally
-connected, priced against what the news actually reported — by
-compiling a small geopolitical world model into an answer-set program
-and letting the [clingo](https://potassco.org) solver find the optimal
-model. The optimum *is* the story; its cost *is* the story's
-probability. The goal is narrative quality: a sound, connected,
-shaped account of the window, not a point forecast.
+story of the window** — one news-style event per beat, causally
+connected, priced against what the news actually reported *and*
+against what history says such weeks do (per-level base rates and
+persistence-heavy transition odds, estimated from the GDELT archive)
+— by compiling a small geopolitical world model into an answer-set
+program and letting the [clingo](https://potassco.org) solver find
+the optimal model. The optimum *is* the story; its cost *is* the
+story's probability. Beats are weeks: the default five-beat window
+reads as the week's headlines, `--horizon 13` tells a quarter, with
+quiet weeks priced as pauses.
 
 Everything of substance lives in two places:
 
@@ -33,12 +36,12 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 
 | File | Job |
 |---|---|
-| `src/main.py` | the product: ground → dump → solve → narrate (~56 lines) |
-| `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) |
+| `src/main.py` | the product: ground → dump → solve → narrate |
+| `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) — plus `HistoryEstimator`, the archive walk behind the realism base rates |
 | `src/grounding.lp` | the opening-state verdicts: every classification threshold, as pure ASP rules |
 | `src/cameo_scenario_generator.py` | task → program → optimal model: compiles facts, loads encodings, drives clingo |
-| `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-week report |
-| `src/globals.py` | the domain version registry (v7 … v12) |
+| `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-window report |
+| `src/backtest.py` | the measuring instrument: predict at a past anchor, score against what the next windows actually reported |
 | `src/encodings/*.lp` | the engine itself — one file per rule group |
 | `src/cameo-v*/` | the world models; old versions stay frozen, pinned by tests |
 
@@ -93,15 +96,25 @@ military spending). `ground()` writes all of it into the init state
 of a task parsed from the domain PDDL — a real-world sibling of the
 toy problem above.
 
-Two things ride along on the task object, and this is the whole
-Python↔ASP interface:
+A handful of records ride along on the task object, and this is the
+whole Python↔ASP interface — every one of them raw integer counts;
+all smoothing, blending and weighting is the encodings' business:
 
 - `task.event_record` — how often each (actor, target, CAMEO root)
   was reported this window. This becomes the plausibility pricing.
-- `task.utility_record` — optionally, per-country utility weights
-  (`ground(domain, utilities=...)`: a path loads a JSON like
-  [`src/utilities-example.json`](src/utilities-example.json), `'off'`
-  — the current `main.py` setting — skips the layer).
+- `task.prior_record` and `task.transition_record` — the realism
+  base rates: `HistoryEstimator` walks 26 past windows
+  (`--history-weeks`), classifies each with the same `grounding.lp`
+  verdicts that set the opening state, and counts each window
+  forward against the next — how often each CAMEO root gets
+  reported on a dyad standing at each ladder level, how often a
+  dyad-window stays silent, and how each ladder level and tie
+  transitions week over week (persistence included). The first walk
+  fetches the archive; a per-day aggregates cache in
+  `src/gdelt-cache/` makes every later walk instant.
+- `task.utility_record` — optionally (`--utilities`), per-country
+  utility weights learned from the window by revealed preference
+  (`UtilityEstimator`); off by default.
 
 For the toy walkthrough we skip GDELT and hand the task a synthetic
 record directly — say a week where alden and borvia traded war
@@ -134,10 +147,11 @@ that vocabulary, three atoms tell the whole story:
 - `caused(V, Val, t)` — what beat `t` *wrote*: the rules read writes,
   not just states, because "who did what" matters to soundness.
 
-The driver then emits the **record weights**. Each event class on
-each acting pair costs its *surprise* — `-100·log₁₀` of its smoothed
-observed share. From the record above, alden→borvia saw 50 events
-(40 war, 10 threats), so with smoothing 20:
+The driver then emits the record as raw counts and the encoding
+derives the **weights**: each event class on each acting pair costs
+its *surprise* — `-100·log₁₀` of its smoothed observed share. From
+the record above, alden→borvia saw 50 events (40 war, 10 threats),
+so with smoothing 20:
 
 ```prolog
 eventCost("attack",   constant("alden"), constant("borvia"),  23).  % (40+1)/(50+20)
@@ -147,29 +161,44 @@ eventCost("attack",   constant("cedra"), constant("alden"),  130).  % (0+1)/(0+2
 
 An attack alden→borvia is cheap because that is what the news
 reported; the same attack from cedra costs 130 — the floor price of
-the never-observed. A `surpriseMax(300)` fact prunes single beats
-wildly against the record.
+the never-observed. That flat floor is also the bare pricing's
+honest weakness — war between two quiet countries is *not* a 5%-a-
+week event — which is what the base rates fix: with
+`task.prior_record` present (the product default), the weight table
+goes **conditional**. Each `rootPrior(root, level, K, M)` row says
+how often the archive saw that event class on dyads standing at that
+ladder level, the week's pair evidence is shrunk toward it
+(`@blend`, equivalent sample size 10), and every beat is priced
+against the level its pair held *at the previous beat* — an attack
+from `neutral` prices near the archive's rare-event tail (~400)
+while the same attack after two escalating beats prices off the
+`hostile` row: the solver reasons about escalation making war
+cheaper. A `surpriseMax` floor (300 bare, 500 under priors —
+matching `@blend`'s 1e-5 tail cap) prunes single beats wildly
+against the record.
 
 Finally the encodings are loaded — one file per rule group, each
 inert without its enabling fact, so features cost nothing unused:
 
 | File | Job | Enabled by |
 |---|---|---|
-| `defaults.lp` | the standing question, as facts: elected focal, breadth, all four shapes | always (tests strip it) |
-| `pacing.lp` | the horizon is a window, not a quota: at most one event per beat, a quiet beat ends the story | always |
-| `soundness.lp` | one connected plot: connectivity, forward motion, no padding repetition, landmark endings | always |
-| `plausibility.lp` | the record prices every beat; the `#minimize` | the record |
+| `defaults.lp` | the standing question, as facts: elected focal, the breadth exchange rate, all four shapes, the surprise floor | always (tests strip it) |
+| `pacing.lp` | the horizon is a window, not a quota: at most one event per beat; a quiet beat ends the story — or, on long horizons, is a priced pause (`allowLulls`) | always |
+| `soundness.lp` | one connected plot: connectivity, forward motion, horizon-scaled repetition cap, landmark endings (lull-aware) | always |
+| `plausibility.lp` | the record prices every beat — blended toward the archive's per-level base rates and conditioned on the pair's ladder level at the previous beat; the quiet price; the `#minimize` | the record (`rootPrior` facts switch on the conditional pricing) |
 | `report.lp` | net changes at the window's close, `#show`n | any asker |
-| `focal.lp` | the "what about X?" question; the justification machinery | `focalCountry`/`electFocal` |
-| `outcome-pricing.lp` | the weekly outcome priced by measured transition rates | `transitionCost` facts |
+| `focal.lp` | the "what about X?" question; the justification machinery; the breadth bonus | `focalCountry`/`electFocal` |
+| `outcome-pricing.lp` | the window outcome priced by measured transition rates — the persistence-heavy forecast layer | `ladderCount` facts (fed by the history walk) |
 | `shapes.lp` | narrative constraints: escalation, crisis_diplomacy, multi_theater, plot | `shape/1` facts |
 | `utility.lp` | rational actors: initiator self-harm priced, winners-and-losers ledger | `utilityWeight/3` facts |
 
 `defaults.lp` is why the product needs no flags: six facts —
-`electFocal`, `maximizeLadderShifts`, and the four shapes — make
-every solve ask the full question. Change the standing question by
-editing that file; the per-feature machinery stays opt-in underneath
-(that is how the tests exercise each rule group in isolation).
+`electFocal`, `breadthBonus(50)`, and the four shapes — make every
+solve ask the full question (`maximizeLadderShifts`, the legacy
+lexicographic breadth, still outranks everything when set). Change
+the standing question by editing that file; the per-feature
+machinery stays opt-in underneath (that is how the tests exercise
+each rule group in isolation).
 
 ## Step 3 — the solve
 
@@ -178,9 +207,9 @@ is consulted:
 
 | Priority | Objective |
 |---|---|
-| 2 | **breadth** — shift the focal country's ladder with as many countries as possible |
-| 1 | the weekly outcome's probability (only with transition facts — the parked forecast mode) |
-| 0 | the telling's beat-level surprise |
+| 2 | *(legacy, `maximizeLadderShifts` only)* breadth as a lexicographic maximum |
+| 1 | the window outcome's probability — each dyad's net ladder move and tie outcome priced by the measured transition rates, persistence included (with `--history-weeks`, the default) |
+| 0 | the telling's beat-level surprise + priced quiet + the breadth bonus (each country the focal ladder ends shifted with earns 50 surprise back — drama at an exchange rate plausibility can veto) + irrationality (with utilities) |
 
 The solve is *anytime*: the best story found within `--budget`
 seconds stands in if optimality is not proven (on real six-country
@@ -200,17 +229,15 @@ The world today:
 The story:
    1. Cedra turns to rebuilding at home.
    2. Cedra extends aid to Borvia, drawing the two closer.
-   3. Borvia presses demands on Cedra, souring relations.
-   4. Borvia and Cedra open direct talks.
-   5. Borvia presses demands on Alden, souring relations.
+   3. Borvia presses demands on Alden, souring relations.
+   4. Borvia and Alden open direct talks.
 The week belongs to Borvia.
 What changed:
   - Alden / Borvia: neutral -> tense
-  - Borvia / Cedra: neutral -> tense
   - Cedra -> Borvia: aid begins to flow
   - Borvia / Cedra: trade ties forged
-  - Borvia / Cedra: channels opened
-probability ~ 2.88e-07
+  - Alden / Borvia: channels opened
+probability ~ 7.24e-06
 ```
 
 Reading it against the machinery, every clause of the standing
@@ -221,27 +248,30 @@ question is visible:
   the objectives minimize surprise over that choice too, the elected
   country is the one whose standing most plausibly changes. "The
   week belongs to Borvia."
-- **Breadth** (priority 2): borvia's ladder ends shifted with *two*
-  countries (alden and cedra) — no admissible story shifts it with
-  more, and only then did plausibility pick among the widest
-  stories.
-- **escalation** (`shapes.lp`): tension only rises — two dyads step
-  neutral→tense, none steps down (the mediations open channels,
-  which is not a ladder move).
-- **crisis_diplomacy**: the borvia–cedra escalation of beat 3 is
+- **Breadth at an exchange rate** (`breadthBonus(50)`): borvia's
+  ladder ends shifted with one country, and that is the *choice the
+  price implies* — the second shift (a demand on thin-recorded
+  cedra) would cost more than the 50-surprise bonus it earns, so
+  plausibility vetoes it. Set the legacy `maximizeLadderShifts` fact
+  and the old two-shift week comes back at any price (654 against
+  514: the wide week is ×25 less probable).
+- **escalation** (`shapes.lp`): tension only rises — one dyad steps
+  neutral→tense, none steps down.
+- **crisis_diplomacy**: the borvia–alden escalation of beat 3 is
   answered on its own dyad — beat 4 opens talks there.
-- **multi_theater**: beat 1 (cedra, solo) and beat 5 (borvia–alden)
+- **multi_theater**: beat 1 (cedra, solo) and beat 3 (borvia–alden)
   share no participant.
 - **plot** (justification, shared with `focal.lp`): every beat earns
   its place — cedra's rebuilding (beat 1) is not filler, it funds
   the aid of beat 2 through the economy it restored (a causal link
   the encoding tracks via `writer`/`supports`); the aid is part of
-  what the week ends up changing; the demands write the two ladder
-  shifts.
+  what the week ends up changing; the demand writes the ladder
+  shift, the talks the channel.
 - **Soundness**: each beat after the first involves an actor already
   in the cast or reads a fact an earlier beat wrote; every beat
-  changes the world; the probability multiplies five beat prices —
-  `10^(-654/100) ≈ 2.9e-07`.
+  changes the world; the cost sums four beat prices minus the
+  breadth bonus — `10^(-514/100) ≈ 7.2e-06`, a conviction score
+  once a bonus is inside.
 
 ## The sandbox dump
 
@@ -306,12 +336,21 @@ the API — its fact satisfies the election's exactly-one choice.
 (`COUNTRY_NAMES`, `ADJACENT`, `ALLIED`, GDP/milex, …) — or subclass
 `GdeltGrounder` and override a table.
 
-**Rational actors and outcome pricing**: both layers are wired but
-currently off in `main.py` (`utilities='off'`, and transition facts
-are API-only — `task.transition_record`). Switch utilities on by
-passing a weights JSON path to `ground()` — the report
+**Rational actors**: the utility layer is wired but off by default —
+`--utilities` (API: `ground(include_utilities=True)`) learns each
+country's weights from the window by revealed preference; the report
 then gains a winners-and-losers ledger, and the probability becomes
-a conviction score rather than a pure likelihood.
+a conviction score rather than a pure likelihood. Outcome pricing
+needs no switch anymore: the history walk feeds it whenever
+`--history-weeks` is nonzero (the default), and `--history-weeks 0`
+returns the engine to the bare record pricing.
+
+**Calibrating realism**: `src/backtest.py` is the instrument — it
+replays past anchors, scores predicted ladder shifts and beats
+against the following windows' verdicts (the same `grounding.lp`
+rules), and reports hit rates against the persistence baseline.
+Tune `breadthBonus`, the blend's `priorEss`, or a threshold there,
+not by eye.
 
 **A new domain version**: the lineage convention — copy the live
 domain to `cameo-vN+1/`, change *that*, flip `CAMEO_VN+1` in
@@ -330,22 +369,38 @@ venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
 |---|---|
 | `--gdelt C1 C2 …` | the grounded world (ISO-3 codes or full names) |
 | `--as-of YYYY-MM-DD` | anchor the week historically — reproducible from the cache |
-| `--horizon N` | story length in beats (a maximum, not a quota; default 5) |
+| `--horizon N` | story length in beats — each beat is a week (a maximum, not a quota; default 5, ~13 = one quarter is the practical ceiling) |
+| `--history-weeks N` | weeks of archive behind the realism base rates (default 26; 0 = bare record pricing; the first walk downloads, the aggregates cache makes reruns instant) |
+| `--utilities` | rational-actor pricing on: self-harm costs surprise, the report gains the winners-and-losers ledger |
 | `--budget S` | seconds of optimization (default 300) |
-| `--domain PATH` | which world model tells the story (default: the live version) |
 
 The standing question needs no flags — it is `defaults.lp`. If no
 sound story appears, either the window admits none (small worlds
 cannot always satisfy every shape) or the budget ran out before the
-first one.
+first one. Longer horizons pace differently: quiet weeks become
+priced pauses instead of endings, and the repetition cap loosens
+with the window.
+
+To measure rather than eyeball, backtest a stretch of history
+(anchors must sit at least `horizon` weeks in the past):
+
+```sh
+venv/bin/python src/backtest.py --gdelt USA CHN RUS UKR POL BLR \
+    --start 2026-05-01 --end 2026-06-19 --out results.json
+```
 
 ```sh
 venv/bin/python -m pytest tests/   # the whole suite is offline and fast
 ```
 
 The tests strip `defaults.lp` (see `tests/conftest.py`) so each rule
-group is exercised in isolation against handwritten toy worlds;
-`tests/test_defaults.py` covers the standing configuration itself.
+group is exercised in isolation against handwritten toy worlds —
+`test_priors.py` pins the blended pricing to hand numbers,
+`test_lulls.py` the long-horizon pacing, `test_breadth.py` the
+exchange rate and the objective ordering — and `tests/test_standing.py`
+covers the standing configuration itself, including the legacy
+lexicographic mode reproducing this README's old two-shift week at
+654 exactly.
 
 For the encoding-by-encoding deep dive — every rule group, the
 options→facts table, the objective stack, and the academic

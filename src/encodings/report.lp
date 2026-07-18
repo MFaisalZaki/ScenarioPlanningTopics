@@ -36,6 +36,12 @@
 #defined reportChanges/0.
 hasReport :- reportChanges.
 
+% the beat stride in days (driver-emitted, single source of truth):
+% inert in rules — every price arrives already estimated at this
+% stride — but shown, so dumps and models are self-describing
+#defined beatDays/1.
+#show beatDays/1.
+
 % the dynamic dyadic vocabulary: the security ladder (exactly one
 % level holds per dyad), the symmetric ties, and the directed ties
 % (mobilized is directed on cameo-v10; on older unary domains no such

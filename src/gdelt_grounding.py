@@ -12,12 +12,19 @@ Usage, from code:
                        as_of="2026-07-09").ground(domain_path)
 
 ground() also attaches task.event_record (the observed event counts
-the encoding prices beats by) and, with include_utilities=True,
-learns and attaches task.utility_record — UtilityEstimator (below)
-infers each country's weights from its observed choices in the
-grounding window itself (revealed preference, shrunk toward an
+the encoding prices beats by); with history_weeks=N it walks N past
+windows and attaches task.prior_record + task.transition_record —
+HistoryEstimator (below) counts the archive's per-level root base
+rates, quiet share and week-over-week ladder/tie transitions, the
+raw material of the realism pricing; and with include_utilities=True
+it learns and attaches task.utility_record — UtilityEstimator
+(below) infers each country's weights from its observed choices in
+the grounding window itself (revealed preference, shrunk toward an
 analyst prior), using the grounder's own classifier instruments;
-everything feeds the solver directly, no file in between.
+everything feeds the solver directly, no file in between. A per-day
+aggregates cache (agg*.json beside the zips) means each daily export
+is parsed once ever — the walks and the backtest are I/O-free once
+warm.
 
 The classification judgment itself lives in encodings/grounding.lp,
 as pure ASP rules over the window's raw integer aggregates
@@ -60,6 +67,7 @@ see COUNTRY_NAMES), so timelines and briefs read naturally.
 
 import csv
 import io
+import json
 import math
 import sys
 import urllib.request
@@ -231,8 +239,9 @@ class GdeltGrounder:
         self.countries = [self.to_code(c) for c in countries]
         self.days = days
         self.as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
-        self._aggregated = {}    # one parse per window width: ground()
-                                 # and the estimator share the aggregates
+        self._aggregated = {}    # one pass per window width: ground()
+                                 # and the estimators share the aggregates
+        self._day_cache = {}     # per-publish-day buckets (_day_buckets)
 
     # --- naming -----------------------------------------------------------
 
@@ -279,116 +288,176 @@ class GdeltGrounder:
         with zipfile.ZipFile(cached) as zf:
             return zf.read(zf.namelist()[0])
 
-    def _aggregate(self, days=None):
-        """Per symmetric pair: event count, mean Goldstein, quad-3/4 shares,
-        consult (root 04) count. Per country: within-country protest (root
-        14) event count and total event volume as actor (for share
-        normalization). days overrides the instance window (the thin-dyad
-        re-read). Memoized per width — the window is fixed, so one
-        parse serves ground() and the utilities estimation alike."""
-        days = self.days if days is None else days
-        if days in self._aggregated:
-            return self._aggregated[days]
+    # one parse per daily file, ever: each publish day's rows for this
+    # panel, bucketed by EVENT date (daily files carry re-mentions of
+    # older events, and different consumers cut the tail differently),
+    # persisted as a small JSON beside the zips. Any window of any
+    # width is then a sum over buckets — ground(), the utilities
+    # estimation, the history estimator and the backtest all read the
+    # same numbers by construction.
+    AGG_CACHE_VERSION = 1
+
+    def _day_buckets(self, day):
+        """{event_date(int): {'dyads': {(a,b): [n, gsum, q3, q4, c04]},
+        'roots': {(a, b, root): n} (domestic folds to (a, a, root)),
+        'volume': {a: n}}} for one publish day, this panel; None when
+        GDELT has no file for the day. Disk-cached per panel."""
+        if day in self._day_cache:
+            return self._day_cache[day]
+        panel = '-'.join(sorted(self.countries))
+        cached = (self.CACHE_DIR /
+                  f"agg{self.AGG_CACHE_VERSION}-{panel}-{day}.json")
+        if cached.exists():
+            with open(cached) as f:
+                stored = json.load(f)
+            buckets = {int(ed): {
+                'dyads': {tuple(k.split('|')): v
+                          for k, v in b['dyads'].items()},
+                'roots': {tuple(k.split('|')): v
+                          for k, v in b['roots'].items()},
+                'volume': b['volume']} for ed, b in stored.items()}
+        else:
+            raw = self._fetch_day(day)
+            if raw is None:
+                self._day_cache[day] = None
+                return None
+            buckets = self._parse_day(raw)
+            self.CACHE_DIR.mkdir(exist_ok=True)
+            with open(cached, 'w') as f:
+                json.dump({str(ed): {
+                    'dyads': {'|'.join(k): v for k, v in b['dyads'].items()},
+                    'roots': {'|'.join(k): v for k, v in b['roots'].items()},
+                    'volume': b['volume']} for ed, b in buckets.items()}, f)
+        self._day_cache[day] = buckets
+        return buckets
+
+    def _parse_day(self, raw):
+        """One pass over a daily export: the panel's rows, bucketed by
+        event date. Mirrors the historical row treatment exactly —
+        volume counts every row the panel actors initiate, dyad stats
+        need both ends on the panel, domestic events fold onto the
+        actor."""
         wanted = set(self.countries)
-        today = self.as_of or date.today()
-        publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
+        buckets = {}
+        reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
+                            delimiter="\t")
+        for row in reader:
+            try:
+                a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
+                if a not in wanted:
+                    continue
+                ed = int(row[COL_SQLDATE])
+                root = row[COL_ROOT]
+                bkt = buckets.setdefault(
+                    ed, {'dyads': {}, 'roots': {}, 'volume': {}})
+                bkt['volume'][a] = bkt['volume'].get(a, 0) + 1
+                if b in (a, ""):
+                    key = (a, a, root)
+                    bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                    continue
+                if b not in wanted:
+                    continue
+                key = (a, b, root)
+                bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                stats = bkt['dyads'].setdefault(
+                    tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
+                stats[0] += 1
+                stats[1] += float(row[COL_GOLDSTEIN])
+                quad = row[COL_QUAD]
+                if quad == "3":
+                    stats[2] += 1
+                elif quad == "4":
+                    stats[3] += 1
+                if root == "04":
+                    stats[4] += 1
+            except (IndexError, ValueError):
+                continue
+        return buckets
+
+    def window_aggregate(self, anchor, days):
+        """State-estimation aggregates for the window of `days` ending
+        at `anchor` (exclusive): per symmetric pair — event count, Goldstein
+        sum, quad-3/4 counts, consult (root 04) count; per country —
+        within-country protest (root 14) count and total event volume
+        as actor. The event-date filter keeps twice the window (daily
+        files re-mention older events; state estimation tolerates the
+        recent tail)."""
+        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
                         for i in range(1, days + 1)]
-        # daily files also carry re-mentions of older events; keep the window tight
-        min_event_date = int((today - timedelta(days=2 * days)).strftime("%Y%m%d"))
+        min_event_date = int((anchor - timedelta(days=2 * days)).strftime("%Y%m%d"))
 
         dyads = defaultdict(lambda: [0, 0.0, 0, 0, 0])   # n, gold sum, q3, q4, c04
         protests = defaultdict(int)
         actor_events = defaultdict(int)
-
         for day in publish_days:
-            raw = self._fetch_day(day)
-            if raw is None:
+            buckets = self._day_buckets(day)
+            if buckets is None:
                 continue
-            reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
-                                delimiter="\t")
-            for row in reader:
-                try:
-                    if int(row[COL_SQLDATE]) < min_event_date:
-                        continue
-                    a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
-                    if a in wanted:
-                        actor_events[a] += 1
-                        if row[COL_ROOT] == "14" and b in (a, ""):
-                            protests[a] += 1
-                    if a not in wanted or b not in wanted or a == b:
-                        continue
-                    stats = dyads[tuple(sorted((a, b)))]
-                    stats[0] += 1
-                    stats[1] += float(row[COL_GOLDSTEIN])
-                    quad = row[COL_QUAD]
-                    if quad == "3":
-                        stats[2] += 1
-                    elif quad == "4":
-                        stats[3] += 1
-                    if row[COL_ROOT] == "04":
-                        stats[4] += 1
-                except (IndexError, ValueError):
+            for ed, bkt in buckets.items():
+                if ed < min_event_date:
                     continue
-        self._aggregated[days] = (dyads, protests, actor_events)
-        return self._aggregated[days]
+                for pair, (n, g, q3, q4, c04) in bkt['dyads'].items():
+                    stats = dyads[pair]
+                    stats[0] += n
+                    stats[1] += g
+                    stats[2] += q3
+                    stats[3] += q4
+                    stats[4] += c04
+                for c, n in bkt['volume'].items():
+                    actor_events[c] += n
+                for (a, b, root), n in bkt['roots'].items():
+                    if root == "14" and b == a:
+                        protests[a] += n
+        return dyads, protests, actor_events
 
-    def event_frequencies(self):
-        """Observed event counts over the grounding window, for scenario
-        probability scoring (Scenario.probability):
-        {(actor, target, cameo_root): count}, ISO-3 codes. Domestic
-        events (target = self or empty) key as (a, a, root). Unlike
-        _aggregate's state estimation this asks how often an event class
-        OCCURRED, so the event-date filter is the window itself —
-        re-mentions of older events do not count."""
-        wanted = set(self.countries)
-        today = self.as_of or date.today()
-        publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
-                        for i in range(1, self.days + 1)]
-        min_event_date = int((today - timedelta(days=self.days)).strftime("%Y%m%d"))
+    def window_frequencies(self, anchor, days):
+        """Observed event counts for the window of `days` ending at
+        `anchor`: {(actor, target, cameo_root): count}, ISO-3 codes,
+        domestic events keyed (a, a, root). Unlike window_aggregate's
+        state estimation this asks how often an event class OCCURRED,
+        so the event-date filter is the window itself — re-mentions of
+        older events do not count."""
+        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
+                        for i in range(1, days + 1)]
+        min_event_date = int((anchor - timedelta(days=days)).strftime("%Y%m%d"))
 
         counts = defaultdict(int)
         for day in publish_days:
-            raw = self._fetch_day(day)
-            if raw is None:
+            buckets = self._day_buckets(day)
+            if buckets is None:
                 continue
-            reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
-                                delimiter="\t")
-            for row in reader:
-                try:
-                    if int(row[COL_SQLDATE]) < min_event_date:
-                        continue
-                    a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
-                    if a not in wanted:
-                        continue
-                    if b in (a, ""):
-                        b = a
-                    elif b not in wanted:
-                        continue
-                    counts[(a, b, row[COL_ROOT])] += 1
-                except (IndexError, ValueError):
+            for ed, bkt in buckets.items():
+                if ed < min_event_date:
                     continue
+                for key, n in bkt['roots'].items():
+                    counts[key] += n
         return dict(counts)
+
+    def _aggregate(self, days=None):
+        """window_aggregate for the instance window, memoized per width
+        — the window is fixed, so one pass serves ground() and the
+        utilities estimation alike."""
+        days = self.days if days is None else days
+        if days not in self._aggregated:
+            self._aggregated[days] = self.window_aggregate(
+                self.as_of or date.today(), days)
+        return self._aggregated[days]
+
+    def event_frequencies(self):
+        """window_frequencies for the instance window, for scenario
+        probability scoring (plausibility.lp's observed/4 record)."""
+        return self.window_frequencies(self.as_of or date.today(), self.days)
 
     # --- window classification (the same rules that ground tasks) ----------
 
-    def dyad_relations(self):
-        """Classify the window without building a task: (ladder levels
-        per pair, talks pairs, partners pairs), ISO-keyed, levels
-        dash-spelled — the same verdict rules (encodings/grounding.lp)
-        that set a grounded task's opening state, run standalone over
-        this window's aggregates, so estimates and grounded tasks
-        agree by construction. Includes the thin-dyad re-read, and the
-        curated trade table on the partners side (a grounded task gets
-        those as task facts)."""
-        dyads, _, _ = self._aggregate()
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
-                 for b in self.countries[i + 1:]]
-        long_dyads = {}
-        if self.THIN_LOOKBACK_FACTOR > 1 and any(
-                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
-            long_dyads, _, _ = self._aggregate(
-                days=self.days * self.THIN_LOOKBACK_FACTOR)
-
+    def _relations_for(self, dyads, long_dyads):
+        """One window's aggregates through grounding.lp's verdict
+        rules, standalone: (ladder levels per pair, talks pairs,
+        partners pairs), ISO-keyed, levels dash-spelled, the curated
+        trade table merged into the partners side. The single
+        classification path — grounded tasks (via the main solve),
+        estimates and the backtest all judge a window with these
+        rules."""
         lines = [f'country(constant("{c}")).' for c in self.countries]
         lines.append(f'minDyadEvents({self.MIN_DYAD_EVENTS}).')
         for pred, table in (('dyadStat', dyads), ('dyadStatLong', long_dyads)):
@@ -416,9 +485,33 @@ class GdeltGrounder:
                              for s in sa.by_signature('coopPartner', 2)})
         return ladder, talks, partners
 
+    def window_relations(self, anchor, days=None):
+        """Classify the window of `days` ending at `anchor` without
+        building a task — the thin-dyad re-read included. anchor=None
+        means the instance window."""
+        days = self.days if days is None else days
+        anchor = anchor or self.as_of or date.today()
+        dyads, _, _ = self.window_aggregate(anchor, days)
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
+                 for b in self.countries[i + 1:]]
+        long_dyads = {}
+        if self.THIN_LOOKBACK_FACTOR > 1 and any(
+                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
+            long_dyads, _, _ = self.window_aggregate(
+                anchor, days * self.THIN_LOOKBACK_FACTOR)
+        return self._relations_for(dyads, long_dyads)
+
+    def dyad_relations(self):
+        """window_relations for the instance window: (ladder levels
+        per pair, talks pairs, partners pairs) — the same verdict
+        rules (encodings/grounding.lp) that set a grounded task's
+        opening state, so estimates and grounded tasks agree by
+        construction."""
+        return self.window_relations(None)
+
     # --- task assembly ----------------------------------------------------
 
-    def ground(self, domain, include_utilities=False):
+    def ground(self, domain, include_utilities=False, history_weeks=0):
         """Parse the domain PDDL file into an empty task (named for
         the window: cameo-<as_of>), write the CURATED opening state
         (the trait tables plus economies and populations — what the
@@ -431,7 +524,13 @@ class GdeltGrounder:
         country's utility weights from its observed choices in this
         very window (UtilityEstimator, revealed preference) and
         attach them as task.utility_record, keyed by task object
-        name and solver-ready; off by default. Returns the task."""
+        name and solver-ready; off by default. history_weeks: walk
+        that many past windows (HistoryEstimator) and attach
+        task.prior_record (per-level root base rates + the quiet
+        share, for plausibility.lp's prior blending) and
+        task.transition_record (pooled week-over-week ladder/tie
+        transition counts, for outcome-pricing.lp); 0 skips the
+        walk. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -510,6 +609,9 @@ class GdeltGrounder:
             task.utility_record = {
                 k if k == 'default' else self.pddl_name(self.to_code(k)): v
                 for k, v in record.items()}
+        if history_weeks:
+            estimator = HistoryEstimator(self, history_weeks)
+            task.prior_record, task.transition_record = estimator.estimate()
         return task
 
 
@@ -769,3 +871,115 @@ class UtilityEstimator:
                                if round(w * self.SCALE)}
         return {'default': surprise(pooled),
                 **{c: surprise(ws) for c, ws in sorted(fitted.items())}}
+
+
+class HistoryEstimator:
+    """The archive as raw counts: base rates for the realism pricing,
+    estimated from the panel's own history — everything downstream of
+    these counts (smoothing, blending, the surprise weights) is the
+    encodings' business, so this class only walks, classifies and
+    counts.
+
+    Walks N consecutive beat-windows (the grounder's `days` wide)
+    ending at the grounding anchor, classifies each with the same
+    grounding.lp verdicts that set a task's opening state
+    (window_relations — one classification path by construction), and
+    counts each window FORWARD-conditionally against the next:
+
+    - root base rates, {(root, level): k} with per-level totals
+      {level: m}: on dyads standing at `level`, how often each CAMEO
+      root was reported the FOLLOWING window — P(root next window |
+      ladder level now), the prior plausibility.lp blends this week's
+      record toward. Domestic/solo events (which carry no dyad level)
+      pool under the distinguished level 'any'.
+    - the quiet share (q, w): of w dyad-windows, q saw no reported
+      event the following window — the derived price of a beat the
+      story leaves quiet (plausibility.lp's quietPrice).
+    - transition counts (task.transition_record's exact shape): each
+      dyad's week-over-week ladder move, persistence included, pooled
+      across dyads per from-level, plus the kept/lost/gained/none
+      outcome of the verdict-visible symmetric ties (talks, partners)
+      — outcome-pricing.lp's raw material.
+
+    First walk fetches the archive into the day cache (network); the
+    per-day aggregate cache makes every later walk instant."""
+
+    TIES = ('talks', 'partners')
+
+    def __init__(self, grounder, weeks=26):
+        self.grounder = grounder
+        self.weeks = weeks
+
+    def windows(self):
+        """(state, frequencies) per window, newest first — state is
+        window_relations' verdict triple, frequencies the window's
+        observed event counts."""
+        g = self.grounder
+        anchor0 = g.as_of or date.today()
+        out = []
+        for k in range(self.weeks):
+            anchor = anchor0 - timedelta(days=g.days * k)
+            out.append((g.window_relations(anchor),
+                        g.window_frequencies(anchor, g.days)))
+        return out
+
+    def estimate(self):
+        """(prior_record, transition_record) for the walk — raw
+        integer counts, solver-ready for the driver's rootPrior/
+        quietCount/ladderCount/tieCount facts."""
+        g = self.grounder
+        print(f'  estimating base rates from {self.weeks} windows '
+              f'of {g.days} days...', file=sys.stderr)
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(g.countries)
+                 for b in g.countries[i + 1:]]
+        windows = self.windows()
+
+        roots = defaultdict(int)          # (root, level) -> k
+        levels = defaultdict(int)         # level -> m (all-root volume)
+        ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
+        ties = {rel: {'kept': 0, 'lost': 0, 'gained': 0, 'none': 0}
+                for rel in self.TIES}
+        quiet, total = 0, 0
+
+        for later, earlier in zip(windows, windows[1:]):
+            (ladder_l, talks_l, partners_l), freq = later
+            ladder_e, talks_e, partners_e = earlier[0]
+            tie_now = {'talks': set(map(tuple, talks_e)),
+                       'partners': set(map(tuple, partners_e))}
+            tie_next = {'talks': set(map(tuple, talks_l)),
+                        'partners': set(map(tuple, partners_l))}
+            by_pair = defaultdict(dict)
+            domestic = defaultdict(dict)
+            for (a, b, root), n in freq.items():
+                if a == b:
+                    domestic[a][root] = domestic[a].get(root, 0) + n
+                else:
+                    p = tuple(sorted((a, b)))
+                    by_pair[p][root] = by_pair[p].get(root, 0) + n
+
+            for p in pairs:
+                level = ladder_e.get(p, 'neutral')
+                reported = by_pair.get(p, {})
+                for root, n in reported.items():
+                    roots[(root, level)] += n
+                    levels[level] += n
+                total += 1
+                if not reported:
+                    quiet += 1
+                ladder[level][ladder_l.get(p, 'neutral')] += 1
+                for rel in self.TIES:
+                    now, nxt = p in tie_now[rel], p in tie_next[rel]
+                    outcome = ('kept' if now and nxt else 'lost' if now
+                               else 'gained' if nxt else 'none')
+                    ties[rel][outcome] += 1
+            for c in g.countries:
+                for root, n in domestic.get(c, {}).items():
+                    roots[(root, 'any')] += n
+                    levels['any'] += n
+
+        prior_record = {'roots': dict(roots), 'levels': dict(levels),
+                        'quiet': (quiet, total)}
+        transition_record = {
+            'ladder': {frm: dict(row) for frm, row in sorted(ladder.items())},
+            'ties': ties}
+        return prior_record, transition_record
