@@ -1,0 +1,881 @@
+;; cameo-toy v15: simplified geopolitical event domain loosely based on the
+;; CAMEO event ontology (Conflict and Mediation Event Observations),
+;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
+;; Each action is tagged with the CAMEO top-level category it abstracts.
+;;
+;; *** NOT YET INTEGRATED: nothing references this directory. To make
+;; it the live model, follow README "Extending the engine": flip the
+;; domain registry and defaults to v15, add the six new actions to
+;; CAMEOScenarioGenerator.OBSERVABLE --
+;;     'liberate':           ('19', 'dyadic', False),
+;;     'exploit-occupation': ('17', 'dyadic', False),
+;;     'deescalate-relief':  ('08', 'dyadic', False),
+;;     'concede-demand':     ('08', 'dyadic', False),
+;;     'summit':             ('03', 'dyadic', True),  ; root 03's first action
+;; give each a Scenario.TEMPLATES voice, decide landmarks (liberate,
+;; deescalate-relief and concede-demand read as endings; summit and
+;; exploit-occupation do not), and pin each with an anchor test. ***
+;;
+;; Changes from v14: WINNING BELOW WAR, LOSING WHAT YOU HOLD. A model
+;; review of v14 found one reachable-state leak, one unfinished v14
+;; fix, two untellable resolution futures and one untellable kind of
+;; week. One new predicate -- (initiated ?s ?t), which starts false
+;; everywhere, so problem files and the grounder parse unchanged --
+;; and five new actions close them:
+;;   - the WORKABLE-TERMS LEAK closes: threaten does not sever
+;;     partners, so hostile + partners is reachable (deliberately: the
+;;     US-China shape) -- but form-alliance and mediate/
+;;     mediate-conflict read (partners ...) as "workable terms", so
+;;     two mutually HOSTILE trade partners could ally (the
+;;     allied-and-hostile sibling of the allied-and-at-war state v14
+;;     killed), and a broker hostile with one belligerent could
+;;     mediate its war. All three now also require the read dyad to
+;;     sit below hostility on the ladder.
+;;   - liberate ?s ?t (CAMEO 19): occupy's mirror -- the occupied
+;;     drives the occupier out once the war is back on, its forces
+;;     point at the occupier, and the occupier's war chest is empty.
+;;     In v14 (occupies ...) was deleted only by withdraw, gated on
+;;     peace: the occupier left by its own grace or not at all, so the
+;;     contested resolution future -- reconquest -- was untellable.
+;;   - exploit-occupation ?s ?t ?p (CAMEO 17): holding ground stops
+;;     being free -- the occupier squeezes the held economy, a point a
+;;     beat, taken rather than burned, and the squeeze radicalizes the
+;;     occupied public. Seize -> exploit -> (liberate | withdraw) is
+;;     now a full arc with stakes at every step.
+;;   - deescalate SPLITS (the action-split idiom): plain deescalate
+;;     now covers dyads with no standing package; deescalate-relief
+;;     covers the yielder-with-sanctions case and clears the target's
+;;     discontent along with the package. v14 taught lift-sanctions
+;;     and reward-reform that relief calms the street -- but missed
+;;     the third sanctions-deleting effect, deescalate's, where the
+;;     grievance still outlived its cause forever.
+;;   - (initiated ?s ?t): the aggressor goes ON RECORD -- set by
+;;     attack/strike/join-war, cleared by the war terminals
+;;     (ceasefire, yield-to-pressure, surrender). condemn-aggression
+;;     now refuses to condemn the on-record victim: in-conflict is
+;;     symmetric, so a v14 bystander could "condemn" the invaded side
+;;     -- priced in grounded worlds, free in toy ones. Wars already
+;;     standing when the window opens carry no record: there both
+;;     sides stay condemnable and pricing decides, so mid-war
+;;     groundings behave exactly as in v14.
+;;   - divert gains (not (allied ?g ?t)): a diversionary dispute is
+;;     picked with a rival -- v14 let a besieged government rally its
+;;     public against its own treaty ally.
+;;   - concede-demand ?s ?t (CAMEO 08): coercion gets a PAYOFF -- the
+;;     target buys peace: tense settles to neutral and a point of
+;;     economy changes hands, no talks needed (capitulation is
+;;     unilateral, yield-to-pressure's precedent). v14 pressure could
+;;     never be won, only mutually defused -- occupy gave wars stakes,
+;;     this gives demands theirs. Permissive by the standing idiom: no
+;;     demand marker gates it; pricing decides whether the week
+;;     supports a capitulation reading.
+;;   - summit ?s ?t (CAMEO 03): calm weeks get a voice -- friendly
+;;     diplomacy at security-neutral opens channels. talks-at-neutral
+;;     was unreachable in v14 (consult starts at tense), and CAMEO
+;;     roots 01-03 -- most of a quiet week's news -- had no action to
+;;     spend a beat on: quiet windows could only end early or tell
+;;     recover/forge-ties, never ordinary diplomacy.
+;; v14 remains frozen as the previous reference model.
+;;
+;; The cumulative v7 -> v14 change history this header used to repeat
+;; lives in the frozen versions' own headers (src/cameo-v14/domain.pddl
+;; carries all of it); this header keeps only the durable sections.
+;;
+;; Standing invariants and idioms (carried from the lineage):
+;;   1. Relations are SYMMETRIC BY INVARIANT: every action updates both
+;;      directions of a dyad, and problems must initialise both
+;;      directions to the same level. War, threats and detentes are
+;;      mutual; the parameter order (?s ?t) still records who initiated
+;;      the event. Preconditions read one direction only -- the
+;;      invariant covers the other.
+;;   2. Countries are HETEROGENEOUS via static traits: (major-power ?c)
+;;      grants long-range strike reach, (adjacent ?a ?b) gates ground
+;;      attack, (allied ?a ?b) lets a country side with a warring ally
+;;      (back-ally) and enter the war itself (join-war),
+;;      (revisionist ?c) gates who initiates disputes from neutral.
+;;      Status-quo countries still escalate -- but only in response
+;;      (condemn, condemn-aggression, back-ally, divert) or once a
+;;      dyad is already tense.
+;;   3. Strands INTERACT: sanctions, invasion, occupation and
+;;      sustained offensives sow discontent in the target's
+;;      population; a leader facing protests can start a foreign
+;;      dispute to rally the public (diversionary escalation); the
+;;      street ends wars (yield-to-pressure).
+;;   4. MECHANICS VS PRICING: what this fragment cannot say (no
+;;      universal preconditions) or should not forbid, the ASP
+;;      plausibility layer prices instead -- mid-war demobilization,
+;;      rebuilding under arms, condemnations in unrecorded wars.
+;;   5. ACTION-SPLIT: no conditional effects, so price and reader
+;;      discrimination live in sibling actions -- mediate/
+;;      mediate-conflict, the sanction variants, provide-aid/
+;;      sustain-ally, lift-sanctions/reward-reform, ceasefire/
+;;      yield-to-pressure/surrender, deescalate/deescalate-relief.
+;;
+;; Security ladder per dyad (exactly one level holds):
+;;   neutral <-> tense <-> hostile <-> in-conflict
+;; (de-escalation steps require open talks; talks under hostility or
+;; open conflict come from third-party mediation; open war cuts talks;
+;; de-escalation is always FREE -- the exhausted party can always blink)
+;; Orthogonal economic tie per dyad: (partners ?a ?b), symmetric.
+;;
+;; Problem conventions:
+;;   - initialise every dyad's security level in BOTH directions, equal
+;;   - write (adjacent ...), (allied ...) and (partners ...) both ways
+;;   - write (dependent ...) ONE way only, at most one direction per pair
+;;     -- it records who needs whom MORE, not trade volume
+;;   - (occupies ...) may be initialised ONE way per pair where an
+;;     occupation stands as the window opens; usually absent
+;;   - (initiated ...) may be initialised ONE way per warring pair when
+;;     the window opens mid-war and the aggressor is on record; when
+;;     absent, both sides read as condemnable and pricing decides
+;;   - declare one population group per country (sanctions and attacks
+;;     need the target's population to exist)
+;;   - initialise (economy ?c) for every country
+
+(define (domain cameo-toy)
+  (:requirements :strips :typing :negative-preconditions
+                 :disjunctive-preconditions :equality :numeric-fluents)
+  (:types country group)
+
+  (:predicates
+    ;; security ladder levels (mutually exclusive, symmetric by invariant)
+    (neutral     ?s - country ?t - country)
+    (tense       ?s - country ?t - country)
+    (hostile     ?s - country ?t - country)
+    (in-conflict ?s - country ?t - country)
+    ;; economic track, ORTHOGONAL to the ladder (symmetric by invariant):
+    ;; standing trade/economic partnership — tense + partners is legal
+    (partners    ?s - country ?t - country)
+    ;; diplomatic / material state
+    (talks       ?s - country ?t - country)  ; symmetric by invariant
+    (sanctions   ?s - country ?t - country)  ; directed: ?s sanctions ?t
+    (aid         ?s - country ?t - country)  ; directed: ?s aids ?t
+    (mobilized   ?a - country ?t - country)  ; directed: ?a's forces are
+                                             ; massed against ?t — one
+                                             ; front per pair, several
+                                             ; fronts per country
+    (occupies    ?a - country ?b - country)  ; directed: ?a's forces hold
+                                             ; ?b's ground — seized when a
+                                             ; defense collapses, returned
+                                             ; by withdrawal or reconquest
+                                             ; (liberate, v15); reportable
+                                             ; like sanctions/aid
+    (initiated   ?s - country ?t - country)  ; directed: ?s started the
+                                             ; current war with ?t — set
+                                             ; by attack/strike/join-war,
+                                             ; cleared by the war
+                                             ; terminals; read by
+                                             ; condemn-aggression (v15).
+                                             ; Starts false everywhere
+    ;; alignment — symmetric: write both ways; DYNAMIC since v11
+    ;; (balancing, bandwagoning, renunciation)
+    (allied      ?a - country ?b - country)
+    ;; static traits (set once in :init, never changed)
+    (major-power ?c - country)               ; long-range strike reach
+    (adjacent    ?a - country ?b - country)  ; symmetric: write both ways
+    (revisionist ?c - country)               ; initiates disputes from neutral
+    (dependent   ?a - country ?b - country)  ; directed: ?a's economy leans
+                                             ; on ?b — write ONE way only
+                                             ; (records the asymmetry)
+    ;; domestic strand
+    (population-of ?p - group ?g - country)  ; static
+    (discontent  ?p - group ?g - country)
+    (protesting  ?p - group ?g - country)
+    (repressed   ?p - group ?g - country)
+    (uprising    ?p - group ?g - country)
+    (reformed    ?g - country))
+
+  (:functions
+    (economy ?c - country))                  ; national capacity pool
+
+
+  ;; CAMEO 10: Demand — a revisionist power picks a dispute
+  (:action demand
+    :parameters (?s ?t - country)
+    :precondition (and (revisionist ?s) (neutral ?s ?t) (not (= ?s ?t)))
+    :effect (and (tense ?s ?t) (tense ?t ?s)
+                 (not (neutral ?s ?t)) (not (neutral ?t ?s))))
+
+  ;; CAMEO 10/13: Diversionary escalation — a leader facing protests picks
+  ;; a foreign dispute to rally the public (protest pauses, grievance
+  ;; stays). The dispute is picked with a RIVAL — not a treaty ally:
+  ;; rallying the street against your own alliance would rally nobody
+  ;; (v15)
+  (:action divert
+    :parameters (?g ?t - country ?p - group)
+    :precondition (and (population-of ?p ?g) (protesting ?p ?g)
+                       (neutral ?g ?t) (not (allied ?g ?t)))
+    :effect (and (tense ?g ?t) (tense ?t ?g)
+                 (not (neutral ?g ?t)) (not (neutral ?t ?g))
+                 (not (protesting ?p ?g))))
+
+  ;; CAMEO 11: Disapprove — repression sours foreign relations
+  (:action condemn
+    :parameters (?s ?g - country ?p - group)
+    :precondition (and (repressed ?p ?g) (neutral ?s ?g))
+    :effect (and (tense ?s ?g) (tense ?g ?s)
+                 (not (neutral ?s ?g)) (not (neutral ?g ?s))))
+
+  ;; CAMEO 13: Threaten — escalation; threats cut open talks
+  (:action threaten
+    :parameters (?s ?t - country)
+    :precondition (and (tense ?s ?t) (not (= ?s ?t)))
+    :effect (and (hostile ?s ?t) (hostile ?t ?s)
+                 (not (tense ?s ?t)) (not (tense ?t ?s))
+                 (not (talks ?s ?t)) (not (talks ?t ?s))))
+
+  ;; CAMEO 17: Coerce — impose sanctions; economic pain breeds discontent,
+  ;; costs the imposer trade, and erodes the target's war capacity. A fresh
+  ;; package shaves 1 (standing regimes are priced into grounded
+  ;; economies); coalitions outpace any single imposer. On a partner dyad
+  ;; with a recorded dependence direction the asymmetric variants below
+  ;; are forced instead — this symmetric price covers strangers, severed
+  ;; dyads, and entangled peers (no dependence entry by curation).
+  ;; Capacity gate: initiating needs the weight to squeeze (economy within
+  ;; 2 below the target's, or better); answering a standing package from
+  ;; the target is free — counter-sanctions, not initiation
+  (:action impose-sanctions
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (or (not (partners ?s ?t))
+                           (and (not (dependent ?s ?t))
+                                (not (dependent ?t ?s))))
+                       (or (> (+ (economy ?s) 2) (economy ?t))
+                           (sanctions ?t ?s)))
+    :effect (and (sanctions ?s ?t) (discontent ?p ?t)
+                 (not (partners ?s ?t)) (not (partners ?t ?s))
+                 (decrease (economy ?t) 1)
+                 (decrease (economy ?s) 1)))
+
+  ;; CAMEO 17: Coerce — cut off a partner that depends on you: leverage.
+  ;; The severing premium falls on the dependent side (-2 vs the imposer's
+  ;; -1), so a dominant partner can strangle a dependent minnow below the
+  ;; war floors alone — no coalition needed. Requires the standing tie:
+  ;; the premium prices the cutoff, follow-up packages are plain
+  (:action sanction-dependent
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (partners ?s ?t) (dependent ?t ?s))
+    :effect (and (sanctions ?s ?t) (discontent ?p ?t)
+                 (not (partners ?s ?t)) (not (partners ?t ?s))
+                 (decrease (economy ?t) 2)
+                 (decrease (economy ?s) 1)))
+
+  ;; CAMEO 17: Coerce — sanction the partner YOU depend on: self-harm at
+  ;; a premium. The imposer pays -2 to the target's -1: cutting off your
+  ;; own supplier costs you more than it costs them
+  (:action sanction-supplier
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (partners ?s ?t) (dependent ?s ?t))
+    :effect (and (sanctions ?s ?t) (discontent ?p ?t)
+                 (not (partners ?s ?t)) (not (partners ?t ?s))
+                 (decrease (economy ?s) 2)
+                 (decrease (economy ?t) 1)))
+
+  ;; CAMEO 15: Exhibit force posture — guns vs butter, per front. ?t is
+  ;; the AIMING: forces are massed against ?t specifically, and only
+  ;; deter (and enable war) on that front. A country can open several
+  ;; fronts, one beat and one economy point each — every front is an
+  ;; army group. The per-front guard closes the padding gap: numeric
+  ;; effects exempt an action from the no-vacuous-steps check, so
+  ;; re-mobilizing an open front would be admissible padding
+  (:action mobilize
+    :parameters (?a ?t - country)
+    :precondition (and (hostile ?a ?t) (not (mobilized ?a ?t))
+                       (>= (economy ?a) 2) (not (= ?a ?t)))
+    :effect (and (mobilized ?a ?t)
+                 (decrease (economy ?a) 1)))
+
+  ;; CAMEO 15: Back an ally — the POLITICAL move: side with a warring
+  ;; ally by jumping the ladder straight to hostility with the aggressor
+  ;; (from neutral or tense standing; deleting a level that does not hold
+  ;; is a no-op, so both are cleared unconditionally). The military entry
+  ;; is join-war, below.
+  (:action back-ally
+    :parameters (?x ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
+                       (or (neutral ?x ?s) (tense ?x ?s)))
+    :effect (and (hostile ?x ?s) (hostile ?s ?x)
+                 (not (neutral ?x ?s)) (not (neutral ?s ?x))
+                 (not (tense ?x ?s)) (not (tense ?s ?x))))
+
+  ;; CAMEO 19: Join an ally's war — the third war-entry gate: no shared
+  ;; border or strike range needed, the alliance is the road in. Same
+  ;; ladder mechanics and deterrence margin as attack/strike — an ally
+  ;; without the margin against a mobilized aggressor is deterred from
+  ;; direct entry and can only fund the war (provide-aid): patrons fund,
+  ;; peers fight. A second front breeds war-weariness in the aggressor.
+  ;; The entry goes on record: ?x initiated against ?s (v15)
+  (:action join-war
+    :parameters (?x ?s ?t - country ?p - group)
+    :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
+                       (hostile ?x ?s) (mobilized ?x ?s)
+                       (population-of ?p ?s) (not (= ?x ?s))
+                       (>= (economy ?x) 3)
+                       (or (not (mobilized ?s ?x))
+                           (> (economy ?x) (+ (economy ?s) 1))))
+    :effect (and (in-conflict ?x ?s) (in-conflict ?s ?x)
+                 (initiated ?x ?s)
+                 (not (hostile ?x ?s)) (not (hostile ?s ?x))
+                 (not (talks ?x ?s)) (not (talks ?s ?x))
+                 (not (partners ?x ?s)) (not (partners ?s ?x))
+                 (not (allied ?x ?s)) (not (allied ?s ?x))
+                 (discontent ?p ?s)
+                 (decrease (economy ?x) 2)
+                 (decrease (economy ?s) 2)))
+
+  ;; CAMEO 19: Fight — ground assault, needs a shared border, a funded war
+  ;; chest, and either an unmobilized target or a clear economic margin
+  ;; (deterrence); war is mutual, cuts talks, costs both sides, and
+  ;; invasion breeds discontent in the target. The aggression goes on
+  ;; record: (initiated ?s ?t), cleared when the war ends (v15)
+  (:action attack
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (adjacent ?s ?t)
+                       (population-of ?p ?t)
+                       (>= (economy ?s) 3)
+                       (or (not (mobilized ?t ?s))
+                           (> (economy ?s) (+ (economy ?t) 1))))
+    :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
+                 (initiated ?s ?t)
+                 (not (hostile ?s ?t)) (not (hostile ?t ?s))
+                 (not (talks ?s ?t)) (not (talks ?t ?s))
+                 (not (partners ?s ?t)) (not (partners ?t ?s))
+                 (not (allied ?s ?t)) (not (allied ?t ?s))
+                 (discontent ?p ?t)
+                 (decrease (economy ?s) 2)
+                 (decrease (economy ?t) 2)))
+
+  ;; CAMEO 19: Fight — long-range strike, major powers only (no border
+  ;; needed, higher price tag); same consequences, deterrence gate and
+  ;; aggression record as attack
+  (:action strike
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (major-power ?s)
+                       (population-of ?p ?t) (not (= ?s ?t))
+                       (>= (economy ?s) 4)
+                       (or (not (mobilized ?t ?s))
+                           (> (economy ?s) (+ (economy ?t) 1))))
+    :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
+                 (initiated ?s ?t)
+                 (not (hostile ?s ?t)) (not (hostile ?t ?s))
+                 (not (talks ?s ?t)) (not (talks ?t ?s))
+                 (not (partners ?s ?t)) (not (partners ?t ?s))
+                 (not (allied ?s ?t)) (not (allied ?t ?s))
+                 (discontent ?p ?t)
+                 (decrease (economy ?s) 2)
+                 (decrease (economy ?t) 2)))
+
+  ;; CAMEO 19: Sustained offensive — grinding an ongoing war: cheaper for
+  ;; the attacker than for the target, sows war-weariness; unaffordable
+  ;; once the war chest empties, which is how wars burn out
+  (:action offensive
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (in-conflict ?s ?t) (mobilized ?s ?t)
+                       (population-of ?p ?t)
+                       (>= (economy ?s) 2))
+    :effect (and (discontent ?p ?t)
+                 (decrease (economy ?s) 1)
+                 (decrease (economy ?t) 2)))
+
+  ;; CAMEO 04: Consult — open talks
+  (:action consult
+    :parameters (?s ?t - country)
+    :precondition (and (tense ?s ?t) (not (= ?s ?t)))
+    :effect (and (talks ?s ?t) (talks ?t ?s)))
+
+  ;; CAMEO 045: Mediate — a third party on workable terms with both sides
+  ;; (security-neutral, or a trade partner: friends of the wallet broker
+  ;; too) re-opens talks under hostility. Workable terms are workable on
+  ;; the LADDER too (v15): a broker hostile or at war with either side
+  ;; does not qualify, however good the trade — partners survives
+  ;; threaten, so v14 admitted hostile brokers through the partners
+  ;; branch
+  (:action mediate
+    :parameters (?m ?s ?t - country)
+    :precondition (and (hostile ?s ?t) (not (= ?s ?t))
+                       (or (neutral ?m ?s) (partners ?m ?s))
+                       (not (hostile ?m ?s)) (not (in-conflict ?m ?s))
+                       (or (neutral ?m ?t) (partners ?m ?t))
+                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t)))
+    :effect (and (talks ?s ?t) (talks ?t ?s)))
+
+  ;; CAMEO 046: Mediate during open conflict — third party re-opens talks;
+  ;; same workable-terms reading as mediate, ladder included (v15)
+  (:action mediate-conflict
+    :parameters (?m ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (not (= ?s ?t))
+                       (or (neutral ?m ?s) (partners ?m ?s))
+                       (not (hostile ?m ?s)) (not (in-conflict ?m ?s))
+                       (or (neutral ?m ?t) (partners ?m ?t))
+                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t)))
+    :effect (and (talks ?s ?t) (talks ?t ?s)))
+
+  ;; CAMEO 087: Ceasefire — de-escalate in-conflict -> hostile (requires
+  ;; talks); free: the exhausted party can always blink. The war leaves
+  ;; the record: the aggressor mark clears with the war (v15)
+  (:action ceasefire
+    :parameters (?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (talks ?s ?t) (not (= ?s ?t)))
+    :effect (and (hostile ?s ?t) (hostile ?t ?s)
+                 (not (in-conflict ?s ?t)) (not (in-conflict ?t ?s))
+                 (not (initiated ?s ?t)) (not (initiated ?t ?s))))
+
+  ;; CAMEO 08: Yield — de-escalate hostile -> tense (requires talks).
+  ;; This is the no-package branch of the split (v15): where the
+  ;; yielder's own sanctions stand, the step down is deescalate-relief,
+  ;; below, which lifts them and calms the street they radicalized
+  (:action deescalate
+    :parameters (?s ?t - country)
+    :precondition (and (hostile ?s ?t) (talks ?s ?t)
+                       (not (sanctions ?s ?t)) (not (= ?s ?t)))
+    :effect (and (tense ?s ?t) (tense ?t ?s)
+                 (not (hostile ?s ?t)) (not (hostile ?t ?s))))
+
+  ;; CAMEO 08: Yield with relief — deescalate's sibling (the action-split
+  ;; idiom, v15): the yielder steps down AND lifts its standing package,
+  ;; and the relief calms the street — v14 gave lift-sanctions and
+  ;; reward-reform this reading but deescalate's side-effect relief
+  ;; still left the grievance to outlive its cause. Same approximation
+  ;; as those two: one relief clears the discontent whatever mix of
+  ;; causes sowed it
+  (:action deescalate-relief
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (talks ?s ?t)
+                       (sanctions ?s ?t) (population-of ?p ?t)
+                       (not (= ?s ?t)))
+    :effect (and (tense ?s ?t) (tense ?t ?s)
+                 (not (hostile ?s ?t)) (not (hostile ?t ?s))
+                 (not (sanctions ?s ?t))
+                 (not (discontent ?p ?t))))
+
+  ;; CAMEO 05: Engage in diplomatic cooperation — de-escalate tense -> neutral
+  (:action negotiate
+    :parameters (?s ?t - country)
+    :precondition (and (tense ?s ?t) (talks ?s ?t) (not (= ?s ?t)))
+    :effect (and (neutral ?s ?t) (neutral ?t ?s)
+                 (not (tense ?s ?t)) (not (tense ?t ?s))))
+
+  ;; CAMEO 07: Provide aid — the OPENING transfer: a material gesture
+  ;; that establishes the economic tie (partners) without moving the
+  ;; security ladder. Wartime patronage is sustain-ally, below (the
+  ;; action-split idiom: directed mobilization gives the wartime
+  ;; branch a front parameter the opening gesture has no use for)
+  (:action provide-aid
+    :parameters (?s ?t - country)
+    :precondition (and (neutral ?s ?t) (not (partners ?s ?t))
+                       (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
+                       (>= (economy ?s) 1) (not (= ?s ?t)))
+    :effect (and (aid ?s ?t)
+                 (partners ?s ?t) (partners ?t ?s)
+                 (decrease (economy ?s) 1)
+                 (increase (economy ?t) 1)))
+
+  ;; CAMEO 07: Sustain an ally — wartime patronage: the tap stays open
+  ;; only while the receiver has forces massed on some front (?adv is
+  ;; the front being funded), so there is no peacetime aid-spam
+  ;; (numeric effects exempt an action from the no-vacuous-steps
+  ;; check; the narrative repetition cap bounds the rest)
+  (:action sustain-ally
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (partners ?s ?t) (mobilized ?t ?adv)
+                       (>= (economy ?s) 1) (not (= ?s ?t))
+                       (not (= ?s ?adv)) (not (= ?t ?adv)))
+    :effect (and (aid ?s ?t)
+                 (decrease (economy ?s) 1)
+                 (increase (economy ?t) 1)))
+
+  ;; CAMEO 06: Engage in material cooperation — two countries at
+  ;; security-neutral partner up mutually, no patronage gradient; gives
+  ;; calm futures a real positive move. Boolean-only effects, so the
+  ;; no-vacuous-steps check (plus the guard) forbids re-forging. A
+  ;; standing sanctions regime in either direction blocks the tie
+  ;; (and provide-aid alike): decoupling is not papered over —
+  ;; relief first, ties second
+  (:action forge-ties
+    :parameters (?s ?t - country)
+    :precondition (and (neutral ?s ?t) (not (partners ?s ?t))
+                       (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
+                       (not (= ?s ?t)))
+    :effect (and (partners ?s ?t) (partners ?t ?s)))
+
+  ;; CAMEO 0872: Demobilize — stand down one front. Boolean delete
+  ;; only, so the no-vacuous-steps check allows it once per open front
+  ;; and the justification anchor is the outcome (a stand-down that
+  ;; lasts to the horizon is a mark; one that is re-mobilized over was
+  ;; a flip-flop and reads as such). A full stand-down is one beat per
+  ;; front — which is how it reads in the news, too. Mid-war
+  ;; stand-downs are priced, not forbidden here (the standing
+  ;; mechanics-vs-pricing idiom).
+  (:action demobilize
+    :parameters (?a ?t - country)
+    :precondition (and (mobilized ?a ?t) (not (= ?a ?t)))
+    :effect (not (mobilized ?a ?t)))
+
+  ;; CAMEO 06: Recover — peacetime rebuilding: +1 economy per beat.
+  ;; "No forces massed against ANYONE" is a universal this fragment
+  ;; cannot state over the directed fluent, so the guns-vs-butter gate
+  ;; lives in the pricing layer (the standing mechanics-vs-pricing
+  ;; idiom): rebuilding while forces are massed is legal and priced,
+  ;; and the narrative repetition cap bounds recover spam.
+  (:action recover
+    :parameters (?c - country)
+    :precondition (and )
+    :effect (and (increase (economy ?c) 1)))
+
+  ;; CAMEO 0841: Ease sanctions — explicit relief by the imposer, once
+  ;; the dyad has cooled below hostility. The landmark event resolution
+  ;; futures were missing: v7 sanctions could only die as a side effect
+  ;; of the TARGET's deescalate. Relief calms the street the package
+  ;; radicalized — the discontent clears with the regime (an
+  ;; approximation: one relief clears it whatever mix of causes sowed
+  ;; it; deleting an absent fluent is a no-op)
+  (:action lift-sanctions
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (sanctions ?s ?t) (population-of ?p ?t)
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (not (= ?s ?t)))
+    :effect (and (not (sanctions ?s ?t))
+                 (not (discontent ?p ?t))))
+
+  ;; CAMEO 19: Skirmish — a limited clash between hostile neighbors:
+  ;; war-like texture without war. The ladder stays where it is, the
+  ;; target pays a point of economy — and the clash radicalizes the
+  ;; target's public (discontent), so an incident can be ANSWERED:
+  ;; protest, crackdown, diversion and condemnation all become
+  ;; reachable children of a border clash instead of the clash being
+  ;; narratively terminal. Sub-threshold violence needs no
+  ;; mobilization and no deterrence margin — that is what makes it an
+  ;; incident and not an attack.
+  (:action skirmish
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t) (adjacent ?s ?t)
+                       (population-of ?p ?t) (not (= ?s ?t)))
+    :effect (and (discontent ?p ?t)
+                 (decrease (economy ?t) 1)))
+
+  ;; CAMEO 16: Reduce relations — expel diplomats: cut the channels
+  ;; without climbing the ladder (threaten escalates AND cuts talks;
+  ;; expulsion signals displeasure in place). Requires standing talks:
+  ;; expelling from a dyad with no channels would change nothing
+  (:action expel-diplomats
+    :parameters (?s ?t - country)
+    :precondition (and (talks ?s ?t) (not (= ?s ?t))
+                       (or (tense ?s ?t) (hostile ?s ?t)))
+    :effect (and (not (talks ?s ?t)) (not (talks ?t ?s))))
+
+  ;; CAMEO 07: Arm an ally — the patron puts a threatened ally on a
+  ;; war footing at its own expense: the client gets the posture
+  ;; without paying mobilize's cost — deterrence bought from outside.
+  ;; ?adv is the licensing adversary (like mobilize's ?t): the ally
+  ;; must actually be threatened for the arms to flow
+  (:action arm-ally
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (allied ?s ?t) (not (mobilized ?t ?adv))
+                       (or (hostile ?t ?adv) (in-conflict ?t ?adv))
+                       (>= (economy ?s) 1)
+                       (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
+    :effect (and (mobilized ?t ?adv)
+                 (decrease (economy ?s) 1)))
+
+  ;; CAMEO 057: Form an alliance — BALANCING: two countries on
+  ;; workable terms align against a shared threat. The threat
+  ;; parameter is the cause — both members must be hostile-or-worse
+  ;; with ?c — so a formed alliance always has a reason the plot
+  ;; machinery can read. Workable terms are workable on the LADDER
+  ;; too (v15): partners survives threaten, so v14 let two mutually
+  ;; HOSTILE trade partners ally — the allied-and-hostile sibling of
+  ;; the allied-and-at-war state v14 closed
+  (:action form-alliance
+    :parameters (?a ?b ?c - country)
+    :precondition (and (not (allied ?a ?b))
+                       (or (neutral ?a ?b) (partners ?a ?b))
+                       (not (hostile ?a ?b)) (not (in-conflict ?a ?b))
+                       (or (hostile ?a ?c) (in-conflict ?a ?c))
+                       (or (hostile ?b ?c) (in-conflict ?b ?c))
+                       (not (= ?a ?b)) (not (= ?a ?c)) (not (= ?b ?c)))
+    :effect (and (allied ?a ?b) (allied ?b ?a)))
+
+  ;; CAMEO 16: Defect — BANDWAGONING: ?a abandons its alliance with
+  ;; ?b for a clearly stronger patron it already trades with —
+  ;; defection follows the money. The old dyad's ladder is untouched:
+  ;; souring is its own (priced) story
+  (:action defect-to
+    :parameters (?a ?b ?c - country)
+    :precondition (and (allied ?a ?b) (not (allied ?a ?c))
+                       (partners ?a ?c) (neutral ?a ?c)
+                       (> (economy ?c) (economy ?b))
+                       (not (= ?a ?b)) (not (= ?a ?c)) (not (= ?b ?c)))
+    :effect (and (not (allied ?a ?b)) (not (allied ?b ?a))
+                 (allied ?a ?c) (allied ?c ?a)))
+
+  ;; CAMEO 16: Renounce an alliance — an alliance does not survive a
+  ;; live dispute: either member can formally end it once the dyad is
+  ;; tense or worse
+  (:action renounce-alliance
+    :parameters (?a ?b - country)
+    :precondition (and (allied ?a ?b) (not (= ?a ?b))
+                       (or (tense ?a ?b) (hostile ?a ?b)
+                           (in-conflict ?a ?b)))
+    :effect (and (not (allied ?a ?b)) (not (allied ?b ?a))))
+
+  ;; CAMEO 14: Protest
+  (:action protest
+    :parameters (?p - group ?g - country)
+    :precondition (and (population-of ?p ?g) (discontent ?p ?g))
+    :effect (protesting ?p ?g))
+
+  ;; CAMEO 175: Use repression
+  (:action crackdown
+    :parameters (?g - country ?p - group)
+    :precondition (protesting ?p ?g)
+    :effect (and (repressed ?p ?g) (not (protesting ?p ?g))))
+
+  ;; CAMEO 08: Yield — concede to protesters
+  (:action concede
+    :parameters (?g - country ?p - group)
+    :precondition (protesting ?p ?g)
+    :effect (and (reformed ?g)
+                 (not (protesting ?p ?g))
+                 (not (discontent ?p ?g))))
+
+  ;; CAMEO 08: Yield to pressure — the street ends wars: a government
+  ;; at war, facing protests at home, takes the ceasefire because of
+  ;; the pressure (ceasefire's mechanics, a domestic reader — the
+  ;; action-split idiom). No talks needed: capitulation to the street
+  ;; is unilateral. The protests persist — peace does not itself
+  ;; clear the grievance. The aggressor mark clears with the war (v15)
+  (:action yield-to-pressure
+    :parameters (?g ?t - country ?p - group)
+    :precondition (and (in-conflict ?g ?t)
+                       (population-of ?p ?g) (protesting ?p ?g)
+                       (not (= ?g ?t)))
+    :effect (and (hostile ?g ?t) (hostile ?t ?g)
+                 (not (in-conflict ?g ?t)) (not (in-conflict ?t ?g))
+                 (not (initiated ?g ?t)) (not (initiated ?t ?g))))
+
+  ;; CAMEO 14: Rise up — a crackdown that fails radicalizes: protest
+  ;; under standing repression boils over into open uprising. The
+  ;; point of no return on the domestic ladder. (Named rise-up: UP
+  ;; requires action and fluent names to be distinct)
+  (:action rise-up
+    :parameters (?p - group ?g - country)
+    :precondition (and (population-of ?p ?g) (protesting ?p ?g)
+                       (repressed ?p ?g))
+    :effect (and (uprising ?p ?g)
+                 (not (protesting ?p ?g))))
+
+  ;; CAMEO 14: The government falls — the uprising resolves in
+  ;; collapse: a new leadership reforms, the unrest clears, and the
+  ;; turmoil costs a point of economy
+  (:action government-falls
+    :parameters (?g - country ?p - group)
+    :precondition (and (population-of ?p ?g) (uprising ?p ?g))
+    :effect (and (reformed ?g)
+                 (not (uprising ?p ?g))
+                 (not (discontent ?p ?g))
+                 (not (repressed ?p ?g))
+                 (decrease (economy ?g) 1)))
+
+  ;; CAMEO 11: Disapprove — bystander response to war: a third country
+  ;; on neutral terms with a warring party turns against it. No
+  ;; alliance needed (that is back-ally) and no repression needed
+  ;; (that is condemn): aggression itself is the cause. One rung only
+  ;; — outrage opens the road (threaten, impose-sanctions follow), it
+  ;; does not jump the ladder. The on-record VICTIM cannot be the
+  ;; target (v15): in-conflict is symmetric, so without the guard a
+  ;; bystander could condemn the invaded side. Wars with no record
+  ;; (standing when the window opened) stay condemnable both ways —
+  ;; there pricing decides, as before
+  (:action condemn-aggression
+    :parameters (?x ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (neutral ?x ?s)
+                       (not (initiated ?t ?s)))
+    :effect (and (tense ?x ?s) (tense ?s ?x)
+                 (not (neutral ?x ?s)) (not (neutral ?s ?x))))
+
+  ;; CAMEO 0873: Surrender — the military war terminal: a warring side
+  ;; whose war chest is empty capitulates unilaterally (ceasefire's
+  ;; mechanics, a battlefield reader — the action-split idiom). No
+  ;; talks and no protests needed: collapse is its own reason. The
+  ;; loser's front stands down with the capitulation, which exposes it
+  ;; to the deterrence gate's surprise-attack branch — the victor's
+  ;; restraint is priced, not forced. The aggressor mark clears with
+  ;; the war (v15)
+  (:action surrender
+    :parameters (?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (<= (economy ?s) 0)
+                       (not (= ?s ?t)))
+    :effect (and (hostile ?s ?t) (hostile ?t ?s)
+                 (not (in-conflict ?s ?t)) (not (in-conflict ?t ?s))
+                 (not (mobilized ?s ?t))
+                 (not (initiated ?s ?t)) (not (initiated ?t ?s))))
+
+  ;; CAMEO 125: Reject mediation — wartime talks fail: either
+  ;; belligerent walks out of the mediated channel (mediate-conflict
+  ;; is the only way talks exist during open war). The wartime sibling
+  ;; of expel-diplomats, which stops at hostile — displeasure
+  ;; signalled, the war kept
+  (:action reject-mediation
+    :parameters (?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (talks ?s ?t)
+                       (not (= ?s ?t)))
+    :effect (and (not (talks ?s ?t)) (not (talks ?t ?s))))
+
+  ;; CAMEO 175: Crush the uprising — the state wins: the uprising is
+  ;; put down by force and the street is back under standing
+  ;; repression, at a point of economy. The discontent survives — a
+  ;; crushed rising settles nothing, so the protest cycle can reignite
+  (:action crush-uprising
+    :parameters (?g - country ?p - group)
+    :precondition (and (population-of ?p ?g) (uprising ?p ?g))
+    :effect (and (repressed ?p ?g)
+                 (not (uprising ?p ?g))
+                 (decrease (economy ?g) 1)))
+
+  ;; CAMEO 081: Ease repression — explicit relief on the domestic
+  ;; ratchet (the domestic lift-sanctions): a government not currently
+  ;; facing the street lifts its standing repression. Amnesty under
+  ;; live protest or uprising would be concession, not relief — those
+  ;; readers are concede and government-falls
+  (:action ease-repression
+    :parameters (?g - country ?p - group)
+    :precondition (and (population-of ?p ?g) (repressed ?p ?g)
+                       (not (protesting ?p ?g)) (not (uprising ?p ?g)))
+    :effect (not (repressed ?p ?g)))
+
+  ;; CAMEO 162: Reduce or stop aid — the tap gets a shutoff: a patron
+  ;; cuts off a client once the dyad sours. The coercion rung below
+  ;; sanctions: the tie ends, nothing else moves
+  (:action cut-aid
+    :parameters (?s ?t - country)
+    :precondition (and (aid ?s ?t) (not (= ?s ?t))
+                       (or (tense ?s ?t) (hostile ?s ?t)
+                           (in-conflict ?s ?t)))
+    :effect (not (aid ?s ?t)))
+
+  ;; CAMEO 0841: Reward reform — the payoff event: the imposer lifts
+  ;; sanctions on a target that reformed, even under standing
+  ;; hostility. lift-sanctions' complement (the action-split idiom):
+  ;; below hostility the plain relief applies, at hostile-or-worse
+  ;; only reform buys it — the sanctions-strangle arc's terminal.
+  ;; Like lift-sanctions, relief calms the street
+  (:action reward-reform
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (sanctions ?s ?t) (reformed ?t)
+                       (population-of ?p ?t)
+                       (or (hostile ?s ?t) (in-conflict ?s ?t))
+                       (not (= ?s ?t)))
+    :effect (and (not (sanctions ?s ?t))
+                 (not (discontent ?p ?t))))
+
+  ;; CAMEO 192: Occupy territory — wars get stakes: seizure when the
+  ;; defense collapses. Needs the war, the front (you occupy with the
+  ;; army you have pointed there), the border (majors can strike from
+  ;; range but occupation is a ground act), and a defender whose war
+  ;; chest is empty — surrender's gate, read from the other side.
+  ;; No occupier floor: the army is already there. Occupation
+  ;; radicalizes the occupied public. The seizure now has readers on
+  ;; both sides (v15): exploit-occupation makes holding pay, liberate
+  ;; and withdraw end it — by force and by grace respectively
+  (:action occupy
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (in-conflict ?s ?t) (mobilized ?s ?t)
+                       (adjacent ?s ?t) (population-of ?p ?t)
+                       (not (occupies ?s ?t))
+                       (<= (economy ?t) 0))
+    :effect (and (occupies ?s ?t)
+                 (discontent ?p ?t)))
+
+  ;; CAMEO 0874: Withdraw — return the seized ground once the
+  ;; shooting has stopped: the material concession de-escalation was
+  ;; missing, and resolution futures' landmark. Gated on the war
+  ;; being over (withdrawal under fire would be retreat — a
+  ;; different event this fragment does not tell). The VOLUNTARY
+  ;; ending of an occupation; the contested one is liberate (v15)
+  (:action withdraw
+    :parameters (?s ?t - country)
+    :precondition (and (occupies ?s ?t)
+                       (not (in-conflict ?s ?t)) (not (= ?s ?t)))
+    :effect (not (occupies ?s ?t)))
+
+  ;; CAMEO 172: Backslide — the reforms are rolled back: (reformed ?g)
+  ;; stops being a one-way eternal mark, and the reneging re-sows
+  ;; discontent — so reform, collect the relief (reward-reform),
+  ;; renege is a tellable scam, and the rolled-back-reforms report
+  ;; line becomes reachable
+  (:action backslide
+    :parameters (?g - country ?p - group)
+    :precondition (and (population-of ?p ?g) (reformed ?g))
+    :effect (and (not (reformed ?g))
+                 (discontent ?p ?g)))
+
+  ;; CAMEO 19: Liberate — occupy's mirror, the RECONQUEST (v15): the
+  ;; occupied drives the occupier out once the war is back on, its
+  ;; forces point at the occupier, and the occupier's war chest is
+  ;; empty — occupy's collapse gate, read from the other side. No
+  ;; border needed: the fight is on the liberator's own soil. No
+  ;; cost: the grinding that emptied the occupier's chest was
+  ;; attack/offensive's job — this beat is the ground changing hands.
+  ;; Boolean delete only, so the no-vacuous-steps check allows it
+  ;; once per standing occupation
+  (:action liberate
+    :parameters (?s ?t - country)
+    :precondition (and (occupies ?t ?s) (in-conflict ?s ?t)
+                       (mobilized ?s ?t) (<= (economy ?t) 0)
+                       (not (= ?s ?t)))
+    :effect (not (occupies ?t ?s)))
+
+  ;; CAMEO 17: Exploit the occupation — holding ground pays (v15):
+  ;; the occupier squeezes the held economy, a point a beat, taken
+  ;; rather than burned — and the squeeze radicalizes the occupied
+  ;; public. Occupation stops being a free-standing mark: it drains
+  ;; the occupied while it stands, funds the occupier, and hands the
+  ;; plot machinery a repeatable reason the occupied's arc bends
+  ;; toward unrest or reconquest. Numeric effects exempt it from the
+  ;; no-vacuous-steps check; the narrative repetition cap bounds the
+  ;; squeeze, and the occupied economy may go negative (collapse)
+  (:action exploit-occupation
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (occupies ?s ?t) (population-of ?p ?t)
+                       (not (= ?s ?t)))
+    :effect (and (discontent ?p ?t)
+                 (decrease (economy ?t) 1)
+                 (increase (economy ?s) 1)))
+
+  ;; CAMEO 08: Concede to a demand — coercion's payoff (v15): the
+  ;; target buys peace below the war threshold. Unlike negotiate
+  ;; (mutual, talks-brokered, free) the concession is UNILATERAL and
+  ;; MATERIAL: no talks needed — capitulation is unilateral,
+  ;; yield-to-pressure's precedent — and a point of economy changes
+  ;; hands, so the ladder settles in the winner's favor and the win
+  ;; is on the books. Permissive by the standing idiom: no demand
+  ;; marker gates it — any live tension can be bought off, and
+  ;; pricing decides whether the week supports a capitulation
+  ;; reading. The floor keeps the concession voluntary: an empty
+  ;; treasury cannot buy peace
+  (:action concede-demand
+    :parameters (?s ?t - country)
+    :precondition (and (tense ?s ?t) (>= (economy ?s) 1)
+                       (not (= ?s ?t)))
+    :effect (and (neutral ?s ?t) (neutral ?t ?s)
+                 (not (tense ?s ?t)) (not (tense ?t ?s))
+                 (decrease (economy ?s) 1)
+                 (increase (economy ?t) 1)))
+
+  ;; CAMEO 03: Summit — calm weeks get a voice (v15): friendly
+  ;; diplomacy at security-neutral opens channels. talks-at-neutral
+  ;; was unreachable before (consult starts at tense), and CAMEO
+  ;; roots 01-03 — most of a quiet week's news — had no action to
+  ;; spend a beat on, so quiet windows could only end early or tell
+  ;; recover/forge-ties. Boolean-only effects, so the
+  ;; no-vacuous-steps check (plus the guard) forbids re-summiting a
+  ;; dyad whose channels already stand; the channels close only by
+  ;; escalation (threaten) or expulsion, as everywhere else
+  (:action summit
+    :parameters (?s ?t - country)
+    :precondition (and (neutral ?s ?t) (not (talks ?s ?t))
+                       (not (= ?s ?t)))
+    :effect (and (talks ?s ?t) (talks ?t ?s)))
+)
