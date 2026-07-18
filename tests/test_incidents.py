@@ -141,6 +141,52 @@ def test_standing_wars_carry_their_aggressor_of_record():
     assert solve(allied_task) is None
 
 
+def test_no_pacts_mid_dispute():
+    # borvia and cedra, trade partners both menaced by alden, may
+    # seal an alliance...
+    def menaced(tense=False):
+        task = v15()
+        for c in ('borvia', 'cedra'):
+            set_pair(task, 'neutral', c, 'alden', False)
+            set_pair(task, 'hostile', c, 'alden')
+        set_pair(task, 'partners', 'borvia', 'cedra')
+        if tense:
+            set_pair(task, 'neutral', 'borvia', 'cedra', False)
+            set_pair(task, 'tense', 'borvia', 'cedra')
+        task.extra_facts = force_beat(1, 'form_alliance',
+                                      'borvia', 'cedra')
+        return task
+    outcome = solve(menaced())
+    assert events(outcome)[0][0] == 'form-alliance'
+    # ...but not while their own dyad is in an active dispute — the
+    # partners disjunct no longer smuggles a tense pair through
+    assert solve(menaced(tense=True)) is None
+
+
+def test_alliances_have_dwell():
+    # an alliance formed this window cannot be walked out of this
+    # window: form -> demand (the dyad sours) -> renounce is out...
+    task = v15()
+    for c in ('borvia', 'cedra'):
+        set_pair(task, 'neutral', c, 'alden', False)
+        set_pair(task, 'hostile', c, 'alden')
+    task.extra_facts = (force_beat(1, 'form_alliance', 'borvia', 'cedra')
+                        + force_beat(2, 'demand', 'borvia', 'cedra')
+                        + force_beat(3, 'renounce_alliance',
+                                     'borvia', 'cedra'))
+    assert solve(task, horizon=3) is None
+    # ...a STANDING alliance still renounces freely once the dyad
+    # sours: the renunciation arc of pre-window pacts is untouched
+    task = v15()
+    set_pair(task, 'allied', 'borvia', 'cedra')
+    task.extra_facts = (force_beat(1, 'demand', 'borvia', 'cedra')
+                        + force_beat(2, 'renounce_alliance',
+                                     'borvia', 'cedra'))
+    outcome = solve(task, horizon=2)
+    assert [e[0] for e in events(outcome)] == ['demand',
+                                               'renounce-alliance']
+
+
 def test_arming_runs_down_the_economy_gradient():
     # alden (8) and cedra (3) are allies, both hostile with borvia:
     # the patron may arm the client...

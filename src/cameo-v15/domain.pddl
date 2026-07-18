@@ -68,9 +68,16 @@
 ;;     form-alliance now refuses hostile dyads, open hostility (and
 ;;     formal condemnation of an ally's own war) refuses standing
 ;;     alliances. Allies still quarrel below the threshold; crossing
-;;     it takes a renounce-alliance beat first. And arm-ally runs
-;;     down the economy gradient -- patrons arm clients, never the
-;;     reverse.
+;;     it takes a renounce-alliance beat first. arm-ally runs down
+;;     the economy gradient -- patrons arm clients, never the
+;;     reverse. form-alliance refuses TENSE dyads too (no pacts
+;;     mid-dispute -- the partners disjunct had let two tense trade
+;;     partners seal mutual defense), and alliances have DWELL: one
+;;     new predicate, (fresh-alliance ?s ?t), set by form-alliance/
+;;     defect-to and cleared by nothing in-window, makes fresh pacts
+;;     unrenounceable and undefectable -- an alliance is a
+;;     commitment, not a tool the solver may form, exploit and
+;;     discard inside one story.
 ;; v14 remains frozen as the previous reference model.
 ;;
 ;; The cumulative v7 -> v14 change history this header used to repeat
@@ -163,6 +170,17 @@
                                              ; terminals; read by
                                              ; condemn-aggression (v15).
                                              ; Starts false everywhere
+    (fresh-alliance ?s - country ?t - country) ; symmetric: this alliance
+                                             ; was formed THIS window —
+                                             ; set by form-alliance and
+                                             ; defect-to, cleared by
+                                             ; nothing in-window; renounce
+                                             ; and defection refuse fresh
+                                             ; pacts (alliance dwell,
+                                             ; v15). Starts false
+                                             ; everywhere, so problem
+                                             ; files and the grounder
+                                             ; parse unchanged
     ;; alignment — symmetric: write both ways; DYNAMIC since v11
     ;; (balancing, bandwagoning, renunciation)
     (allied      ?a - country ?b - country)
@@ -594,16 +612,23 @@
   ;; machinery can read. Workable terms are workable on the LADDER
   ;; too (v15): partners survives threaten, so v14 let two mutually
   ;; HOSTILE trade partners ally — the allied-and-hostile sibling of
-  ;; the allied-and-at-war state v14 closed
+  ;; the allied-and-at-war state v14 closed. And no pacts
+  ;; MID-DISPUTE (v15): tense is excluded outright — the partners
+  ;; disjunct let two tense trade partners seal mutual defense (a
+  ;; tense USA-CHN allied against Iran in a grounded run). The pact
+  ;; goes on record as fresh (alliance dwell): formed this window,
+  ;; not renounceable this window
   (:action form-alliance
     :parameters (?a ?b ?c - country)
     :precondition (and (not (allied ?a ?b))
                        (or (neutral ?a ?b) (partners ?a ?b))
+                       (not (tense ?a ?b))
                        (not (hostile ?a ?b)) (not (in-conflict ?a ?b))
                        (or (hostile ?a ?c) (in-conflict ?a ?c))
                        (or (hostile ?b ?c) (in-conflict ?b ?c))
                        (not (= ?a ?b)) (not (= ?a ?c)) (not (= ?b ?c)))
-    :effect (and (allied ?a ?b) (allied ?b ?a)))
+    :effect (and (allied ?a ?b) (allied ?b ?a)
+                 (fresh-alliance ?a ?b) (fresh-alliance ?b ?a)))
 
   ;; CAMEO 16: Defect — BANDWAGONING: ?a abandons its alliance with
   ;; ?b for a clearly stronger patron it already trades with —
@@ -612,18 +637,25 @@
   (:action defect-to
     :parameters (?a ?b ?c - country)
     :precondition (and (allied ?a ?b) (not (allied ?a ?c))
+                       (not (fresh-alliance ?a ?b))
                        (partners ?a ?c) (neutral ?a ?c)
                        (> (economy ?c) (economy ?b))
                        (not (= ?a ?b)) (not (= ?a ?c)) (not (= ?b ?c)))
     :effect (and (not (allied ?a ?b)) (not (allied ?b ?a))
-                 (allied ?a ?c) (allied ?c ?a)))
+                 (allied ?a ?c) (allied ?c ?a)
+                 (fresh-alliance ?a ?c) (fresh-alliance ?c ?a)))
 
   ;; CAMEO 16: Renounce an alliance — an alliance does not survive a
   ;; live dispute: either member can formally end it once the dyad is
-  ;; tense or worse
+  ;; tense or worse. Fresh pacts are exempt (alliance dwell, v15):
+  ;; an alliance formed this window cannot be walked out of this
+  ;; window — without the gate the solver formed, exploited and
+  ;; renounced a pact in five beats, an alliance that left no trace
+  ;; on the report
   (:action renounce-alliance
     :parameters (?a ?b - country)
     :precondition (and (allied ?a ?b) (not (= ?a ?b))
+                       (not (fresh-alliance ?a ?b))
                        (or (tense ?a ?b) (hostile ?a ?b)
                            (in-conflict ?a ?b)))
     :effect (and (not (allied ?a ?b)) (not (allied ?b ?a))))
