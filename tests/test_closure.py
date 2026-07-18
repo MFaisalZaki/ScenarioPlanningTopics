@@ -55,7 +55,7 @@ def test_a_bystander_condemns_the_war():
         (neutral alden borvia) (neutral borvia alden)
         (neutral alden caldia) (neutral caldia alden)""",
                      {('ALDEN', 'BORVIA', '11'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [
         ('condemn-aggression', ('alden', 'borvia', 'caldia'))]
     assert outcome.surprise == 9        # share (80+1)/(80+20)
@@ -71,7 +71,7 @@ def test_an_empty_war_chest_surrenders():
         (in-conflict alden borvia) (in-conflict borvia alden)
         (mobilized alden borvia)""",
                      {('ALDEN', 'BORVIA', '08'): 80}, alden_econ=0)
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('surrender', ('alden', 'borvia'))]
     assert outcome.surprise == 9
     assert outcome.changes == [
@@ -88,7 +88,7 @@ def test_wartime_talks_collapse():
         (in-conflict alden borvia) (in-conflict borvia alden)
         (talks alden borvia) (talks borvia alden)""",
                      {('ALDEN', 'BORVIA', '12'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('reject-mediation', ('alden', 'borvia'))]
     assert outcome.surprise == 9
     assert outcome.changes == [('lost', 'talks', 'alden', 'borvia')]
@@ -103,7 +103,7 @@ def test_the_state_crushes_the_uprising():
         (discontent borvia-pop borvia) (repressed borvia-pop borvia)
         (uprising borvia-pop borvia)""",
                      {('BORVIA', 'BORVIA', '17'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('crush-uprising', ('borvia', 'borvia-pop'))]
     assert outcome.surprise == 9
     assert outcome.changes == [('dom-lost', 'uprising', 'borvia')]
@@ -118,7 +118,7 @@ def test_amnesty_lifts_the_repression():
         (neutral alden borvia) (neutral borvia alden)
         (repressed borvia-pop borvia)""",
                      {('BORVIA', 'BORVIA', '08'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('ease-repression', ('borvia', 'borvia-pop'))]
     assert outcome.surprise == 9
     assert outcome.changes == [('dom-lost', 'repressed', 'borvia')]
@@ -131,7 +131,7 @@ def test_the_patron_cuts_the_tap():
         (tense alden borvia) (tense borvia alden)
         (aid alden borvia)""",
                      {('ALDEN', 'BORVIA', '16'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('cut-aid', ('alden', 'borvia'))]
     assert outcome.surprise == 9
     assert outcome.changes == [('lost', 'aid', 'alden', 'borvia')]
@@ -145,7 +145,7 @@ def test_reform_buys_relief():
         (hostile alden borvia) (hostile borvia alden)
         (sanctions alden borvia) (reformed borvia)""",
                      {('ALDEN', 'BORVIA', '08'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [('reward-reform', ('alden', 'borvia'))]
     assert outcome.surprise == 9
     assert outcome.changes == [('lost', 'sanctions', 'alden', 'borvia')]
@@ -161,7 +161,7 @@ def test_reform_then_amnesty():
         (repressed borvia-pop borvia)""",
                      {('BORVIA', 'BORVIA', '08'): 80})
     task.quiet_cost = 200   # else the story rests after the concession
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [
         ('concede', ('borvia', 'borvia-pop')),
         ('ease-repression', ('borvia', 'borvia-pop'))]

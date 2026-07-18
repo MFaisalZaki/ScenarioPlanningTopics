@@ -53,7 +53,7 @@ def test_transition_cost_facts_encode_the_record():
                                'hostile': 0, 'in-conflict': 0}},
         'ties': {'talks': {'kept': 1, 'lost': 1, 'gained': 0, 'none': 8}},
     })
-    facts = CAMEOScenarioGenerator(task, horizon=1)._transition_cost_facts(task)
+    facts = CAMEOScenarioGenerator.from_task(task, horizon=1)._transition_cost_facts(task)
     assert 'transitionCost("neutral", "neutral", 1).' in facts    # 97/100
     assert 'transitionCost("neutral", "tense", 200).' in facts    # 1/100
     assert 'transitionCost("tense", "tense", 60).' in facts       # unseen row: 1/4
@@ -77,7 +77,7 @@ def test_outcome_pricing_prefers_the_probable_persistence():
     relation change, and the telling is tiebroken underneath."""
     task = toy_task(record={('BORVIA', 'ALDEN', '10'): 30},
                     transitions=persistence())
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert [e for e, _ in events(outcome)] == ['recover']
     assert outcome.surprise == 0            # the weekly outcome: nothing moves
     assert outcome.telling_surprise == 130  # the telling, one level down
@@ -93,7 +93,7 @@ def test_outcome_pricing_follows_the_transition_data():
     transitions['ladder']['neutral'] = {'tense': 9999}
     task = toy_task(record={('BORVIA', 'ALDEN', '10'): 30},
                     transitions=transitions)
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert sorted(e for e, _ in events(outcome)) == ['demand', 'demand']
     assert outcome.changes == [('shift', 'alden', 'borvia', 'neutral', 'tense'),
                                ('shift', 'borvia', 'cedra', 'neutral', 'tense')]

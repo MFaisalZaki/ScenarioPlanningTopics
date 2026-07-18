@@ -38,7 +38,7 @@ def test_the_defaults_are_facts_of_the_program():
     facts — no driver emission, no task attributes — and the program
     snapshot is clingo-ready: the horizon constant plus soundness.lp's
     #script main reproduce the multi-shot solve standalone."""
-    gen = DefaultsGenerator(toy_task(), horizon=1)
+    gen = DefaultsGenerator.from_task(toy_task(), horizon=1)
     assert gen._has_fact('electFocal')
     assert gen._has_fact('maximizeLadderShifts')
     program = gen.lp_program()
@@ -53,7 +53,7 @@ def test_the_standing_question_solves_the_toy_window():
     window still admits a story, the elected protagonist is reported
     (Scenario.focal) and the focal question carries its net-change
     report."""
-    outcome = DefaultsGenerator(toy_task(), horizon=4).outcome(budget=30)
+    outcome = DefaultsGenerator.from_task(toy_task(), horizon=4).outcome(budget=30)
     assert outcome is not None
     assert outcome.focal
     assert outcome.changes
@@ -63,7 +63,7 @@ def test_the_bare_engine_stays_unconstrained():
     """Without defaults.lp (the suite's configuration) nothing elects
     a focal or enforces a shape — the base class the other test files
     exercise really is the bare engine."""
-    gen = CAMEOScenarioGenerator(toy_task(), horizon=1)
+    gen = CAMEOScenarioGenerator.from_task(toy_task(), horizon=1)
     assert 'defaults.lp' not in gen.ENCODINGS
     assert not gen._has_fact('electFocal')
     assert not gen._has_fact('maximizeLadderShifts')

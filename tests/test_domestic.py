@@ -44,7 +44,7 @@ def test_the_street_ends_the_war():
         (in-conflict alden borvia) (in-conflict borvia alden)
         (discontent alden-pop alden) (protesting alden-pop alden)""",
                      {('ALDEN', 'BORVIA', '08'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert events(outcome) == [
         ('yield-to-pressure', ('alden', 'borvia', 'alden-pop'))]
     assert outcome.surprise == 9        # share (80+1)/(80+20)
@@ -63,7 +63,7 @@ def test_the_uprising_topples_the_government():
         (repressed borvia-pop borvia)""",
                      {('BORVIA', 'BORVIA', '14'): 200})
     task.quiet_cost = 200   # else the uprising cliffhanger (1 beat) rests
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [
         ('rise-up', ('borvia-pop', 'borvia')),
         ('government-falls', ('borvia', 'borvia-pop'))]

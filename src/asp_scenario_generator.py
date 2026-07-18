@@ -99,13 +99,39 @@ class CAMEOScenarioGenerator:
     SURPRISE_MAX = 300
 
     HERE = os.path.dirname(os.path.abspath(__file__))
-    DOMAINFILE = os.path.join(HERE, 'cameo-v12', 'domain.pddl')  # the live model
+    DOMAINFILE = os.path.join(HERE, 'cameo-v13', 'domain.pddl')  # the live model
 
     def __init__(self, countries: list, as_of: str, **args):
-        
+        """The product route: ground the live model (DOMAINFILE) from
+        GDELT for these countries (ISO-3 codes or full names; as_of
+        anchors the window) and compile the solver. Options in args:
+        horizon (story length in beats, default 5) and utilities
+        (forwarded to GdeltGrounder.ground, default 'off'). For a
+        pre-grounded task use from_task, below."""
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
-        self.task = self.gdelt_grounder.ground(self.DOMAINFILE, utilities=args.get('utilities', 'off'))
-        self.horizon = args.get('horizon', 5)
+        task = self.gdelt_grounder.ground(self.DOMAINFILE,
+                                          utilities=args.get('utilities', 'off'))
+        self._compile(task, args.get('horizon', 5))
+
+    @classmethod
+    def from_task(cls, task, horizon=5, gdelt_grounder=GdeltGrounder):
+        """A generator over a pre-grounded cameo task — no GDELT round
+        trip: the tests' and the backtest's route. task.event_record
+        (set by GdeltGrounder.ground) becomes the surprise weights the
+        objective minimizes and the floor prunes by. gdelt_grounder:
+        the grounder whose country-code mapping keys the record
+        (to_code is a classmethod, so the class itself is the default
+        — pass the instance when subclassing changed it)."""
+        self = cls.__new__(cls)
+        self.gdelt_grounder = gdelt_grounder
+        self._compile(task, horizon)
+        return self
+
+    def _compile(self, task, horizon):
+        """The shared tail of both constructors: compile the task with
+        ASPPlanner and build the clingo control."""
+        self.task = task
+        self.horizon = horizon
 
         compilationlist  = []
         compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]

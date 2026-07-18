@@ -213,8 +213,9 @@ def run_anchor(t, countries, args, transitions=None):
     for lam in (args.quiet_cost or [None]):
         tag = '' if lam is None else f' [quiet={lam}]'
         task.quiet_cost = lam
-        outcome = CAMEOScenarioGenerator(task, horizon=args.horizon,
-                                       gdelt_grounder=grounder).outcome(budget=args.budget)
+        outcome = CAMEOScenarioGenerator.from_task(
+            task, horizon=args.horizon,
+            gdelt_grounder=grounder).outcome(budget=args.budget)
         if outcome is None:
             records.append({'anchor': anchor, 'quiet_cost': lam,
                             'status': 'no sound story'})

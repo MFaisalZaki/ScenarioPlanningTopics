@@ -45,7 +45,7 @@ def test_balancing_forms_an_alliance_against_the_shared_threat():
         (hostile cedra borvia) (hostile borvia cedra)
         (neutral alden cedra)  (neutral cedra alden)""",
                      {('ALDEN', 'CEDRA', '05'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     evs = events(outcome)
     assert len(evs) == 1
     base, params = evs[0]
@@ -68,7 +68,7 @@ def test_bandwagoning_defects_to_the_stronger_patron():
         (partners cedra borvia) (partners borvia cedra)""",
                      {('CEDRA', 'ALDEN', '16'): 80},
                      ea=4, eb=9, ec=3)
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [('defect-to', ('cedra', 'alden', 'borvia'))]
     assert outcome.surprise == 9        # share (80+1)/(80+20)
     assert outcome.changes == [('gained', 'allied', 'borvia', 'cedra'),
@@ -85,7 +85,7 @@ def test_renunciation_ends_an_alliance_under_strain():
         (neutral borvia cedra) (neutral cedra borvia)
         (allied alden cedra)   (allied cedra alden)""",
                      {('ALDEN', 'CEDRA', '16'): 80})
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert events(outcome) == [('renounce-alliance', ('alden', 'cedra'))]
     assert outcome.surprise == 9        # share (80+1)/(80+20)
     assert outcome.changes == [('lost', 'allied', 'alden', 'cedra')]

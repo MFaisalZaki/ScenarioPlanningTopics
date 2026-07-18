@@ -34,7 +34,7 @@ def test_escalation_shape_forces_the_ladder_up():
     shape('escalation') the cheapest admissible story is a single
     uniform-prior demand."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80}, shapes=['escalation'])
-    outcome = CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20)
     assert [e for e, _ in events(outcome)] == ['demand']
     assert outcome.surprise == 130
     assert any(c[0] == 'shift' and c[4] == 'tense' for c in outcome.changes)
@@ -55,12 +55,12 @@ def test_escalation_shape_bans_the_walk_back():
               ('BORVIA', 'BORVIA', '19'): 200,
               ('CEDRA', 'CEDRA', '19'): 200}
     task = toy_task(record)
-    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=3).outcome(budget=20)
     assert [e for e, _ in events(outcome)] == ['demand', 'consult', 'negotiate']
     assert outcome.surprise == 42 + 52 + 52
 
     task = toy_task(record, shapes=['escalation'])
-    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=3).outcome(budget=20)
     bases = sorted(e for e, _ in events(outcome))
     assert 'negotiate' not in bases
     # two escalation-safe tellings tie at 224: the second demand and
@@ -77,7 +77,7 @@ def test_crisis_diplomacy_answers_the_escalation():
     open channels on the pair it soured."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 50},
                     shapes=['crisis_diplomacy'])
-    outcome = CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20)
     assert [e for e, _ in events(outcome)] == ['demand', 'consult']
     assert outcome.surprise == 14 + 185
     assert ('gained', 'talks', 'alden', 'borvia') in outcome.changes
@@ -98,7 +98,7 @@ def test_plot_shape_prunes_the_unjustified_ending():
               ('CEDRA', 'CEDRA', '11'): 200}
     task = toy_task(record, shapes=['plot'])
     task.quiet_cost = 90
-    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=3).outcome(budget=20)
     assert [e for e, _ in events(outcome)] == ['demand', 'consult']
     assert outcome.surprise == 42 + 52 + 90      # ...plus the quiet rest
     assert outcome.changes == [
@@ -113,7 +113,7 @@ def test_plot_keeps_the_enabler_through_its_causal_link():
     raised, so the recovery is part of the plot."""
     task = toy_task({('CEDRA', 'CEDRA', '06'): 9999}, shapes=['plot'])
     task.quiet_cost = 200
-    outcome = CAMEOScenarioGenerator(task, horizon=3).outcome(budget=20)
+    outcome = CAMEOScenarioGenerator.from_task(task, horizon=3).outcome(budget=20)
     bases = [e for e, _ in events(outcome)]
     assert len(bases) == 3
     assert bases[0] == 'recover'                 # justified via the read
@@ -127,11 +127,11 @@ def test_multi_theater_needs_a_world_big_enough():
     story on the toy world, and says so."""
     task = toy_task({('BORVIA', 'ALDEN', '10'): 50},
                     shapes=['multi_theater'])
-    assert CAMEOScenarioGenerator(task, horizon=2).outcome(budget=20) is None
+    assert CAMEOScenarioGenerator.from_task(task, horizon=2).outcome(budget=20) is None
 
 
 def test_unknown_shape_admits_no_story():
     """A shape the encoding has no rules for fails loudly (no story)
     rather than silently unconstraining."""
     task = toy_task({('CEDRA', 'BORVIA', '06'): 80}, shapes=['detente'])
-    assert CAMEOScenarioGenerator(task, horizon=1).outcome(budget=20) is None
+    assert CAMEOScenarioGenerator.from_task(task, horizon=1).outcome(budget=20) is None
