@@ -1,11 +1,13 @@
-"""Generate the single most plausible outcome of a grounded cameo task.
+"""Generate a realistic scenario of a grounded cameo task.
 
 One control, one solve: compile the task with ASPPlanner, dump the
 observed records as raw count facts, load the encodings (one file per
 rule group — each file's header explains it and src/encodings/readme.md
-maps the set; the encodings derive the surprise weights themselves) —
-and return the optimal model as a Scenario: the most plausible sound
-story, at whatever length the probability favors.
+maps the set; the encodings derive the realism envelope themselves) —
+and return the optimal model as a Scenario: a sound story every beat
+of which the news record admits, the widest one the standing breadth
+objective can find. The engine deliberately attaches no probability
+to what it tells: realism is a gate, not a score.
 """
 
 import os
@@ -19,7 +21,7 @@ from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
 
 # soundness.lp (@base, and the @q/@pddl spelling boundary the driver
-# facts and shown report ride on) and plausibility.lp (@surprise)
+# facts and shown report ride on) and realism.lp (@surprise/@blend)
 # embed #script (python) blocks; the pip clingo wheel gates those
 # behind this
 clingo.script.enable_python()
@@ -28,7 +30,7 @@ clingo.script.enable_python()
 class CAMEOScenarioGenerator:
 
     HERE = os.path.dirname(os.path.abspath(__file__))
-    DOMAINFILE = os.path.join(HERE, 'cameo-v14', 'domain.pddl')  # the live model
+    DOMAINFILE = os.path.join(HERE, 'cameo-v15', 'domain.pddl')  # the live model
 
     # the encoding: every .lp in src/encodings/, always loaded together
     # (each file's header explains it; src/encodings/readme.md maps the
@@ -44,9 +46,10 @@ class CAMEOScenarioGenerator:
     # the mobilizing country alone (any front), 'pop-country' /
     # 'country-pop' on the country of a domestic (group, country) /
     # (country, group) event, 'solo' on the lone actor. Dumped as
-    # observable/3 + mutualEvent/1 facts; plausibility.lp turns them
-    # into the weight table. attack/strike/join-war all read as
-    # root-19 war events; every sanction variant is root 17.
+    # observable/3 + mutualEvent/1 facts; realism.lp turns them
+    # into the weight table. attack/strike/join-war/liberate all read
+    # as root-19 war events; every sanction variant — the occupier's
+    # squeeze included — is root 17.
     OBSERVABLE = {
         'demand':            ('10', 'dyadic',      False),
         'divert':            ('10', 'dyadic',      False),
@@ -63,17 +66,22 @@ class CAMEOScenarioGenerator:
         'join-war':          ('19', 'dyadic',      False),
         'offensive':         ('19', 'dyadic',      False),
         'occupy':            ('19', 'dyadic',      False),
+        'liberate':          ('19', 'dyadic',      False),
+        'exploit-occupation': ('17', 'dyadic',     False),
         'skirmish':          ('19', 'dyadic',      True),   # clashes read both ways
         'expel-diplomats':   ('16', 'dyadic',      False),
         'cut-aid':           ('16', 'dyadic',      False),
         'reject-mediation':  ('12', 'dyadic',      False),
         'arm-ally':          ('07', 'dyadic',      False),
+        'summit':            ('03', 'dyadic',      True),
         'consult':           ('04', 'dyadic',      True),
         'mediate':           ('04', 'dyadic',      True),
         'mediate-conflict':  ('04', 'dyadic',      True),
         'ceasefire':         ('08', 'dyadic',      True),
         'surrender':         ('08', 'dyadic',      True),
         'deescalate':        ('08', 'dyadic',      True),
+        'deescalate-relief': ('08', 'dyadic',      False),
+        'concede-demand':    ('08', 'dyadic',      False),
         'negotiate':         ('05', 'dyadic',      True),
         'provide-aid':       ('07', 'dyadic',      False),
         'sustain-ally':      ('07', 'dyadic',      False),
@@ -103,11 +111,12 @@ class CAMEOScenarioGenerator:
         anchors the window) and compile the solver. Options in args:
         horizon (story length in beats — beats are weeks; default 5,
         practical ceiling ~13, one quarter), history_weeks (walk that
-        many past windows for the realism base rates — root priors,
-        quiet share, transition counts; default 26, 0 skips the walk
-        and reproduces the bare record pricing) and include_utilities
-        (learn the rational-actor weights from GDELT behavior and
-        price self-harm; default False)."""
+        many past windows for the realism base rates — the per-level
+        root priors that condition the admissibility floor; default
+        26, 0 skips the walk and gates against the bare weekly
+        record) and include_utilities (learn the rational-actor
+        weights from GDELT behavior and penalize self-harm; default
+        False)."""
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(
             self.DOMAINFILE,
@@ -214,25 +223,22 @@ class CAMEOScenarioGenerator:
         """The observed records, dumped raw — task-vocabulary values
         go out in their own spelling wrapped in @q (soundness.lp),
         which respells them to the encoding's underscores at
-        grounding; the encodings derive the surprise weights
+        grounding; the encodings derive the realism envelope
         themselves: the news-feed table (OBSERVABLE)
         as observable/3 + mutualEvent/1 and task.event_record as
-        observed/4 for plausibility.lp; task.prior_record (the
-        historical base rates) as dense rootPrior/4 + quietCount/2,
-        the priors plausibility.lp blends the week's record toward;
-        task.transition_record (week-over-week transition counts) as
-        ladderCount/3 + tieCount/3 for outcome-pricing.lp;
-        task.utility_record as defaultWeight/2 + countryWeight/3 for
-        utility.lp; task.dyad_record (the raw dyad/protest
-        aggregates) as dyadStat/7 + dyadStatLong/7 + protests/2 +
-        actorEvents/2 + minDyadEvents/1, from which grounding.lp
-        derives the dynamic opening state. Plus the option facts:
-        task.report_changes asks for the net-relation-change report
-        alone (constraint-free, e.g. for scoring an open-ended
-        story); task.quiet_cost (an int, surprise units) overrides
-        the derived quiet price; allowLulls goes out on long horizons
-        (or task.allow_lulls) when quiet is priced; beatDays/1 states
-        the beat stride."""
+        observed/4 for realism.lp; task.prior_record (the historical
+        base rates) as dense rootPrior/4, the priors realism.lp
+        blends the week's record toward — the conditional
+        admissibility floor; task.utility_record as defaultWeight/2 +
+        countryWeight/3 for utility.lp; task.dyad_record (the raw
+        dyad/protest aggregates) as dyadStat/7 + dyadStatLong/7 +
+        protests/2 + actorEvents/2 + minDyadEvents/1, from which
+        grounding.lp derives the dynamic opening state. Plus the
+        option facts: task.report_changes asks for the
+        net-relation-change report alone (constraint-free, e.g. for
+        scoring an open-ended story); allowLulls goes out on long
+        horizons (or task.allow_lulls); beatDays/1 states the beat
+        stride."""
         task = self.task
         lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
                  for base, (root, kind, _) in sorted(self.OBSERVABLE.items())]
@@ -262,19 +268,11 @@ class CAMEOScenarioGenerator:
                   for c, n in sorted((dyad.get('volume') or {}).items())
                   if c in name_of]
 
-        transitions = getattr(task, 'transition_record', None) or {}
-        lines += [f'ladderCount(@q("{frm}"), @q("{to}"), {n}).'
-                  for frm, row in sorted(transitions.get('ladder', {}).items())
-                  for to, n in sorted(row.items())]
-        lines += [f'tieCount("{rel}", "{outcome}", {n}).'
-                  for rel, row in sorted(transitions.get('ties', {}).items())
-                  for outcome, n in sorted(row.items())]
-
         # the historical base rates (task.prior_record), emitted DENSE:
         # one row per scored root and ladder level (plus the domestic
         # pool "any"), K=0 rows included, M the level's all-root
-        # volume — plausibility.lp's blend needs the full conditional
-        # (a missing row would leave a beat unpriced, which its guard
+        # volume — realism.lp's blend needs the full conditional
+        # (a missing row would leave a beat ungated, which its guard
         # turns into UNSAT rather than a free beat)
         prior = getattr(task, 'prior_record', None) or {}
         if prior:
@@ -284,9 +282,6 @@ class CAMEOScenarioGenerator:
                       for root in sorted({r for r, _, _ in self.OBSERVABLE.values()})
                       for level in ('neutral', 'tense', 'hostile',
                                     'in-conflict', 'any')]
-            q, w = prior.get('quiet', (0, 0))
-            if w:
-                lines.append(f'quietCount({int(q)}, {int(w)}).')
 
         for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
             lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else
@@ -295,17 +290,12 @@ class CAMEOScenarioGenerator:
 
         if getattr(task, 'report_changes', False):
             lines.append('reportChanges.')
-        if getattr(task, 'quiet_cost', None) is not None:
-            lines.append(f'quietCost({int(task.quiet_cost)}).')
 
-        # long windows pace differently: quiet beats mid-story become
-        # legal (and priced — pacing.lp/plausibility.lp; the encoding
-        # rejects unpriced lulls loudly). task.allow_lulls forces the
-        # relaxation on for short-horizon experiments
-        quiet_priced = (bool(prior.get('quiet', (0, 0))[1]) if prior else False
-                        ) or getattr(task, 'quiet_cost', None) is not None
-        if quiet_priced and (getattr(task, 'allow_lulls', False)
-                             or self.horizon > 6):
+        # long windows pace differently: a quiet beat mid-story is a
+        # legal pause instead of the story's end (pacing.lp).
+        # task.allow_lulls forces the relaxation on for short-horizon
+        # experiments
+        if getattr(task, 'allow_lulls', False) or self.horizon > 6:
             lines.append('allowLulls.')
 
         # the beat stride, for self-describing dumps and reports
@@ -313,26 +303,18 @@ class CAMEOScenarioGenerator:
 
         # raw fact strings riding on the task verbatim — how tests
         # (which strip defaults.lp) set standing-question facts like
-        # electFocal or breadthBonus per run
+        # electFocal or maximizeLadderShifts per run
         lines += [str(f) for f in (getattr(task, 'extra_facts', None) or [])]
         return '\n'.join(lines)
 
     def outcome(self, budget=None, validate=True):
-        """The most plausible sound story of the window — the optimal
-        model under the surprise objective, carrying the model's cost
-        as Scenario.surprise (total -100*log10 probability: the solver
-        computes the likelihood, nothing recomputes it in Python).
-        With task.transition_record the top cost level is the weekly
-        OUTCOME's surprise — Scenario.surprise (and probability)
-        decode it. Anytime when budgeted: the best story found within
+        """A realistic sound story of the window — under the standing
+        breadth objective (defaults.lp) the widest one, and with no
+        objective set the first sound story stands: admissibility is
+        the whole verdict and one admissible story is as good as
+        another. Anytime when budgeted: the best story found within
         `budget` seconds stands in for the optimum. None if the task
         admits no sound story."""
-        # with breadth on (maximizeLadderShifts — the standing default,
-        # but subclasses may strip defaults.lp) the top cost level is
-        # the breadth maximum, dropped below so surprise stays the
-        # surprise; the ground program is the source of truth
-        atom = self.ctl.symbolic_atoms[clingo.Function('maximizeLadderShifts')]
-        spread = atom is not None and atom.is_fact
         best = None
         deadline = time.monotonic() + budget if budget is not None else None
         with self.ctl.solve(yield_=True, async_=True) as handle:
@@ -349,10 +331,8 @@ class CAMEOScenarioGenerator:
                 shown = model.symbols(shown=True)
                 plan = self.planner._extract_plan(
                     {s for s in shown if s.match('occurs', 2)})
-                costs = model.cost[1:] if spread else model.cost
                 best = Scenario(
                     self.task, plan,
-                    surprise=costs[0] if costs else 0,
                     changes=sorted(
                         (tuple(a.string for a in s.arguments)
                          for s in shown if s.name == 'change'),
@@ -366,7 +346,9 @@ class CAMEOScenarioGenerator:
                     beats=sorted(s.arguments[1].number for s in shown
                                  if s.match('occurs', 2)),
                     horizon=self.horizon)
-                if model.optimality_proven:
+                # no objectives grounded -> a satisfaction problem:
+                # the first sound story IS the answer
+                if not model.cost or model.optimality_proven:
                     break
         if best is not None and validate:
             ok, reason = self.planner.validate(best.plan)

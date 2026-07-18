@@ -12,11 +12,14 @@ Usage, from code:
                        as_of="2026-07-09").ground(domain_path)
 
 ground() also attaches task.event_record (the observed event counts
-the encoding prices beats by); with history_weeks=N it walks N past
-windows and attaches task.prior_record + task.transition_record —
-HistoryEstimator (below) counts the archive's per-level root base
-rates, quiet share and week-over-week ladder/tie transitions, the
-raw material of the realism pricing; and with include_utilities=True
+the encoding's realism envelope gates beats by); with
+history_weeks=N it walks N past windows and attaches
+task.prior_record + task.transition_record — HistoryEstimator
+(below) counts the archive's per-level root base rates, quiet share
+and week-over-week ladder/tie transitions (the priors condition the
+admissibility floor; the quiet share and transitions ride along
+unread since the engine stopped pricing probability, kept for
+analysis); and with include_utilities=True
 it learns and attaches task.utility_record — UtilityEstimator
 (below) infers each country's weights from its observed choices in
 the grounding window itself (revealed preference, shrunk toward an
@@ -444,8 +447,8 @@ class GdeltGrounder:
         return self._aggregated[days]
 
     def event_frequencies(self):
-        """window_frequencies for the instance window, for scenario
-        probability scoring (plausibility.lp's observed/4 record)."""
+        """window_frequencies for the instance window — the realism
+        envelope's raw material (realism.lp's observed/4 record)."""
         return self.window_frequencies(self.as_of or date.today(), self.days)
 
     # --- window classification (the same rules that ground tasks) ----------
@@ -526,11 +529,11 @@ class GdeltGrounder:
         attach them as task.utility_record, keyed by task object
         name and solver-ready; off by default. history_weeks: walk
         that many past windows (HistoryEstimator) and attach
-        task.prior_record (per-level root base rates + the quiet
-        share, for plausibility.lp's prior blending) and
-        task.transition_record (pooled week-over-week ladder/tie
-        transition counts, for outcome-pricing.lp); 0 skips the
-        walk. Returns the task."""
+        task.prior_record (per-level root base rates, for
+        realism.lp's prior blending — the conditional admissibility
+        floor) and task.transition_record (pooled week-over-week
+        ladder/tie transition counts; rides unread, kept for
+        analysis); 0 skips the walk. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -889,17 +892,18 @@ class HistoryEstimator:
     - root base rates, {(root, level): k} with per-level totals
       {level: m}: on dyads standing at `level`, how often each CAMEO
       root was reported the FOLLOWING window — P(root next window |
-      ladder level now), the prior plausibility.lp blends this week's
-      record toward. Domestic/solo events (which carry no dyad level)
-      pool under the distinguished level 'any'.
+      ladder level now), the prior realism.lp blends this week's
+      record toward: the conditional admissibility floor.
+      Domestic/solo events (which carry no dyad level) pool under
+      the distinguished level 'any'.
     - the quiet share (q, w): of w dyad-windows, q saw no reported
-      event the following window — the derived price of a beat the
-      story leaves quiet (plausibility.lp's quietPrice).
+      event the following window.
     - transition counts (task.transition_record's exact shape): each
       dyad's week-over-week ladder move, persistence included, pooled
       across dyads per from-level, plus the kept/lost/gained/none
-      outcome of the verdict-visible symmetric ties (talks, partners)
-      — outcome-pricing.lp's raw material.
+      outcome of the verdict-visible symmetric ties (talks, partners).
+      The quiet share and the transitions ride the task unread since
+      the engine stopped pricing probability — kept for analysis.
 
     First walk fetches the archive into the day cache (network); the
     per-day aggregate cache makes every later walk instant."""
@@ -925,8 +929,8 @@ class HistoryEstimator:
 
     def estimate(self):
         """(prior_record, transition_record) for the walk — raw
-        integer counts, solver-ready for the driver's rootPrior/
-        quietCount/ladderCount/tieCount facts."""
+        integer counts; the prior_record roots/levels become the
+        driver's dense rootPrior facts (the rest rides unread)."""
         g = self.grounder
         print(f'  estimating base rates from {self.weeks} windows '
               f'of {g.days} days...', file=sys.stderr)

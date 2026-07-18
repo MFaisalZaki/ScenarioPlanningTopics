@@ -14,10 +14,10 @@ construction) and score the story against what actually happened:
 - BEATS: each story beat's (CAMEO root, acting pair) against the
   realized event record of the forecast span — did the news report
   that kind of event on that pair at all?
-- SURPRISE: how surprising the realized ladder outcome was under the
-  model's own transition record (the smoothed -100*log10 weights
-  outcome-pricing.lp derives, mirrored here for reporting) — low
-  means the week behaved as history said weeks behave.
+
+The engine attaches no probability to its scenarios, so scoring is
+purely structural: did the realistic story's shifts and beats match
+what the news went on to report.
 
 Usage:
   venv/bin/python src/backtest.py --gdelt USA CHN RUS UKR POL BLR \
@@ -30,7 +30,6 @@ warm."""
 
 import argparse
 import json
-import math
 import sys
 from datetime import date, timedelta
 
@@ -111,22 +110,6 @@ def score_beats(outcome, realized_freq, to_code):
     return {'beats': len(keys), 'hits': hits, 'keys': keys}
 
 
-def realized_surprise(transitions, opening, realized, pairs):
-    """The realized ladder outcome priced by the model's own
-    transition record — the smoothed weights outcome-pricing.lp
-    derives, mirrored for reporting (smoothing 4: the row's four
-    target levels)."""
-    ladder = transitions.get('ladder', {})
-    total = 0
-    for p in pairs:
-        frm = opening.get(p, 'neutral')
-        row = ladder.get(frm, {})
-        row_total = sum(row.values())
-        n = row.get(realized.get(p, 'neutral'), 0)
-        total += round(-100 * math.log10((n + 1) / (row_total + 4)))
-    return total
-
-
 def run_anchor(countries, anchor, horizon, budget, history_weeks):
     """One prediction, scored. Returns None when the realized window
     has no data yet (anchor too recent) or no story was found."""
@@ -160,7 +143,6 @@ def run_anchor(countries, anchor, horizon, budget, history_weeks):
 
     result = {
         'anchor': anchor.isoformat(),
-        'surprise': outcome.surprise,
         'story': [f'{name}({", ".join(args)})'
                   for name, args in ((outcome._base(ai.action.name),
                                       [str(p) for p in ai.actual_parameters])
@@ -179,10 +161,6 @@ def run_anchor(countries, anchor, horizon, budget, history_weeks):
                              grounder.window_frequencies(realized_anchor,
                                                          span_days),
                              to_code)}
-    transitions = getattr(generator.task, 'transition_record', None)
-    if transitions:
-        result['realized_outcome_surprise'] = realized_surprise(
-            transitions, open_l, real_l, pairs)
     return result
 
 

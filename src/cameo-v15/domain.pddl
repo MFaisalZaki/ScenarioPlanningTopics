@@ -3,19 +3,6 @@
 ;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
 ;; Each action is tagged with the CAMEO top-level category it abstracts.
 ;;
-;; *** NOT YET INTEGRATED: nothing references this directory. To make
-;; it the live model, follow README "Extending the engine": flip the
-;; domain registry and defaults to v15, add the six new actions to
-;; CAMEOScenarioGenerator.OBSERVABLE --
-;;     'liberate':           ('19', 'dyadic', False),
-;;     'exploit-occupation': ('17', 'dyadic', False),
-;;     'deescalate-relief':  ('08', 'dyadic', False),
-;;     'concede-demand':     ('08', 'dyadic', False),
-;;     'summit':             ('03', 'dyadic', True),  ; root 03's first action
-;; give each a Scenario.TEMPLATES voice, decide landmarks (liberate,
-;; deescalate-relief and concede-demand read as endings; summit and
-;; exploit-occupation do not), and pin each with an anchor test. ***
-;;
 ;; Changes from v14: WINNING BELOW WAR, LOSING WHAT YOU HOLD. A model
 ;; review of v14 found one reachable-state leak, one unfinished v14
 ;; fix, two untellable resolution futures and one untellable kind of

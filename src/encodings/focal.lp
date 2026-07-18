@@ -6,13 +6,12 @@
 %% ladder shift, or a tie gained or lost, net of reversals. With an
 %% electFocal fact instead (defaults.lp — the standing default), the
 %% solver ELECTS the focal: exactly one country is chosen, and since
-%% the objectives minimize surprise over that choice too, the elected
-%% country is the one whose standing most plausibly changes this
-%% window. Focal
-%% stories are also JUSTIFIED: every beat writes part of the answer
-%% or feeds a later justified beat through a causal link — relevance
-%% is structural, not priced, so a beat the record makes nearly free
-%% is still out if nothing needs it. And the goal defines done: a
+%% the breadth objective ranges over that choice too, the elected
+%% country is the one whose standing the window can move the most.
+%% Focal stories are also JUSTIFIED: every beat writes part of the
+%% answer or feeds a later justified beat through a causal link —
+%% relevance is structural, so a beat the realism envelope admits is
+%% still out if nothing needs it. And the goal defines done: a
 %% justified story may rest on any justified beat (soundness.lp gates
 %% its landmark endings on needsJustification).
 %%
@@ -25,15 +24,13 @@
 %% shapes.lp contributes the generalized marks for shape("plot"), and
 %% both feed the same justified/1.
 %%
-%% OBJECTIVE: breadthBonus (defaults.lp — the standing default)
-%% trades the BREADTH of the focal ladder's movement against
-%% plausibility at a fixed rate: each distinct country the focal
-%% ladder ends shifted with earns W surprise back at priority 0, so
-%% wide weeks win only when the record supports the widening. The
-%% legacy maximizeLadderShifts fact instead puts breadth at
-%% priority 2, the top of the stack — lexicographic: maximize the
-%% shifts, then let outcome pricing (@1, when present) and the
-%% surprise minimum (@0) pick the telling among the widest stories.
+%% OBJECTIVE: maximizeLadderShifts (defaults.lp — the standing
+%% default) maximizes the BREADTH of the focal ladder's movement:
+%% the story that shifts the focal country's standing with the most
+%% distinct countries wins, among the stories the realism envelope
+%% and the shapes admit. The engine optimizes structure, never
+%% probability — how likely the widest admissible week is, it
+%% deliberately does not say.
 %%
 %% REQUIRES: the report vocabulary from report.lp (shifted/gained/
 %% lost are what "standing changed" means); acted from pacing.lp;
@@ -46,7 +43,6 @@
 
 #defined focalCountry/1.
 #defined maximizeLadderShifts/0.
-#defined breadthBonus/1.
 #defined electFocal/0.
 hasFocal :- focalCountry(_).
 
@@ -104,27 +100,13 @@ focalLoss(R, A, B)   :- lost(R, A, B), focalCountry(B).
 focalLadderMoved(B) :- focalShift(A, B, _), focalCountry(A).
 focalLadderMoved(A) :- focalShift(A, B, _), focalCountry(B).
 
-% opt-in, legacy: shift the focal ladder with as many countries as
-% possible; this outranks everything below — the outcome pricing
-% (priority 1, when its facts are present) and the surprise minimum
-% (priority 0) — which then pick the most plausible telling among
-% the widest stories
+% the standing objective (maximizeLadderShifts — defaults.lp):
+% shift the focal ladder with as many countries as possible, among
+% the stories the realism envelope and the shapes admit. Priority 2
+% keeps it above utility.lp's irrationality minimum (priority 0,
+% when its facts are present): the widest admissible week first,
+% the most rational telling of it second
 #maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
-
-% breadth as an exchange rate (the standing default — defaults.lp):
-% each distinct country the focal ladder ends shifted with earns W
-% surprise back at the SAME level the telling pays, so wider stories
-% win exactly when their widening beats price under the bonus —
-% plausibility can veto drama. Outcome pricing (@1, when present)
-% outranks the bonus: a forecast's outcome is not distorted by a
-% storytelling preference. The legacy lexicographic fact, when
-% present, takes over and disables the bonus (no double counting).
-% NOTE: the bonus can push the model cost negative on wide cheap
-% weeks — Scenario.probability clamps at 1; with a bonus active the
-% decoded number is a conviction score, not a pure likelihood (the
-% same caveat as utility.lp's irrationality pricing)
-#minimize { -W@0, C, "breadth" : focalLadderMoved(C), breadthBonus(W),
-            not maximizeLadderShifts }.
 
 % the focal country's standing with someone must be different at the end
 focalMoved :- focalLadderMoved(_).

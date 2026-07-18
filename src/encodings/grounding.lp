@@ -34,7 +34,7 @@
 %%                                              the q4 route needs
 %%                                              non-positive tone
 %%
-%% REQUIRES: country/1 and popOf/2 from plausibility.lp; variable/1,
+%% REQUIRES: country/1 and popOf/2 from realism.lp; variable/1,
 %% has/2 and the task-fact initialState/2 from the compiled task.
 %% ENABLED BY: dyadStat/7 facts (task.dyad_record); inert without
 %% them — a handwritten problem keeps its own opening state.

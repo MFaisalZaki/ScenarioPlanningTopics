@@ -1,10 +1,12 @@
-"""Breadth as an exchange rate (focal.lp's breadthBonus).
+"""Breadth is the objective (focal.lp's maximizeLadderShifts) — and
+realism can veto it.
 
-The walkthrough numbers, bare engine: demand borvia->alden prices 14
-on a heavy record, demand borvia->cedra 102 on a thin one. The bonus
-credits each country the focal ladder ends shifted with at priority
-0, so plausibility can veto drama; the legacy lexicographic fact
-still outranks everything; outcome pricing outranks the bonus."""
+The walkthrough record: demand borvia->alden sits on a heavy pair
+(surprise 14), demand borvia->cedra on a thin one (102). The record
+no longer PRICES the choice between them — with the breadth fact the
+widest admissible week wins outright — but the floor still GATES it:
+tighten surpriseMax below a beat's surprise and that beat is out,
+whatever breadth wants."""
 
 from conftest import CAMEOScenarioGenerator, toy_task, events
 
@@ -17,41 +19,28 @@ def solve(horizon=2, **attrs):
     return CAMEOScenarioGenerator.from_task(task, horizon=horizon).outcome(budget=20)
 
 
-def test_a_modest_bonus_keeps_the_plausible_week():
-    # one shift: 14 - 50 = -36 beats two shifts: (14+102) - 100 = 16
-    outcome = solve(facts=['breadthBonus(50).'])
+def test_breadth_takes_the_wide_week():
+    # both demands are admissible (no floor fact here), so the widest
+    # week wins: two shifts, at any surprise
+    outcome = solve(facts=['maximizeLadderShifts.'])
+    assert sum(c[0] == 'shift' for c in outcome.changes) == 2
+    assert len(events(outcome)) == 2
+
+
+def test_the_floor_vetoes_the_widening():
+    # surpriseMax(100): the thin-pair demand (102) is out, the heavy-
+    # pair demand (14) survives — breadth maxes at one shift. Realism
+    # is a gate, not a preference: no bonus buys the pruned beat back
+    outcome = solve(facts=['maximizeLadderShifts.', 'surpriseMax(100).'])
     assert events(outcome) == [('demand', ('borvia', 'alden'))]
-    assert outcome.surprise == 14 - 50
-    assert outcome.probability() == 1.0     # clamped: a bonus-adjusted
-                                            # cost is a conviction score
+    assert sum(c[0] == 'shift' for c in outcome.changes) == 1
 
 
-def test_a_rich_bonus_buys_the_wide_week():
-    # two shifts: 116 - 400 = -284 beats one: 14 - 200 = -186
-    outcome = solve(facts=['breadthBonus(200).'])
-    assert len(events(outcome)) == 2
-    assert outcome.surprise == 14 + 102 - 400
-
-
-def test_the_legacy_fact_is_lexicographic_and_wins():
-    # maximizeLadderShifts: the wide week at ANY price, and the
-    # reported surprise stays the telling's (the breadth level is
-    # sliced off, and the bonus stands down — no double counting)
-    outcome = solve(facts=['maximizeLadderShifts.', 'breadthBonus(50).'])
-    assert len(events(outcome)) == 2
-    assert outcome.surprise == 14 + 102
-
-
-def test_outcome_pricing_outranks_the_bonus():
-    # persistence-heavy transitions: any ladder shift costs 200 at
-    # priority 1, which no priority-0 bonus can buy back — the rich
-    # bonus that bought the wide week above buys nothing here. The
-    # solver answers the focal question with a TIE instead (aid
-    # gained, ladders untouched): the persistence week, outcome cost
-    # 3 (three dyads persisting at 1 each)
-    transitions = {'ladder': {'neutral': {'neutral': 96, 'tense': 0,
-                                          'hostile': 0, 'in-conflict': 0}}}
-    outcome = solve(facts=['breadthBonus(200).'],
-                    transition_record=transitions)
-    assert all(c[0] != 'shift' for c in outcome.changes)
-    assert outcome.surprise == 1 + 1 + 1
+def test_without_an_objective_any_sound_story_stands():
+    # electFocal alone: no optimization is grounded, so the first
+    # sound story is the answer — the focal question still binds
+    # (the elected country's standing must change)
+    outcome = solve()
+    assert outcome is not None
+    assert outcome.focal is not None
+    assert outcome.changes

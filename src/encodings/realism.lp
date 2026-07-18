@@ -1,29 +1,32 @@
-%% plausibility.lp — the news record prices every beat.
+%% realism.lp — the news record admits every beat.
 %%
-%% WHAT IT DOES: turns "a sound story" into "the most plausible sound
-%% story". The observed GDELT record enters as RAW COUNT facts
-%% (observed/4, dumped by the driver straight from task.event_record
-%% with country codes translated to task constants), and this file
-%% derives the integer surprise weights itself. Without priors,
-%% eventCost/4 is -100 * log10 of each event class's smoothed share
-%% on each acting pair (@surprise, below). With the historical base
-%% rates (rootPrior/4, dumped dense from task.prior_record — 26
-%% weeks of archive by default), pricing goes CONDITIONAL:
-%% eventCost/5 blends the week's pair evidence toward
-%% P(root next window | the dyad's ladder level), and each beat is
-%% priced against the level its pair held AT THE PREVIOUS BEAT
-%% (pairLevelAt) — an attack from neutral prices by the archive's
-%% neutral row, the same attack after two escalating beats by the
-%% hostile row, so escalation mid-story reprices everything after it
-%% and the solver reasons about that. Total surprise is MINIMIZED,
-%% so the optimal model's cost IS the story's log-likelihood
-%% (probability = 10^(-cost/100)) — nothing computes it in Python.
-%% A surpriseMax floor (defaults.lp) prunes single beats wildly
-%% against the record. Quiet beats are priced by quietPrice —
-%% derived from the archive's quiet share (quietCount/2), or
-%% overridden by an explicit quietCost/1 fact — so stopping early
-%% (or pausing mid-story, under allowLulls) is not free and the
-%% probability reads P(events) * P(quiet beats).
+%% WHAT IT DOES: keeps the story inside the envelope of what the
+%% window's news (and, with priors, the archive) could support — as
+%% a HARD GATE, not an objective. The engine deliberately claims no
+%% probability for the scenario it tells: nothing here is minimized,
+%% no cost is decoded, and which admissible story is told is the
+%% standing question's business (focal.lp's breadth, shapes.lp's
+%% constraints). What this file does is compute each beat's SURPRISE
+%% against the record and prune any beat wildly against it — the
+%% surpriseMax floor (defaults.lp) is the whole verdict: a beat
+%% priced above the floor is out, everything under it is equally
+%% admissible.
+%%
+%% The observed GDELT record enters as RAW COUNT facts (observed/4,
+%% dumped by the driver straight from task.event_record with country
+%% codes translated to task constants), and this file derives the
+%% integer surprise weights itself. Without priors, eventCost/4 is
+%% -100 * log10 of each event class's smoothed share on each acting
+%% pair (@surprise, below). With the historical base rates
+%% (rootPrior/4, dumped dense from task.prior_record — 26 weeks of
+%% archive by default), the envelope goes CONDITIONAL: eventCost/5
+%% blends the week's pair evidence toward P(root next window | the
+%% dyad's ladder level), and each beat is judged against the level
+%% its pair held AT THE PREVIOUS BEAT (pairLevelAt) — an attack from
+%% neutral is judged by the archive's neutral row, the same attack
+%% after two escalating beats by the hostile row, so escalation
+%% mid-story widens what later beats may tell: war is admissible
+%% exactly where the story has earned it.
 %%
 %% HOW: observable/3 (dumped from CAMEOScenarioGenerator.OBSERVABLE)
 %% says how the news feed scores each action — its CAMEO root and its
@@ -47,21 +50,18 @@
 %% (soundness.lp) — and, under priors, through the pair's level at
 %% beat t-1 (scoredLevel). Under priors every event beat must find a
 %% price: a prior table missing a root, or a domain without ladder
-%% fluents, admits no story rather than telling free beats. The
-%% #minimize here is priority 0 — the bottom of the objective stack
-%% (outcome pricing@1 sits above when enabled; focal.lp's
-%% breadthBonus trades at THIS level).
+%% fluents, admits no story rather than telling ungated beats.
 %%
-%% REQUIRES: eventName/actionBase from soundness.lp; acted/stopped
-%% from pacing.lp (whose allowLulls needs the quiet price this file
-%% derives); has/initialState/holds from the compiled task facts;
-%% ladder/1 from report.lp; surpriseMax/1 from defaults.lp;
-%% observed/observable/mutualEvent/rootPrior/quietCount facts from
-%% the driver.
+%% REQUIRES: eventName/actionBase from soundness.lp; acted from
+%% pacing.lp; has/initialState/holds from the compiled task facts;
+%% ladder/1 from report.lp; surpriseMax/1 from defaults.lp (without
+%% it the envelope is derived but gates nothing).
+%% PROVIDES: costPair/3 — the pair the news feed scores each beat on
+%% — read by shapes.lp (multi_theater) and utility.lp (the
+%% initiator convention).
 %% ENABLED BY: observed/4 facts (dumped whenever a record exists);
-%% rootPrior/4 facts switch on the conditional pricing (and price
-%% even a silent pair); quietCost/1 overrides the derived quiet
-%% price.
+%% rootPrior/4 facts switch on the conditional envelope (and judge
+%% even a silent pair).
 
 #script (python)
 import math
@@ -92,12 +92,10 @@ def blend(n, total, k, m, roots, ess):
 #defined observable/3.
 #defined mutualEvent/1.
 #defined surpriseMax/1.
-#defined quietCost/1.
-#defined quietCount/2.
 #defined rootPrior/4.
 #defined priorEss/1.
 
-% inert without a record — and priors price on their own: raising the
+% inert without a record — and priors judge on their own: raising the
 % record gate makes the pair evidence ground as zero counts
 hasRecord :- observed(_, _, _, _).
 hasPriors :- rootPrior(_, _, _, _).
@@ -191,28 +189,12 @@ eventCost(E, C, C, "any", @blend(N, T, K, M, RC, ESS)) :-
     pairN(C, C, R, N), pairTotal(C, C, T),
     rootPrior(R, "any", K, M), rootCount(RC), ess(ESS).
 
-% where every dyad stands, per beat, canonical order — pricing's own
-% ungated reader (shapes.lp's levelAt is gated on hasShape; pricing
-% must not depend on shapes being asked). ladder/1 is report.lp
+% where every dyad stands, per beat, canonical order — the envelope's
+% own ungated reader (shapes.lp's levelAt is gated on hasShape; the
+% gate must not depend on shapes being asked). ladder/1 is report.lp
 % vocabulary; the files always load together
 pairLevelAt(A, B, L, 0) :- hasPriors, ladder(L), A < B,
     holds(variable((L, A, B)), value(variable((L, A, B)), true), 0).
-
-% --- the quiet price ----------------------------------------------------
-
-% derived from the archive like every other price: -100 * log10 of
-% the smoothed share of dyad-windows that stayed silent (two
-% outcomes — quiet or not — so smoothing 2, the tie convention of
-% outcome-pricing.lp). An explicit quietCost/1 fact overrides; the
-% two-layer split keeps the override acyclic
-quietCostGiven :- quietCost(_).
-quietPrice(L)  :- quietCost(L).
-quietPrice(@surprise(Q, W, 2)) :- quietCount(Q, W), not quietCostGiven.
-
-% lulls need a price: free interior quiet would be costless story
-% stretching — no price, no pauses
-quietPriced :- quietPrice(_).
-:- allowLulls, not quietPriced.
 
 #program step(t).
 
@@ -228,10 +210,10 @@ stepCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
                   eventCost(B, A, C, W).
 
 % the leveled join: the scored pair's level AT BEAT t-1 — escalation
-% mid-story reprices later beats. costPair is in action-parameter
-% order, canonicalized for the lookup; a dyadic event only has
-% leveled rows and a domestic/front/solo event only an "any" row, so
-% each beat finds exactly one price
+% mid-story widens the envelope for later beats. costPair is in
+% action-parameter order, canonicalized for the lookup; a dyadic
+% event only has leveled rows and a domestic/front/solo event only an
+% "any" row, so each beat finds exactly one judgment
 pairLevelAt(A, B, L, t) :- hasPriors, ladder(L), A < B,
     holds(variable((L, A, B)), value(variable((L, A, B)), true), t).
 scoredLevel(t, L) :- costPair(t, A, B), A < B, pairLevelAt(A, B, L, t-1).
@@ -242,21 +224,13 @@ stepCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
 stepCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
                   eventCost(B, A, C, "any", W).
 
-% under priors every event beat must find a price: a domain without
-% ladder fluents, or a prior table missing a root, fails LOUDLY
-% (admits no story) rather than telling free beats
+% under priors every event beat must find a judgment: a domain
+% without ladder fluents, or a prior table missing a root, fails
+% LOUDLY (admits no story) rather than telling ungated beats
 priced(t) :- stepCost(t, _), acted(t).
 :- hasPriors, acted(t), not priced(t).
 
-% pricing time: a quiet beat is an event too — "nothing reportable
-% happened" — and costs the quiet price, whether it ends the story
-% or (under allowLulls) pauses it: the probability reads
-% P(events) * P(quiet beats)
-stepCost(t, L) :- stopped(t), quietPrice(L).
-
-% no event beat may be wildly against the observed record (the floor
-% prunes events only, never the priced quiet)
+% the envelope's one verdict: no event beat may be wildly against
+% the observed record — everything inside the floor is equally
+% admissible, and nothing is optimized
 :- stepCost(t, W), surpriseMax(M), W > M, acted(t).
-
-% the most plausible story wins
-#minimize { W, t : stepCost(t, W) }.

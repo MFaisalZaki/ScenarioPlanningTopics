@@ -1,0 +1,109 @@
+"""Anchor tests for the cameo-v15 actions — the extension contract:
+every new action gets a hand-built toy state that makes it tellable,
+a force_beat pin, and assertions on its voice and its report lines.
+
+The five v15 additions: summit (channels at neutral), concede-demand
+(coercion's payoff below war), deescalate-relief (the yielder's
+relief clears the grievance with the package), liberate (the
+contested end of an occupation) and exploit-occupation (holding
+ground pays — and may not end the story)."""
+
+from conftest import (CAMEOScenarioGenerator, toy_task, set_pair,
+                      force_beat, events)
+
+
+def v15(**attrs):
+    return toy_task(domain='cameo-v15', **attrs)
+
+
+def solve(task, horizon=1, budget=20):
+    return CAMEOScenarioGenerator.from_task(task, horizon=horizon).outcome(budget=budget)
+
+
+def occupied_alden():
+    """Borvia holds alden mid-war, its war chest empty: liberate's
+    gate, read from the occupied side."""
+    task = v15(report_changes=True)
+    set_pair(task, 'neutral', 'alden', 'borvia', False)
+    set_pair(task, 'in-conflict', 'alden', 'borvia')
+    set_pair(task, 'occupies', 'borvia', 'alden', sym=False)
+    set_pair(task, 'mobilized', 'alden', 'borvia', sym=False)
+    task.set_initial_value(task.fluent('economy')(task.object('borvia')), 0)
+    return task
+
+
+def test_summit_opens_channels_at_neutral():
+    task = v15(report_changes=True,
+               extra_facts=force_beat(1, 'summit', 'alden', 'borvia'))
+    outcome = solve(task)
+    assert events(outcome) == [('summit', ('alden', 'borvia'))]
+    assert 'Alden and Borvia meet at a summit' in outcome.narrate()
+    assert ('gained', 'talks', 'alden', 'borvia') in outcome.changes
+
+
+def test_summit_needs_closed_channels():
+    # re-summiting a dyad whose channels stand changes nothing and
+    # is not tellable
+    task = v15(extra_facts=force_beat(1, 'summit', 'alden', 'borvia'))
+    set_pair(task, 'talks', 'alden', 'borvia')
+    assert solve(task) is None
+
+
+def test_concede_demand_buys_peace_below_war():
+    task = v15(report_changes=True,
+               extra_facts=force_beat(1, 'concede_demand', 'alden', 'borvia'))
+    set_pair(task, 'neutral', 'alden', 'borvia', False)
+    set_pair(task, 'tense', 'alden', 'borvia')
+    outcome = solve(task)
+    assert events(outcome) == [('concede-demand', ('alden', 'borvia'))]
+    assert "Alden concedes to Borvia's demands" in outcome.narrate()
+    assert ('shift', 'alden', 'borvia', 'tense', 'neutral') in outcome.changes
+
+
+def test_deescalate_relief_clears_the_grievance_with_the_package():
+    task = v15(report_changes=True,
+               extra_facts=force_beat(1, 'deescalate_relief',
+                                      'alden', 'borvia'))
+    set_pair(task, 'neutral', 'alden', 'borvia', False)
+    set_pair(task, 'hostile', 'alden', 'borvia')
+    set_pair(task, 'talks', 'alden', 'borvia')
+    set_pair(task, 'sanctions', 'alden', 'borvia', sym=False)
+    outcome = solve(task)
+    assert events(outcome)[0][0] == 'deescalate-relief'
+    assert 'lifts its sanctions' in outcome.narrate()
+    assert ('shift', 'alden', 'borvia', 'hostile', 'tense') in outcome.changes
+    assert ('lost', 'sanctions', 'alden', 'borvia') in outcome.changes
+    assert ('dom-lost', 'discontent', 'borvia') in outcome.changes
+
+
+def test_liberate_is_the_contested_end_of_an_occupation():
+    task = occupied_alden()
+    task.extra_facts = force_beat(1, 'liberate', 'alden', 'borvia')
+    outcome = solve(task)
+    assert events(outcome) == [('liberate', ('alden', 'borvia'))]
+    assert "Alden's forces drive Borvia out" in outcome.narrate()
+    assert ('lost', 'occupies', 'borvia', 'alden') in outcome.changes
+
+
+def test_exploit_occupation_makes_holding_ground_pay():
+    task = v15(extra_facts=force_beat(1, 'exploit_occupation',
+                                      'alden', 'borvia'))
+    set_pair(task, 'occupies', 'alden', 'borvia', sym=False)
+    outcome = solve(task)
+    assert events(outcome)[0][0] == 'exploit-occupation'
+    assert 'tightens its grip on occupied Borvia' in outcome.narrate()
+
+
+def test_landmarks_decide_what_may_rest_early():
+    # a one-beat liberation may leave the rest of the window quiet —
+    # liberate is a resting point...
+    task = occupied_alden()
+    task.extra_facts = (force_beat(1, 'liberate', 'alden', 'borvia')
+                        + [':- acted(2).'])
+    assert solve(task, horizon=2) is not None
+    # ...the occupier's squeeze is not: a story may not stop on it
+    task = v15(extra_facts=force_beat(1, 'exploit_occupation',
+                                      'alden', 'borvia')
+               + [':- acted(2).'])
+    set_pair(task, 'occupies', 'alden', 'borvia', sym=False)
+    assert solve(task, horizon=2) is None

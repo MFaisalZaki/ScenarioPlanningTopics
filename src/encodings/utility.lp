@@ -1,28 +1,27 @@
 %% utility.lp — rational actors: interests price the telling.
 %%
 %% WHAT IT DOES: gives every country a utility — an analyst-provided
-%% weighted sum over what the world state says about it — and prices
-%% IRRATIONALITY: a beat that leaves its own initiator worse off is
-%% surprising in proportion to the loss. Plausibility (the news
-%% record) says what tends to happen; utility says what makes sense
-%% for the one doing it — a convincing narrative is both. Self-harm
-%% is priced, never forbidden (nations do act against interest); the
-%% rival_economy feature is what lets coercion be rational — hurting
-%% a hostile rival's economy counts FOR the actor, so sanctions and
-%% war can pay their way when the analyst's weights say the rivalry
-%% is worth it.
+%% weighted sum over what the world state says about it — and
+%% penalizes IRRATIONALITY: a beat that leaves its own initiator
+%% worse off counts against the story in proportion to the loss. The
+%% realism envelope says what the news could support; utility says
+%% what makes sense for the one doing it — a convincing narrative is
+%% both. Self-harm is penalized, never forbidden (nations do act
+%% against interest); the rival_economy feature is what lets coercion
+%% be rational — hurting a hostile rival's economy counts FOR the
+%% actor, so sanctions and war can pay their way when the analyst's
+%% weights say the rivalry is worth it.
 %%
 %% HOW: utilAt(C, t, U) sums the weighted features over holds at t
 %% (duplicated for t = 0, the opening state, like shapes.lp's
 %% tracking); the initiator of each beat is its first parameter — the
-%% same convention the news pricing uses, so population groups
-%% "initiate" protests and domestic eruptions go unpriced here. The
-%% penalty joins the beat-level #minimize at priority 0 (the
-%% weights are already in surprise units). NOTE: with utilities on,
-%% the reported probability decodes
-%% surprise + scaled irrationality — a conviction score, no longer a
-%% pure likelihood. The end-of-story ledger (utilityShift/2, #shown)
-%% reports who won and lost the week.
+%% same convention the news scoring uses, so population groups
+%% "initiate" protests and domestic eruptions go unpenalized here.
+%% The penalty is minimized at priority 0, below the breadth
+%% objective (focal.lp, priority 2): the widest admissible week
+%% first, the most rational telling of it second. The end-of-story
+%% ledger (utilityShift/2, #shown) reports who won and lost the
+%% week.
 %%
 %% FEATURES (weights per country — the pooled default enters as
 %% defaultWeight/2, per-country overrides as countryWeight/3, dumped
@@ -38,7 +37,7 @@
 %%                  (weight it NEGATIVE: the rival's strength is your
 %%                  loss, so grinding it down is your gain)
 %%
-%% REQUIRES: costPair from plausibility.lp; holds/numval/has from the
+%% REQUIRES: costPair from realism.lp; holds/numval/has from the
 %% base encoding and task facts.
 %% ENABLED BY: defaultWeight/2 / countryWeight/3 facts
 %% (ground(utilities=FILE)); inert without them.

@@ -2,20 +2,18 @@
 
 This is a walkthrough of a single toy solve showing what **each
 encoding file contributed** to the story that came out — what it
-carved away, what it derived, what it priced, what it chose. Every
-number below is real solver output; the last section has the script
+carved away, what it derived, what it gated, what it chose. Every
+story below is real solver output; the last section has the script
 to reproduce all of it.
 
-> **A note on the breadth objective.** This walkthrough's staircase
-> uses the *lexicographic* breadth fact, `maximizeLadderShifts` —
-> breadth above everything, the wide week at any price — because it
-> makes each batch's contribution starkest. The shipped standing
-> question has since moved to `breadthBonus(50)` (breadth as an
-> exchange rate at the surprise level; see readme.md), under which
-> this same window resolves to a four-beat, one-shift week at 514.
-> Both optima are pinned by `tests/test_standing.py`; every solve
-> below still reproduces exactly with the facts shown in
-> [Reproduce it](#reproduce-it).
+> **A note on what is NOT here.** The engine deliberately computes
+> no probability: the record's surprise weights exist only to be
+> compared against the `surpriseMax` floor (a beat over it is out),
+> nothing is summed or minimized over them, and no story carries a
+> likelihood. Which admissible story comes back is decided by
+> structure — the focal question, the breadth objective, the four
+> shapes. The weights shown below are *admissibility checks*, not
+> prices paid.
 
 The setup is the three-country toy world
 ([`../cameo-v7/problem.pddl`](../cameo-v7/problem.pddl): alden the
@@ -37,36 +35,41 @@ outcome = generate(CAMEOScenarioGenerator, task, horizon=5).outcome()
 a generator over a pre-grounded task, no GDELT round trip.)
 
 And this is what the full engine returns — the story the rest of
-this document takes apart:
+this document takes apart, each beat with its surprise weight
+against the record (the floor is 300; the weight's only job is to
+sit under it):
 
 ```
- 1. Cedra turns to rebuilding at home.              recover(cedra)            34
- 2. Cedra extends aid to Borvia.                    provide-aid(cedra,borvia) 160
- 3. Borvia presses demands on Cedra.                demand(borvia,cedra)      130
- 4. Borvia and Cedra open direct talks.             consult(borvia,cedra)     160
- 5. Borvia presses demands on Alden.                demand(borvia,alden)      170
+ 1. Borvia presses demands on Alden.                demand(borvia,alden)   170
+ 2. Borvia issues open threats against Alden.       threaten(borvia,alden) 170
+ 3. Protests break out across Borvia.               protest(borvia)        130
+ 4. Cedra steps in to mediate between Alden
+    and Borvia, reopening channels.                 mediate(cedra,a,b)     148
+ 5. Facing unrest at home, Borvia's leadership
+    manufactures a dispute with Cedra.              divert(borvia,cedra)   130
 The week belongs to Borvia.                         (elected focal)
-What changed: alden/borvia neutral→tense; borvia/cedra neutral→tense;
-              cedra→borvia aid; borvia/cedra partners; borvia/cedra talks
-surprise 654  →  probability 10^(-654/100) ≈ 2.9e-07
+What changed: alden/borvia neutral→hostile; borvia/cedra neutral→tense;
+              alden/borvia channels opened
 ```
 
 ## The staircase
 
 The clearest way to see what each rule batch buys is to solve the
 same window with the batches added one at a time. Each rung below is
-a real solve; each added batch makes the story *richer* and pays for
-it in probability:
+a real solve; each added batch changes *which* story is admissible
+or preferred — not what it costs, because nothing costs anything:
 
-| Rules active | Optimal story | Surprise |
-|---|---|---|
-| engine floor (pacing + soundness + plausibility) | `recover(cedra)` — one beat | 34 |
-| + focal election | `demand(borvia, cedra)` — one beat | 130 |
-| + breadth objective | `demand(borvia, alden)`, `demand(borvia, cedra)` | 300 |
-| + all four shapes (the standing question) | the five-beat story above | 654 |
+| Rules active | Story returned |
+|---|---|
+| engine floor (pacing + soundness + realism) | `forge-ties(borvia, cedra)` — one admissible beat, any would do |
+| + focal election | `forge-ties(alden, borvia)` — borvia elected; its standing changed by a tie |
+| + breadth objective | `demand(borvia, cedra)`, `demand(borvia, alden)` — two ladder shifts, the maximum |
+| + all four shapes (the standing question) | the five-beat story above |
 
-Constraints carve the space of admissible stories; objectives choose
-within what survives. The sections below follow that order.
+Constraints carve the space of admissible stories; the one objective
+(breadth) chooses within what survives; with no objective active the
+first admissible story simply stands. The sections below follow that
+order.
 
 ## Rule batch zero: the world model's own gates
 
@@ -74,33 +77,34 @@ Before any encoding file speaks, the compiled PDDL preconditions
 have already carved hardest. The board offers **41 ground actions**
 per beat, but:
 
-- the two *cheapest priced* events of the week are inadmissible —
-  `attack(alden, borvia)` costs only 23 surprise (war on that pair
-  is what the news reported) but `attack` requires an already
-  **hostile** dyad, a **mobilized** attacker and an economy above
-  the war floor; and `demand(cedra, borvia)` costs 28 but `demand`
-  requires a **revisionist** initiator, and only borvia is one;
+- the *lowest-weighted* event of the week is inadmissible —
+  `attack(alden, borvia)` weighs only 23 (war on that pair is what
+  the news reported) but `attack` requires an already **hostile**
+  dyad, a **mobilized** attacker and an economy above the war floor;
+  and `demand(cedra, borvia)` weighs 28 but `demand` requires a
+  **revisionist** initiator, and only borvia is one;
 - so every story must *walk* the ladder: nobody attacks from
   neutral, nobody starts a dispute but borvia.
 
 This is the division of labor to keep in mind throughout: **the
-domain says what is possible, the record says what is likely, the
-encodings say what is a story.**
+domain says what is possible, the record says what is realistic,
+the encodings say what is a story.**
 
 ## `defaults.lp` — the question being asked
 
-Six facts, no rules:
+Six facts and the floor rules:
 
 ```prolog
 electFocal.  maximizeLadderShifts.
 shape("escalation").  shape("crisis_diplomacy").
 shape("multi_theater").  shape("plot").
+surpriseMax(300) :- not hasPriors.   surpriseMax(500) :- hasPriors.
 ```
 
 This file is why the five-beat story differs from the one-beat
 engine floor: it switches on the focal question, the breadth
-objective and all four narrative shapes below. Delete a fact here
-and you climb down the staircase.
+objective, all four narrative shapes and the realism floor. Delete
+a fact here and you climb down the staircase.
 
 ## `pacing.lp` — the horizon is a window, not a quota
 
@@ -109,12 +113,12 @@ stop is a commitment (no resuming after a pause); the empty story is
 not a scenario.
 
 **In this solve:** it defines the candidate space — stories of one
-to five beats — and, because quiet beats are free (no `quietCost`
-fact), it makes *shorter always cheaper*: 654 > 300 > 130 > 34 is no
-accident, every extra beat multiplies another probability. That is
-why the engine floor's optimum is a **single** beat, and why every
-beat of the final story has to be *forced* by some constraint below
-— nothing is there for color.
+to five beats. With nothing minimized, a short story is not
+"cheaper" than a long one: the engine floor returns a one-beat week
+because the first admissible story the solver finds is enough, and
+the full question returns a five-beat week because breadth and the
+shapes *need* five beats — every beat is there because some
+constraint demands it, never for color.
 
 ## `soundness.lp` — the story is one connected plot
 
@@ -128,43 +132,55 @@ connectivity, forward motion, repetition limits, endings.
 
 - *Connectivity* — every beat after the first must involve an actor
   already in the cast or read a fact an earlier beat wrote. The
-  final story passes narrowly: cedra opens (beats 1–2), and beat 3
-  brings borvia in *through cedra*. A candidate like
-  `recover(cedra)` then `demand(borvia, alden)` is killed here —
-  beat 2 shares no cast with beat 1 and reads nothing it wrote.
+  final story passes cleanly: borvia opens and stays on stage; beat
+  4 brings cedra in *against* the alden–borvia crisis. A candidate
+  like `recover(cedra)` then `demand(borvia, alden)` is killed here
+  — beat 2 shares no cast with beat 1 and reads nothing it wrote.
 - *Endings* — the engine floor's one-beat story had to end on a
-  **landmark**, and `recover` is one (a stabilizing move). Note the
-  full story ends on `demand`, which is *not* a landmark: under a
-  focal question the goal defines done instead, and any justified
-  beat may close the story. The landmark gate stood down.
+  **landmark**, and `forge-ties` is one (a stabilizing move). The
+  full story ends at the horizon — a legitimate cliffhanger, no
+  landmark needed (and under a focal question the goal defines done
+  anyway: any justified beat may close the story).
 - *Forward motion and repetition* — inert but load-bearing: they are
-  why "cheap beat, repeated five times" is never an available
-  degenerate optimum.
+  why "one admissible beat, repeated five times" is never an
+  available degenerate story.
 
-## `plausibility.lp` — the record prices every beat
+## `realism.lp` — the record admits every beat
 
-The raw observed counts (`observed/4` facts) are aggregated and
-priced in the encoding itself — `eventCost/4`, surprise
-`-100·log₁₀` of each event's smoothed share on its acting pair, via
-the embedded `@surprise` helper — then join each `occurs` through
-the name bridge, and a single `#minimize` sums them. The optimal
-model's cost *is* the story's log-likelihood.
+The raw observed counts (`observed/4` facts) are aggregated in the
+encoding itself — `eventCost/4`, surprise `-100·log₁₀` of each
+event's smoothed share on its acting pair, via the embedded
+`@surprise` helper — then join each `occurs` through the name
+bridge, and a single constraint delivers the verdict:
 
-**In this solve**, the bill decomposes exactly:
+```prolog
+:- stepCost(t, W), surpriseMax(M), W > M, acted(t).
+```
 
-| Beat | Price | Why |
+**In this solve**, the envelope check per beat:
+
+| Beat | Weight | Floor 300 |
 |---|---|---|
-| `recover(cedra)` | 34 | cedra's domestic cooperation was reported 15× |
-| `provide-aid(cedra, borvia)` | 160 | never reported on that pair — near the unseen floor |
-| `demand(borvia, cedra)` | 130 | the flat unseen price: borvia→cedra had no events at all |
-| `consult(borvia, cedra)` | 160 | unseen; mutual, so both orientations pooled |
-| `demand(borvia, alden)` | 170 | unseen on a pair with 30 observed events — rarer than unseen-on-quiet |
-| **total** | **654** | = the solver's cost, `p ≈ 2.9e-07` |
+| `demand(borvia, alden)` | 170 | in — unseen class on a pair with 30 reports |
+| `threaten(borvia, alden)` | 170 | in — same pair, same reasoning |
+| `protest(borvia)` | 130 | in — the flat unseen weight: borvia's street made no news |
+| `mediate(cedra, alden, borvia)` | 148 | in — mutual, both orientations pooled |
+| `divert(borvia, cedra)` | 130 | in — unseen on a silent pair |
 
-The pricing never *forbids* — it *ranks*. Everything expensive in
-this story is there because a constraint below demanded it and this
-was the cheapest way to comply. (`surpriseMax(300)` would prune a
-single wildly-against-the-record beat; nothing here reaches it.)
+On this 115-event toy record nothing weighs past 300 — the floor
+stands guard idle, and that is honest: it prunes classes the record
+*actively argues against* (an unreported class on a pair with a
+thousand reports), which thin toy records cannot produce. On real
+GDELT worlds it bites — and with the historical base rates attached
+(`rootPrior/4`, the product default) the envelope goes
+*level-conditional*: each beat is judged against the ladder level
+its pair held at the previous beat, so war is admissible exactly
+where the story has earned it (`tests/test_realism.py` pins both
+behaviours).
+
+The envelope never *ranks* — everything inside it is equally
+admissible, and what fills the window is decided by the batches
+below.
 
 ## `report.lp` — what the week changed, derived
 
@@ -175,16 +191,18 @@ ladder moves, `"gained"`/`"lost"` for ties,
 `"dom-gained"`/`"dom-lost"` for street states (shown in the task's
 dash spelling via `@pddl`, `soundness.lp`).
 
-**In this solve** it derived the five lines under "What changed" —
+**In this solve** it derived the three lines under "What changed" —
 and, more importantly, those derived atoms are the *raw material*
 of every batch below: the focal constraint, the breadth count, the
 escalation check and the plot's goal marks all read the report
-vocabulary. Requesting the report never changes which story is
-optimal; asking questions *about* it does.
+vocabulary. Note what it did *not* show: beat 3's protests were
+consumed by beat 5's diversion (rally-around-the-flag is `divert`'s
+precondition and effect), so no street line survives to the report
+— it is NET of reversals.
 
 ## `focal.lp` — the question, the election, the justification
 
-Three mechanisms, all visible in the solve:
+Three mechanisms, all visible in the staircase:
 
 **Election.** With `electFocal`, one rule turns the protagonist into
 a solver choice:
@@ -194,21 +212,27 @@ a solver choice:
 ```
 
 The story must leave the focal country's standing changed
-(`:- query(t), hasFocal, not focalMoved.`), and since the objectives
-minimize over the choice too, the solver elects the country whose
-standing-change story is cheapest — here borvia, the revisionist
-whose demands are the cheapest admissible ladder moves. This is the
-staircase's second rung: the engine floor's `recover(cedra)` (34)
-changes no one's standing, so the constraint kills it, and the
-cheapest survivor is a single borvia demand (130).
+(`:- query(t), hasFocal, not focalMoved.`). On the election rung the
+solver satisfied it with the *smallest* move available: a
+`forge-ties(alden, borvia)` beat, borvia elected — a tie gained
+counts as standing changed. No ladder needs to move until breadth
+asks for it.
 
-**Breadth.** `maximizeLadderShifts` puts the *count of countries the
-focal ladder ends shifted with* at priority 2, above all pricing.
+**Breadth.** `maximizeLadderShifts` — the engine's one standing
+objective — maximizes the count of countries the focal ladder ends
+shifted with, at priority 2:
+
+```prolog
+#maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
+```
+
 Third rung: one demand shifts borvia's ladder with one country; two
-demands shift it with both neighbors (300). In the final story the
-same pressure holds: borvia ends shifted with alden *and* cedra —
-the maximum a three-country world allows — and only then did
-plausibility pick the telling.
+demands shift it with both neighbors — the maximum a three-country
+world allows — so the two-demand week wins. In the final story the
+same pressure holds: borvia ends shifted with alden *and* cedra.
+What checks breadth's ambition is the floor, not a price: a widening
+beat over `surpriseMax` is out however much breadth it would buy
+(`tests/test_breadth.py` pins the veto).
 
 **Justification.** `writer/4` tracks whose write of a fact still
 stands; `supports/2` links a beat to the earlier beat whose standing
@@ -217,15 +241,15 @@ backwards from the goal marks; and every beat must be justified.
 The chain for the final story:
 
 ```
-recover(cedra)  ──economy (numeric read)──▶  provide-aid(cedra,borvia) ──▶ goal: aid, partners
-demand(borvia,cedra)  ──────────────────────────────────────────────────▶ goal: b/c shift
-consult(borvia,cedra) ──────────────────────────────────────────────────▶ goal: b/c talks
-demand(borvia,alden)  ──────────────────────────────────────────────────▶ goal: a/b shift
+demand(b,a)  ──tense read──▶  threaten(b,a)  ──▶ goal: a/b neutral→hostile
+protest(borvia) ──protesting read──▶ divert(b,c) ──▶ goal: b/c neutral→tense
+mediate(c,a,b) ─────────────────────────────────▶ goal: a/b channels opened
 ```
 
-Beat 1 is the one earning its place indirectly: `recover` writes
-only a number, but `provide-aid`'s precondition *reads* cedra's
-economy, so the rebuilding *funds the aid* — a causal link, not
+Beat 3 is the one earning its place indirectly: the protests write
+no net change themselves (beat 5 consumes them), but `divert`'s
+precondition *reads* the protesting street — unrest at home is what
+makes the manufactured dispute tellable. A causal link, not
 decoration.
 
 ## `shapes.lp` — four carving knives, conjoined
@@ -234,37 +258,32 @@ Each shape is one derived marker plus one integrity constraint; all
 four hold at once. What each one did here:
 
 - **escalation** (`:- shape("escalation"), deescalated(_,_,_).` plus
-  "somewhere it rose"): both demands step a dyad up, nothing steps
-  down. It is why no `negotiate`/`deescalate` beat can appear —
-  and why the consult of beat 4 is the *only* de-escalatory gesture
-  available: opening talks is not a ladder move.
+  "somewhere it rose"): three escalations, no step-downs. It is why
+  no `negotiate`/`deescalate` beat can appear — and why beat 4's
+  mediation is the *only* conciliatory gesture available: reopening
+  talks is not a ladder move.
 - **crisis_diplomacy** (some escalation answered on its own dyad):
-  beat 3 escalates borvia–cedra, beat 4 opens talks *there*. One
-  answered escalation suffices — beat 5's stays open, a legitimate
+  beats 1–2 escalate alden–borvia to hostile, beat 4 opens talks
+  *there* — cedra mediates the crisis on the dyad that had it. One
+  answered escalation suffices; beat 5's stays open, a legitimate
   cliffhanger.
 - **multi_theater** (two beats whose scored pairs share no
-  participant): beat 1 is scored on (cedra, cedra), beat 5 on
-  (borvia, alden) — disjoint. This is the shape that *forces the
-  second theater into existence*.
+  participant): beat 3 is scored on borvia's street, beat 4 on
+  (cedra, alden) — disjoint. This is the shape that forces the
+  story off the single alden–borvia rail.
 - **plot** (every beat justified toward the week's net changes —
-  the focal machinery with the goal generalized): already satisfied
-  by the chain above; its teeth show in the counterfactuals below.
+  the focal machinery with the goal generalized): the chain above.
 
-**What the shapes killed.** Two cheaper candidates make the
-conjunction concrete:
-
-| Candidate | Cost | Killed by |
-|---|---|---|
-| `demand(b,c)`, `consult(b,c)`, `demand(b,a)` | 460 | **multi_theater** — every beat contains borvia; no two disjoint |
-| `recover(c)`, `demand(b,c)`, `consult(b,c)`, `demand(b,a)` | 494 | **plot** — the lone `recover` writes only a number no one reads: unjustified |
-
-The surviving cheapest completion adds `provide-aid` after the
-recover (160): the aid *reads* the rebuilt economy (justifying beat
-1) and is *itself* a net change (justifying beat 2) — 654, the
-proven optimum. The shapes also interact with the window: at
-horizon 2 the conjunction is **unsatisfiable** — crisis_diplomacy
-needs both beats on one dyad, multi_theater needs them disjoint —
-and clingo proves UNSAT rather than bending a shape.
+**What the shapes killed.** The breadth rung's two-demand week is
+the concrete example: `demand(b,c)` + `demand(b,a)` satisfies
+breadth but dies three deaths under the standing question —
+multi_theater (borvia is in both scored pairs), crisis_diplomacy
+(two escalations, neither answered), and it takes the five-beat
+completion above to satisfy all four shapes at once. The shapes
+also interact with the window: at horizon 2 the conjunction is
+**unsatisfiable** — crisis_diplomacy needs both beats on one dyad,
+multi_theater needs them disjoint — and clingo proves UNSAT rather
+than bending a shape.
 
 ## `grounding.lp` — inert here, and what it would do
 
@@ -281,30 +300,19 @@ rule, and the verdicts land as `initialState/2` atoms the driver
 copies back onto the UP task — so validation and narration see the
 same derived world.
 
-## `outcome-pricing.lp` — inert here, and what it would do
-
-No `ladderCount`/`tieCount` facts were attached, so this file contributed
-nothing — by design: it is the parked forecast mode
-(`task.transition_record`, API only). With
-measured week-over-week transition rates attached
-(`task.transition_record`), every
-dyad's *net weekly outcome* would be priced at priority 1, between
-breadth and the telling: persistence-heavy rates would steer the
-solve toward whichever *forced* changes are most probable by base
-rate, and the reported probability would become the weekly
-outcome's.
-
 ## `utility.lp` — inert here, and what it would do
 
-No utility-weight facts either (`include_utilities` is off by
-default). Switched on (`ground(..., include_utilities=True)` —
+No utility-weight facts (`include_utilities` is off by default).
+Switched on (`ground(..., include_utilities=True)` —
 `UtilityEstimator` learns the weights from the grounding window's
 own revealed choices, shrunk toward its `PRIOR` profile), every beat
 that leaves its own initiator worse off by the weighted state
-features would add scaled surprise — borvia's demands, which raise
-its own `tense_dyad` count, would each carry a rationality surcharge
-unless its weights say it minds tension little — and the report
-would gain a winners-and-losers ledger (`utilityShift/2`).
+features would count against the telling at priority 0 — *below*
+breadth: among the widest admissible weeks, the most rational one
+wins — and the report would gain a winners-and-losers ledger
+(`utilityShift/2`). Borvia's demands, which raise its own
+`tense_dyad` count, would each carry a rationality penalty unless
+its weights say it minds tension little.
 
 ## Reproduce it
 
@@ -322,15 +330,15 @@ RECORD = {('ALDEN', 'BORVIA', '19'): 40, ('ALDEN', 'BORVIA', '13'): 10,
 class Bare(CAMEOScenarioGenerator):                    # the engine floor
     ENCODINGS = [e for e in CAMEOScenarioGenerator.ENCODINGS
                  if e != 'defaults.lp']
-    FACTS = ''                    # standing facts restored one at a time
+    FACTS = 'surpriseMax(300).'   # standing facts restored one at a time
     def _facts(self):
         return super()._facts() + '\n' + self.FACTS
 
 class Elect(Bare):
-    FACTS = 'electFocal.'
+    FACTS = 'surpriseMax(300). electFocal.'
 
 class Breadth(Bare):
-    FACTS = 'electFocal. maximizeLadderShifts.'
+    FACTS = 'surpriseMax(300). electFocal. maximizeLadderShifts.'
 
 def toy():
     task = PDDLReader().parse_problem('src/cameo-v8/domain.pddl',
@@ -347,15 +355,14 @@ def generate(cls, task, horizon=5):
     g._compile(task, horizon)
     return g
 
-print(generate(Bare, toy()).outcome(budget=60).surprise)     # 34
-print(generate(Elect, toy()).outcome(budget=60).surprise)    # 130
-print(generate(Breadth, toy()).outcome(budget=60).surprise)  # 300
-print(generate(CAMEOScenarioGenerator, toy())
-      .outcome(budget=90).narrate())                         # 654
+for cls in (Bare, Elect, Breadth, CAMEOScenarioGenerator):
+    print(cls.__name__, '->',
+          generate(cls, toy()).outcome(budget=90).narrate(), '\n')
 ```
 
 Each rung is also a template for isolating any batch: the `Bare`
-subclass plus one standing fact exercises any rule group on its own,
-and any generator's `lp_program` attribute is the complete program —
-banners marking each batch — for reading or for running straight in
-clingo.
+subclass plus one standing fact exercises any rule group on its own
+(the tests go further and pin whole stories with `force_beat`
+constraints — see `tests/conftest.py`), and any generator's
+`lp_program` attribute is the complete program — banners marking
+each batch — for reading or for running straight in clingo.

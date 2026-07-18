@@ -1,10 +1,9 @@
 """A scenario: one generated plan read as a story about the world.
 
-Scenario(task, plan, surprise) narrates the plan — the opening state of
-the world, then one sentence per event. `surprise` is the solver-side
-cost of the story's optimal model (the total -100*log10 likelihood
-against the observed record: the solver computes the probability, so
-nothing recomputes it here; probability = 10^(-surprise/100)).
+Scenario(task, plan) narrates the plan — the opening state of the
+world, then one sentence per event, and the end-of-window report. A
+scenario is a realistic story, not a forecast: it deliberately
+carries no probability of happening.
 """
 
 import re
@@ -34,7 +33,10 @@ class Scenario:
         'strike':           "{0} launches long-range strikes against {1}: open war",
         'offensive':        "{0} presses a sustained offensive against {1}",
         'occupy':           "{0}'s troops move in: {1} is under occupation",
+        'liberate':         "{0}'s forces drive {1} out — the occupation is broken",
+        'exploit-occupation': "{0} tightens its grip on occupied {1}, draining its economy",
         'withdraw':         "{0} withdraws its forces from {1}",
+        'summit':           "{0} and {1} meet at a summit, opening direct channels",
         'consult':          "{0} and {1} open direct talks",
         'mediate':          "{0} steps in to mediate between {1} and {2}, reopening channels",
         'mediate-conflict': "{0} brokers wartime talks between {1} and {2}",
@@ -42,6 +44,8 @@ class Scenario:
         'surrender':        "its war chest empty, {0} capitulates to {1}",
         'reject-mediation': "{0} walks out of the talks with {1}: mediation collapses",
         'deescalate':       "{0} steps back from confrontation with {1}",
+        'deescalate-relief': "{0} steps back from confrontation with {1} and lifts its sanctions; the public mood in {1} settles",
+        'concede-demand':   "{0} concedes to {1}'s demands, buying peace at a price",
         'negotiate':        "{0} and {1} talk their dispute back down to normal relations",
         'provide-aid':      "{0} extends aid to {1}, drawing the two closer",
         'forge-ties':       "{0} and {1} deepen their economic ties, becoming trading partners",
@@ -119,20 +123,16 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, surprise=None, changes=None,
+    def __init__(self, task, plan, changes=None,
                  focal=None, utilities=None, beats=None, horizon=None):
         self.focal = focal          # the solver-elected protagonist (elect
                                     # runs — the standing default: the country
-                                    # whose standing most plausibly changed)
+                                    # whose standing the window moves most)
         self.utilities = utilities or []    # the utility ledger (utility
                                             # runs only): (country, net
                                             # delta), winners first
         self.task = task
         self.plan = plan
-        self.surprise = surprise    # solver cost: -100*log10 of the story's
-                                    # likelihood — beat-level against the
-                                    # observed record, or, under outcome
-                                    # pricing, the window outcome's
         self.changes = changes or []    # net relation changes over the story
                                         # (report runs only): ('shift', a, b,
                                         # from, to) / ('gained'|'lost', rel, a, b)
@@ -147,15 +147,6 @@ class Scenario:
         calendar span (beats are weeks)."""
         h = self.horizon or 0
         return 'week' if h <= 6 else 'month' if h <= 9 else 'quarter'
-
-    def probability(self):
-        """The story's likelihood, decoded from the solver's cost —
-        clamped at 1: a breadth bonus (focal.lp) can push the model
-        cost negative, and then the number is a conviction score, not
-        a pure likelihood."""
-        if self.surprise is None:
-            return None
-        return min(10 ** (-self.surprise / 100), 1.0)
 
     # --- wording helpers --------------------------------------------------
 

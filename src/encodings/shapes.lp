@@ -1,10 +1,9 @@
 %% shapes.lp — opt-in narrative constraints, composable.
 %%
 %% WHAT IT DOES: each shape/1 fact (all four are standing defaults —
-%% defaults.lp) carves which stories are admissible; the objectives —
-%% outcome pricing when present, the surprise minimum always — still
-%% pick the most plausible telling WITHIN the shape, and multiple
-%% shapes conjoin:
+%% defaults.lp) carves which stories are admissible; the breadth
+%% objective (focal.lp) still picks the widest telling WITHIN the
+%% shape, and multiple shapes conjoin:
 %%
 %%   shape("escalation")        tension only rises: some dyad ends
 %%                              higher on the ladder than it started,
@@ -39,7 +38,7 @@
 %% REQUIRES: report.lp (ladder/symTie vocabulary, init*/end* atoms,
 %% via the hasReport gate this file also raises); focal.lp's
 %% writer/supports/justified for shape("plot"); costPair from
-%% plausibility.lp for multi_theater.
+%% realism.lp for multi_theater.
 %% ENABLED BY: shape/1 facts; inert without them.
 
 #program base.

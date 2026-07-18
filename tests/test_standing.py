@@ -1,10 +1,12 @@
 """The standing question (defaults.lp), toy-solved end to end.
 
 The README's synthetic week: alden and borvia traded war reports,
-cedra talked at everyone. Under the legacy lexicographic breadth the
-optimum is the walkthrough's exact five-beat, two-shift story at 654;
-under the standing exchange-rate breadth (breadthBonus 50) the
-plausible one-shift week wins instead — drama now has a price."""
+cedra talked at everyone. The standing question asks for a REALISTIC
+week, not a probable one: the solver elects the focal country,
+breadth is the one objective (the focal ladder ends shifted with as
+many countries as the world admits — two, on a three-country toy),
+all four shapes hold, and the floor prunes beats wildly against the
+record. No probability rides on what comes back."""
 
 from conftest import CAMEOScenarioGenerator, toy_task, events
 
@@ -24,21 +26,23 @@ class DefaultsGenerator(CAMEOScenarioGenerator):
 def test_the_standing_question_solves_the_toy_window():
     outcome = DefaultsGenerator.from_task(toy_task(RECORD),
                                           horizon=5).outcome(budget=90)
-    assert outcome.focal == 'borvia'
-    # breadth is an exchange rate now: one well-supported shift beats
-    # the wide week (the -50 bonus is inside the reported cost — a
-    # conviction score)
-    assert sum(c[0] == 'shift' for c in outcome.changes) == 1
-    assert outcome.surprise == 514
-    assert 'The week belongs to Borvia.' in outcome.narrate()
-
-
-def test_the_legacy_question_reproduces_the_walkthrough_week():
-    # maximizeLadderShifts (the pre-exchange-rate standing default)
-    # outranks the bonus and everything else: the README's two-shift
-    # week at exactly 654, pinning the bare-record pricing fallback
-    # bit-for-bit
-    task = toy_task(RECORD, extra_facts=['maximizeLadderShifts.'])
-    outcome = DefaultsGenerator.from_task(task, horizon=5).outcome(budget=120)
+    # breadth is lexicographic: the widest admissible week — on three
+    # countries the focal ladder ends shifted with both others
     assert sum(c[0] == 'shift' for c in outcome.changes) == 2
-    assert outcome.surprise == 654
+    assert outcome.focal is not None
+    assert 'belongs to' in outcome.narrate()
+    # a scenario carries no probability — deliberately
+    assert not hasattr(outcome, 'surprise')
+    assert not hasattr(outcome, 'probability')
+
+
+def test_naming_the_focal_beats_electing_it():
+    # a focalCountry fact satisfies the election's exactly-one choice:
+    # the story must now move CEDRA's standing, however the breadth
+    # falls
+    task = toy_task(RECORD,
+                    extra_facts=['focalCountry(constant("cedra")).'])
+    outcome = DefaultsGenerator.from_task(task, horizon=5).outcome(budget=90)
+    assert outcome.focal == 'cedra'
+    assert any(c[0] == 'shift' and 'cedra' in (c[1], c[2])
+               for c in outcome.changes)

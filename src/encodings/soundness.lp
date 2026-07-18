@@ -30,7 +30,7 @@
 %% focal.lp / shapes.lp (under justification the goal defines done,
 %% so the landmark gate stands down); the compiled task vocabulary.
 %% PROVIDES: eventName/2, involves/2, actionBase/2, trueAt/2 — read
-%% by plausibility.lp and the report/justification files — and the
+%% by realism.lp and the report/justification files — and the
 %% script functions @q / @pddl, the spelling boundary used by the
 %% driver's fact dump and the shown report vocabulary (report.lp,
 %% focal.lp, utility.lp).
@@ -107,6 +107,11 @@ landmark("reject_mediation"). landmark("reward_reform").
 % the v14 stakes: an occupation is a punchline, a withdrawal a
 % resting point, a rollback of reforms a punchline cliffhanger
 landmark("occupy"). landmark("withdraw"). landmark("backslide").
+% the v15 resolutions: a reconquest is a punchline, relief-with-
+% de-escalation and a bought peace are resting points; summit is an
+% opener and the occupier's squeeze a continuation — neither ends
+landmark("liberate"). landmark("deescalate_relief").
+landmark("concede_demand").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)

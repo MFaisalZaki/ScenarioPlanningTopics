@@ -25,11 +25,10 @@
 %% is optimal.
 %%
 %% REQUIRES: initialState/holds/query from the base encoding.
-%% PROVIDES: the init*/end* vocabulary that focal.lp constrains,
-%% outcome-pricing.lp prices, and shapes.lp reads.
+%% PROVIDES: the init*/end* vocabulary that focal.lp constrains and
+%% shapes.lp reads.
 %% ENABLED BY: hasReport — reportChanges (task.report_changes), a
-%% focal question (focal.lp), any shape (shapes.lp), or outcome
-%% pricing (outcome-pricing.lp).
+%% focal question (focal.lp), or any shape (shapes.lp).
 
 #program base.
 

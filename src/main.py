@@ -33,23 +33,19 @@ def main(args):
               "ran out before the first one (try a higher --budget)")
         return
     print(outcome.narrate())
-    # under outcome pricing (--history-weeks > 0) the top cost level —
-    # what Scenario.surprise decodes — is the window OUTCOME's
-    # probability, not the telling's
-    label = ('outcome probability'
-             if getattr(generator.task, 'transition_record', None)
-             else 'probability')
-    print(f'{label} ~ {outcome.probability():.2e}')
 
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(description='The most plausible outcome of the observed world, as one story: '
-                                            'the solver elects the focal country, breadth outranks probability, '
-                                            'and all four narrative shapes hold (src/encodings/defaults.lp).')
+    p = argparse.ArgumentParser(description='A realistic scenario of the observed world, as one story: '
+                                            'the solver elects the focal country, breadth is the objective, '
+                                            'all four narrative shapes hold, and every beat stays inside the '
+                                            'realism envelope of the news record (src/encodings/defaults.lp). '
+                                            'No probability is attached — a scenario is a realistic story, '
+                                            'not a forecast.')
     p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', help='ground the task from GDELT event data of the past week for these countries (ISO-3 codes or full names)')
     p.add_argument('--as-of', metavar='YYYY-MM-DD', help='anchor the GDELT week at this date instead of today (reproducible regeneration from the cache)')
-    p.add_argument('--horizon', type=int, default=5, help='story length in beats — each beat is a week (default 5; up to ~13, one quarter, is practical: long horizons pace with priced quiet weeks)')
-    p.add_argument('--history-weeks', type=int, default=26, help='weeks of GDELT history behind the realism base rates: per-level event priors, the quiet share, and the ladder/tie transition rates that price the weekly outcome (default 26; 0 disables the walk and prices against the bare weekly record)')
-    p.add_argument('--utilities', action='store_true', help='learn per-country utility weights from the window (revealed preference) and price initiator self-harm; the report gains a winners-and-losers ledger')
-    p.add_argument('--budget', type=float, default=300.0, help='seconds of optimization; the best story found stands in if the optimum is not proven in time (default 300: under the full standing question the FIRST story alone can take ~4 min on real worlds)')
+    p.add_argument('--horizon', type=int, default=5, help='story length in beats — each beat is a week (default 5; up to ~13, one quarter, is practical: long horizons pace with quiet-week pauses)')
+    p.add_argument('--history-weeks', type=int, default=26, help='weeks of GDELT history behind the realism base rates: the per-level event priors that condition the admissibility floor (default 26; 0 disables the walk and gates against the bare weekly record)')
+    p.add_argument('--utilities', action='store_true', help='learn per-country utility weights from the window (revealed preference) and penalize initiator self-harm; the report gains a winners-and-losers ledger')
+    p.add_argument('--budget', type=float, default=300.0, help='seconds of solving; the best story found stands in if the breadth optimum is not proven in time (default 300)')
     main(p.parse_args())
