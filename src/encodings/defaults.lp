@@ -33,3 +33,12 @@ shape("plot").
 % always wins — a second fact could only tighten, never relax)
 surpriseMax(300) :- not hasPriors.
 surpriseMax(500) :- hasPriors.
+
+% the pair-history floor: a beat whose class the acting pair's own
+% archive record refutes is out. At 200 with smoothing 50 (the
+% gate's own constant), a pair needs ~120 reported events before
+% absence starts to convict, one or two stray codings on a deep
+% record do not acquit (2 of 400 still prunes), and ~1.5% of the
+% pair's reporting does. Same conditional-rule idiom as above: the
+% tightest bound wins
+pairFloor(200) :- hasPairHist.

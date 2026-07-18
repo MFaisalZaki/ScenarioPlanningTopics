@@ -52,16 +52,29 @@
 %% price: a prior table missing a root, or a domain without ladder
 %% fluents, admits no story rather than telling ungated beats.
 %%
+%% A second, independent verdict rides alongside: the PAIR-HISTORY
+%% GATE. The level rows are pair-blind — they say how often tense
+%% dyads in general get threatened, never that THIS pair does not
+%% do that — so pairPrior/4 + pairVolume/3 (each directed pair's own
+%% class record across the archive walk, anchor window included)
+%% feed pairHistCost, and a class essentially absent from a
+%% well-reported pair's history is pruned at the pairFloor
+%% (defaults.lp), however cheap its level row. Thin pairs are
+%% innocent by smoothing; this week's own reports count in a class's
+%% favor because the walk includes the window.
+%%
 %% REQUIRES: eventName/actionBase from soundness.lp; acted from
 %% pacing.lp; has/initialState/holds from the compiled task facts;
-%% ladder/1 from report.lp; surpriseMax/1 from defaults.lp (without
-%% it the envelope is derived but gates nothing).
+%% ladder/1 from report.lp; surpriseMax/1 and pairFloor/1 from
+%% defaults.lp (without them the envelope is derived but gates
+%% nothing).
 %% PROVIDES: costPair/3 — the pair the news feed scores each beat on
 %% — read by shapes.lp (multi_theater) and utility.lp (the
 %% initiator convention).
 %% ENABLED BY: observed/4 facts (dumped whenever a record exists);
 %% rootPrior/4 facts switch on the conditional envelope (and judge
-%% even a silent pair).
+%% even a silent pair); pairPrior/4 + pairVolume/3 switch on the
+%% pair-history gate.
 
 #script (python)
 import math
@@ -94,6 +107,9 @@ def blend(n, total, k, m, roots, ess):
 #defined surpriseMax/1.
 #defined rootPrior/4.
 #defined priorEss/1.
+#defined pairPrior/4.
+#defined pairVolume/3.
+#defined pairFloor/1.
 
 % inert without a record — and priors judge on their own: raising the
 % record gate makes the pair evidence ground as zero counts
@@ -189,6 +205,48 @@ eventCost(E, C, C, "any", @blend(N, T, K, M, RC, ESS)) :-
     pairN(C, C, R, N), pairTotal(C, C, T),
     rootPrior(R, "any", K, M), rootCount(RC), ess(ESS).
 
+% --- the pair-history gate ----------------------------------------------
+% the level rows above are PAIR-BLIND: they say how often tense
+% dyads in general get threatened, never that THIS pair does not do
+% that — so a globally common class can land on a pair whose own
+% record refutes it (China threatening Iran). The pair's directed
+% class record (pairPrior/4 + pairVolume/3, walked with the anchor
+% window included so this week's own news counts in its favor)
+% closes that: a class essentially absent from a well-reported
+% pair's history is out, however cheap its level row. Smoothing 50
+% keeps thin pairs innocent — with little record there is nothing to
+% refute — and one or two stray codings on a deep record do not
+% rescue a class (2 of 400 still prunes at the standing floor);
+% mutual classes pool both orientations, like the weekly table
+
+hasPairHist :- pairPrior(_, _, _, _).
+
+histN(A, B, R, K) :- pairPrior(A, B, R, K).
+histT(A, B, M)    :- pairVolume(A, B, M).
+mutHistN(A, B, R, KF + KR) :- histN(A, B, R, KF), histN(B, A, R, KR),
+                              A != B.
+mutHistT(A, B, MF + MR)    :- histT(A, B, MF), histT(B, A, MR),
+                              A != B.
+
+pairHistCost(E, A, B, @surprise(N, T, 50)) :-
+    observable(E, R, "dyadic"), not mutualEvent(E), A != B,
+    histN(A, B, R, N), histT(A, B, T).
+pairHistCost(E, A, B, @surprise(N, T, 50)) :-
+    observable(E, R, "dyadic"), mutualEvent(E),
+    mutHistN(A, B, R, N), mutHistT(A, B, T).
+pairHistCost(E, C, F, @surprise(N, T, 50)) :-
+    observable(E, R, "front"), country(F),
+    histN(C, C, R, N), histT(C, C, T).
+pairHistCost(E, P, C, @surprise(N, T, 50)) :-
+    observable(E, R, "pop_country"), popOf(P, C),
+    histN(C, C, R, N), histT(C, C, T).
+pairHistCost(E, C, P, @surprise(N, T, 50)) :-
+    observable(E, R, "country_pop"), popOf(P, C),
+    histN(C, C, R, N), histT(C, C, T).
+pairHistCost(E, C, C, @surprise(N, T, 50)) :-
+    observable(E, R, "solo"),
+    histN(C, C, R, N), histT(C, C, T).
+
 % where every dyad stands, per beat, canonical order — the envelope's
 % own ungated reader (shapes.lp's levelAt is gated on hasShape; the
 % gate must not depend on shapes being asked). ladder/1 is report.lp
@@ -234,3 +292,11 @@ priced(t) :- stepCost(t, _), acted(t).
 % the observed record — everything inside the floor is equally
 % admissible, and nothing is optimized
 :- stepCost(t, W), surpriseMax(M), W > M, acted(t).
+
+% ...and the pair-history gate's: no beat may tell a class the
+% acting pair's own record refutes (pairFloor, defaults.lp) — the
+% directional sibling of the floor above, keyed on the same scored
+% pair
+histCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
+                  pairHistCost(B, A, C, W).
+:- histCost(t, W), pairFloor(F), W > F, acted(t).

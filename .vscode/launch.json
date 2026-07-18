@@ -11,7 +11,7 @@
             "console": "integratedTerminal",
             "justMyCode": false,
             "args": [
-                "--gdelt", "USA", "CHN", "RUS", "UKR", "POL", "BLR",
+                "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
                 "--horizon", "8",
                 // "--utilities", "${workspaceFolder}/src/utilities-example.json"
                 // "--focal", "USA", 

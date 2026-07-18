@@ -62,6 +62,13 @@
 ;;     roots 01-03 -- most of a quiet week's news -- had no action to
 ;;     spend a beat on: quiet windows could only end early or tell
 ;;     recover/forge-ties, never ordinary diplomacy.
+;;   - ALLIANCE FRICTION: threaten and condemn-aggression
+;;     additionally require the acting dyad not be allied -- the
+;;     workable-terms idiom pointed the other way: just as
+;;     form-alliance now refuses hostile dyads, open hostility (and
+;;     formal condemnation of an ally's own war) refuses standing
+;;     alliances. Allies still quarrel below the threshold; crossing
+;;     it takes a renounce-alliance beat first.
 ;; v14 remains frozen as the previous reference model.
 ;;
 ;; The cumulative v7 -> v14 change history this header used to repeat
@@ -203,10 +210,17 @@
     :effect (and (tense ?s ?g) (tense ?g ?s)
                  (not (neutral ?s ?g)) (not (neutral ?g ?s))))
 
-  ;; CAMEO 13: Threaten — escalation; threats cut open talks
+  ;; CAMEO 13: Threaten — escalation; threats cut open talks. Not
+  ;; between allies (v15): the alliance must be RENOUNCED before a
+  ;; dyad can cross into open hostility — allies quarrel (demand,
+  ;; condemn, expel-diplomats all stay open at tense) but the
+  ;; tense->hostile escalator passes through renounce-alliance
+  ;; first, so a grounded ally pair that opens tense (POL-USA) tells
+  ;; a renunciation arc, never a spontaneous threat
   (:action threaten
     :parameters (?s ?t - country)
-    :precondition (and (tense ?s ?t) (not (= ?s ?t)))
+    :precondition (and (tense ?s ?t) (not (allied ?s ?t))
+                       (not (= ?s ?t)))
     :effect (and (hostile ?s ?t) (hostile ?t ?s)
                  (not (tense ?s ?t)) (not (tense ?t ?s))
                  (not (talks ?s ?t)) (not (talks ?t ?s))))
@@ -674,10 +688,15 @@
   ;; target (v15): in-conflict is symmetric, so without the guard a
   ;; bystander could condemn the invaded side. Wars with no record
   ;; (standing when the window opened) stay condemnable both ways —
-  ;; there pricing decides, as before
+  ;; there the envelope decides, as before. And the condemner may
+  ;; not be the aggressor's own ALLY (alliance friction): a treaty
+  ;; ally that wants to break with the war renounces the alliance
+  ;; first — no arming a war at one beat and formally condemning it
+  ;; at the next
   (:action condemn-aggression
     :parameters (?x ?s ?t - country)
     :precondition (and (in-conflict ?s ?t) (neutral ?x ?s)
+                       (not (allied ?x ?s))
                        (not (initiated ?t ?s)))
     :effect (and (tense ?x ?s) (tense ?s ?x)
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))))

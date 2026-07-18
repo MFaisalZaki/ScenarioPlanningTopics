@@ -5,14 +5,19 @@
 %% else raw counts), derives the DYNAMIC opening state the driver
 %% used to compute in Python: the security-ladder level per pair,
 %% open channels (talks), partnerships earned by a cooperative
-%% verdict, popular discontent and war footings — as initialState/2
-%% atoms joining the compiled task facts. The curated traits the
-%% event stream cannot see (borders, alliances, standing sanctions,
-%% trade tables, economies, populations) stay task facts, written by
-%% GdeltGrounder.ground. The driver copies the derived opening state
-%% back into the UP task after grounding (CAMEOScenarioGenerator.
-%% _compile), so UP plan validation and narration see the same world
-%% the solver starts from.
+%% verdict, popular discontent, war footings — and, on standing
+%% wars, the aggressor of record: a curated warAggressor/2 fact
+%% seeds the domain's (initiated ...) mark wherever the verdict
+%% still reads in-conflict, so cameo-v15's condemn-aggression guard
+%% protects the invaded side of wars that predate the window too.
+%% All of it lands as initialState/2 atoms joining the compiled task
+%% facts. The curated traits the event stream cannot see (borders,
+%% alliances, standing sanctions, trade tables, economies,
+%% populations) stay task facts, written by GdeltGrounder.ground.
+%% The driver copies the derived opening state back into the UP task
+%% after grounding (CAMEOScenarioGenerator._compile), so UP plan
+%% validation and narration see the same world the solver starts
+%% from.
 %%
 %% HOW: pure rules, no #script. Every share threshold is a rational
 %% comparison over integer counts, cross-multiplied so no division
@@ -46,6 +51,7 @@
 #defined protests/2.
 #defined actorEvents/2.
 #defined minDyadEvents/1.
+#defined warAggressor/2.
 % the compiled variable domain enumerates only this domain version's
 % fluent arities, so exactly one of the two mobilized patterns below
 % can ever match a head
@@ -128,6 +134,14 @@ warFooting(A, B) :- level(A, B, "in_conflict").
 atWar(A) :- warFooting(A, _).
 atWar(B) :- warFooting(_, B).
 
+% the aggressor of record (curated, directed): a standing war
+% carries no in-window attack to set (initiated ...), so the mark is
+% seeded wherever the verdict still reads in-conflict — a war the
+% window opens cooled seeds nothing. level/3 is canonical-ordered,
+% the curated pair is not; read it both ways
+aggressorOf(S, T) :- warAggressor(S, T), level(S, T, "in_conflict").
+aggressorOf(S, T) :- warAggressor(S, T), level(T, S, "in_conflict").
+
 % ...and the derived opening state itself, guarded by the compiled
 % variable domain; symmetric relations are written both ways, war
 % footings land on whichever mobilized arity this domain version has
@@ -145,3 +159,9 @@ initialState(variable(("mobilized", A)),
 initialState(variable(("discontent", P, C)),
              value(variable(("discontent", P, C)), true)) :-
     discontentPop(P, C), variable(variable(("discontent", P, C))).
+% the aggressor mark is the one DIRECTED thing this file derives —
+% its own head, not open2's symmetric pair; the variable guard keeps
+% it inert on domains without the fluent (cameo-v14 and older)
+initialState(variable(("initiated", S, T)),
+             value(variable(("initiated", S, T)), true)) :-
+    aggressorOf(S, T), variable(variable(("initiated", S, T))).

@@ -88,10 +88,15 @@ probability: realism is a gate, not a score.
 The driver dumps one window's raw aggregates (`task.dyad_record`) as
 integer facts, and pure rules derive the board the story starts
 from: the security-ladder level per pair, open channels, earned
-partnerships, discontent and war footings — as `initialState/2`
-atoms joining the compiled task facts. Every threshold is a rational
-comparison cross-multiplied onto raw counts, so no float or `@`-call
-appears; the calibration table lives in the file header.
+partnerships, discontent, war footings — and, on standing wars, the
+aggressor of record: a curated `warAggressor/2` fact seeds the
+domain's `initiated` mark wherever the verdict still reads
+in-conflict, so cameo-v15's condemn-aggression guard protects the
+invaded side of wars that predate the window too. All of it lands
+as `initialState/2` atoms joining the compiled task facts. Every
+threshold is a rational comparison cross-multiplied onto raw
+counts, so no float or `@`-call appears; the calibration table
+lives in the file header.
 
 **Example.** A heavy week on one pair enters as one fact — n events,
 Goldstein sum ×100, quad-3, quad-4 and consult counts:
@@ -235,6 +240,21 @@ must find a judgment: a prior table missing a root admits **no
 story** (the `priced` guard) rather than telling ungated beats. With
 no `rootPrior` facts the bare `eventCost/4` table above stands,
 bit-for-bit.
+
+**The pair-history gate.** The level rows are pair-blind: they say
+how often *tense dyads in general* get threatened, never that THIS
+pair does not do that — so a globally common class can land on a
+pair whose own record refutes it. The walk therefore also emits
+each directed pair's own class record (`pairPrior/4` + dense
+`pairVolume/3`, anchor window included so the week's own reports
+count in a class's favor), and a second, independent verdict rides
+alongside the floor: `pairHistCost` is the smoothed share of the
+class in the pair's own reporting (smoothing 50), and a beat over
+the `pairFloor` (200, `defaults.lp`) is out however cheap its level
+row — at that setting a pair needs ~120 reported events before
+absence starts to convict, one or two stray codings on a deep
+record do not acquit, and ~1.5% of the pair's reporting does. Thin
+pairs are innocent: with little record there is nothing to refute.
 
 ### `shapes.lp` — narrative constraints, composable
 
@@ -432,12 +452,12 @@ what actually changes in the solve.
 | *(automatic)* `task.dyad_record` | `dyadStat/7`, `dyadStatLong/7`, `protests/2`, `actorEvents/2`, `minDyadEvents/1` | `grounding.lp` derives the dynamic opening state from the raw aggregates inside the solve; the driver copies it back onto the UP task for validation and narration |
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)`; `allowLulls` above 6 | the window length in beats — beats are weeks (a maximum, not a quota); long horizons pace with legal lulls and a scaled repetition cap |
-| `--history-weeks N` (default 26) | dense `rootPrior/4` (`task.prior_record`, the `HistoryEstimator` walk) | the realism base rates: the envelope goes level-conditional and prior-blended — war admissible where the story has earned it — and the floor loosens to 500 to match the blend's honest tails. `0` = the bare record envelope at floor 300 |
+| `--history-weeks N` (default 26) | dense `rootPrior/4` + `pairPrior/4` + `pairVolume/3` (`task.prior_record`, the `HistoryEstimator` walk) | the realism base rates: the envelope goes level-conditional and prior-blended — war admissible where the story has earned it — the floor loosens to 500 to match the blend's honest tails, and the pair-history gate switches on (`pairFloor(200)`): classes a well-reported pair's own record refutes are out. `0` = the bare record envelope at floor 300, no gate |
 | `--utilities` (`ground(include_utilities=True)`) | `defaultWeight/2`, `countryWeight/3` | rational-actor penalties: initiator self-harm counts against the telling (below breadth), and the report gains the winners-and-losers ledger. The weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if the breadth optimum is not proven |
 | *(API only)* `task.allow_lulls` | `allowLulls` | force lull pacing at short horizons (tests, experiments) |
 | *(API only)* `task.prior_record` | as `--history-weeks` | hand-fed base rates — the estimator's shape, any source |
-| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors) | every run elects the focal ("whose standing can this window move the most?"), breadth is the one objective, all four shapes hold, and the realism floor stands; edit `defaults.lp` to change the standing question |
+| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors), `pairFloor(200)` (under pair history) | every run elects the focal ("whose standing can this window move the most?"), breadth is the one objective, all four shapes hold, and the realism floor and pair-history gate stand; edit `defaults.lp` to change the standing question |
 | *(API only)* `ground(domain)` | (changes the compiled task) | which world model tells the story (the driver passes the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
 | *(API only)* `task.extra_facts` | verbatim | raw facts per run — how the tests set standing-question facts (`electFocal`, `maximizeLadderShifts`, `surpriseMax`) and pin stories (`force_beat`) with `defaults.lp` stripped |

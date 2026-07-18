@@ -296,9 +296,11 @@ the board itself would be derived here: a fact like
 `dyadStat(constant("alden"), constant("borvia"), 50, -10000, 5, 20, 15)`
 (50 events, mean tone −2.0, q4 share .40, 15 consults) opens the
 dyad at **in-conflict with open channels**, `mobilized` follows by
-rule, and the verdicts land as `initialState/2` atoms the driver
-copies back onto the UP task — so validation and narration see the
-same derived world.
+rule, a curated `warAggressor` fact would seed the aggressor's
+`initiated` mark (so no one condemns the invaded side), and the
+verdicts land as `initialState/2` atoms the driver copies back onto
+the UP task — so validation and narration see the same derived
+world.
 
 ## `utility.lp` — inert here, and what it would do
 

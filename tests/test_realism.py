@@ -75,6 +75,38 @@ def test_beats_are_judged_at_the_level_the_story_reached():
     assert evs[1][0] == 'threaten'
 
 
+def test_the_pair_history_gate_prunes_what_the_pair_never_does():
+    # a well-reported pair (400 archive events) with no demand on
+    # record: (0+1)/(400+50) -> 265 > 200, out — however cheap the
+    # class prices elsewhere; two stray codings do not acquit
+    # ((2+1)/(400+50) -> 218)
+    for k in (0, 2):
+        task = toy_task(extra_facts=[
+            'pairFloor(200).',
+            f'pairPrior(constant("borvia"), constant("alden"), "10", {k}).',
+            'pairVolume(constant("borvia"), constant("alden"), 400).']
+            + force_beat(1, 'demand', 'borvia', 'alden'))
+        assert solve(task) is None
+
+
+def test_the_pair_history_gate_acquits_the_thin_and_the_seen():
+    # a thin pair has nothing to refute with ((0+1)/(30+50) -> 190)...
+    thin = toy_task(extra_facts=[
+        'pairFloor(200).',
+        'pairPrior(constant("borvia"), constant("alden"), "10", 0).',
+        'pairVolume(constant("borvia"), constant("alden"), 30).']
+        + force_beat(1, 'demand', 'borvia', 'alden'))
+    assert events(solve(thin)) == [('demand', ('borvia', 'alden'))]
+    # ...and a class the pair's record supports sails through
+    # ((50+1)/(400+50) -> 95)
+    seen = toy_task(extra_facts=[
+        'pairFloor(200).',
+        'pairPrior(constant("borvia"), constant("alden"), "10", 50).',
+        'pairVolume(constant("borvia"), constant("alden"), 400).']
+        + force_beat(1, 'demand', 'borvia', 'alden'))
+    assert events(solve(seen)) == [('demand', ('borvia', 'alden'))]
+
+
 def test_no_priors_reduces_to_the_bare_record():
     # without rootPrior facts the old eventCost/4 table stands,
     # bit-for-bit: demand = (30+1)/(50+20) -> 35, threaten -> 52,

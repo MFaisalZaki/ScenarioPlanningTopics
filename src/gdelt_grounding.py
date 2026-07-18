@@ -170,6 +170,16 @@ class GdeltGrounder:
         ("CHN", "PRK"), ("CHN", "PAK"),
     ]}
 
+    # aggressor of record for STANDING wars, directed (initiator,
+    # victim): a war already running when the window opens carries no
+    # in-window attack to set the domain's (initiated ...) mark, so
+    # grounding.lp seeds it from this table wherever the verdict
+    # still reads in-conflict — the on-record victim of a standing
+    # war is then not condemnable (cameo-v15's condemn-aggression
+    # guard). Standing wars among the usual scenario actors only;
+    # extend as needed
+    WAR_AGGRESSORS = {("RUS", "UKR")}
+
     # standing trade partnerships: top-tier bilateral goods trade
     # (~$100B+/yr scale) or dominant-partner ties among the usual scenario
     # actors — what the event stream cannot see. Dyads whose event signal
@@ -521,9 +531,10 @@ class GdeltGrounder:
         event stream cannot see), and attach the raw records:
         task.event_record (observed event counts, from
         event_frequencies()) and task.dyad_record (the window's
-        dyad/protest aggregates — grounding.lp derives the dynamic
-        opening state from them inside the solve; the driver copies
-        it back onto the task). include_utilities: learn each
+        dyad/protest aggregates plus the curated aggressors of
+        record — grounding.lp derives the dynamic opening state from
+        them inside the solve, initiated seeding included; the
+        driver copies it back onto the task). include_utilities: learn each
         country's utility weights from its observed choices in this
         very window (UtilityEstimator, revealed preference) and
         attach them as task.utility_record, keyed by task object
@@ -531,9 +542,10 @@ class GdeltGrounder:
         that many past windows (HistoryEstimator) and attach
         task.prior_record (per-level root base rates, for
         realism.lp's prior blending — the conditional admissibility
-        floor) and task.transition_record (pooled week-over-week
-        ladder/tie transition counts; rides unread, kept for
-        analysis); 0 skips the walk. Returns the task."""
+        floor — plus each directed pair's own class record, for the
+        pair-history gate) and task.transition_record (pooled
+        week-over-week ladder/tie transition counts; rides unread,
+        kept for analysis); 0 skips the walk. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -597,8 +609,9 @@ class GdeltGrounder:
                 task.fluent("population-of")(pops[c], objs[c]), True)
         task.event_record = self.event_frequencies()
         # everything the dynamic opening state derives from, raw —
-        # ladder levels, talks, cooperative partnerships, discontent
-        # and war footings are grounding.lp rules over these
+        # ladder levels, talks, cooperative partnerships, discontent,
+        # war footings and the aggressor-of-record seeding are
+        # grounding.lp rules over these
         task.dyad_record = {
             'min_events': self.MIN_DYAD_EVENTS,
             'stats': {p: (n, round(g * 100), q3, q4, c04)
@@ -606,7 +619,9 @@ class GdeltGrounder:
             'long': {p: (n, round(g * 100), q3, q4, c04)
                      for p, (n, g, q3, q4, c04) in sorted(long_dyads.items())},
             'protests': dict(sorted(protests.items())),
-            'volume': dict(sorted(actor_events.items()))}
+            'volume': dict(sorted(actor_events.items())),
+            'aggressors': sorted((s, t) for s, t in self.WAR_AGGRESSORS
+                                 if s in cset and t in cset)}
         if include_utilities:
             record = UtilityEstimator(self).estimate(task)
             task.utility_record = {
@@ -896,6 +911,13 @@ class HistoryEstimator:
       record toward: the conditional admissibility floor.
       Domestic/solo events (which carry no dyad level) pool under
       the distinguished level 'any'.
+    - the pair's own class record, {(a, b, root): k} DIRECTED with
+      per-pair totals {(a, b): m} ((c, c) rows are the domestic
+      pool), pooled across the walk WITH the anchor window included:
+      how often this pair has ever been reported doing this kind of
+      thing — realism.lp's pair-history gate, which prunes classes a
+      well-reported pair's own record argues against (a directional
+      realism the level rows cannot see).
     - the quiet share (q, w): of w dyad-windows, q saw no reported
       event the following window.
     - transition counts (task.transition_record's exact shape): each
@@ -940,6 +962,10 @@ class HistoryEstimator:
 
         roots = defaultdict(int)          # (root, level) -> k
         levels = defaultdict(int)         # level -> m (all-root volume)
+        pair_roots = defaultdict(int)     # (a, b, root) -> k, DIRECTED —
+        pair_vol = defaultdict(int)       # (a, b) -> m    the pair's own
+                                          # class record ((c, c) rows are
+                                          # the domestic pool)
         ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
         ties = {rel: {'kept': 0, 'lost': 0, 'gained': 0, 'none': 0}
                 for rel in self.TIES}
@@ -955,6 +981,8 @@ class HistoryEstimator:
             by_pair = defaultdict(dict)
             domestic = defaultdict(dict)
             for (a, b, root), n in freq.items():
+                pair_roots[(a, b, root)] += n     # directed, current
+                pair_vol[(a, b)] += n             # window included
                 if a == b:
                     domestic[a][root] = domestic[a].get(root, 0) + n
                 else:
@@ -982,6 +1010,8 @@ class HistoryEstimator:
                     levels['any'] += n
 
         prior_record = {'roots': dict(roots), 'levels': dict(levels),
+                        'pair_roots': dict(pair_roots),
+                        'pair_volume': dict(pair_vol),
                         'quiet': (quiet, total)}
         transition_record = {
             'ladder': {frm: dict(row) for frm, row in sorted(ladder.items())},

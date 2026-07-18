@@ -94,10 +94,14 @@ thresholds calibrated against known weeks (RUS-UKR must read
 in-conflict, CAN-USA cooperative, and so on; the calibration table is
 in that file's header). Curated tables add what the event stream
 cannot see: borders, alliances, standing sanctions regimes, trade
-ties, and an economy score per country (a log blend of GDP and
-military spending). `ground()` writes all of it into the init state
-of a task parsed from the domain PDDL — a real-world sibling of the
-toy problem above.
+ties, an economy score per country (a log blend of GDP and military
+spending) — and the aggressor of record for standing wars
+(`WAR_AGGRESSORS`), which seeds the domain's `initiated` mark
+wherever the verdict still reads in-conflict, so a bystander can
+never condemn the invaded side of a war that predates the window.
+`ground()` writes all of it into the init state of a task parsed
+from the domain PDDL — a real-world sibling of the toy problem
+above.
 
 A handful of records ride along on the task object, and this is the
 whole Python↔ASP interface — every one of them raw integer counts;
@@ -109,9 +113,12 @@ all smoothing, blending and weighting is the encodings' business:
   walks 26 past windows (`--history-weeks`), classifies each with
   the same `grounding.lp` verdicts that set the opening state, and
   counts each window forward against the next — how often each
-  CAMEO root gets reported on a dyad standing at each ladder level.
-  These condition the admissibility floor: war is admissible where
-  the story has earned it. (The walk also counts the quiet share
+  CAMEO root gets reported on a dyad standing at each ladder level,
+  plus each directed pair's own class record. The level rows
+  condition the admissibility floor (war is admissible where the
+  story has earned it); the pair records feed the pair-history
+  gate (classes a well-reported pair's own record refutes are out —
+  the level rows are pair-blind and cannot see that). (The walk also counts the quiet share
   and the week-over-week transitions — `task.transition_record` —
   which ride the task unread since the engine stopped pricing
   probability; kept for analysis.) The first walk fetches the
@@ -181,7 +188,12 @@ story escalates it: war is admissible exactly where the story has
 earned it. The floor loosens to 500 under priors, matching
 `@blend`'s 1e-5 tail cap, so a rare-but-forced move always stays
 admissible and only pair evidence actively against a move can prune
-it.
+it. A second, independent verdict rides alongside: the
+**pair-history gate** — each directed pair's own class record from
+the same walk (`pairPrior`/`pairVolume`), pruning at `pairFloor(200)`
+any class essentially absent from a well-reported pair's history
+(the level rows are pair-blind; this is what stops a globally
+common event class landing on a pair that just doesn't do that).
 
 Finally the encodings are loaded — one file per rule group, each
 inert without its enabling fact, so features cost nothing unused:

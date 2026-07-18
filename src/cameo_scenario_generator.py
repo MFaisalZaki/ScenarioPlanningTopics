@@ -229,11 +229,15 @@ class CAMEOScenarioGenerator:
         observed/4 for realism.lp; task.prior_record (the historical
         base rates) as dense rootPrior/4, the priors realism.lp
         blends the week's record toward — the conditional
-        admissibility floor; task.utility_record as defaultWeight/2 +
+        admissibility floor — plus dense pairPrior/4 + pairVolume/3,
+        each directed pair's own class record for the pair-history
+        gate; task.utility_record as defaultWeight/2 +
         countryWeight/3 for utility.lp; task.dyad_record (the raw
         dyad/protest aggregates) as dyadStat/7 + dyadStatLong/7 +
-        protests/2 + actorEvents/2 + minDyadEvents/1, from which
-        grounding.lp derives the dynamic opening state. Plus the
+        protests/2 + actorEvents/2 + minDyadEvents/1 +
+        warAggressor/2 (the curated aggressor of record for standing
+        wars), from which grounding.lp derives the dynamic opening
+        state — the initiated seeding included. Plus the
         option facts: task.report_changes asks for the
         net-relation-change report alone (constraint-free, e.g. for
         scoring an open-ended story); allowLulls goes out on long
@@ -267,6 +271,10 @@ class CAMEOScenarioGenerator:
         lines += [f'actorEvents(constant(@q("{name_of[c]}")), {n}).'
                   for c, n in sorted((dyad.get('volume') or {}).items())
                   if c in name_of]
+        lines += [f'warAggressor(constant(@q("{name_of[s]}")), '
+                  f'constant(@q("{name_of[t]}"))).'
+                  for s, t in (dyad.get('aggressors') or [])
+                  if s in name_of and t in name_of]
 
         # the historical base rates (task.prior_record), emitted DENSE:
         # one row per scored root and ladder level (plus the domestic
@@ -275,13 +283,30 @@ class CAMEOScenarioGenerator:
         # (a missing row would leave a beat ungated, which its guard
         # turns into UNSAT rather than a free beat)
         prior = getattr(task, 'prior_record', None) or {}
+        roots = sorted({r for r, _, _ in self.OBSERVABLE.values()})
         if prior:
             k_of, m_of = prior.get('roots', {}), prior.get('levels', {})
             lines += [f'rootPrior("{root}", @q("{level}"), '
                       f'{k_of.get((root, level), 0)}, {m_of.get(level, 0)}).'
-                      for root in sorted({r for r, _, _ in self.OBSERVABLE.values()})
+                      for root in roots
                       for level in ('neutral', 'tense', 'hostile',
                                     'in-conflict', 'any')]
+            # the pair's own class record, emitted DENSE over the
+            # world's ordered pairs ((c, c) = the domestic pool):
+            # the pair-history gate reads ABSENCE, so the zero rows
+            # are the signal, not padding
+            pair_k = prior.get('pair_roots', {})
+            pair_m = prior.get('pair_volume', {})
+            if pair_k or pair_m:
+                codes = sorted(name_of)
+                lines += [f'pairPrior(constant(@q("{name_of[a]}")), '
+                          f'constant(@q("{name_of[b]}")), "{root}", '
+                          f'{pair_k.get((a, b, root), 0)}).'
+                          for a in codes for b in codes for root in roots]
+                lines += [f'pairVolume(constant(@q("{name_of[a]}")), '
+                          f'constant(@q("{name_of[b]}")), '
+                          f'{pair_m.get((a, b), 0)}).'
+                          for a in codes for b in codes]
 
         for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
             lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else

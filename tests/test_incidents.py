@@ -94,6 +94,53 @@ def test_exploit_occupation_makes_holding_ground_pay():
     assert 'tightens its grip on occupied Borvia' in outcome.narrate()
 
 
+def test_threats_between_allies_need_the_break_first():
+    # alden and cedra are allies: while the alliance stands, an open
+    # threat between them is not tellable however tense they get...
+    task = v15(extra_facts=force_beat(1, 'threaten', 'alden', 'cedra'))
+    set_pair(task, 'neutral', 'alden', 'cedra', False)
+    set_pair(task, 'tense', 'alden', 'cedra')
+    assert solve(task) is None
+    # ...the alliance must break first: renounce, then threaten
+    task = v15(report_changes=True,
+               extra_facts=force_beat(1, 'renounce_alliance',
+                                      'alden', 'cedra')
+               + force_beat(2, 'threaten', 'alden', 'cedra'))
+    set_pair(task, 'neutral', 'alden', 'cedra', False)
+    set_pair(task, 'tense', 'alden', 'cedra')
+    outcome = solve(task, horizon=2)
+    assert [e[0] for e in events(outcome)] == ['renounce-alliance',
+                                               'threaten']
+    assert ('lost', 'allied', 'alden', 'cedra') in outcome.changes
+    assert ('shift', 'alden', 'cedra', 'tense', 'hostile') in outcome.changes
+
+
+def test_standing_wars_carry_their_aggressor_of_record():
+    # a war already running at the window's open: the dyad record's
+    # verdict derives in-conflict, and the curated aggressor pair
+    # seeds the (initiated ...) mark — so a bystander can condemn
+    # the aggressor but never the invaded side
+    war = (500, -187500, 30, 210, 5)     # the calibration week's
+    record = {'min_events': 30,          # RUS-UKR-grade numbers
+              'stats': {('ALDEN', 'BORVIA'): war},
+              'aggressors': [('BORVIA', 'ALDEN')]}
+    def grounded(condemned):
+        task = v15(dyad_record=dict(record),
+                   extra_facts=force_beat(1, 'condemn_aggression',
+                                          'cedra', condemned))
+        set_pair(task, 'neutral', 'alden', 'borvia', False)
+        return task
+    assert solve(grounded('alden')) is None          # the invaded side
+    outcome = solve(grounded('borvia'))              # the aggressor
+    assert events(outcome)[0][0] == 'condemn-aggression'
+    # ...and the aggressor's own ally may not condemn it either
+    # (alliance friction): ally cedra to borvia and the condemnation
+    # is out
+    allied_task = grounded('borvia')
+    set_pair(allied_task, 'allied', 'cedra', 'borvia')
+    assert solve(allied_task) is None
+
+
 def test_landmarks_decide_what_may_rest_early():
     # a one-beat liberation may leave the rest of the window quiet —
     # liberate is a resting point...
