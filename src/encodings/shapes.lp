@@ -1,7 +1,8 @@
 %% shapes.lp — opt-in narrative constraints, composable.
 %%
-%% WHAT IT DOES: each shape/1 fact (task.shapes, main.py's --shape;
-%% repeatable) carves which stories are admissible; the objectives —
+%% WHAT IT DOES: each shape/1 fact (all four are standing defaults —
+%% defaults.lp; task.shapes for a bare generator) carves which
+%% stories are admissible; the objectives —
 %% outcome pricing when present, the surprise minimum always — still
 %% pick the most plausible telling WITHIN the shape, and multiple
 %% shapes conjoin:

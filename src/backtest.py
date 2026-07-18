@@ -351,16 +351,18 @@ if __name__ == '__main__':
                         'against the following one')
     p.add_argument('--horizon', type=int, default=5,
                    help='story length in beats (default 5)')
-    p.add_argument('--budget', type=float, default=15.0,
+    p.add_argument('--budget', type=float, default=300.0,
                    help='seconds of optimization per anchor and quiet cost '
-                        '(default 15)')
+                        '(default 300: the standing question needs time to '
+                        'find its first story on real worlds)')
     p.add_argument('--quiet-cost', nargs='*', type=int,
                    help='sweep these quiet-beat prices (surprise units): '
                         'each anchor is scored once per value; 0 = quiet '
                         'is free, the old behavior (default: one free-'
                         'quiet run)')
     p.add_argument('--transitions', metavar='JSON',
-                   help='transition-frequency file from transition_stats.py: '
+                   help='transition-frequency record (GdeltGrounder.'
+                        'transitions, e.g. a cached auto artifact): '
                         'generate under outcome pricing (estimate it on '
                         'weeks ending before --start, or the weights are '
                         'fitted to the scored weeks)')

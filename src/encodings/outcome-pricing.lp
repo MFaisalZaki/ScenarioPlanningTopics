@@ -2,7 +2,7 @@
 %% transitions.
 %%
 %% WHAT IT DOES: with transition-frequency facts (estimated from
-%% GDELT history by src/transition_stats.py and compiled by the
+%% GDELT history by GdeltGrounder.transitions and compiled by the
 %% driver from task.transition_record), every dyad's NET weekly
 %% outcome — its ladder transition, persistence included, and each
 %% symmetric tie kept/lost/gained/none — is priced at -100*log10 of
@@ -23,7 +23,8 @@
 %%
 %% REQUIRES: report.lp's vocabulary and init*/end* atoms.
 %% ENABLED BY: transitionCost/3 (+ tieChangeCost/3) facts —
-%% main.py's --transitions; inert without them.
+%% task.transition_record (backtest.py --transitions); inert without
+%% them.
 
 #program base.
 

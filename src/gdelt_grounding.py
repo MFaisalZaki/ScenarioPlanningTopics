@@ -11,6 +11,15 @@ Usage, from code:
   task = GdeltGrounder(countries, days=7,
                        as_of="2026-07-09").ground(domain_path)
 
+The class is also the estimators, sharing the grounding classifier:
+transitions() pools week-over-week dyad-state changes across tiling
+windows — the outcome-pricing weights, attached as
+task.transition_record (backtest.py --transitions) — and utilities()
+fits country utility weights from observed choices (revealed
+preference), which ground(utilities='auto') attaches straight to the
+task as task.utility_record (main.py --utilities flows through
+unchanged); everything feeds the solver directly, no file in between.
+
 Status thresholds were calibrated on the week of 2026-06-23..07-06
 (mean Goldstein / QuadClass-4 share, symmetric per pair):
   RUS-UKR -3.75/.42 and ISR-PSE -2.14/.35 -> in-conflict
@@ -50,6 +59,7 @@ see COUNTRY_NAMES), so timelines and briefs read naturally.
 
 import csv
 import io
+import json
 import math
 import sys
 import urllib.request
@@ -60,6 +70,8 @@ from pathlib import Path
 
 from unified_planning.io import PDDLReader
 from unified_planning.model import Object
+
+from globals import CAMEO_V12
 
 # GDELT 1.0 daily export, 0-based column indices
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
@@ -208,8 +220,6 @@ class GdeltGrounder:
         "PAK": 10, "IRN": 8, "EGY": 6, "PRK": 5, "BLR": 1.5,
     }
     DEFAULT_MILEX_BILLIONS = 5   # unlisted countries: minor-military default
-    
-    EMPTY_TASK_STR = "(define (problem cameo-real)\n (:domain cameo-toy)\n (:objects )\n (:init )\n (:goal (and ))\n)"
 
     def __init__(self, countries, days=7, as_of=None):
         """countries: CAMEO/ISO-3 codes or full names, either form.
@@ -224,8 +234,8 @@ class GdeltGrounder:
     def windows(cls, countries, weeks, days=7, as_of=None):
         """Yield (window_end, grounder) for `weeks` consecutive windows
         tiling back from as_of (default: today), oldest first — the
-        shared walking loop of every multi-window consumer (the
-        transition and utility estimators; the backtest walks
+        shared walking loop of every multi-window consumer
+        (transitions() and utilities() below; the backtest walks
         anchor/holdout pairs of its own). Each grounder is one
         window's instrument; nothing downloads until it is read."""
         end = (date.fromisoformat(as_of) if isinstance(as_of, str)
@@ -257,8 +267,9 @@ class GdeltGrounder:
         expenditure carries the deterrence/endurance meaning of the gates;
         GDP keeps economic depth (sanctions resilience, aid capacity) in
         view. On the log ladder a point reads as 'one more costly move
-        affordable', not dollars. Tuned against tests/test_calibration.py
-        — retune there, not by eye."""
+        affordable', not dollars. Tuned against the calibration suite in
+        the sibling fbi-approach project (tests/test_calibration.py
+        there) — retune there, not by eye."""
         gdp = cls.GDP_BILLIONS.get(country, cls.DEFAULT_GDP_BILLIONS)
         milex = cls.MILEX_BILLIONS.get(country, cls.DEFAULT_MILEX_BILLIONS)
         return max(2, round((math.log2(gdp) + 2 * math.log2(milex)) / 3.5))
@@ -438,19 +449,355 @@ class GdeltGrounder:
     def dyad_relations(self):
         """Classify the window without building a task: (ladder levels
         per pair, talks pairs, partners pairs) — the same dyadic state
-        ground() writes into a task's opening state. This is the
-        transition estimator's instrument (transition_stats.py), so
-        estimated frequencies and grounded tasks agree by
-        construction."""
+        ground() writes into a task's opening state. transitions()
+        estimates with this same classifier, so estimated frequencies
+        and grounded tasks agree by construction."""
         dyads, _, _ = self._aggregate()
         return self._classify_dyads(dyads)
 
-    def ground(self, domain, name="cameo-real"):
+    # --- transition estimation (the outcome-pricing weights) ---------------
+
+    LEVELS = ("neutral", "tense", "hostile", "in-conflict")
+    TIES = ("talks", "partners")
+
+    @classmethod
+    def count_transitions(cls, snapshots):
+        """Pool consecutive-snapshot transitions across all dyads.
+        snapshots: chronological [(levels {pair: level},
+        {tie: set(pair)})], keys canonicalized. Every pair carries a
+        ladder level each window (thin pairs read neutral), so ladder
+        rows and tie outcomes count every dyad-window."""
+        ladder = {f: {t: 0 for t in cls.LEVELS} for f in cls.LEVELS}
+        ties = {r: {'kept': 0, 'lost': 0, 'gained': 0, 'none': 0}
+                for r in cls.TIES}
+        for (lv0, t0), (lv1, t1) in zip(snapshots, snapshots[1:]):
+            for pair, frm in lv0.items():
+                if pair not in lv1:
+                    continue
+                ladder[frm][lv1[pair]] += 1
+                for r in cls.TIES:
+                    before, after = pair in t0[r], pair in t1[r]
+                    ties[r]['kept' if before and after else
+                            'lost' if before else
+                            'gained' if after else 'none'] += 1
+        return {'ladder': ladder, 'ties': ties}
+
+    @classmethod
+    def transitions(cls, countries=None, weeks=26, days=7, as_of=None):
+        """Pooled week-over-week dyad-state transition counts from
+        GDELT history — the outcome-pricing weights, attached to a
+        task as task.transition_record (backtest.py --transitions;
+        the facts alone switch the encoding's pricing on, so the
+        solver decides nothing in Python). Walks weeks + 1 consecutive
+        boundaries (spaced `days` apart, so the windows tile) ending
+        at as_of (default: today), classifies every pair with
+        dyad_relations — the estimation and the grounded tasks share
+        one instrument — and pools the transitions across all pairs:
+        {'config': ..., 'ladder': {from: {to: n}},
+        'ties': {talks|partners: {kept|lost|gained|none: n}}}.
+        countries: the estimation pool (default: every country the
+        grounder can name — pooled rates, so bigger is better).
+        Estimate on windows that END before any window you generate
+        or backtest for, or the weights are fitted to the very weeks
+        being scored."""
+        countries = ([cls.to_code(c) for c in countries]
+                     if countries else sorted(cls.COUNTRY_NAMES))
+        snapshots, end = [], None
+        for day, grounder in cls.windows(countries, weeks + 1, days, as_of):
+            print(f'== {day} ==')
+            ladder, talks, partners = grounder.dyad_relations()
+            snapshots.append(
+                ({tuple(sorted(p)): level for p, level in ladder.items()},
+                 {'talks': {tuple(sorted(p)) for p in talks},
+                  'partners': {tuple(sorted(p)) for p in partners}}))
+            end = day
+        return {'config': {'countries': countries, 'weeks': weeks,
+                           'days': days,
+                           'as_of': end.isoformat() if end else None},
+                **cls.count_transitions(snapshots)}
+
+    # --- utility estimation (revealed preference) --------------------------
+
+    # the utility feature vocabulary — must mirror utility.lp
+    FEATURES = ('economy', 'partners', 'allied', 'tense_dyad',
+                'hostile_dyad', 'war_dyad', 'sanctioned', 'threatened',
+                'unrest', 'rival_economy')
+    LADDER_FEATURE = {'tense': 'tense_dyad', 'hostile': 'hostile_dyad',
+                      'in-conflict': 'war_dyad'}
+    UNREST = ('discontent', 'protesting', 'uprising')
+
+    SCALE = 100 * math.log10(math.e)   # ln-odds -> surprise units (~43.4)
+
+    # fit hyper-parameters (the shrink is the prior's stickiness)
+    SHRINK = 1.0
+    LEARNING_RATE = 0.5
+    ITERATIONS = 300
+
+    @staticmethod
+    def _rival_params(action):
+        """Parameters the preconditions prove hostile-or-worse with
+        the actor (positive hostile/in-conflict literals, actor-first)."""
+        actor = action.parameters[0].name
+        rivals = set()
+
+        def walk(node):
+            if node.is_fluent_exp():
+                if node.fluent().name in ('hostile', 'in-conflict'):
+                    args = node.args
+                    if (args[0].is_parameter_exp()
+                            and args[0].parameter().name == actor
+                            and args[1].is_parameter_exp()):
+                        rivals.add(args[1].parameter().name)
+                return
+            if node.is_not():
+                return
+            for child in node.args:
+                walk(child)
+
+        for pre in action.preconditions:
+            walk(pre)
+        return rivals
+
+    @classmethod
+    def action_profiles(cls, task):
+        """Per lifted action of a parsed domain: the INITIATOR's
+        feature-delta vector, {action name: {feature: int delta}} —
+        extracted from the PDDL effects so it stays in sync with the
+        domain. Conventions: the actor is the first parameter (the
+        same convention the news pricing and utility.lp use — actions
+        with a group-typed first parameter are population moves and
+        are skipped); symmetric fluents are counted actor-first only;
+        zero-delta features are omitted. The rival_economy delta
+        counts economy losses of parameters the preconditions prove
+        hostile-or-worse with the actor."""
+        profiles = {}
+        for a in task.actions:
+            if not a.parameters or a.parameters[0].type.name != 'country':
+                continue
+            actor = a.parameters[0].name
+            rivals = cls._rival_params(a)
+            delta = {}
+
+            def bump(feature, d):
+                if d:
+                    delta[feature] = delta.get(feature, 0) + d
+
+            for eff in a.effects:
+                name = eff.fluent.fluent().name
+                args = [arg.parameter().name if arg.is_parameter_exp() else None
+                        for arg in eff.fluent.args]
+                if eff.kind.name in ('INCREASE', 'DECREASE'):
+                    d = int(eff.value.constant_value()) * (
+                        1 if eff.kind.name == 'INCREASE' else -1)
+                    if name == 'economy':
+                        if args[0] == actor:
+                            bump('economy', d)
+                        elif args[0] in rivals:
+                            bump('rival_economy', d)
+                    continue
+                sign = 1 if eff.value.is_true() else -1
+                if name in ('partners', 'allied') and args[0] == actor:
+                    bump(name, sign)
+                elif name in cls.LADDER_FEATURE and args[0] == actor:
+                    bump(cls.LADDER_FEATURE[name], sign)
+                elif name == 'sanctions' and len(args) > 1 and args[1] == actor:
+                    bump('sanctioned', sign)
+                elif name == 'mobilized' and len(args) > 1 and args[1] == actor:
+                    bump('threatened', sign)
+                elif name in cls.UNREST and len(args) > 1 and args[1] == actor:
+                    bump('unrest', sign)
+            profiles[a.name] = delta
+        return profiles
+
+    @classmethod
+    def menu_for(cls, level, has_talks, has_partners, adjacent):
+        """The decodable dyadic moves available at a state, {action:
+        CAMEO root}. State-level guards only — static gates
+        (revisionist, major-power, mobilized) are deliberately
+        ignored: observed behavior outruns the toy gates, and the menu
+        should reflect what the actor visibly chose among. The
+        subclass override point for a different decoding policy."""
+        menu = {}
+        if level == 'neutral':
+            menu['demand'] = '10'
+            if not has_partners:
+                menu['forge-ties'] = '06'
+                menu['provide-aid'] = '07'
+        elif level == 'tense':
+            menu['threaten'] = '13'
+            menu['consult'] = '04'
+            if has_talks:
+                menu['negotiate'] = '05'
+                menu['expel-diplomats'] = '16'
+        elif level == 'hostile':
+            menu['impose-sanctions'] = '17'
+            if adjacent:
+                menu['skirmish'] = '19'
+            if has_talks:
+                menu['deescalate'] = '08'
+        elif level == 'in-conflict':
+            menu['offensive'] = '19'
+            if has_talks:
+                menu['ceasefire'] = '08'
+        return menu
+
+    @classmethod
+    def decode_week(cls, state, counts):
+        """One window's dyadic events as choice observations:
+        [(actor, chosen action, [menu actions], weight)]. state is
+        dyad_relations' output — (ladder per pair, talks pairs,
+        partners pairs), keys canonicalized here; counts is
+        event_frequencies' {(a, b, root): n}. The CAMEO root names
+        the family, the classified state disambiguates it; events the
+        state-guarded menu cannot explain are skipped and counted.
+        Weights are the decodable count shares per (actor, target) —
+        coverage-normalized, so volume does not impersonate
+        preference. Returns (observations, skipped events)."""
+        ladder, talks, partners = state
+        ladder = {tuple(sorted(p)): level for p, level in ladder.items()}
+        talks = {tuple(sorted(p)) for p in talks}
+        partners = {tuple(sorted(p)) for p in partners}
+
+        by_pair = {}
+        for (a, b, root), n in counts.items():
+            if a != b:
+                by_pair.setdefault((a, b), {})[root] = n
+
+        observations, skipped = [], 0
+        for (a, b), roots in sorted(by_pair.items()):
+            pair = tuple(sorted((a, b)))
+            level = ladder.get(pair)
+            if level is None:
+                skipped += sum(roots.values())
+                continue
+            menu = cls.menu_for(level, pair in talks, pair in partners,
+                                frozenset(pair) in cls.ADJACENT)
+            action_of = {root: act for act, root in menu.items()}
+            matched = {root: n for root, n in roots.items()
+                       if root in action_of}
+            skipped += sum(roots.values()) - sum(matched.values())
+            total = sum(matched.values())
+            if not total or len(menu) < 2:
+                continue
+            for root, n in sorted(matched.items()):
+                observations.append((a, action_of[root],
+                                     sorted(menu), n / total))
+        return observations, skipped
+
+    @classmethod
+    def fit(cls, observations, profiles, prior):
+        """Multinomial logit by gradient ascent, P(action) ~
+        exp(W_c . delta) with W_c = global + offset_c: the global
+        L2-shrunk toward the prior (ln-odds), the offsets toward
+        zero — the prior is the belief, data moves each weight only
+        where it has evidence, and countries with little data keep
+        the prior. Returns ({country: {feature: ln-odds}}, pooled
+        {feature: ln-odds})."""
+        delta = lambda name, f: profiles.get(name, {}).get(f, 0)
+        prior = {f: prior.get(f, 0.0) for f in cls.FEATURES}
+        countries = sorted({c for c, _, _, _ in observations})
+        g = dict(prior)
+        offsets = {c: dict.fromkeys(cls.FEATURES, 0.0) for c in countries}
+        volume = {c: max(sum(w for cc, _, _, w in observations if cc == c),
+                         1.0) for c in countries}
+        total = max(sum(w for _, _, _, w in observations), 1.0)
+
+        for _ in range(cls.ITERATIONS):
+            grad_g = dict.fromkeys(cls.FEATURES, 0.0)
+            grad_o = {c: dict.fromkeys(cls.FEATURES, 0.0) for c in countries}
+            for c, chosen, menu, weight in observations:
+                w = {f: g[f] + offsets[c][f] for f in cls.FEATURES}
+                score = [sum(w[f] * d for f, d in
+                             profiles.get(m, {}).items())
+                         for m in menu]
+                top = max(score)         # softmax stability shift
+                exps = [math.exp(s - top) for s in score]
+                z = sum(exps)
+                for f in cls.FEATURES:
+                    expected = sum(e * delta(m, f)
+                                   for e, m in zip(exps, menu)) / z
+                    push = weight * (delta(chosen, f) - expected)
+                    grad_g[f] += push
+                    grad_o[c][f] += push
+            for f in cls.FEATURES:
+                g[f] += cls.LEARNING_RATE * (
+                    grad_g[f] / total - cls.SHRINK * (g[f] - prior[f]))
+            for c in countries:
+                for f in cls.FEATURES:
+                    offsets[c][f] += cls.LEARNING_RATE * (
+                        grad_o[c][f] / volume[c]
+                        - cls.SHRINK * offsets[c][f])
+
+        return ({c: {f: g[f] + o for f, o in offsets[c].items()}
+                 for c in countries}, g)
+
+    @classmethod
+    def utilities(cls, domain=None, countries=None, weeks=13, days=7,
+                  as_of=None, prior=None):
+        """Country utility weights inferred from GDELT behavior —
+        revealed preference: given the state each country was in and
+        the menu of moves it could have made, the moves it made reveal
+        what it values. Walks the windows, decodes each week's events
+        into model choices (the same dyad_relations instrument that
+        grounds tasks), and fits the logit; the fitted ln-odds convert
+        to surprise units (x SCALE), so the returned weights
+        ({'default': the pooled profile, plus one entry per observed
+        country}) attach straight to task.utility_record with
+        utility_scale 1. Estimated once per (end, days, weeks) key
+        and cached next to the GDELT day files — the same pattern the
+        day downloads use — so the minutes-long fit runs once.
+        domain: the PDDL whose actions define the feature deltas
+        (default: the live model). prior: analyst profile in surprise
+        units (default: the example profile next to this module; pass
+        {} for no shrink target). Estimate on windows that END before
+        any window you generate or backtest for, or the weights are
+        fitted to the very weeks being scored."""
+        end = (as_of.isoformat() if isinstance(as_of, date)
+               else as_of or date.today().isoformat())
+        cls.CACHE_DIR.mkdir(exist_ok=True)
+        cached = cls.CACHE_DIR / f'utilities-{end}-{days}d{weeks}w.json'
+        if cached.exists():
+            return json.loads(cached.read_text())
+
+        print(f'fitting utilities from {weeks} windows ending {end} '
+              f'(one-time; cached for reuse)...')
+        if domain is None:
+            domain = Path(CAMEO_V12) / 'domain.pddl'
+        if prior is None:
+            with open(Path(__file__).resolve().parent
+                      / 'utilities-example.json') as f:
+                prior = json.load(f).get('default', {})
+        countries = ([cls.to_code(c) for c in countries]
+                     if countries else sorted(cls.COUNTRY_NAMES))
+        with open(domain) as f:
+            profiles = cls.action_profiles(
+                PDDLReader().parse_problem_string(f.read(), None))
+        prior_ln = {f: w / cls.SCALE for f, w in prior.items()}
+        observations = []
+        for day, grounder in cls.windows(countries, weeks, days, end):
+            print(f'== {day} ==')
+            obs, _ = cls.decode_week(grounder.dyad_relations(),
+                                     grounder.event_frequencies())
+            observations += obs
+        fitted, pooled = cls.fit(observations, profiles, prior_ln)
+        surprise = lambda ws: {f: round(w * cls.SCALE) for f, w in ws.items()
+                               if round(w * cls.SCALE)}
+        weights = {'default': surprise(pooled),
+                   **{c: surprise(ws) for c, ws in sorted(fitted.items())}}
+        cached.write_text(json.dumps(weights, indent=2))
+        return weights
+
+    def ground(self, domain, name="cameo-real", utilities="auto"):
         """Parse the domain PDDL file into an empty task, populate its
         init state from the GDELT window and the trait tables, and
         attach task.event_record (the observed event counts, from
         event_frequencies()) — the surprise weights the generator's
-        objective and floor are compiled from. Returns the task."""
+        objective and floor are compiled from. utilities: country
+        utility weights to attach as task.utility_record, keyed by
+        task object name and solver-ready — 'auto' estimates for this
+        window's as_of (utilities(), cached), a path loads a weights
+        JSON ({"default": {feature: weight}, "COUNTRY": overrides}),
+        None or 'off' attaches nothing. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
         ladder, talks, partner_pairs = self._classify_dyads(dyads)
@@ -526,4 +873,13 @@ class GdeltGrounder:
             task.set_initial_value(
                 task.fluent("discontent")(pops[c], objs[c]), True)
         task.event_record = self.event_frequencies()
+        if utilities and utilities != 'off':
+            if utilities == 'auto':
+                record = self.utilities(as_of=self.as_of)
+            else:
+                with open(utilities) as f:
+                    record = json.load(f)
+            task.utility_record = {
+                k if k == 'default' else self.pddl_name(self.to_code(k)): v
+                for k, v in record.items()}
         return task

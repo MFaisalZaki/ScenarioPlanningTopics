@@ -1,13 +1,16 @@
 # The outcome encoding
 
-Seven files, one job: turn a compiled planning task into a generator
+Nine files, one job: turn a compiled planning task into a generator
 of **the single most plausible story** of a time window — one
 news-style event per beat, causally connected, priced against what
 the news actually reported. One file per rule group, always loaded
-together; every optional group is inert without its enabling fact:
+together; every optional group is inert without its enabling fact,
+and `defaults.lp` supplies the standing facts, so the shipped
+generator asks the full question with no flags:
 
 | File | Job | Enabled by |
 |---|---|---|
+| `defaults.lp` | the standing configuration: elected focal, breadth, all four shapes — as facts | always (the tests strip it) |
 | `pacing.lp` | the horizon is a window, not a quota | always |
 | `soundness.lp` | one connected plot; landmarks; closed-world falsity | always |
 | `plausibility.lp` | the record prices every beat; the `#minimize` | the record (+ `quietCost`) |
@@ -30,6 +33,10 @@ The wider pipeline:
    in these encodings and returns the optimal model — the most
    plausible sound story the world model admits
    (`src/asp_scenario_generator.py`, narrated by `src/scenario.py`).
+   Before solving, `main.py` dumps the complete program to
+   `sandbox/<date>.lp` — directly runnable (`clingo sandbox/<date>.lp`):
+   a `#const horizon` line plus `soundness.lp`'s `#script main`
+   reproduce the multi-shot solve standalone.
 
 ## How the encoding works
 
@@ -101,18 +108,18 @@ or-preconditions) back to the lifted names the weight table uses.
 
 With `transitionCost/3`/`tieChangeCost/3` facts (measured
 week-over-week dyad-state transition frequencies, estimated by
-`src/transition_stats.py`), every dyad's *net weekly outcome* — its
+`GdeltGrounder.transitions`), every dyad's *net weekly outcome* — its
 ladder transition, persistence included, and each symmetric tie
 kept/lost/gained/none — is priced and minimized at a priority **above**
 the beat-level surprise: first the most probable weekly outcome the
 world model can realize, then the most plausible telling of it. The
 reported probability becomes the weekly outcome's.
 
-### `shapes.lp` (opt-in) — narrative constraints, composable
+### `shapes.lp` — narrative constraints, composable
 
-Each `shape/1` fact carves which stories are admissible; the
-objectives still pick the most plausible telling *within* the shape,
-and multiple shapes conjoin:
+Each `shape/1` fact carves which stories are admissible; all four are
+standing defaults (`defaults.lp`), the objectives still pick the most
+plausible telling *within* the shape, and multiple shapes conjoin:
 
 - `escalation` — tension only rises, and somewhere it actually rose.
 - `crisis_diplomacy` — an escalation is answered on its own dyad:
@@ -126,12 +133,13 @@ and multiple shapes conjoin:
 A shape the encoding does not know admits no story at all rather than
 silently unconstraining.
 
-### `focal.lp` (opt-in) — the "what about X?" question
+### `focal.lp` — the "what about X?" question
 
 A `focalCountry/1` fact demands that the story leave the focal
 country's standing changed at the end. The analyst may name the
-country, or pass `--focal auto` (an `electFocal` fact): the fact
-becomes a solver *choice* — exactly one country is elected focal, and
+country (`task.focal` — its fact satisfies the election's exactly-one
+choice), but by default the `electFocal` fact (`defaults.lp`) stands:
+the fact becomes a solver *choice* — exactly one country is elected focal, and
 since the objectives minimize surprise over that choice too, the
 elected country is the one whose standing most plausibly changes this
 window. Either way the story must leave that standing changed — a security-ladder shift, or a
@@ -139,9 +147,10 @@ tie gained or lost, net of reversals. Focal stories are also
 **justified**: every beat writes part of the answer or feeds a later
 justified beat through a causal link — relevance is structural, not
 priced, so a beat the record makes nearly free is still out if
-nothing needs it. `maximizeLadderShifts` adds a top-priority breadth
-objective: shift the focal ladder with as many countries as possible,
-then let the lower levels pick the telling.
+nothing needs it. `maximizeLadderShifts` (also a standing
+default) adds a top-priority breadth objective: shift the focal
+ladder with as many countries as possible, then let the lower levels
+pick the telling.
 
 ### `utility.lp` (opt-in) — rational actors
 
@@ -177,12 +186,13 @@ wants more of it, negative = wants less):
 A weight naming any other feature admits no story at all (the
 `knownFeature` guard) rather than silently pricing nothing.
 
-Where the weights come from, in `main.py`: `--utilities auto` (the
-default) fits them from observed GDELT behavior — revealed
-preference, `utility_stats.UtilityEstimator`, cached per window key —
-in surprise-calibrated units (`--utility-scale 1`); `--utilities
-FILE` takes a JSON of `{"default": {feature: weight}, "COUNTRY":
-overrides}` (see `src/utilities-example.json`); `--utilities off`
+Where the weights come from: `main.py --utilities` flows unchanged
+into `GdeltGrounder.ground(utilities=...)`, which attaches the record
+to the task. `auto` (the default) fits it from observed GDELT
+behavior — revealed preference, `GdeltGrounder.utilities`, cached per
+window key — in surprise-calibrated units (`utility_scale` 1, the
+default); a FILE is a JSON of `{"default": {feature: weight},
+"COUNTRY": overrides}` (see `src/utilities-example.json`); `off`
 disables the layer.
 
 Two honest caveats: with utilities on, the reported probability
@@ -214,13 +224,15 @@ is decided before the next is consulted:
 
 | Priority | Objective | Enabled by |
 |---|---|---|
-| 2 | breadth: focal ladder shifted with as many countries as possible | `maximizeLadderShifts` |
+| 2 | breadth: focal ladder shifted with as many countries as possible | `maximizeLadderShifts` (a standing default) |
 | 1 | the weekly outcome's probability | `transitionCost/3` facts |
 | 0 | the telling's beat-level surprise (+ priced quiet) | always |
 
 ## Options → facts → effect
 
-Every knob reaches the encoding as facts emitted by the driver
+Every knob reaches the encoding as facts — the standing question
+(elected focal, breadth, all four shapes) as `defaults.lp`'s own
+facts, everything task-dependent emitted by the driver
 (`ASPScenarioGenerator._facts`); the table maps `main.py` flags to
 what actually changes in the solve. `backtest.py` shares the same
 flags where meaningful.
@@ -228,18 +240,14 @@ flags where meaningful.
 | CLI option | Fact(s) emitted | Effect |
 |---|---|---|
 | `--gdelt C1 C2 …` | the task itself + `eventCost/4` + `surpriseMax(300)` | grounds the world from GDELT for these countries and prices every beat against the observed record |
-| `--days N` | (shapes the record) | lookback window; also the thin-dyad re-read base (4×N) |
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)` | the window length in beats (a maximum, not a quota) |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
-| `--quiet-cost W` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story |
-| `--focal C` | `focalCountry(…)` | the story must change C's standing; every beat justified toward it; report on |
-| `--focal auto` | `electFocal` | the solver ELECTS the focal: exactly one country is chosen so that its most plausible standing-change story is cheapest — "whose position most plausibly moves this window?" |
-| `--maximize-shifts` | `maximizeLadderShifts` | breadth outranks plausibility (needs `--focal`) |
-| `--shape S` (repeatable) | `shape("S")` | constrain the story to the named shape(s); report on |
-| `--transitions FILE` / `auto` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on (off by default — the persistence-heavy forecast mode); reported probability becomes the weekly outcome's; report on. `auto` estimates and caches |
-| `--utilities auto` (default) / `FILE` / `off` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached) |
-| `--utility-scale N` | `utilityScale(N)` | surprise units per utility point lost (default 1) |
+| *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment — backtest.py still sweeps it) |
+| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4 | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, and all four shapes hold; edit `defaults.lp` to change the standing question |
+| *(API only)* `task.focal` | `focalCountry(…)` | name the focal instead of electing it — the named fact satisfies the election's exactly-one choice; every beat justified toward it |
+| *(API only)* `task.transition_record` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record; `backtest.py --transitions` takes it |
+| `--utilities auto` (default) / `FILE` / `off` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached); the scale stays at its calibrated default 1 (`task.utility_scale` to override) |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |
 
@@ -262,4 +270,4 @@ flags where meaningful.
 - Abdelwahed, M. F., et al. *Behaviour Planning: A Toolkit for Diverse
   Planning.* — the diverse-planning framework this project builds on;
   the multi-scenario machinery (question election, behaviour classes,
-  outlook) is parked in `.toremove-later/multi-scenario/`.
+  outlook) lives in the sibling `fbi-approach/` project.

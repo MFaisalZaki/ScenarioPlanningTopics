@@ -38,6 +38,20 @@ def base(name):
     the disjunctive-conditions remover splits or-preconditions into
     "name_0", "name_1", ... variants."""
     return String(re.sub(r'_[0-9]+$', '', name.string))
+
+def main(prg):
+    """CLI entry, so a dumped program is directly runnable (`clingo
+    sandbox/<date>.lp`): reproduce the driver's multi-shot protocol —
+    ground base + step(1..horizon) + check(horizon), horizon being
+    the dump's #const, raise the query external, solve. The driver
+    itself never calls this (the clingo API only runs main under the
+    clingo application)."""
+    from clingo import Function, Number
+    h = prg.get_const('horizon').number
+    prg.ground([('base', []), ('check', [Number(h)])]
+               + [('step', [Number(t)]) for t in range(1, h + 1)])
+    prg.assign_external(Function('query', [Number(h)]), True)
+    prg.solve()
 #end.
 
 #program base.

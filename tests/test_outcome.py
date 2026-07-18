@@ -5,7 +5,6 @@ problem (alden/borvia/cedra) — no network, fast."""
 import os
 from collections import Counter
 
-import pytest
 from unified_planning.io import PDDLReader
 
 from asp_scenario_generator import ASPScenarioGenerator

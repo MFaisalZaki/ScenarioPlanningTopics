@@ -21,7 +21,7 @@ from aspplanner.asp_planner import ASPPlanner, CompilationKind
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
 
-# outcome.lp derives the actionBase/2 name bridge with an embedded
+# soundness.lp derives the actionBase/2 name bridge with an embedded
 # #script (python) block; the pip clingo wheel gates those behind this
 clingo.script.enable_python()
 
@@ -33,10 +33,13 @@ class ASPScenarioGenerator:
 
     # the encoding, one file per rule group, always loaded together
     # (each file's header explains it; src/encodings/readme.md maps
-    # the whole set — order is readability only, ASP does not care)
-    ENCODINGS = ('pacing.lp', 'soundness.lp', 'plausibility.lp',
-                 'report.lp', 'focal.lp', 'outcome-pricing.lp',
-                 'shapes.lp', 'utility.lp')
+    # the whole set — order is readability only, ASP does not care).
+    # defaults.lp holds the standing configuration facts — elected
+    # focal, breadth objective, all four shapes; tests drop it here
+    # (conftest.py) to exercise each feature in isolation
+    ENCODINGS = ('defaults.lp', 'pacing.lp', 'soundness.lp',
+                 'plausibility.lp', 'report.lp', 'focal.lp',
+                 'outcome-pricing.lp', 'shapes.lp', 'utility.lp')
 
     # how each action reads in the news feed: (CAMEO top-level root, the
     # parameter positions visible in the feed, whether the event is
@@ -104,7 +107,7 @@ class ASPScenarioGenerator:
         compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
         self.planner = ASPPlanner(task, 'seq', compilationlist)
-        
+
         # the encoding's pacing section replaces the base encoding's
         # exactly-one-action rule with an at-most-one choice plus stop
         # mechanics
@@ -123,10 +126,19 @@ class ASPScenarioGenerator:
         self._lp_program = '\n'.join((
             f'%% Complete logic program of ASPScenarioGenerator '
             f'(horizon {horizon}).',
-            '%% Multi-shot: ground parts base, step(1..horizon), '
-            'check(horizon), then',
-            f'%% assign the external query({horizon}) true to reproduce '
-            'the solve.',
+            '%% Directly runnable — `clingo <this file>` (a python-enabled '
+            'clingo build):',
+            '%% the #script main in the soundness section grounds base, '
+            'step(1..horizon),',
+            '%% check(horizon), raises the query(horizon) external and '
+            'solves — the same',
+            '%% multi-shot protocol the driver runs. Without a clingo '
+            'binary, the pip',
+            '%% wheel runs it too: python -c "from clingo.script import '
+            'enable_python; \\',
+            '%%   enable_python(); from clingo.application import *; \\',
+            '%%   clingo_main(Application(), [\'<this file>\'])"',
+            f'#const horizon={horizon}.',
             '',
             '%% ------- task facts (compiled by ASPPlanner) -------',
             self.planner.task_facts,
@@ -164,9 +176,10 @@ class ASPScenarioGenerator:
         fact — focal, shapes, quiet cost, transitions, ...), the base
         encoding with its exactly-one-action rule filtered out, and
         every encoding file with a banner per file. A snapshot from
-        construction time, so it is exactly what was solved; the
-        header comment states the multi-shot parts and query external
-        needed to reproduce it."""
+        construction time, so it is exactly what was solved — and
+        directly runnable: a #const horizon line plus soundness.lp's
+        #script main let `clingo <dump>` reproduce the multi-shot
+        solve standalone."""
         return self._lp_program
 
     def dump_lp_program(self, destination):
@@ -180,18 +193,21 @@ class ASPScenarioGenerator:
 
     def _facts(self):
         """The observed record as eventCost/4 facts plus the floor, and
-        — when task.focal names a country (a PDDL object name, set by
-        main.py's --focal) — the focalCountry/1 fact the encoding's
-        focal-shift section keys on, plus its opt-in breadth objective when
-        task.maximize_shifts is set. task.report_changes asks for the
-        net-relation-change report alone (constraint-free, e.g. for
-        backtesting an open-ended story); a focal always carries it.
-        task.quiet_cost (an int, surprise units) prices each quiet
+        the per-task option facts. The standing configuration (elected
+        focal, breadth, all shapes) is encoding-level — defaults.lp —
+        so these attributes are the API's overrides and the tests'
+        isolation hooks: task.focal (a PDDL object name) emits the
+        focalCountry/1 fact — under electFocal it satisfies the
+        election's exactly-one choice, so naming beats electing.
+        task.elect_focal / task.maximize_shifts / task.shapes emit
+        electFocal, maximizeLadderShifts and shape/1 for a bare
+        (defaults-stripped) generator. task.report_changes asks for
+        the net-relation-change report alone (constraint-free, e.g.
+        for backtesting an open-ended story); a focal always carries
+        it. task.quiet_cost (an int, surprise units) prices each quiet
         beat, so stopping early is no longer free. task.transition_record
-        (transition_stats.py counts) becomes transitionCost/tieChangeCost
-        facts — the encoding's outcome pricing. task.shapes (narrative
-        shape names, main.py's --shape) become shape/1 facts — the
-        encoding's story-shape constraints."""
+        (GdeltGrounder.transitions counts) becomes transitionCost/
+        tieChangeCost facts — the encoding's outcome pricing."""
         costs = self._event_cost_facts(self.task)
         lines = [f'{costs}\nsurpriseMax({self.SURPRISE_MAX}).'] if costs else []
         transitions = self._transition_cost_facts(self.task)
@@ -242,7 +258,7 @@ class ASPScenarioGenerator:
     def _event_cost_facts(self, task, smoothing=20, scale=100):
         """The observed event record (task.event_record, set by
         GdeltGrounder.ground) compiled into eventCost/4 facts for
-        outcome.lp: the integer surprise -scale*log10(smoothed share)
+        plausibility.lp: the integer surprise -scale*log10(smoothed share)
         of each event class on each acting pair. The solver sums these
         per beat, so the optimal model's cost IS the story's
         log-likelihood (probability = 10^(-cost/scale)). Keys mirror
@@ -300,7 +316,7 @@ class ASPScenarioGenerator:
 
     def _transition_cost_facts(self, task, scale=100):
         """task.transition_record (week-over-week dyad-state transition
-        counts pooled by transition_stats.py) compiled into
+        counts pooled by GdeltGrounder.transitions) compiled into
         transitionCost/3 and tieChangeCost/3 facts: the integer
         surprise -scale*log10 of each smoothed transition probability.
         Ladder rows smooth over the four target levels; tie states
@@ -329,6 +345,13 @@ class ASPScenarioGenerator:
                     lines.append(f'tieChangeCost("{rel}", "{c}", '
                                  f'{round(-scale * math.log10(p))}).')
         return '\n'.join(lines)
+
+    def _has_fact(self, name):
+        """Is the 0-ary atom a fact of the ground program? The program
+        is the source of truth for what a solve enables — the fact may
+        come from defaults.lp or from a task attribute alike."""
+        atom = self.ctl.symbolic_atoms[clingo.Function(name)]
+        return atom is not None and atom.is_fact
 
     @staticmethod
     def _pddl(term):
@@ -363,14 +386,14 @@ class ASPScenarioGenerator:
         With task.transition_record the top cost level is the weekly
         OUTCOME's surprise — Scenario.surprise (and probability)
         decode it, and the beat-level tiebreak rides along as
-        Scenario.telling_surprise. With task.maximize_shifts the cost
-        vector grows a further higher-priority level — the (negated)
-        count of countries the focal ladder shifted with — which is
-        dropped here so surprise stays the surprise. Anytime when
-        budgeted: the best story found within `budget` seconds stands
-        in for the optimum. None if the task admits no sound story."""
-        spread = bool(getattr(self.task, 'focal', None)
-                      and getattr(self.task, 'maximize_shifts', False))
+        Scenario.telling_surprise. Under maximizeLadderShifts (the
+        standing default) the cost vector grows a further
+        higher-priority level — the (negated) count of countries the
+        focal ladder shifted with — which is dropped here so surprise
+        stays the surprise. Anytime when budgeted: the best story
+        found within `budget` seconds stands in for the optimum. None
+        if the task admits no sound story."""
+        spread = self._has_fact('maximizeLadderShifts')
         pricing = bool(getattr(self.task, 'transition_record', None))
         best = None
         deadline = time.monotonic() + budget if budget is not None else None
@@ -391,7 +414,7 @@ class ASPScenarioGenerator:
                 costs = model.cost[1:] if spread else model.cost
                 elected = (next((self._pddl(s.arguments[0]) for s in shown
                                  if s.match('focalCountry', 1)), None)
-                           if getattr(self.task, 'elect_focal', False) else None)
+                           if self._has_fact('electFocal') else None)
                 utilities = sorted(
                     ((self._pddl(s.arguments[0]), s.arguments[1].number)
                      for s in shown if s.match('utilityShift', 2)),

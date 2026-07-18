@@ -22,7 +22,7 @@
 %% REQUIRES: eventName/actionBase from soundness.lp; acted/stopped
 %% from pacing.lp; eventCost/4 + surpriseMax/1 facts from the driver.
 %% ENABLED BY: eventCost facts (always emitted when a record exists);
-%% quietCost/1 is the opt-in part (--quiet-cost).
+%% quietCost/1 is the opt-in part (task.quiet_cost).
 
 #program base.
 

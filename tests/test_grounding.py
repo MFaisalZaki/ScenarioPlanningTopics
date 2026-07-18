@@ -57,6 +57,21 @@ def test_windows_tile_back_from_the_anchor():
     assert all(g.days == 7 and g.as_of == d for d, g in ws)
 
 
+def test_ground_attaches_solver_ready_utility_weights(monkeypatch):
+    """ground(utilities='auto') estimates for the window's as_of and
+    attaches task.utility_record keyed by task object name — the
+    solver-ready form; main.py adds nothing."""
+    g = grounder_with(monkeypatch,
+                      short={('ALD', 'BOR'): [40, -30.0, 0, 10, 0]},
+                      long=None)
+    monkeypatch.setattr(GdeltGrounder, 'utilities',
+                        lambda *args, **kw: {'default': {'economy': 8},
+                                             'USA': {'economy': 9}})
+    task = g.ground(DOMAIN, utilities='auto')
+    assert task.utility_record == {'default': {'economy': 8},
+                                   'united-states': {'economy': 9}}
+
+
 def test_rich_dyads_never_trigger_the_reread(monkeypatch):
     """A dyad the current window can classify is classified from it —
     the longer window is not even read."""

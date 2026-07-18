@@ -108,8 +108,8 @@ class Scenario:
 
     def __init__(self, task, plan, surprise=None, changes=None,
                  telling_surprise=None, focal=None, utilities=None):
-        self.focal = focal          # the solver-elected protagonist (only
-                                    # set on --focal auto runs: the country
+        self.focal = focal          # the solver-elected protagonist (elect
+                                    # runs — the standing default: the country
                                     # whose standing most plausibly changed)
         self.utilities = utilities or []    # the utility ledger (utility
                                             # runs only): (country, net

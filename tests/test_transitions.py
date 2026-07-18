@@ -1,4 +1,4 @@
-"""Outcome-pricing units: the estimator's transition counting, the
+"""Outcome-pricing units: the grounder's transition counting, the
 generator's fact compilation, and the encoding's outcome-over-telling
 optimum — synthetic snapshots and records, no network."""
 
@@ -6,7 +6,7 @@ import os
 
 from unified_planning.io import PDDLReader
 
-from transition_stats import TransitionEstimator
+from gdelt_grounding import GdeltGrounder
 from asp_scenario_generator import ASPScenarioGenerator
 from scenario import Scenario
 
@@ -37,7 +37,7 @@ def test_count_transitions_pools_dyads():
           {'talks': set(), 'partners': {('a', 'b')}})
     s2 = ({('a', 'b'): 'tense', ('a', 'c'): 'neutral'},
           {'talks': set(), 'partners': {('a', 'b')}})
-    c = TransitionEstimator().count_transitions([s0, s1, s2])
+    c = GdeltGrounder.count_transitions([s0, s1, s2])
     assert c['ladder']['neutral']['tense'] == 1     # a-b, week 1
     assert c['ladder']['tense']['tense'] == 2       # a-c wk 1, a-b wk 2
     assert c['ladder']['tense']['neutral'] == 1     # a-c, week 2

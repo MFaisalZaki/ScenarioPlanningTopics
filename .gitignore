@@ -221,3 +221,8 @@ src/gdelt-cache/
 src/scenarios.json
 # app runtime state (job results, sqlite)
 data/
+
+# estimator / backtest output defaults (regenerate with the tools)
+utilities-fitted.json
+transitions.json
+backtest-results.json

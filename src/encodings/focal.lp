@@ -1,13 +1,14 @@
 %% focal.lp — the "what about X?" question, and the justification
 %% machinery it shares with shape("plot").
 %%
-%% WHAT IT DOES: with a focalCountry/1 fact (main.py's --focal), the
-%% story must leave the focal country's standing changed at the end —
-%% a ladder shift, or a tie gained or lost, net of reversals. With an
-%% electFocal fact instead (--focal auto), the solver ELECTS the
-%% focal: exactly one country is chosen, and since the objectives
-%% minimize surprise over that choice too, the elected country is the
-%% one whose standing most plausibly changes this window. Focal
+%% WHAT IT DOES: with a focalCountry/1 fact (task.focal), the story
+%% must leave the focal country's standing changed at the end — a
+%% ladder shift, or a tie gained or lost, net of reversals. With an
+%% electFocal fact instead (defaults.lp — the standing default), the
+%% solver ELECTS the focal: exactly one country is chosen, and since
+%% the objectives minimize surprise over that choice too, the elected
+%% country is the one whose standing most plausibly changes this
+%% window. Focal
 %% stories are also JUSTIFIED: every beat writes part of the answer
 %% or feeds a later justified beat through a causal link — relevance
 %% is structural, not priced, so a beat the record makes nearly free
@@ -24,11 +25,12 @@
 %% shapes.lp contributes the generalized marks for shape("plot"), and
 %% both feed the same justified/1.
 %%
-%% OBJECTIVE (opt-in): maximizeLadderShifts (--maximize-shifts) puts
-%% the BREADTH of the focal ladder's movement at priority 2, the top
-%% of the stack — maximize how many countries the focal ladder ends
-%% shifted with, and let outcome pricing (@1, when present) and the
-%% surprise minimum (@0) pick the telling among the widest stories.
+%% OBJECTIVE: maximizeLadderShifts (defaults.lp — the standing
+%% default) puts the BREADTH of the focal ladder's movement at
+%% priority 2, the top of the stack — maximize how many countries the
+%% focal ladder ends shifted with, and let outcome pricing (@1, when
+%% present) and the surprise minimum (@0) pick the telling among the
+%% widest stories.
 %%
 %% REQUIRES: the report vocabulary from report.lp (shifted/gained/
 %% lost are what "standing changed" means); acted from pacing.lp;
@@ -44,11 +46,13 @@
 #defined electFocal/0.
 hasFocal :- focalCountry(_).
 
-% the solver may elect the protagonist itself (main.py's --focal auto):
-% exactly one country becomes focal, and the objectives decide which —
-% the country whose standing most plausibly changes this window. Every
-% downstream focal rule (constraint, justification, report, breadth)
-% applies to the elected country unchanged.
+% the solver may elect the protagonist itself (electFocal, the
+% standing default): exactly one country becomes focal, and the
+% objectives decide which — the country whose standing most plausibly
+% changes this window. Every downstream focal rule (constraint,
+% justification, report, breadth) applies to the elected country
+% unchanged; a named focalCountry fact satisfies the choice, so
+% naming beats electing.
 1 { focalCountry(C) : has(C, type("country")) } 1 :- electFocal.
 #show focalCountry/1.
 
