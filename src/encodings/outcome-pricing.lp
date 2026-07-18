@@ -1,8 +1,8 @@
 %% outcome-pricing.lp — the weekly outcome, priced by measured
 %% transitions.
 %%
-%% WHAT IT DOES: with transition-frequency counts (estimated from
-%% GDELT history by GdeltGrounder.transitions and dumped raw by the
+%% WHAT IT DOES: with transition-frequency counts (week-over-week
+%% dyad-state transitions, task.transition_record, dumped raw by the
 %% driver from task.transition_record), every dyad's NET weekly
 %% outcome — its ladder transition, persistence included, and each
 %% symmetric tie kept/lost/gained/none — is priced at -100*log10 of

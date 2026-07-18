@@ -177,6 +177,21 @@ class CAMEOScenarioGenerator:
         self.ctl.ground(parts)
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
+        # grounding.lp derives the dynamic opening state from
+        # task.dyad_record inside the program; copy every true opening
+        # atom back onto the UP task, so plan validation and narration
+        # see the same world the solver starts from (a no-op re-set
+        # for the atoms the task already had)
+        for sa in self.ctl.symbolic_atoms.by_signature('initialState', 2):
+            var, val = sa.symbol.arguments
+            if str(val.arguments[1]) != 'true':
+                continue
+            name, *args = var.arguments[0].arguments
+            self.task.set_initial_value(
+                self.task.fluent(name.string.replace('_', '-'))(
+                    *(self.task.object(a.arguments[0].string.replace('_', '-'))
+                      for a in args)), True)
+
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
         go out in their own spelling wrapped in @q (soundness.lp),
@@ -185,12 +200,16 @@ class CAMEOScenarioGenerator:
         themselves: the news-feed table (OBSERVABLE)
         as observable/3 + mutualEvent/1 and task.event_record as
         observed/4 for plausibility.lp; task.transition_record
-        (GdeltGrounder.transitions counts) as ladderCount/3 +
+        (week-over-week transition counts) as ladderCount/3 +
         tieCount/3 for outcome-pricing.lp; task.utility_record as
         defaultWeight/2 + countryWeight/3 for utility.lp. Plus the two
         per-task options: task.report_changes asks for the
         net-relation-change report alone (constraint-free, e.g. for
-        scoring an open-ended story) and task.quiet_cost
+        scoring an open-ended story) and task.quiet_cost;
+        task.dyad_record (the raw dyad/protest aggregates) as
+        dyadStat/7 + dyadStatLong/7 + protests/2 + actorEvents/2 +
+        minDyadEvents/1, from which grounding.lp derives the dynamic
+        opening state
         (an int, surprise units) prices each quiet beat, so stopping
         early is no longer free."""
         task = self.task
@@ -206,6 +225,21 @@ class CAMEOScenarioGenerator:
                   f'constant(@q("{name_of[b]}")), "{root}", {n}).'
                   for (a, b, root), n in sorted((getattr(task, 'event_record', None) or {}).items())
                   if a in name_of and b in name_of]
+
+        dyad = getattr(task, 'dyad_record', None) or {}
+        if dyad:
+            lines.append(f'minDyadEvents({int(dyad["min_events"])}).')
+        for pred, key in (('dyadStat', 'stats'), ('dyadStatLong', 'long')):
+            lines += [f'{pred}(constant(@q("{name_of[a]}")), '
+                      f'constant(@q("{name_of[b]}")), {n}, {g}, {q3}, {q4}, {c04}).'
+                      for (a, b), (n, g, q3, q4, c04) in sorted((dyad.get(key) or {}).items())
+                      if a in name_of and b in name_of]
+        lines += [f'protests(constant(@q("{name_of[c]}")), {n}).'
+                  for c, n in sorted((dyad.get('protests') or {}).items())
+                  if c in name_of]
+        lines += [f'actorEvents(constant(@q("{name_of[c]}")), {n}).'
+                  for c, n in sorted((dyad.get('volume') or {}).items())
+                  if c in name_of]
 
         transitions = getattr(task, 'transition_record', None) or {}
         lines += [f'ladderCount(@q("{frm}"), @q("{to}"), {n}).'

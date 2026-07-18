@@ -258,7 +258,7 @@ No `ladderCount`/`tieCount` facts were attached, so this file contributed
 nothing — by design: it is the parked forecast mode
 (`task.transition_record`, API only). With
 measured week-over-week transition rates attached
-(`GdeltGrounder.transitions()` → `task.transition_record`), every
+(`task.transition_record`), every
 dyad's *net weekly outcome* would be priced at priority 1, between
 breadth and the telling: persistence-heavy rates would steer the
 solve toward whichever *forced* changes are most probable by base
@@ -268,12 +268,12 @@ outcome's.
 ## `utility.lp` — inert here, and what it would do
 
 No utility-weight facts either (`main.py` currently grounds with
-`utilities='off'`). Switched on (`ground(..., utilities='auto')` or
-a weights JSON), every beat that leaves its own initiator worse off
-by the weighted state features would add scaled surprise — borvia's
-demands, which raise its own `tense_dyad` count, would each carry a
-rationality surcharge unless its fitted weights say it minds
-tension little — and the report would gain a winners-and-losers
+`utilities='off'`). Switched on (a weights JSON via
+`ground(..., utilities=PATH)`), every beat that leaves its own
+initiator worse off by the weighted state features would add scaled
+surprise — borvia's demands, which raise its own `tense_dyad` count,
+would each carry a rationality surcharge unless its weights say it
+minds tension little — and the report would gain a winners-and-losers
 ledger (`utilityShift/2`).
 
 ## Reproduce it
@@ -310,10 +310,10 @@ def toy():
 
 def generate(cls, task, horizon=5):
     """A generator over the pre-grounded toy task — no GDELT round
-    trip (to_code upcases the toy names, so the class serves as the
-    record's key mapping)."""
+    trip (to_code upcases the toy names, so an empty grounder serves
+    as the record's key mapping)."""
     g = cls.__new__(cls)
-    g.gdelt_grounder = GdeltGrounder
+    g.gdelt_grounder = GdeltGrounder([])
     g._compile(task, horizon)
     return g
 

@@ -31,7 +31,9 @@ The wider pipeline:
 2. **Set the board.** Those events are distilled into the opening state
    of a simplified world model whose action vocabulary (threaten,
    negotiate, impose sanctions, attack, cease fire, …) is based on
-   CAMEO, a standard taxonomy for coding political events. The live
+   CAMEO, a standard taxonomy for coding political events. The
+   distilling verdicts are themselves ASP (`src/grounding.lp`, a tiny
+   separate solve over the raw aggregates). The live
    model is `src/cameo-v14/` (earlier versions stay frozen alongside).
 3. **Solve.** The clingo solver fills the window subject to the rules
    in these encodings and returns the optimal model — the most
@@ -119,7 +121,7 @@ through `@pddl`, so the spelling never leaks into Python.
 ### `outcome-pricing.lp` (opt-in) — the weekly outcome outranks the telling
 
 With `ladderCount/3`/`tieCount/3` facts (raw week-over-week dyad-state
-transition counts, estimated by `GdeltGrounder.transitions`; the
+transition counts, attached as `task.transition_record`; the
 smoothed `transitionCost`/`tieChangeCost` weights are derived in the
 encoding), every dyad's *net weekly outcome* — its
 ladder transition, persistence included, and each symmetric tie
@@ -201,14 +203,11 @@ wants more of it, negative = wants less):
 A weight naming any other feature admits no story at all (the
 `knownFeature` guard) rather than silently pricing nothing.
 
-Where the weights come from: `main.py --utilities` flows unchanged
-into `GdeltGrounder.ground(utilities=...)`, which attaches the record
-to the task. `auto` (the default) fits it from observed GDELT
-behavior — revealed preference, `GdeltGrounder.utilities`, cached per
-window key — in surprise-calibrated units; a FILE is a JSON of
-`{"default": {feature: weight},
-"COUNTRY": overrides}` (see `src/utilities-example.json`); `off`
-disables the layer.
+Where the weights come from: a JSON file of
+`{"default": {feature: weight}, "COUNTRY": overrides}` (see
+`src/utilities-example.json`), passed as
+`GdeltGrounder.ground(utilities=PATH)`, which attaches the record to
+the task; `off` (or `None`, the default) disables the layer.
 
 Two honest caveats: with utilities on, the reported probability
 decodes surprise *plus* irrationality — a conviction score,
@@ -262,8 +261,8 @@ what actually changes in the solve.
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
 | *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment) |
 | *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax(300)` | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, all four shapes hold, and the surprise floor stands; edit `defaults.lp` to change the standing question |
-| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record |
-| `--utilities auto` (default) / `FILE` / `off` | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached), already in surprise units |
+| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. The record is week-over-week transition counts, externally estimated |
+| *(API only)* `ground(utilities=FILE)` | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. FILE is a weights JSON in surprise units (see `src/utilities-example.json`); `off`/`None` skips the layer |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
 

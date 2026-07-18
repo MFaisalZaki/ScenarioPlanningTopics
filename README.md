@@ -34,7 +34,8 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 | File | Job |
 |---|---|
 | `src/main.py` | the product: ground → dump → solve → narrate (~56 lines) |
-| `src/gdelt_grounding.py` | news → task: the grounder, and both estimators (transitions, utilities) |
+| `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) |
+| `src/grounding.lp` | the opening-state verdicts: every classification threshold, as pure ASP rules |
 | `src/cameo_scenario_generator.py` | task → program → optimal model: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-week report |
 | `src/globals.py` | the domain version registry (v7 … v12) |
@@ -79,10 +80,13 @@ protesting (→ repressed) → uprising → reformed`.
 `GdeltGrounder` downloads the GDELT daily event exports for the
 window (cached in `src/gdelt-cache/`, so reruns are network-free),
 aggregates events per country pair, and classifies every dyad onto
-the ladder using mean Goldstein tone and conflict-class shares —
+the ladder using mean Goldstein tone and conflict-class shares. The
+classification itself is ASP: `src/grounding.lp` holds every
+threshold as pure rules over the raw integer aggregates (a tiny
+separate solve — Python downloads, aggregates and transcribes), with
 thresholds calibrated against known weeks (RUS-UKR must read
 in-conflict, CAN-USA cooperative, and so on; the calibration table is
-in the module docstring). Curated tables add what the event stream
+in that file's header). Curated tables add what the event stream
 cannot see: borders, alliances, standing sanctions regimes, trade
 ties, and an economy score per country (a log blend of GDP and
 military spending). `ground()` writes all of it into the init state
@@ -95,17 +99,9 @@ Python↔ASP interface:
 - `task.event_record` — how often each (actor, target, CAMEO root)
   was reported this window. This becomes the plausibility pricing.
 - `task.utility_record` — optionally, per-country utility weights
-  (`ground(domain, utilities=...)`: `'auto'` fits them from observed
-  behavior by revealed preference, a path loads a JSON like
+  (`ground(domain, utilities=...)`: a path loads a JSON like
   [`src/utilities-example.json`](src/utilities-example.json), `'off'`
   — the current `main.py` setting — skips the layer).
-
-The grounder is also the estimator for both learned inputs, sharing
-one classifier so estimates and grounded tasks agree by construction:
-`GdeltGrounder.transitions()` pools week-over-week ladder/tie
-transition counts (outcome pricing), and
-`GdeltGrounder.utilities()` fits utility weights (cached per window
-key next to the day files).
 
 For the toy walkthrough we skip GDELT and hand the task a synthetic
 record directly — say a week where alden and borvia traded war
@@ -288,9 +284,8 @@ most extensions touch one layer and a test.
    (and an opening-state / report phrase if it moves a new relation);
 4. decide its story role: may a story *end* on it? Add it to
    `soundness.lp`'s landmark list. Should its deltas count toward
-   rational-actor pricing? `utility.lp` and
-   `GdeltGrounder.action_profiles` read them off the PDDL effects
-   automatically;
+   rational-actor pricing? `utility.lp` reads them off the compiled
+   effects automatically;
 5. pin it with an anchor test (see `tests/test_incidents.py` for the
    pattern: a tiny handwritten problem on the toy countries plus a
    record that makes the new action the optimum).
@@ -309,14 +304,12 @@ the API — its fact satisfies the election's exactly-one choice.
 
 **New countries or a variant world**: extend the grounder's tables
 (`COUNTRY_NAMES`, `ADJACENT`, `ALLIED`, GDP/milex, …) — or subclass
-`GdeltGrounder` and override a table; the estimators follow the
-subclass automatically.
+`GdeltGrounder` and override a table.
 
 **Rational actors and outcome pricing**: both layers are wired but
 currently off in `main.py` (`utilities='off'`, and transition facts
 are API-only — `task.transition_record`). Switch utilities on by
-passing
-`utilities='auto'` (or a weights JSON) to `ground()` — the report
+passing a weights JSON path to `ground()` — the report
 then gains a winners-and-losers ledger, and the probability becomes
 a conviction score rather than a pure likelihood.
 

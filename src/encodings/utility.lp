@@ -17,7 +17,7 @@
 %% tracking); the initiator of each beat is its first parameter — the
 %% same convention the news pricing uses, so population groups
 %% "initiate" protests and domestic eruptions go unpriced here. The
-%% penalty joins the beat-level #minimize at priority 0 (the fitted
+%% penalty joins the beat-level #minimize at priority 0 (the
 %% weights are already in surprise units). NOTE: with utilities on,
 %% the reported probability decodes
 %% surprise + scaled irrationality — a conviction score, no longer a
@@ -26,7 +26,7 @@
 %%
 %% FEATURES (weights per country — the pooled default enters as
 %% defaultWeight/2, per-country overrides as countryWeight/3, dumped
-%% from --utilities; the merge happens here):
+%% from the utilities weights JSON; the merge happens here):
 %%   economy        per point of the economy fluent
 %%   partners / allied            per standing tie
 %%   tense_dyad / hostile_dyad / war_dyad   per dyad at that level
@@ -40,8 +40,8 @@
 %%
 %% REQUIRES: costPair from plausibility.lp; holds/numval/has from the
 %% base encoding and task facts.
-%% ENABLED BY: defaultWeight/2 / countryWeight/3 facts (main.py's
-%% --utilities); inert without them.
+%% ENABLED BY: defaultWeight/2 / countryWeight/3 facts
+%% (ground(utilities=FILE)); inert without them.
 
 #program base.
 
