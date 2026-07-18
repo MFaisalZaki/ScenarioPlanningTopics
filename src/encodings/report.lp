@@ -1,14 +1,15 @@
 %% report.lp — where the world stands when the window closes.
 %%
 %% WHAT IT DOES: derives the story's NET changes against the opening
-%% state, net of reversals, and #shows them for the driver to read
-%% back as Scenario.changes:
-%%   shifted/4        each dyad's security-ladder move
-%%   gained/3, lost/3 ties forged or cut — partners, talks, allied
-%%                    (symmetric) and sanctions, aid, mobilized,
-%%                    occupies (directed; mobilized is dyadic on
-%%                    cameo-v10+, occupies exists on cameo-v14+)
-%%   domesticGained/2, domesticLost/2
+%% state, net of reversals, and #shows them as change/N atoms (first
+%% argument: the kind) for the driver to read back as
+%% Scenario.changes:
+%%   change("shift", A, B, From, To)  each dyad's security-ladder move
+%%   change("gained"|"lost", R, A, B) ties forged or cut — partners,
+%%                    talks, allied (symmetric) and sanctions, aid,
+%%                    mobilized, occupies (directed; mobilized is
+%%                    dyadic on cameo-v10+, occupies on cameo-v14+)
+%%   change("dom_gained"|"dom_lost", S, G)
 %%                    per-country street states — discontent,
 %%                    protesting, repressed, uprising, reformed
 %%
@@ -61,12 +62,11 @@ initDomestic(S, G) :- hasReport, domState(S),
 initDomestic("reformed", G) :- hasReport,
     initialState(variable(("reformed", G)), value(variable(("reformed", G)), true)).
 
-% the report, read off the model by the driver
-#show shifted/4.
-#show gained/3.
-#show lost/3.
-#show domesticGained/2.
-#show domesticLost/2.
+% the report, read off the model by the driver: every net change as
+% one change/N atom whose first argument is its kind
+#show change/5.
+#show change/4.
+#show change/3.
 
 #program check(t).
 
@@ -94,3 +94,10 @@ endDomestic("reformed", G) :- query(t), hasReport,
 domesticGained(S, G) :- endDomestic(S, G), not initDomestic(S, G).
 domesticLost(S, G)   :- query(t), initDomestic(S, G),
                         not endDomestic(S, G).
+
+% the report, in one shown vocabulary
+change("shift", A, B, From, To) :- shifted(A, B, From, To).
+change("gained", R, A, B)       :- gained(R, A, B).
+change("lost", R, A, B)         :- lost(R, A, B).
+change("dom_gained", S, G)      :- domesticGained(S, G).
+change("dom_lost", S, G)        :- domesticLost(S, G).

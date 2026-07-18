@@ -2,16 +2,11 @@
 %%
 %% WHAT IT DOES: every solve asks the full question by default — the
 %% solver ELECTS the focal country (electFocal), breadth outranks
-%% plausibility (maximizeLadderShifts), and all four narrative shapes
-%% constrain the story. These are the same enabling facts the driver
-%% emits for the task attributes (task.focal, task.maximize_shifts,
-%% task.shapes); kept here as encoding-level defaults so the product
-%% needs no flags. A named task.focal still works under electFocal:
-%% its focalCountry fact satisfies the election's exactly-one choice.
-%%
-%% Tests exercise the bare engine — conftest.py drops this file from
-%% CAMEOScenarioGenerator.ENCODINGS so every feature is tested in
-%% isolation; tests/test_defaults.py covers this configuration.
+%% plausibility (maximizeLadderShifts), all four narrative shapes
+%% constrain the story, and the surprise floor stands. Encoding-level
+%% configuration, so the product needs no flags; a focalCountry/1
+%% fact added here would satisfy the election's exactly-one choice,
+%% so naming beats electing.
 
 electFocal.
 maximizeLadderShifts.
@@ -19,3 +14,8 @@ shape("escalation").
 shape("crisis_diplomacy").
 shape("multi_theater").
 shape("plot").
+
+% the surprise floor: a beat whose smoothed observed share prices
+% above this is out — prunes only event classes never observed on
+% very heavily observed pairs (share < 1/1000)
+surpriseMax(300).

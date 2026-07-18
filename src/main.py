@@ -22,7 +22,8 @@ def main(args):
     sandbox = os.path.join(os.path.dirname(HERE), 'sandbox')
     os.makedirs(sandbox, exist_ok=True)
     dump = os.path.join(sandbox, f'{args.as_of or date.today().isoformat()}.lp')
-    generator.dump_lp_program(dump)
+    with open(dump, 'w') as f:
+        f.write(generator.lp_program)
     print(f'program: {dump}')
 
     outcome = generator.outcome(budget=args.budget)

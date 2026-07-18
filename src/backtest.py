@@ -131,12 +131,12 @@ def beat_keys(scenario):
     for ai in scenario.plan.actions:
         base = Scenario._base(ai.action.name)
         params = [str(p) for p in ai.actual_parameters]
-        root, idxs, mutual = CAMEOScenarioGenerator.OBSERVABLE[base]
-        if idxs[:2] == [0, 1]:
+        root, kind, mutual = CAMEOScenarioGenerator.OBSERVABLE[base]
+        if kind == 'dyadic':
             a, b = params[0], params[1]
-        elif base in ('protest', 'rise-up'):       # (group, country)
+        elif kind == 'pop-country':                # (group, country)
             a = b = params[1]
-        else:            # mobilize, crackdown, concede, demobilize, recover
+        else:            # front, country-pop, solo: the acting country
             a = b = params[0]
         keys.append((base, a, b, root, mutual))
     return keys

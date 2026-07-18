@@ -742,8 +742,8 @@ class GdeltGrounder:
         grounds tasks), and fits the logit; the fitted ln-odds convert
         to surprise units (x SCALE), so the returned weights
         ({'default': the pooled profile, plus one entry per observed
-        country}) attach straight to task.utility_record with
-        utility_scale 1. Estimated once per (end, days, weeks) key
+        country}) attach straight to task.utility_record.
+        Estimated once per (end, days, weeks) key
         and cached next to the GDELT day files — the same pattern the
         day downloads use — so the minutes-long fit runs once.
         domain: the PDDL whose actions define the feature deltas

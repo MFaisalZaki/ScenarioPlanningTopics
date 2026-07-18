@@ -1,8 +1,8 @@
 %% outcome-pricing.lp — the weekly outcome, priced by measured
 %% transitions.
 %%
-%% WHAT IT DOES: with transition-frequency facts (estimated from
-%% GDELT history by GdeltGrounder.transitions and compiled by the
+%% WHAT IT DOES: with transition-frequency counts (estimated from
+%% GDELT history by GdeltGrounder.transitions and dumped raw by the
 %% driver from task.transition_record), every dyad's NET weekly
 %% outcome — its ladder transition, persistence included, and each
 %% symmetric tie kept/lost/gained/none — is priced at -100*log10 of
@@ -14,25 +14,52 @@
 %% becomes the weekly outcome's, with the telling's cost riding along
 %% one level down (Scenario.telling_surprise).
 %%
-%% HOW: the outcome is read off the same initLevel/endLevel and
-%% initTie/endTie atoms the report derives (the facts imply the
-%% report gate), so "the outcome" is by construction identical to
-%% what "What changed:" prints. Directed ties (sanctions, aid,
-%% mobilized) are curated or posture-derived rather than
-%% classifier-observed, so they carry no transition price.
+%% HOW: the raw counts enter as ladderCount/3 and tieCount/3 facts
+%% and the costs are derived here: ladder rows smooth over the four
+%% target levels (ladder/1, report.lp), tie states (present ->
+%% kept|lost, absent -> gained|none) over their two, via @surprise
+%% (plausibility.lp). The outcome is read off the same initLevel/
+%% endLevel and initTie/endTie atoms the report derives (the facts
+%% imply the report gate), so "the outcome" is by construction
+%% identical to what "What changed:" prints. Directed ties
+%% (sanctions, aid, mobilized) are curated or posture-derived rather
+%% than classifier-observed, so they carry no transition price.
 %%
-%% REQUIRES: report.lp's vocabulary and init*/end* atoms.
-%% ENABLED BY: transitionCost/3 (+ tieChangeCost/3) facts —
+%% REQUIRES: report.lp's vocabulary and init*/end* atoms; @surprise
+%% from plausibility.lp's script block.
+%% ENABLED BY: ladderCount/3 (+ tieCount/3) facts —
 %% task.transition_record (backtest.py --transitions); inert without
 %% them.
 
 #program base.
 
-#defined transitionCost/3.
-#defined tieChangeCost/3.
+#defined ladderCount/3.
+#defined tieCount/3.
 
-hasOutcomePricing :- transitionCost(_, _, _).
+hasOutcomePricing :- ladderCount(_, _, _).
 hasReport :- hasOutcomePricing.
+
+% the smoothed transition costs, row by ladder row
+rowTotal(F, T) :- hasOutcomePricing, ladder(F),
+                  T = #sum { N, To : ladderCount(F, To, N) }.
+levelN(F, To, N) :- hasOutcomePricing, ladder(F), ladder(To),
+                    N = #sum { K : ladderCount(F, To, K) }.
+transitionCost(F, To, @surprise(N, T, 4)) :- levelN(F, To, N),
+                                             rowTotal(F, T).
+
+% ...and per tie state: a present tie is kept or lost, an absent one
+% gained or not
+outcomeGroup("kept", "present").  outcomeGroup("lost", "present").
+outcomeGroup("gained", "absent"). outcomeGroup("none", "absent").
+tieRel(R) :- tieCount(R, _, _).
+groupTotal(R, G, T) :- tieRel(R), outcomeGroup(_, G),
+                       T = #sum { N, C : tieCount(R, C, N),
+                                         outcomeGroup(C, G) }.
+tieN(R, C, N) :- tieRel(R), outcomeGroup(C, _),
+                 N = #sum { K : tieCount(R, C, K) }.
+tieChangeCost(R, C, @surprise(N, T, 2)) :- tieN(R, C, N),
+                                           outcomeGroup(C, G),
+                                           groupTotal(R, G, T).
 
 % every dyad, bound from the opening ladder (exactly one level holds
 % per dyad by the domain invariant)

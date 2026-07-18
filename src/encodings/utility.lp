@@ -17,14 +17,16 @@
 %% tracking); the initiator of each beat is its first parameter — the
 %% same convention the news pricing uses, so population groups
 %% "initiate" protests and domestic eruptions go unpriced here. The
-%% penalty joins the beat-level #minimize at priority 0, scaled by
-%% utilityScale (the exchange rate between surprise units and utility
-%% points). NOTE: with utilities on, the reported probability decodes
+%% penalty joins the beat-level #minimize at priority 0 (the fitted
+%% weights are already in surprise units). NOTE: with utilities on,
+%% the reported probability decodes
 %% surprise + scaled irrationality — a conviction score, no longer a
 %% pure likelihood. The end-of-story ledger (utilityShift/2, #shown)
 %% reports who won and lost the week.
 %%
-%% FEATURES (weights per country, driver-compiled from --utilities):
+%% FEATURES (weights per country — the pooled default enters as
+%% defaultWeight/2, per-country overrides as countryWeight/3, dumped
+%% from --utilities; the merge happens here):
 %%   economy        per point of the economy fluent
 %%   partners / allied            per standing tie
 %%   tense_dyad / hostile_dyad / war_dyad   per dyad at that level
@@ -38,13 +40,19 @@
 %%
 %% REQUIRES: costPair from plausibility.lp; holds/numval/has from the
 %% base encoding and task facts.
-%% ENABLED BY: utilityWeight/3 facts (main.py's --utilities); inert
-%% without them.
+%% ENABLED BY: defaultWeight/2 / countryWeight/3 facts (main.py's
+%% --utilities); inert without them.
 
 #program base.
 
-#defined utilityWeight/3.
-#defined utilityScale/1.
+#defined defaultWeight/2.
+#defined countryWeight/3.
+
+% each country's profile: its own weights where given, the pooled
+% default for the rest
+utilityWeight(C, F, W) :- countryWeight(C, F, W).
+utilityWeight(C, F, W) :- has(C, type("country")), defaultWeight(F, W),
+                          not countryWeight(C, F, _).
 hasUtility :- utilityWeight(_, _, _).
 
 % a weight must name a feature the encoding computes — a typo'd
@@ -152,7 +160,7 @@ actorOf(t, C) :- costPair(t, C, _), has(C, type("country")).
 irrational(t, D) :- actorOf(t, C), utilAt(C, t-1, U0), utilAt(C, t, U1),
                     D = U0 - U1, D > 0.
 
-#minimize { D * S, t, "irrationality" : irrational(t, D), utilityScale(S) }.
+#minimize { D, t, "irrationality" : irrational(t, D) }.
 
 #program check(t).
 

@@ -10,15 +10,15 @@ generator asks the full question with no flags:
 
 | File | Job | Enabled by |
 |---|---|---|
-| `defaults.lp` | the standing configuration: elected focal, breadth, all four shapes — as facts | always (the tests strip it) |
+| `defaults.lp` | the standing configuration: elected focal, breadth, all four shapes, the surprise floor — as facts | always |
 | `pacing.lp` | the horizon is a window, not a quota | always |
 | `soundness.lp` | one connected plot; landmarks; closed-world falsity | always |
-| `plausibility.lp` | the record prices every beat; the `#minimize` | the record (+ `quietCost`) |
+| `plausibility.lp` | the record prices every beat; the `#minimize` | `observed/4` counts (+ `quietCost`) |
 | `report.lp` | net changes at the window's close, `#show`n | `hasReport` (any asker) |
 | `focal.lp` | the "what about X?" question; justification machinery | `focalCountry` / `electFocal` |
-| `outcome-pricing.lp` | weekly outcome priced by measured transitions | `transitionCost` facts |
+| `outcome-pricing.lp` | weekly outcome priced by measured transitions | `ladderCount`/`tieCount` counts |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
-| `utility.lp` | rational actors: self-harm priced, winners-and-losers ledger | `utilityWeight/3` facts |
+| `utility.lp` | rational actors: self-harm priced, winners-and-losers ledger | `defaultWeight`/`countryWeight` facts |
 
 ([`walkthrough.md`](walkthrough.md) takes one toy solve apart rule
 batch by rule batch — what each file carved, derived, priced or
@@ -96,23 +96,29 @@ Encoded as constraints on `occurs`/`caused` chains:
 
 ### `plausibility.lp` — the news record prices every beat
 
-The observed event record enters as integer *surprise* weights
-(`eventCost/4`): −100·log10 of each event class's smoothed share on
-each acting pair, compiled by the driver. The solver **minimizes
+The observed event record enters as RAW COUNT facts (`observed/4`,
+dumped by the driver straight from `task.event_record`), and the
+encoding derives the integer *surprise* weights itself: `eventCost/4`
+is −100·log10 of each event class's smoothed share on each acting
+pair, computed by the embedded `@surprise` helper; `observable/3` +
+`mutualEvent/1` (dumped from `CAMEOScenarioGenerator.OBSERVABLE`) say
+which pair the feed scores each action on. The solver **minimizes
 total surprise**, so the optimal model's cost *is* the story's
-log-likelihood (probability = 10^(−cost/100)) — nothing recomputes it
-in Python. A `surpriseMax` floor prunes single beats wildly against
-the record. Opt-in, `quietCost/1` prices each beat the story leaves
-quiet: stopping early is no longer free, and the probability reads
-P(events) · P(quiet rest of window). A small embedded Python helper
-(`@base`) folds compiled action-variant names (`name_0`, `name_1` from
-or-preconditions) back to the lifted names the weight table uses.
+log-likelihood (probability = 10^(−cost/100)) — nothing computes it
+in Python. A `surpriseMax` floor (`defaults.lp`) prunes single beats
+wildly against the record. Opt-in, `quietCost/1` prices each beat the
+story leaves quiet: stopping early is no longer free, and the
+probability reads P(events) · P(quiet rest of window). A second
+embedded helper (`@base`, `soundness.lp`) folds compiled
+action-variant names (`name_0`, `name_1` from or-preconditions) back
+to the lifted names the weight table uses.
 
 ### `outcome-pricing.lp` (opt-in) — the weekly outcome outranks the telling
 
-With `transitionCost/3`/`tieChangeCost/3` facts (measured
-week-over-week dyad-state transition frequencies, estimated by
-`GdeltGrounder.transitions`), every dyad's *net weekly outcome* — its
+With `ladderCount/3`/`tieCount/3` facts (raw week-over-week dyad-state
+transition counts, estimated by `GdeltGrounder.transitions`; the
+smoothed `transitionCost`/`tieChangeCost` weights are derived in the
+encoding), every dyad's *net weekly outcome* — its
 ladder transition, persistence included, and each symmetric tie
 kept/lost/gained/none — is priced and minimized at a priority **above**
 the beat-level surprise: first the most probable weekly outcome the
@@ -140,9 +146,9 @@ silently unconstraining.
 ### `focal.lp` — the "what about X?" question
 
 A `focalCountry/1` fact demands that the story leave the focal
-country's standing changed at the end. The analyst may name the
-country (`task.focal` — its fact satisfies the election's exactly-one
-choice), but by default the `electFocal` fact (`defaults.lp`) stands:
+country's standing changed at the end. A named `focalCountry` fact
+(e.g. added to `defaults.lp`) satisfies the election's exactly-one
+choice, but by default the `electFocal` fact (`defaults.lp`) stands:
 the fact becomes a solver *choice* — exactly one country is elected focal, and
 since the objectives minimize surprise over that choice too, the
 elected country is the one whose standing most plausibly changes this
@@ -161,15 +167,17 @@ pick the telling.
 Every country gets a utility: a weighted sum over what the world
 state says about it, recomputed at every beat. A beat that leaves its
 own **initiator** worse off is priced in proportion to the loss —
-at the same objective level as event surprise, scaled by
-`utilityScale` — so self-harm is surprising, never forbidden. The
+at the same objective level as event surprise, in the same units —
+so self-harm is surprising, never forbidden. The
 initiator is the event's first parameter (the same convention the
 news pricing uses; population moves like protests have no country
 initiator and carry no rationality price). The report gains a
 winners-and-losers ledger (`utilityShift/2`): each country's net
 utility change over the story.
 
-The weights arrive as `utilityWeight(Country, "feature", W)` facts.
+The weights arrive as `defaultWeight("feature", W)` (the pooled
+profile) and `countryWeight(Country, "feature", W)` (per-country
+overrides) facts, merged in the encoding into each country's profile.
 Each feature is something the encoding *counts* in the state; the
 weight says what one unit of it is worth to that country (positive =
 wants more of it, negative = wants less):
@@ -194,13 +202,13 @@ Where the weights come from: `main.py --utilities` flows unchanged
 into `GdeltGrounder.ground(utilities=...)`, which attaches the record
 to the task. `auto` (the default) fits it from observed GDELT
 behavior — revealed preference, `GdeltGrounder.utilities`, cached per
-window key — in surprise-calibrated units (`utility_scale` 1, the
-default); a FILE is a JSON of `{"default": {feature: weight},
+window key — in surprise-calibrated units; a FILE is a JSON of
+`{"default": {feature: weight},
 "COUNTRY": overrides}` (see `src/utilities-example.json`); `off`
 disables the layer.
 
 Two honest caveats: with utilities on, the reported probability
-decodes surprise *plus* scaled irrationality — a conviction score,
+decodes surprise *plus* irrationality — a conviction score,
 no longer a pure likelihood. And rationality here is myopic
 (per-beat deltas): an arc that sacrifices now to win later pays a
 small surcharge at the sacrifice.
@@ -209,14 +217,16 @@ small surcharge at the sacrifice.
 
 Gated on `reportChanges` (implied by a focal question, any shape, or
 outcome pricing; also requestable alone), the encoding derives and
-`#show`s the net changes the driver reads back:
+`#show`s the net changes as `change/N` atoms (first argument: the
+kind) the driver reads back:
 
-- `shifted/4` — each dyad's ladder move (neutral / tense / hostile /
-  in-conflict).
-- `gained/3`, `lost/3` — ties forged or cut: `partners`, `talks`,
-  `allied` (symmetric), `sanctions`, `aid`, `mobilized` (directed).
-- `domesticGained/2`, `domesticLost/2` — per-country street states:
-  discontent, protesting, repressed, uprising, reformed.
+- `change("shift", A, B, From, To)` — each dyad's ladder move
+  (neutral / tense / hostile / in-conflict).
+- `change("gained"|"lost", R, A, B)` — ties forged or cut: `partners`,
+  `talks`, `allied` (symmetric), `sanctions`, `aid`, `mobilized`
+  (directed).
+- `change("dom_gained"|"dom_lost", S, G)` — per-country street
+  states: discontent, protesting, repressed, uprising, reformed.
 
 These are pure derivation rules — requesting the report never changes
 which story is optimal.
@@ -229,7 +239,7 @@ is decided before the next is consulted:
 | Priority | Objective | Enabled by |
 |---|---|---|
 | 2 | breadth: focal ladder shifted with as many countries as possible | `maximizeLadderShifts` (a standing default) |
-| 1 | the weekly outcome's probability | `transitionCost/3` facts |
+| 1 | the weekly outcome's probability | `ladderCount/3` facts |
 | 0 | the telling's beat-level surprise (+ priced quiet) | always |
 
 ## Options → facts → effect
@@ -243,15 +253,14 @@ flags where meaningful.
 
 | CLI option | Fact(s) emitted | Effect |
 |---|---|---|
-| `--gdelt C1 C2 …` | the task itself + `eventCost/4` + `surpriseMax(300)` | grounds the world from GDELT for these countries and prices every beat against the observed record |
+| `--gdelt C1 C2 …` | the task itself + `observed/4` counts (+ the `observable/3` table) | grounds the world from GDELT for these countries and prices every beat against the observed record |
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)` | the window length in beats (a maximum, not a quota) |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
 | *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment — backtest.py still sweeps it) |
-| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4 | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, and all four shapes hold; edit `defaults.lp` to change the standing question |
-| *(API only)* `task.focal` | `focalCountry(…)` | name the focal instead of electing it — the named fact satisfies the election's exactly-one choice; every beat justified toward it |
-| *(API only)* `task.transition_record` | `transitionCost/3`, `tieChangeCost/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record; `backtest.py --transitions` takes it |
-| `--utilities auto` (default) / `FILE` / `off` | `utilityWeight/3`, `utilityScale/1` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached); the scale stays at its calibrated default 1 (`task.utility_scale` to override) |
+| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax(300)` | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, all four shapes hold, and the surprise floor stands; edit `defaults.lp` to change the standing question |
+| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record; `backtest.py --transitions` takes it |
+| `--utilities auto` (default) / `FILE` / `off` | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached), already in surprise units |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |
 

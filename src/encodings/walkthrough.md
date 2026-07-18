@@ -129,10 +129,12 @@ connectivity, forward motion, repetition limits, endings.
 
 ## `plausibility.lp` — the record prices every beat
 
-`eventCost/4` facts (surprise `-100·log₁₀` of each event's smoothed
-share on its acting pair) join each `occurs` through the name
-bridge, and a single `#minimize` sums them. The optimal model's cost
-*is* the story's log-likelihood.
+The raw observed counts (`observed/4` facts) are aggregated and
+priced in the encoding itself — `eventCost/4`, surprise
+`-100·log₁₀` of each event's smoothed share on its acting pair, via
+the embedded `@surprise` helper — then join each `occurs` through
+the name bridge, and a single `#minimize` sums them. The optimal
+model's cost *is* the story's log-likelihood.
 
 **In this solve**, the bill decomposes exactly:
 
@@ -154,9 +156,9 @@ single wildly-against-the-record beat; nothing here reaches it.)
 
 Pure derivation, gated on `hasReport` (raised by the focal question
 and by any shape): compare beat 0 to the horizon, net of reversals,
-and `#show` the differences — `shifted/4` for ladder moves,
-`gained/3`/`lost/3` for ties, `domesticGained/2`/`domesticLost/2`
-for street states.
+and `#show` the differences as `change/N` atoms — `"shift"` for
+ladder moves, `"gained"`/`"lost"` for ties,
+`"dom_gained"`/`"dom_lost"` for street states.
 
 **In this solve** it derived the five lines under "What changed" —
 and, more importantly, those derived atoms are the *raw material*
@@ -251,7 +253,7 @@ and clingo proves UNSAT rather than bending a shape.
 
 ## `outcome-pricing.lp` — inert here, and what it would do
 
-No `transitionCost` facts were attached, so this file contributed
+No `ladderCount`/`tieCount` facts were attached, so this file contributed
 nothing — by design: it is the backtest's forecast mode. With
 measured week-over-week transition rates attached
 (`GdeltGrounder.transitions()` → `task.transition_record`), every
@@ -263,7 +265,7 @@ outcome's.
 
 ## `utility.lp` — inert here, and what it would do
 
-No `utilityWeight/3` facts either (`main.py` currently grounds with
+No utility-weight facts either (`main.py` currently grounds with
 `utilities='off'`). Switched on (`ground(..., utilities='auto')` or
 a weights JSON), every beat that leaves its own initiator worse off
 by the weighted state features would add scaled surprise — borvia's
@@ -285,27 +287,33 @@ RECORD = {('ALDEN', 'BORVIA', '19'): 40, ('ALDEN', 'BORVIA', '13'): 10,
           ('CEDRA', 'CEDRA', '06'): 15, ('ALDEN', 'CEDRA', '17'): 10}
 
 class Bare(CAMEOScenarioGenerator):                    # the engine floor
-    ENCODINGS = tuple(e for e in CAMEOScenarioGenerator.ENCODINGS
-                      if e != 'defaults.lp')
+    ENCODINGS = [e for e in CAMEOScenarioGenerator.ENCODINGS
+                 if e != 'defaults.lp']
+    FACTS = ''                    # standing facts restored one at a time
+    def _facts(self):
+        return super()._facts() + '\n' + self.FACTS
 
-def toy(**attrs):
+class Elect(Bare):
+    FACTS = 'electFocal.'
+
+class Breadth(Bare):
+    FACTS = 'electFocal. maximizeLadderShifts.'
+
+def toy():
     task = PDDLReader().parse_problem('src/cameo-v8/domain.pddl',
                                       'src/cameo-v7/problem.pddl')
     task.event_record = dict(RECORD)
-    for k, v in attrs.items():
-        setattr(task, k, v)
     return task
 
-print(Bare(toy(), horizon=5).outcome(budget=60).surprise)                  # 34
-print(Bare(toy(elect_focal=True), horizon=5).outcome(budget=60).surprise)  # 130
-print(Bare(toy(elect_focal=True, maximize_shifts=True),
-           horizon=5).outcome(budget=60).surprise)                         # 300
-print(CAMEOScenarioGenerator(toy(), horizon=5).outcome(budget=90).narrate())  # 654
+print(Bare.from_task(toy(), horizon=5).outcome(budget=60).surprise)     # 34
+print(Elect.from_task(toy(), horizon=5).outcome(budget=60).surprise)    # 130
+print(Breadth.from_task(toy(), horizon=5).outcome(budget=60).surprise)  # 300
+print(CAMEOScenarioGenerator.from_task(toy(), horizon=5)
+      .outcome(budget=90).narrate())                                    # 654
 ```
 
 Each rung is also a template for isolating any batch: the `Bare`
-subclass plus one task attribute is exactly how the test suite
-exercises every rule group on its own (`tests/`), and
-`dump_lp_program()` on any of these generators writes the complete
-program — banners marking each batch — for reading or for running
-straight in clingo.
+subclass plus one standing fact exercises any rule group on its own,
+and any generator's `lp_program` attribute is the complete program —
+banners marking each batch — for reading or for running straight in
+clingo.

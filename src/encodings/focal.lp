@@ -1,7 +1,7 @@
 %% focal.lp — the "what about X?" question, and the justification
 %% machinery it shares with shape("plot").
 %%
-%% WHAT IT DOES: with a focalCountry/1 fact (task.focal), the story
+%% WHAT IT DOES: with a named focalCountry/1 fact, the story
 %% must leave the focal country's standing changed at the end — a
 %% ladder shift, or a tie gained or lost, net of reversals. With an
 %% electFocal fact instead (defaults.lp — the standing default), the
