@@ -14,7 +14,7 @@ Usage, from code:
 The class is also the estimators, sharing the grounding classifier:
 transitions() pools week-over-week dyad-state changes across tiling
 windows — the outcome-pricing weights, attached as
-task.transition_record (backtest.py --transitions) — and utilities()
+task.transition_record — and utilities()
 fits country utility weights from observed choices (revealed
 preference), which ground(utilities='auto') attaches straight to the
 task as task.utility_record (main.py --utilities flows through
@@ -235,8 +235,7 @@ class GdeltGrounder:
         """Yield (window_end, grounder) for `weeks` consecutive windows
         tiling back from as_of (default: today), oldest first — the
         shared walking loop of every multi-window consumer
-        (transitions() and utilities() below; the backtest walks
-        anchor/holdout pairs of its own). Each grounder is one
+        (transitions() and utilities() below). Each grounder is one
         window's instrument; nothing downloads until it is read."""
         end = (date.fromisoformat(as_of) if isinstance(as_of, str)
                else (as_of or date.today()))
@@ -486,9 +485,9 @@ class GdeltGrounder:
     def transitions(cls, countries=None, weeks=26, days=7, as_of=None):
         """Pooled week-over-week dyad-state transition counts from
         GDELT history — the outcome-pricing weights, attached to a
-        task as task.transition_record (backtest.py --transitions;
-        the facts alone switch the encoding's pricing on, so the
-        solver decides nothing in Python). Walks weeks + 1 consecutive
+        task as task.transition_record (the facts alone switch the
+        encoding's pricing on, so the solver decides nothing in
+        Python). Walks weeks + 1 consecutive
         boundaries (spaced `days` apart, so the windows tile) ending
         at as_of (default: today), classifies every pair with
         dyad_relations — the estimation and the grounded tasks share

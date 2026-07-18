@@ -36,7 +36,7 @@ The wider pipeline:
 3. **Solve.** The clingo solver fills the window subject to the rules
    in these encodings and returns the optimal model — the most
    plausible sound story the world model admits
-   (`src/asp_scenario_generator.py`, narrated by `src/scenario.py`).
+   (`src/cameo_scenario_generator.py`, narrated by `src/scenario.py`).
    Before solving, `main.py` dumps the complete program to
    `sandbox/<date>.lp` — directly runnable (`clingo sandbox/<date>.lp`):
    a `#const horizon` line plus `soundness.lp`'s `#script main`
@@ -108,10 +108,13 @@ log-likelihood (probability = 10^(−cost/100)) — nothing computes it
 in Python. A `surpriseMax` floor (`defaults.lp`) prunes single beats
 wildly against the record. Opt-in, `quietCost/1` prices each beat the
 story leaves quiet: stopping early is no longer free, and the
-probability reads P(events) · P(quiet rest of window). A second
-embedded helper (`@base`, `soundness.lp`) folds compiled
+probability reads P(events) · P(quiet rest of window). Further
+embedded helpers live in `soundness.lp`: `@base` folds compiled
 action-variant names (`name_0`, `name_1` from or-preconditions) back
-to the lifted names the weight table uses.
+to the lifted names the weight table uses, and `@q`/`@pddl` spell the
+dash↔underscore boundary — the driver dumps task-vocabulary values
+wrapped in `@q`, and the shown report vocabulary goes back out
+through `@pddl`, so the spelling never leaks into Python.
 
 ### `outcome-pricing.lp` (opt-in) — the weekly outcome outranks the telling
 
@@ -218,14 +221,15 @@ small surcharge at the sacrifice.
 Gated on `reportChanges` (implied by a focal question, any shape, or
 outcome pricing; also requestable alone), the encoding derives and
 `#show`s the net changes as `change/N` atoms (first argument: the
-kind) the driver reads back:
+kind) the driver reads back — already respelled to the task's dashes
+(`@pddl`, `soundness.lp`), so the driver takes the strings verbatim:
 
 - `change("shift", A, B, From, To)` — each dyad's ladder move
   (neutral / tense / hostile / in-conflict).
 - `change("gained"|"lost", R, A, B)` — ties forged or cut: `partners`,
   `talks`, `allied` (symmetric), `sanctions`, `aid`, `mobilized`
   (directed).
-- `change("dom_gained"|"dom_lost", S, G)` — per-country street
+- `change("dom-gained"|"dom-lost", S, G)` — per-country street
   states: discontent, protesting, repressed, uprising, reformed.
 
 These are pure derivation rules — requesting the report never changes
@@ -248,8 +252,7 @@ Every knob reaches the encoding as facts — the standing question
 (elected focal, breadth, all four shapes) as `defaults.lp`'s own
 facts, everything task-dependent emitted by the driver
 (`CAMEOScenarioGenerator._facts`); the table maps `main.py` flags to
-what actually changes in the solve. `backtest.py` shares the same
-flags where meaningful.
+what actually changes in the solve.
 
 | CLI option | Fact(s) emitted | Effect |
 |---|---|---|
@@ -257,12 +260,12 @@ flags where meaningful.
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)` | the window length in beats (a maximum, not a quota) |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if optimality is not proven |
-| *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment — backtest.py still sweeps it) |
+| *(API only)* `task.quiet_cost` | `quietCost(W)` | each quiet beat costs W surprise; busy windows extend the story (a concluded pricing experiment) |
 | *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `shape/1` ×4, `surpriseMax(300)` | every run elects the focal ("whose position most plausibly moves this window?"), breadth outranks plausibility, all four shapes hold, and the surprise floor stands; edit `defaults.lp` to change the standing question |
-| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record; `backtest.py --transitions` takes it |
+| *(API only)* `task.transition_record` | `ladderCount/3`, `tieCount/3` | outcome pricing on (the persistence-heavy forecast mode, parked): reported probability becomes the weekly outcome's; report on. `GdeltGrounder.transitions` estimates the record |
 | `--utilities auto` (default) / `FILE` / `off` | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: initiator self-harm costs surprise, the report gains the winners-and-losers ledger, probability becomes a conviction score. `auto` fits the weights from recent GDELT behavior (revealed preference; estimated once per window key and cached), already in surprise units |
 | `--domain PATH` | (changes the compiled task) | which world model tells the story (default: the live cameo version) |
-| *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — how the backtest reads open-ended stories |
+| *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
 
 ## References
 

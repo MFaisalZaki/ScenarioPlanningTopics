@@ -12,9 +12,13 @@
 %% HOW: the rules read the compiled vocabulary — `occurs` (the event),
 %% `caused` (what it wrote), `holds` (world state) — and project the
 %% event's shape by action arity (eventName/involves). The embedded
-%% Python helper folds compiled or-branch variant names ("name_0",
+%% Python helpers fold compiled or-branch variant names ("name_0",
 %% "name_1") back to the lifted action name that landmark facts and
-%% the weight table use. The closed-world rule at the bottom of the
+%% the weight table use (@base), and spell the dash/underscore
+%% boundary between the task vocabulary and the encoding: @q turns a
+%% task name into the encoding's spelling (the driver wraps every
+%% task-vocabulary value in its fact dump with it), @pddl turns a
+%% shown value back (the report vocabulary goes out through it). The closed-world rule at the bottom of the
 %% base part is load-bearing: the base encoding initializes holds/3
 %% from initialState/2 alone and the compiler leaves negative
 %% preconditions "on the runtime path", so a boolean fluent never
@@ -26,18 +30,36 @@
 %% focal.lp / shapes.lp (under justification the goal defines done,
 %% so the landmark gate stands down); the compiled task vocabulary.
 %% PROVIDES: eventName/2, involves/2, actionBase/2, trueAt/2 — read
-%% by plausibility.lp and the report/justification files.
+%% by plausibility.lp and the report/justification files — and the
+%% script functions @q / @pddl, the spelling boundary used by the
+%% driver's fact dump and the shown report vocabulary (report.lp,
+%% focal.lp, utility.lp).
 %% Always active (no enabling fact).
 
 #script (python)
 import re
-from clingo.symbol import String
+from clingo.symbol import String, SymbolType
 
 def base(name):
     """Fold a compiled action-variant name back to the lifted name:
     the disjunctive-conditions remover splits or-preconditions into
     "name_0", "name_1", ... variants."""
     return String(re.sub(r'_[0-9]+$', '', name.string))
+
+def q(name):
+    """A task name as the encoding spells it: dashes to underscores.
+    The driver dumps every task-vocabulary value wrapped in @q, so
+    its facts join the compiled task facts by spelling."""
+    return String(name.string.replace('-', '_'))
+
+def pddl(term):
+    """constant("united_states") or "in_conflict" back to the task
+    vocabulary: united-states, in-conflict. The shown report atoms
+    (change/focalCountry/utilityShift) go out through @pddl, so the
+    driver reads them verbatim."""
+    s = (term.string if term.type == SymbolType.String
+         else term.arguments[0].string)
+    return String(s.replace('_', '-'))
 
 def main(prg):
     """CLI entry, so a dumped program is directly runnable (`clingo

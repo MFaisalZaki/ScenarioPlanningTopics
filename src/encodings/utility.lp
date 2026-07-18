@@ -164,7 +164,8 @@ irrational(t, D) :- actorOf(t, C), utilAt(C, t-1, U0), utilAt(C, t, U1),
 
 #program check(t).
 
-% the ledger: who won and lost the week, read off by the driver
+% the ledger: who won and lost the week, read off by the driver —
+% shown in the task's dash spelling (@pddl, soundness.lp)
 utilityShift(C, D) :- query(t), hasUtility, utilAt(C, 0, U0),
                       utilAt(C, t, U1), D = U1 - U0, D != 0.
-#show utilityShift/2.
+#show utilityShift(@pddl(C), D) : utilityShift(C, D).

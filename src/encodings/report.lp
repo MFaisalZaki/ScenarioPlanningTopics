@@ -3,13 +3,15 @@
 %% WHAT IT DOES: derives the story's NET changes against the opening
 %% state, net of reversals, and #shows them as change/N atoms (first
 %% argument: the kind) for the driver to read back as
-%% Scenario.changes:
+%% Scenario.changes — already in the task's dash spelling, constant()
+%% wrappers unwrapped (@pddl, soundness.lp), so the driver reads the
+%% strings verbatim:
 %%   change("shift", A, B, From, To)  each dyad's security-ladder move
 %%   change("gained"|"lost", R, A, B) ties forged or cut — partners,
 %%                    talks, allied (symmetric) and sanctions, aid,
 %%                    mobilized, occupies (directed; mobilized is
 %%                    dyadic on cameo-v10+, occupies on cameo-v14+)
-%%   change("dom_gained"|"dom_lost", S, G)
+%%   change("dom-gained"|"dom-lost", S, G)
 %%                    per-country street states — discontent,
 %%                    protesting, repressed, uprising, reformed
 %%
@@ -25,9 +27,9 @@
 %% REQUIRES: initialState/holds/query from the base encoding.
 %% PROVIDES: the init*/end* vocabulary that focal.lp constrains,
 %% outcome-pricing.lp prices, and shapes.lp reads.
-%% ENABLED BY: hasReport — reportChanges (task.report_changes, e.g.
-%% the backtest), a focal question (focal.lp), any shape (shapes.lp),
-%% or outcome pricing (outcome-pricing.lp).
+%% ENABLED BY: hasReport — reportChanges (task.report_changes), a
+%% focal question (focal.lp), any shape (shapes.lp), or outcome
+%% pricing (outcome-pricing.lp).
 
 #program base.
 
@@ -95,9 +97,12 @@ domesticGained(S, G) :- endDomestic(S, G), not initDomestic(S, G).
 domesticLost(S, G)   :- query(t), initDomestic(S, G),
                         not endDomestic(S, G).
 
-% the report, in one shown vocabulary
-change("shift", A, B, From, To) :- shifted(A, B, From, To).
-change("gained", R, A, B)       :- gained(R, A, B).
-change("lost", R, A, B)         :- lost(R, A, B).
-change("dom_gained", S, G)      :- domesticGained(S, G).
-change("dom_lost", S, G)        :- domesticLost(S, G).
+% the report, in one shown vocabulary — respelled to the task's
+% dashes on the way out (@pddl, soundness.lp): change/N is pure
+% output, nothing joins on it, so the heads convert directly
+change("shift", @pddl(A), @pddl(B), @pddl(From), @pddl(To))
+                                  :- shifted(A, B, From, To).
+change("gained", @pddl(R), @pddl(A), @pddl(B)) :- gained(R, A, B).
+change("lost", @pddl(R), @pddl(A), @pddl(B))   :- lost(R, A, B).
+change("dom-gained", @pddl(S), @pddl(G)) :- domesticGained(S, G).
+change("dom-lost", @pddl(S), @pddl(G))   :- domesticLost(S, G).

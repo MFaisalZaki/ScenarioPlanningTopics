@@ -158,7 +158,8 @@ Pure derivation, gated on `hasReport` (raised by the focal question
 and by any shape): compare beat 0 to the horizon, net of reversals,
 and `#show` the differences as `change/N` atoms — `"shift"` for
 ladder moves, `"gained"`/`"lost"` for ties,
-`"dom_gained"`/`"dom_lost"` for street states.
+`"dom-gained"`/`"dom-lost"` for street states (shown in the task's
+dash spelling via `@pddl`, `soundness.lp`).
 
 **In this solve** it derived the five lines under "What changed" —
 and, more importantly, those derived atoms are the *raw material*
@@ -254,7 +255,8 @@ and clingo proves UNSAT rather than bending a shape.
 ## `outcome-pricing.lp` — inert here, and what it would do
 
 No `ladderCount`/`tieCount` facts were attached, so this file contributed
-nothing — by design: it is the backtest's forecast mode. With
+nothing — by design: it is the parked forecast mode
+(`task.transition_record`, API only). With
 measured week-over-week transition rates attached
 (`GdeltGrounder.transitions()` → `task.transition_record`), every
 dyad's *net weekly outcome* would be priced at priority 1, between
@@ -280,7 +282,8 @@ ledger (`utilityShift/2`).
 import os, sys
 sys.path.insert(0, 'src')
 from unified_planning.io import PDDLReader
-from asp_scenario_generator import CAMEOScenarioGenerator
+from cameo_scenario_generator import CAMEOScenarioGenerator
+from gdelt_grounding import GdeltGrounder
 
 RECORD = {('ALDEN', 'BORVIA', '19'): 40, ('ALDEN', 'BORVIA', '13'): 10,
           ('BORVIA', 'ALDEN', '19'): 30, ('CEDRA', 'BORVIA', '10'): 20,
@@ -305,11 +308,20 @@ def toy():
     task.event_record = dict(RECORD)
     return task
 
-print(Bare.from_task(toy(), horizon=5).outcome(budget=60).surprise)     # 34
-print(Elect.from_task(toy(), horizon=5).outcome(budget=60).surprise)    # 130
-print(Breadth.from_task(toy(), horizon=5).outcome(budget=60).surprise)  # 300
-print(CAMEOScenarioGenerator.from_task(toy(), horizon=5)
-      .outcome(budget=90).narrate())                                    # 654
+def generate(cls, task, horizon=5):
+    """A generator over the pre-grounded toy task — no GDELT round
+    trip (to_code upcases the toy names, so the class serves as the
+    record's key mapping)."""
+    g = cls.__new__(cls)
+    g.gdelt_grounder = GdeltGrounder
+    g._compile(task, horizon)
+    return g
+
+print(generate(Bare, toy()).outcome(budget=60).surprise)     # 34
+print(generate(Elect, toy()).outcome(budget=60).surprise)    # 130
+print(generate(Breadth, toy()).outcome(budget=60).surprise)  # 300
+print(generate(CAMEOScenarioGenerator, toy())
+      .outcome(budget=90).narrate())                         # 654
 ```
 
 Each rung is also a template for isolating any batch: the `Bare`

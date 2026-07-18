@@ -54,7 +54,9 @@ hasFocal :- focalCountry(_).
 % unchanged; a named focalCountry fact satisfies the choice, so
 % naming beats electing.
 1 { focalCountry(C) : has(C, type("country")) } 1 :- electFocal.
-#show focalCountry/1.
+% shown in the task's dash spelling (@pddl, soundness.lp); the atom
+% itself keeps the compiled spelling for the joins below
+#show focalCountry(@pddl(C)) : focalCountry(C).
 
 % a focal question always carries its report
 hasReport :- hasFocal.

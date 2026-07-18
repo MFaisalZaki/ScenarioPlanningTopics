@@ -2,7 +2,7 @@ import argparse
 import os
 from datetime import date
 
-from asp_scenario_generator import CAMEOScenarioGenerator
+from src.cameo_scenario_generator import CAMEOScenarioGenerator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 

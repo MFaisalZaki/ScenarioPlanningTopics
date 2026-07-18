@@ -18,22 +18,11 @@ from aspplanner.asp_planner import ASPPlanner, CompilationKind
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
 
-# soundness.lp (actionBase) and plausibility.lp (@surprise) embed
-# #script (python) blocks; the pip clingo wheel gates those behind this
+# soundness.lp (@base, and the @q/@pddl spelling boundary the driver
+# facts and shown report ride on) and plausibility.lp (@surprise)
+# embed #script (python) blocks; the pip clingo wheel gates those
+# behind this
 clingo.script.enable_python()
-
-
-def _pddl(term):
-    """constant("united_states") or "in_conflict" back to the task
-    vocabulary: united-states, in-conflict."""
-    s = (term.string if term.type == clingo.SymbolType.String
-         else term.arguments[0].string)
-    return s.replace('_', '-')
-
-
-def _q(name):
-    """A task name as the encoding spells it: dashes to underscores."""
-    return str(name).replace('-', '_')
 
 
 class CAMEOScenarioGenerator:
@@ -113,26 +102,11 @@ class CAMEOScenarioGenerator:
         GDELT for these countries (ISO-3 codes or full names; as_of
         anchors the window) and compile the solver. Options in args:
         horizon (story length in beats, default 5) and utilities
-        (forwarded to GdeltGrounder.ground, default 'off'). For a
-        pre-grounded task use from_task, below."""
+        (forwarded to GdeltGrounder.ground, default 'off')."""
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(self.DOMAINFILE,
                                           utilities=args.get('utilities', 'off'))
         self._compile(task, args.get('horizon', 5))
-
-    @classmethod
-    def from_task(cls, task, horizon=5, gdelt_grounder=GdeltGrounder):
-        """A generator over a pre-grounded cameo task — no GDELT round
-        trip: the backtest's route. task.event_record (set by
-        GdeltGrounder.ground) is dumped as the observed counts the
-        encoding prices beats by. gdelt_grounder: the grounder whose
-        country-code mapping keys the record (to_code is a
-        classmethod, so the class itself is the default — pass the
-        instance when subclassing changed it)."""
-        self = cls.__new__(cls)
-        self.gdelt_grounder = gdelt_grounder
-        self._compile(task, horizon)
-        return self
 
     def _compile(self, task, horizon):
         """The shared tail of both constructors: compile the task with
@@ -204,34 +178,37 @@ class CAMEOScenarioGenerator:
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
     def _facts(self):
-        """The observed records, dumped raw — the encodings derive the
-        surprise weights themselves: the news-feed table (OBSERVABLE)
+        """The observed records, dumped raw — task-vocabulary values
+        go out in their own spelling wrapped in @q (soundness.lp),
+        which respells them to the encoding's underscores at
+        grounding; the encodings derive the surprise weights
+        themselves: the news-feed table (OBSERVABLE)
         as observable/3 + mutualEvent/1 and task.event_record as
         observed/4 for plausibility.lp; task.transition_record
         (GdeltGrounder.transitions counts) as ladderCount/3 +
         tieCount/3 for outcome-pricing.lp; task.utility_record as
         defaultWeight/2 + countryWeight/3 for utility.lp. Plus the two
-        per-task options (the backtest's hooks): task.report_changes
-        asks for the net-relation-change report alone (constraint-free,
-        e.g. for backtesting an open-ended story) and task.quiet_cost
+        per-task options: task.report_changes asks for the
+        net-relation-change report alone (constraint-free, e.g. for
+        scoring an open-ended story) and task.quiet_cost
         (an int, surprise units) prices each quiet beat, so stopping
         early is no longer free."""
         task = self.task
-        lines = [f'observable("{_q(base)}", "{root}", "{_q(kind)}").'
+        lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
                  for base, (root, kind, _) in sorted(self.OBSERVABLE.items())]
-        lines += [f'mutualEvent("{_q(base)}").'
+        lines += [f'mutualEvent(@q("{base}")).'
                   for base, (_, _, mutual) in sorted(self.OBSERVABLE.items())
                   if mutual]
 
         countries = [str(o.name) for o in task.objects(task.user_type('country'))]
         name_of = {self.gdelt_grounder.to_code(c): c for c in countries}
-        lines += [f'observed(constant("{_q(name_of[a])}"), '
-                  f'constant("{_q(name_of[b])}"), "{root}", {n}).'
+        lines += [f'observed(constant(@q("{name_of[a]}")), '
+                  f'constant(@q("{name_of[b]}")), "{root}", {n}).'
                   for (a, b, root), n in sorted((getattr(task, 'event_record', None) or {}).items())
                   if a in name_of and b in name_of]
 
         transitions = getattr(task, 'transition_record', None) or {}
-        lines += [f'ladderCount("{_q(frm)}", "{_q(to)}", {n}).'
+        lines += [f'ladderCount(@q("{frm}"), @q("{to}"), {n}).'
                   for frm, row in sorted(transitions.get('ladder', {}).items())
                   for to, n in sorted(row.items())]
         lines += [f'tieCount("{rel}", "{outcome}", {n}).'
@@ -240,7 +217,7 @@ class CAMEOScenarioGenerator:
 
         for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
             lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else
-                      f'countryWeight(constant("{_q(c)}"), "{f}", {int(w)}).'
+                      f'countryWeight(constant(@q("{c}")), "{f}", {int(w)}).'
                       for f, w in sorted(weights.items())]
 
         if getattr(task, 'report_changes', False):
@@ -289,13 +266,13 @@ class CAMEOScenarioGenerator:
                     surprise=costs[0] if costs else 0,
                     telling_surprise=(costs[1] if pricing and len(costs) > 1 else None),
                     changes=sorted(
-                        ((_pddl(s.arguments[0]), *map(_pddl, s.arguments[1:]))
+                        (tuple(a.string for a in s.arguments)
                          for s in shown if s.name == 'change'),
                         key=lambda c: (c[0] != 'shift', c)),
-                    focal=next((_pddl(s.arguments[0]) for s in shown
+                    focal=next((s.arguments[0].string for s in shown
                                 if s.match('focalCountry', 1)), None),
                     utilities=sorted(
-                        ((_pddl(s.arguments[0]), s.arguments[1].number)
+                        ((s.arguments[0].string, s.arguments[1].number)
                          for s in shown if s.match('utilityShift', 2)),
                         key=lambda u: (-u[1], u[0])))
                 if model.optimality_proven:

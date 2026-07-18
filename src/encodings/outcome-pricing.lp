@@ -28,8 +28,7 @@
 %% REQUIRES: report.lp's vocabulary and init*/end* atoms; @surprise
 %% from plausibility.lp's script block.
 %% ENABLED BY: ladderCount/3 (+ tieCount/3) facts —
-%% task.transition_record (backtest.py --transitions); inert without
-%% them.
+%% task.transition_record (API only); inert without them.
 
 #program base.
 

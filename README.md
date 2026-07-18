@@ -35,10 +35,9 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 |---|---|
 | `src/main.py` | the product: ground → dump → solve → narrate (~56 lines) |
 | `src/gdelt_grounding.py` | news → task: the grounder, and both estimators (transitions, utilities) |
-| `src/asp_scenario_generator.py` | task → program → optimal model: compiles facts, loads encodings, drives clingo |
+| `src/cameo_scenario_generator.py` | task → program → optimal model: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-week report |
 | `src/globals.py` | the domain version registry (v7 … v12) |
-| `src/backtest.py` | rolling weekly scorecards against what actually happened |
 | `src/encodings/*.lp` | the engine itself — one file per rule group |
 | `src/cameo-v*/` | the world models; old versions stay frozen, pinned by tests |
 
@@ -104,7 +103,7 @@ Python↔ASP interface:
 The grounder is also the estimator for both learned inputs, sharing
 one classifier so estimates and grounded tasks agree by construction:
 `GdeltGrounder.transitions()` pools week-over-week ladder/tie
-transition counts (outcome pricing, used by the backtest), and
+transition counts (outcome pricing), and
 `GdeltGrounder.utilities()` fits utility weights (cached per window
 key next to the day files).
 
@@ -184,7 +183,7 @@ is consulted:
 | Priority | Objective |
 |---|---|
 | 2 | **breadth** — shift the focal country's ladder with as many countries as possible |
-| 1 | the weekly outcome's probability (only with transition facts — the backtest's forecast mode) |
+| 1 | the weekly outcome's probability (only with transition facts — the parked forecast mode) |
 | 0 | the telling's beat-level surprise |
 
 The solve is *anytime*: the best story found within `--budget`
@@ -315,7 +314,8 @@ subclass automatically.
 
 **Rational actors and outcome pricing**: both layers are wired but
 currently off in `main.py` (`utilities='off'`, and transition facts
-are only attached by the backtest). Switch utilities on by passing
+are API-only — `task.transition_record`). Switch utilities on by
+passing
 `utilities='auto'` (or a weights JSON) to `ground()` — the report
 then gains a winners-and-losers ledger, and the probability becomes
 a conviction score rather than a pure likelihood.
@@ -353,10 +353,6 @@ venv/bin/python -m pytest tests/   # the whole suite is offline and fast
 The tests strip `defaults.lp` (see `tests/conftest.py`) so each rule
 group is exercised in isolation against handwritten toy worlds;
 `tests/test_defaults.py` covers the standing configuration itself.
-`src/backtest.py` rolls the real world forward week by week and
-scores predicted net changes and beats against what then happened —
-always against the persistence baseline ("nothing changes"), which
-is what most weeks look like.
 
 For the encoding-by-encoding deep dive — every rule group, the
 options→facts table, the objective stack, and the academic
