@@ -101,11 +101,13 @@ class CAMEOScenarioGenerator:
         """The product route: ground the live model (DOMAINFILE) from
         GDELT for these countries (ISO-3 codes or full names; as_of
         anchors the window) and compile the solver. Options in args:
-        horizon (story length in beats, default 5) and utilities
-        (forwarded to GdeltGrounder.ground, default 'off')."""
+        horizon (story length in beats, default 5) and
+        include_utilities (learn the rational-actor weights from
+        GDELT behavior and price self-harm; default False)."""
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
-        task = self.gdelt_grounder.ground(self.DOMAINFILE,
-                                          utilities=args.get('utilities', 'off'))
+        task = self.gdelt_grounder.ground(
+            self.DOMAINFILE,
+            include_utilities=args.get('include_utilities', False))
         self._compile(task, args.get('horizon', 5))
 
     def _compile(self, task, horizon):

@@ -10,10 +10,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def main(args):
 
     # countries: list, as_of: str, **args
-    generator = CAMEOScenarioGenerator(args.gdelt, 
-                                       as_of=args.as_of, 
-                                       horizon=args.horizon, 
-                                       utilities='off')
+    generator = CAMEOScenarioGenerator(args.gdelt,
+                                       as_of=args.as_of,
+                                       horizon=args.horizon)
 
     # before solving, the complete clingo-ready program lands in
     # sandbox/, named for the window it tells — every solve is

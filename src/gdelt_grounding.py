@@ -12,9 +12,12 @@ Usage, from code:
                        as_of="2026-07-09").ground(domain_path)
 
 ground() also attaches task.event_record (the observed event counts
-the encoding prices beats by) and, given a weights JSON path, loads
-task.utility_record; everything feeds the solver directly, no file
-in between.
+the encoding prices beats by) and, with include_utilities=True,
+learns and attaches task.utility_record — UtilityEstimator (below)
+infers each country's weights from its observed choices in the
+grounding window itself (revealed preference, shrunk toward an
+analyst prior), using the grounder's own classifier instruments;
+everything feeds the solver directly, no file in between.
 
 The classification judgment itself lives in encodings/grounding.lp,
 as pure ASP rules over the window's raw integer aggregates
@@ -57,7 +60,6 @@ see COUNTRY_NAMES), so timelines and briefs read naturally.
 
 import csv
 import io
-import json
 import math
 import sys
 import urllib.request
@@ -66,6 +68,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
+import clingo
 from unified_planning.io import PDDLReader
 from unified_planning.model import Object
 
@@ -84,6 +87,8 @@ class GdeltGrounder:
 
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
+    GROUNDING_LP = (Path(__file__).resolve().parent
+                    / "encodings" / "grounding.lp")
 
     MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window (the
                              # fetch trigger; rides task.dyad_record into
@@ -226,6 +231,8 @@ class GdeltGrounder:
         self.countries = [self.to_code(c) for c in countries]
         self.days = days
         self.as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
+        self._aggregated = {}    # one parse per window width: ground()
+                                 # and the estimator share the aggregates
 
     # --- naming -----------------------------------------------------------
 
@@ -277,8 +284,11 @@ class GdeltGrounder:
         consult (root 04) count. Per country: within-country protest (root
         14) event count and total event volume as actor (for share
         normalization). days overrides the instance window (the thin-dyad
-        re-read)."""
+        re-read). Memoized per width — the window is fixed, so one
+        parse serves ground() and the utilities estimation alike."""
         days = self.days if days is None else days
+        if days in self._aggregated:
+            return self._aggregated[days]
         wanted = set(self.countries)
         today = self.as_of or date.today()
         publish_days = [(today - timedelta(days=i)).strftime("%Y%m%d")
@@ -319,7 +329,8 @@ class GdeltGrounder:
                         stats[4] += 1
                 except (IndexError, ValueError):
                     continue
-        return dyads, protests, actor_events
+        self._aggregated[days] = (dyads, protests, actor_events)
+        return self._aggregated[days]
 
     def event_frequencies(self):
         """Observed event counts over the grounding window, for scenario
@@ -358,21 +369,69 @@ class GdeltGrounder:
                     continue
         return dict(counts)
 
+    # --- window classification (the same rules that ground tasks) ----------
+
+    def dyad_relations(self):
+        """Classify the window without building a task: (ladder levels
+        per pair, talks pairs, partners pairs), ISO-keyed, levels
+        dash-spelled — the same verdict rules (encodings/grounding.lp)
+        that set a grounded task's opening state, run standalone over
+        this window's aggregates, so estimates and grounded tasks
+        agree by construction. Includes the thin-dyad re-read, and the
+        curated trade table on the partners side (a grounded task gets
+        those as task facts)."""
+        dyads, _, _ = self._aggregate()
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
+                 for b in self.countries[i + 1:]]
+        long_dyads = {}
+        if self.THIN_LOOKBACK_FACTOR > 1 and any(
+                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
+            long_dyads, _, _ = self._aggregate(
+                days=self.days * self.THIN_LOOKBACK_FACTOR)
+
+        lines = [f'country(constant("{c}")).' for c in self.countries]
+        lines.append(f'minDyadEvents({self.MIN_DYAD_EVENTS}).')
+        for pred, table in (('dyadStat', dyads), ('dyadStatLong', long_dyads)):
+            lines += [f'{pred}(constant("{a}"), constant("{b}"), '
+                      f'{n}, {round(g * 100)}, {q3}, {q4}, {c04}).'
+                      for (a, b), (n, g, q3, q4, c04) in sorted(table.items())]
+
+        ctl = clingo.Control(['--warn=no-atom-undefined'])
+        ctl.load(str(self.GROUNDING_LP))
+        ctl.add('base', [], '\n'.join(lines))
+        ctl.ground([('base', [])])
+        sa = ctl.symbolic_atoms
+        code = lambda t: t.arguments[0].string
+        ladder = {(code(s.symbol.arguments[0]), code(s.symbol.arguments[1])):
+                  s.symbol.arguments[2].string.replace('_', '-')
+                  for s in sa.by_signature('level', 3)}
+        talks = sorted((code(s.symbol.arguments[0]),
+                        code(s.symbol.arguments[1]))
+                       for s in sa.by_signature('talksTie', 2))
+        cset = set(self.countries)
+        partners = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
+                           if p <= cset}
+                          | {(code(s.symbol.arguments[0]),
+                              code(s.symbol.arguments[1]))
+                             for s in sa.by_signature('coopPartner', 2)})
+        return ladder, talks, partners
+
     # --- task assembly ----------------------------------------------------
 
-    def ground(self, domain, name="cameo-real", utilities=None):
-        """Parse the domain PDDL file into an empty task, write the
-        CURATED opening state (the trait tables plus economies and
-        populations — what the event stream cannot see), and attach
-        the raw records: task.event_record (observed event counts,
-        from event_frequencies()) and task.dyad_record (the window's
+    def ground(self, domain, include_utilities=False):
+        """Parse the domain PDDL file into an empty task (named for
+        the window: cameo-<as_of>), write the CURATED opening state
+        (the trait tables plus economies and populations — what the
+        event stream cannot see), and attach the raw records:
+        task.event_record (observed event counts, from
+        event_frequencies()) and task.dyad_record (the window's
         dyad/protest aggregates — grounding.lp derives the dynamic
         opening state from them inside the solve; the driver copies
-        it back onto the task). utilities: a path to a weights JSON
-        ({"default": {feature: weight}, "COUNTRY": overrides}, see
-        utilities-example.json) to attach as task.utility_record,
-        keyed by task object name and solver-ready; None or 'off'
-        attaches nothing. Returns the task."""
+        it back onto the task). include_utilities: learn each
+        country's utility weights from its observed choices in this
+        very window (UtilityEstimator, revealed preference) and
+        attach them as task.utility_record, keyed by task object
+        name and solver-ready; off by default. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -401,7 +460,7 @@ class GdeltGrounder:
                       if a in cset and b in cset)
 
         task = PDDLReader().parse_problem_string(open(domain, 'r').read(), None)
-        task.name = name
+        task.name = f'cameo-{(self.as_of or date.today()).isoformat()}'
         country_t, group_t = task.user_type("country"), task.user_type("group")
         objs = {c: Object(self.pddl_name(c), country_t) for c in countries}
         pops = {c: Object(self.pddl_name(c) + "-pop", group_t) for c in countries}
@@ -446,10 +505,267 @@ class GdeltGrounder:
                      for p, (n, g, q3, q4, c04) in sorted(long_dyads.items())},
             'protests': dict(sorted(protests.items())),
             'volume': dict(sorted(actor_events.items()))}
-        if utilities and utilities != 'off':
-            with open(utilities) as f:
-                record = json.load(f)
+        if include_utilities:
+            record = UtilityEstimator(self).estimate(task)
             task.utility_record = {
                 k if k == 'default' else self.pddl_name(self.to_code(k)): v
                 for k, v in record.items()}
         return task
+
+
+class UtilityEstimator:
+    """Country utility weights inferred from GDELT behavior — revealed
+    preference: given the state each country was in and the menu of
+    moves it could have made, the moves it made reveal what it
+    values. Built on a grounder's own instruments (dyad_relations,
+    the curated tables, and the grounder's own window — the very
+    period and cast that ground the task), so estimates and grounded
+    tasks agree by construction — hand it a subclassed grounder and
+    the estimation follows its overrides.
+    Always driven from inside the grounder: ground(
+    include_utilities=True) constructs one and passes estimate() the
+    very UP task it is grounding."""
+
+    # the utility feature vocabulary — must mirror utility.lp
+    FEATURES = ('economy', 'partners', 'allied', 'tense_dyad',
+                'hostile_dyad', 'war_dyad', 'sanctioned', 'threatened',
+                'unrest', 'rival_economy')
+    LADDER_FEATURE = {'tense': 'tense_dyad', 'hostile': 'hostile_dyad',
+                      'in-conflict': 'war_dyad'}
+    UNREST = ('discontent', 'protesting', 'uprising')
+
+    SCALE = 100 * math.log10(math.e)   # ln-odds -> surprise units (~43.4)
+
+    # the analyst prior, in surprise units: the fit is L2-shrunk
+    # toward this profile, so one thin week of choices moves each
+    # weight only where it carries evidence — everything else keeps
+    # the belief (features absent here shrink toward 0)
+    PRIOR = {'economy': 10, 'partners': 15, 'allied': 15,
+             'tense_dyad': -5, 'hostile_dyad': -15, 'war_dyad': -40,
+             'sanctioned': -10, 'threatened': -10, 'unrest': -15}
+
+    # fit hyper-parameters (the shrink is the prior's stickiness)
+    SHRINK = 1.0
+    LEARNING_RATE = 0.5
+    ITERATIONS = 300
+
+    def __init__(self, grounder):
+        self.grounder = grounder
+
+    def _rival_params(self, action):
+        """Parameters the preconditions prove hostile-or-worse with
+        the actor (positive hostile/in-conflict literals, actor-first)."""
+        actor = action.parameters[0].name
+        rivals = set()
+
+        def walk(node):
+            if node.is_fluent_exp():
+                if node.fluent().name in ('hostile', 'in-conflict'):
+                    args = node.args
+                    if (args[0].is_parameter_exp()
+                            and args[0].parameter().name == actor
+                            and args[1].is_parameter_exp()):
+                        rivals.add(args[1].parameter().name)
+                return
+            if node.is_not():
+                return
+            for child in node.args:
+                walk(child)
+
+        for pre in action.preconditions:
+            walk(pre)
+        return rivals
+
+    def action_profiles(self, task):
+        """Per lifted action of a parsed domain: the INITIATOR's
+        feature-delta vector, {action name: {feature: int delta}} —
+        extracted from the PDDL effects so it stays in sync with the
+        domain. Conventions: the actor is the first parameter (the
+        same convention the news pricing and utility.lp use — actions
+        with a group-typed first parameter are population moves and
+        are skipped); symmetric fluents are counted actor-first only;
+        zero-delta features are omitted. The rival_economy delta
+        counts economy losses of parameters the preconditions prove
+        hostile-or-worse with the actor."""
+        profiles = {}
+        for a in task.actions:
+            if not a.parameters or a.parameters[0].type.name != 'country':
+                continue
+            actor = a.parameters[0].name
+            rivals = self._rival_params(a)
+            delta = {}
+
+            def bump(feature, d):
+                if d:
+                    delta[feature] = delta.get(feature, 0) + d
+
+            for eff in a.effects:
+                name = eff.fluent.fluent().name
+                args = [arg.parameter().name if arg.is_parameter_exp() else None
+                        for arg in eff.fluent.args]
+                if eff.kind.name in ('INCREASE', 'DECREASE'):
+                    d = int(eff.value.constant_value()) * (
+                        1 if eff.kind.name == 'INCREASE' else -1)
+                    if name == 'economy':
+                        if args[0] == actor:
+                            bump('economy', d)
+                        elif args[0] in rivals:
+                            bump('rival_economy', d)
+                    continue
+                sign = 1 if eff.value.is_true() else -1
+                if name in ('partners', 'allied') and args[0] == actor:
+                    bump(name, sign)
+                elif name in self.LADDER_FEATURE and args[0] == actor:
+                    bump(self.LADDER_FEATURE[name], sign)
+                elif name == 'sanctions' and len(args) > 1 and args[1] == actor:
+                    bump('sanctioned', sign)
+                elif name == 'mobilized' and len(args) > 1 and args[1] == actor:
+                    bump('threatened', sign)
+                elif name in self.UNREST and len(args) > 1 and args[1] == actor:
+                    bump('unrest', sign)
+            profiles[a.name] = delta
+        return profiles
+
+    def menu_for(self, level, has_talks, has_partners, adjacent):
+        """The decodable dyadic moves available at a state, {action:
+        CAMEO root}. State-level guards only — static gates
+        (revisionist, major-power, mobilized) are deliberately
+        ignored: observed behavior outruns the toy gates, and the menu
+        should reflect what the actor visibly chose among. The
+        subclass override point for a different decoding policy."""
+        menu = {}
+        if level == 'neutral':
+            menu['demand'] = '10'
+            if not has_partners:
+                menu['forge-ties'] = '06'
+                menu['provide-aid'] = '07'
+        elif level == 'tense':
+            menu['threaten'] = '13'
+            menu['consult'] = '04'
+            if has_talks:
+                menu['negotiate'] = '05'
+                menu['expel-diplomats'] = '16'
+        elif level == 'hostile':
+            menu['impose-sanctions'] = '17'
+            if adjacent:
+                menu['skirmish'] = '19'
+            if has_talks:
+                menu['deescalate'] = '08'
+        elif level == 'in-conflict':
+            menu['offensive'] = '19'
+            if has_talks:
+                menu['ceasefire'] = '08'
+        return menu
+
+    def decode_week(self, state, counts):
+        """One window's dyadic events as choice observations:
+        [(actor, chosen action, [menu actions], weight)]. state is
+        dyad_relations' output — (ladder per pair, talks pairs,
+        partners pairs), keys canonicalized here; counts is
+        event_frequencies' {(a, b, root): n}. The CAMEO root names
+        the family, the classified state disambiguates it; events the
+        state-guarded menu cannot explain are skipped and counted.
+        Weights are the decodable count shares per (actor, target) —
+        coverage-normalized, so volume does not impersonate
+        preference. Returns (observations, skipped events)."""
+        ladder, talks, partners = state
+        ladder = {tuple(sorted(p)): level for p, level in ladder.items()}
+        talks = {tuple(sorted(p)) for p in talks}
+        partners = {tuple(sorted(p)) for p in partners}
+
+        by_pair = {}
+        for (a, b, root), n in counts.items():
+            if a != b:
+                by_pair.setdefault((a, b), {})[root] = n
+
+        observations, skipped = [], 0
+        for (a, b), roots in sorted(by_pair.items()):
+            pair = tuple(sorted((a, b)))
+            level = ladder.get(pair)
+            if level is None:
+                skipped += sum(roots.values())
+                continue
+            menu = self.menu_for(level, pair in talks, pair in partners,
+                                 frozenset(pair) in self.grounder.ADJACENT)
+            action_of = {root: act for act, root in menu.items()}
+            matched = {root: n for root, n in roots.items()
+                       if root in action_of}
+            skipped += sum(roots.values()) - sum(matched.values())
+            total = sum(matched.values())
+            if not total or len(menu) < 2:
+                continue
+            for root, n in sorted(matched.items()):
+                observations.append((a, action_of[root],
+                                     sorted(menu), n / total))
+        return observations, skipped
+
+    def fit(self, observations, profiles, prior):
+        """Multinomial logit by gradient ascent, P(action) ~
+        exp(W_c . delta) with W_c = global + offset_c: the global
+        L2-shrunk toward the prior (ln-odds), the offsets toward
+        zero — the prior is the belief, data moves each weight only
+        where it has evidence, and countries with little data keep
+        the prior. Returns ({country: {feature: ln-odds}}, pooled
+        {feature: ln-odds})."""
+        delta = lambda name, f: profiles.get(name, {}).get(f, 0)
+        prior = {f: prior.get(f, 0.0) for f in self.FEATURES}
+        countries = sorted({c for c, _, _, _ in observations})
+        g = dict(prior)
+        offsets = {c: dict.fromkeys(self.FEATURES, 0.0) for c in countries}
+        volume = {c: max(sum(w for cc, _, _, w in observations if cc == c),
+                         1.0) for c in countries}
+        total = max(sum(w for _, _, _, w in observations), 1.0)
+
+        for _ in range(self.ITERATIONS):
+            grad_g = dict.fromkeys(self.FEATURES, 0.0)
+            grad_o = {c: dict.fromkeys(self.FEATURES, 0.0) for c in countries}
+            for c, chosen, menu, weight in observations:
+                w = {f: g[f] + offsets[c][f] for f in self.FEATURES}
+                score = [sum(w[f] * d for f, d in
+                             profiles.get(m, {}).items())
+                         for m in menu]
+                top = max(score)         # softmax stability shift
+                exps = [math.exp(s - top) for s in score]
+                z = sum(exps)
+                for f in self.FEATURES:
+                    expected = sum(e * delta(m, f)
+                                   for e, m in zip(exps, menu)) / z
+                    push = weight * (delta(chosen, f) - expected)
+                    grad_g[f] += push
+                    grad_o[c][f] += push
+            for f in self.FEATURES:
+                g[f] += self.LEARNING_RATE * (
+                    grad_g[f] / total - self.SHRINK * (g[f] - prior[f]))
+            for c in countries:
+                for f in self.FEATURES:
+                    offsets[c][f] += self.LEARNING_RATE * (
+                        grad_o[c][f] / volume[c]
+                        - self.SHRINK * offsets[c][f])
+
+        return ({c: {f: g[f] + o for f, o in offsets[c].items()}
+                 for c in countries}, g)
+
+    def estimate(self, task):
+        """The estimation, on exactly the period and cast that ground
+        the task: decode the grounding window's events
+        (task.event_record, attached by ground()) against the
+        window's classified state (the grounder's dyad_relations —
+        the same grounding.lp instrument, reading the same memoized
+        aggregates) into model choices, and fit the logit shrunk
+        toward PRIOR. The fitted ln-odds convert to surprise units
+        (x SCALE), so the returned weights ({'default': the pooled
+        profile, plus one entry per observed country}) attach
+        straight to task.utility_record. task: the parsed UP problem
+        whose lifted actions define the feature deltas — ground()
+        hands over the very task it is grounding, so the choices are
+        priced in the same domain that tells the story, from the
+        very week it tells."""
+        profiles = self.action_profiles(task)
+        prior_ln = {f: w / self.SCALE for f, w in self.PRIOR.items()}
+        observations, _ = self.decode_week(self.grounder.dyad_relations(),
+                                           task.event_record)
+        fitted, pooled = self.fit(observations, profiles, prior_ln)
+        surprise = lambda ws: {f: round(w * self.SCALE) for f, w in ws.items()
+                               if round(w * self.SCALE)}
+        return {'default': surprise(pooled),
+                **{c: surprise(ws) for c, ws in sorted(fitted.items())}}
