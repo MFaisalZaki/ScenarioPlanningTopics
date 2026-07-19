@@ -319,12 +319,20 @@ Switched on (`ground(..., include_utilities=True)` —
 `UtilityEstimator` learns the weights from the grounding window's
 own revealed choices, shrunk toward its `PRIOR` profile), every beat
 that leaves its own initiator worse off by the weighted state
-features would count against the telling at priority 0 — *below*
-breadth: among the widest admissible weeks, the most rational one
-wins — and the report would gain a winners-and-losers ledger
-(`utilityShift/2`). Borvia's demands, which raise its own
-`tense_dyad` count, would each carry a rationality penalty unless
-its weights say it minds tension little.
+features would enter the raw ledger — and be judged by the
+CAMPAIGN at the window's close: forgiven if the initiator ends the
+week at or above where it began it, counted against the telling at
+priority 0 if not — *below* breadth: among the widest admissible
+weeks, the most rational one wins — and forbidden outright past
+`irrationalityMax`. Borvia's demands, which raise its own
+`tense_dyad` count, would carry a rationality penalty only if the
+week never pays borvia back for the pressure. The backdown price
+would make borvia's later `deescalate` on a dyad it escalated cost
+standing, the diversion payoff would make an embattled government's
+outward hostility rational, an unanswered war act would price its
+victim's silence — and the report would gain a winners-and-losers
+ledger (`utilityShift/2`) plus the per-beat price atoms
+(`irrationality/2`, `backdownAt/2`, `unansweredAggression/1`).
 
 ## Reproduce it
 

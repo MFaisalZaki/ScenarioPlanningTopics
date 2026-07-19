@@ -63,6 +63,16 @@
 %% innocent by smoothing; this week's own reports count in a class's
 %% favor because the walk includes the window.
 %%
+%% And a third: the JOINT ENVELOPE. Both verdicts above judge each
+%% beat ALONE, so a week of beats each just under the floor passes
+%% while being jointly wild. beatSurplus prices every told beat's
+%% excess over a baseline (surpriseBase, defaults.lp) and the week's
+%% total excess may not top the slack (surpriseSlack): one beat at
+%% the very floor still fits alone, a pile-up of near-floor beats
+%% does not. Still a gate, not an objective — the surplus sum is
+%% never minimized, and which admissible week is told stays the
+%% standing question's business.
+%%
 %% REQUIRES: eventName/actionBase from soundness.lp; acted from
 %% pacing.lp; has/initialState/holds from the compiled task facts;
 %% ladder/1 from report.lp; surpriseMax/1 and pairFloor/1 from
@@ -70,7 +80,8 @@
 %% nothing).
 %% PROVIDES: costPair/3 — the pair the news feed scores each beat on
 %% — read by shapes.lp (multi_theater) and utility.lp (the
-%% initiator convention).
+%% initiator convention); beatCost/2, each told beat's price,
+%% #shown so a told story explains where its surprise sits.
 %% ENABLED BY: observed/4 facts (dumped whenever a record exists);
 %% rootPrior/4 facts switch on the conditional envelope (and judge
 %% even a silent pair); pairPrior/4 + pairVolume/3 switch on the
@@ -105,6 +116,8 @@ def blend(n, total, k, m, roots, ess):
 #defined observable/3.
 #defined mutualEvent/1.
 #defined surpriseMax/1.
+#defined surpriseBase/1.
+#defined surpriseSlack/1.
 #defined rootPrior/4.
 #defined priorEss/1.
 #defined pairPrior/4.
@@ -300,3 +313,20 @@ priced(t) :- stepCost(t, _), acted(t).
 histCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
                   pairHistCost(B, A, C, W).
 :- histCost(t, W), pairFloor(F), W > F, acted(t).
+
+% each told beat's price in excess of the joint envelope's baseline
+% (surpriseBase, defaults.lp) — the coin the envelope counts
+beatSurplus(t, W - B) :- stepCost(t, W), surpriseBase(B), W > B,
+                         acted(t).
+
+% ...and the price itself, shown: which beats carry the week's
+% surprise (pure diagnosis, nothing joins on it)
+#show beatCost(t, W) : stepCost(t, W), acted(t).
+
+#program check(t).
+
+% the joint envelope's verdict: the week's total excess over the
+% baseline may not top the slack (surpriseSlack, defaults.lp) —
+% beats admissible one by one may still be jointly against the
+% record
+:- query(t), surpriseSlack(X), #sum { S, T : beatSurplus(T, S) } > X.

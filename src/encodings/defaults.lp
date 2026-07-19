@@ -7,7 +7,11 @@
 %% stack), told in as few beats as carry it (tightestTelling —
 %% priority 1: every beat buys breadth, satisfies a shape, or
 %% scaffolds one that does), all four narrative shapes constrain
-%% the story, and the realism floors stand. The engine generates a
+%% the story, and the realism floors stand — per beat, and jointly
+%% (the surplus envelope below). With utilities on, the rational-
+%% actor gates stand too: unrecovered self-harm past the cap is
+%% out, and the history prices (backdown, diversion, unanswered
+%% aggression) join the priority-0 ledger. The engine generates a
 %% REALISTIC scenario and deliberately attaches no probability to
 %% it: the record and the archive gate what any beat may tell
 %% (realism.lp's envelope), and structure — breadth, tightness,
@@ -45,3 +49,44 @@ surpriseMax(500) :- hasPriors.
 % pair's reporting does. Same conditional-rule idiom as above: the
 % tightest bound wins
 pairFloor(200) :- hasPairHist.
+
+% the joint envelope: the floors judge each beat ALONE, so a week of
+% beats each just under the floor passes while being jointly wild.
+% Every told beat's price in excess of the baseline sums, and the sum
+% may not top the slack. Calibration: one beat at the very floor
+% still fits alone (500 - 350 = 150 — the rare-but-forced attack
+% survives, but then every other beat must price ordinary), while
+% five beats at 290 against the bare record (surplus 450) are out.
+% (A second base fact would double-count surplus — like the floors,
+% extra facts only tighten)
+surpriseBase(200) :- not hasPriors.
+surpriseBase(350) :- hasPriors.
+surpriseSlack(150).
+
+% the irrationality cap (utility.lp — priced with the weights, so
+% inert without them): self-harm is priced, not forbidden — up to
+% here. A beat that costs its own initiator more than this and is
+% never recovered by the window's edge (the campaign judgment) is
+% out, whatever breadth it buys. In the estimator's surprise units:
+% roughly two war-dyad entries and change. Same per-fact idiom as
+% the floors: the tightest bound wins
+irrationalityMax(100).
+
+% the rational-actor prices the estimator cannot learn — they price
+% the story's HISTORY, where revealed preference sees only state
+% deltas — so the analyst sets them here; utility.lp merges them
+% into each country's profile like any learned weight, and a
+% countryWeight/3 fact overrides per country.
+% Backing down — de-escalating a dyad the actor itself escalated —
+% costs standing (NEGATIVE, a cost, like hostile_dyad: the audience
+% cost that keeps standoffs from rationally collapsing at once)...
+backdownWeight(-20).
+% ...diversion pays: while a country's own street is in unrest, an
+% external rival-or-worse dyad relieves the pressure (positive, and
+% held under the unrest weight itself, so fomenting one's own
+% unrest never pays)...
+diversionWeight(10).
+% ...and a war act told against a country and never answered by the
+% window's edge prices the victim's silence (absorbing is sometimes
+% the move: priced, never forbidden)
+unansweredWeight(40).

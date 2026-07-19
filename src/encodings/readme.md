@@ -17,11 +17,11 @@ generator asks the full question with no flags:
 | `defaults.lp` | the standing configuration: elected focal, lexicographic breadth, all four shapes, the realism floor — as facts | always |
 | `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls`; the tightest-telling beat minimum | always (`tightestTelling` switches on the beat minimum) |
 | `soundness.lp` | one connected plot; landmarks (lull-aware); horizon-scaled repetition cap; closed-world falsity | always |
-| `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor. A gate, not an objective | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
+| `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor; the week's *joint* surplus over the baseline capped at the slack. Gates, not objectives | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
 | `report.lp` | net changes at the window's close, plus the per-beat `interaction/4` trace, `#show`n | `hasReport` (any asker) |
 | `focal.lp` | the "what about X?" question; justification machinery; the breadth objective | `focalCountry` / `electFocal` |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
-| `utility.lp` | rational actors: self-harm penalized, winners-and-losers ledger | `defaultWeight`/`countryWeight` facts |
+| `utility.lp` | rational actors: self-harm judged by the campaign (forgiven if recovered, priced if not, forbidden past the cap), audience costs on backdowns, diversionary relief, unanswered war acts priced; winners-and-losers ledger | `defaultWeight`/`countryWeight` facts |
 
 ([`walkthrough.md`](walkthrough.md) takes one toy solve apart rule
 batch by rule batch — what each file carved, derived, gated or
@@ -243,6 +243,20 @@ absence starts to convict, one or two stray codings on a deep
 record do not acquit, and ~1.5% of the pair's reporting does. Thin
 pairs are innocent: with little record there is nothing to refute.
 
+**The joint envelope.** Both verdicts above judge each beat *alone*,
+so a week of beats each just under the floor passes while being
+jointly wild. The third gate closes that: every told beat's price in
+excess of a baseline (`surpriseBase` — 200 bare / 350 under priors,
+`defaults.lp`) sums into `beatSurplus`, and the week's total excess
+may not top `surpriseSlack(150)`. One beat at the very floor still
+fits alone (500 − 350 = 150: the rare-but-forced attack survives,
+but then every other beat must price ordinary); five beats at 290
+against the bare record (surplus 450) are out. Still a gate — the
+surplus sum is a joint log-score under the hood, but nothing is
+minimized and no probability is decoded. Each told beat's price is
+`#show`n as `beatCost(t, W)`, so a generated story explains where
+its surprise sits — the raw material for tuning the floors.
+
 ### `shapes.lp` — narrative constraints, composable
 
 Each `shape/1` fact carves which stories are admissible; all four are
@@ -308,13 +322,46 @@ veto, and the padding trim beside it).
 
 Every country gets a utility: a weighted sum over what the world
 state says about it, recomputed at every beat. A beat that leaves its
-own **initiator** worse off is penalized in proportion to the loss —
-so self-harm counts against a story, never forbids it. The
-initiator is the event's first parameter (the same convention the
-news scoring uses; population moves like protests have no country
-initiator and carry no rationality penalty). The report gains a
-winners-and-losers ledger (`utilityShift/2`): each country's net
-utility change over the story.
+own **initiator** worse off is judged by the **campaign**, not the
+beat: the loss is *forgiven* if the initiator ends the window at or
+above where it began it — nations invest in conflict, and the
+mobilization that buys next week's leverage should not read as
+madness — and otherwise counts against the story in proportion,
+at priority 0. Past `irrationalityMax(100)` (`defaults.lp`) an
+unrecovered loss is **forbidden**: the rational-actor sibling of the
+realism floors, so breadth can no longer buy a catastrophic beat
+nothing redeems. The initiator is the event's first parameter (the
+same convention the news scoring uses; population moves like
+protests have no country initiator and carry no rationality
+penalty). The report gains a winners-and-losers ledger
+(`utilityShift/2`): each country's net utility change over the
+story — and the prices themselves are `#show`n (`irrationality/2`,
+`backdownAt/2`, `unansweredAggression/1`), so a told story explains
+what it paid.
+
+Three prices ride beside the state ledger, covering what the state
+cannot carry:
+
+- **backdown** — de-escalating a dyad the actor itself escalated
+  earlier in the story costs standing (an audience cost). Without
+  it every standoff rationally collapses at once, since stepping
+  down always *improves* the state ledger.
+- **diversion** — while a country's own street is in unrest, holding
+  an external rival-or-worse dyad *pays*, flat per beat: the
+  embattled government that points the street outward is rational,
+  not merely tolerated. The default (+10) sits under the `unrest`
+  weight (−15), so fomenting one's own unrest never pays.
+- **unanswered aggression** — a war act (root 19, directed) told
+  against a country and never answered by the window's edge — no
+  later beat its target initiates back on the aggressor — prices
+  the *victim's* silence. Absorbing is sometimes the move: priced,
+  never forbidden.
+
+Their standing weights live in `defaults.lp` (`backdownWeight`,
+`diversionWeight`, `unansweredWeight`) — the estimator cannot learn
+them, since revealed preference sees state deltas, not story
+history — and `countryWeight` overrides them per country like any
+feature.
 
 The weights arrive as `defaultWeight("feature", W)` (the pooled
 profile) and `countryWeight(Country, "feature", W)` (per-country
@@ -335,24 +382,35 @@ wants more of it, negative = wants less):
 | `threatened` | force postures aimed **at** it (`mobilized B→C`, cameo-v10+) | one front pointed at it |
 | `unrest` | its active street states — discontent, protesting and uprising each count one, so deeper unrest counts more | one active unrest state |
 | `rival_economy` | each point of economy held by countries it is hostile-or-worse with | one point of a rival's strength — weight it **negative**: the rival's strength is your loss, so grinding it down is your gain. This single term is what makes coercion (sanctions, war) *instrumentally rational* rather than pure self-harm |
+| `diversion` | unrest at home coinciding with a rival-or-worse dyad abroad | flat while both hold (positive: the street pointed outward; standing default `diversionWeight`) |
+| `backdown` | each de-escalation of a dyad the actor itself escalated | one backdown beat (**negative**: an audience cost, priced per beat outside the state ledger; standing default `backdownWeight`) |
 
 A weight naming any other feature admits no story at all (the
 `knownFeature` guard) rather than silently penalizing nothing.
 
 **Example.** With borvia weighting `tense_dyad` at −5, a
 `demand(borvia, cedra)` beat that takes the dyad neutral→tense drops
-borvia's own utility by 5, and
+borvia's own utility by 5 into the raw ledger (`selfHarm/2`); at the
+window's close the campaign judgment reads it back —
 
 ```prolog
-#minimize { D, t, "irrationality" : irrational(t, D) }.
+aheadAtClose(C) :- query(t), hasUtility, utilAt(C, 0, U0),
+                   utilAt(C, t, U1), U1 >= U0.
+recovered(T)    :- query(t), selfHarm(T, _), actorOf(T, C),
+                   aheadAtClose(C).
+irrational(T, D) :- query(t), selfHarm(T, D), not recovered(T).
+#minimize { D, T, "irrationality" : irrational(T, D) }.
 ```
 
-adds 5 to the story's penalty at priority 0 — *below* the breadth
-objective (priority 2), so among the widest admissible weeks the
-most rational telling wins. The `rival_economy` term is what redeems
-coercion: if sanctions cost the imposer 2 economy-weighted points
+— so if borvia's pressure ends the story having won it something
+(the demand conceded, the rival ground down), the beat costs
+nothing; if the campaign never pays, the 5 lands at priority 0 —
+*below* the breadth objective (priority 2), so among the widest
+admissible weeks the most rational telling wins. The
+`rival_economy` term is what redeems coercion in the state ledger
+itself: if sanctions cost the imposer 2 economy-weighted points
 but grind a rival's economy by 4 with `rival_economy` at −3, the net
-delta is positive and the beat carries no penalty at all.
+delta is positive and the beat never enters the ledger at all.
 
 Where the weights come from: `ground(include_utilities=True)` —
 `UtilityEstimator` in `src/gdelt_grounding.py` learns them from the
@@ -363,9 +421,10 @@ estimator's `PRIOR` profile. One thin week moves each weight only
 where it carries evidence; everything else keeps the prior. Off by
 default.
 
-One honest caveat: rationality here is myopic (per-beat deltas): an
-arc that sacrifices now to win later pays a small penalty at the
-sacrifice.
+One honest caveat: the campaign judgment reads the window's edge,
+not the beat's own future — a sacrifice recovered *after* the
+window closes still pays its price. The window is the story; what
+it cannot show, it cannot forgive.
 
 ### `report.lp` — where the world stands when the window closes
 
@@ -414,7 +473,12 @@ an objective, and no probability is computed anywhere:
 |---|---|---|---|
 | 2 | breadth: the focal ladder shifted with as many countries as possible | `#maximize { 1@2, C : focalLadderMoved(C), ... }` | `maximizeLadderShifts` (a standing default) |
 | 1 | the tightest telling: fewest acted beats | `#minimize { 1@1, t : acted(t), ... }` | `tightestTelling` (a standing default) |
-| 0 | irrationality: initiator self-harm, summed | `#minimize { D, t, "irrationality" : irrational(t, D) }` | `defaultWeight`/`countryWeight` facts (opt-in) |
+| 0 | the rational-actor ledger, summed: unrecovered self-harm (the campaign judgment), backdown audience costs, unanswered war acts | `#minimize { D, T, "irrationality" : irrational(T, D) }` + the `"backdown"` and `"unanswered"` terms | `defaultWeight`/`countryWeight` facts (opt-in) |
+
+Two gates stand beside the stack rather than in it: the realism
+floors (per-beat and joint — `realism.lp`) and the irrationality cap
+(`irrationalityMax`, with utilities on) — inadmissibility, not cost,
+so breadth can never outbid them.
 
 The middle level exists because beats are unpriced: any beat whose
 effect survives to the report is self-justifying under
@@ -453,11 +517,11 @@ what actually changes in the solve.
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)`; `allowLulls` above 6 | the window length in beats — beats are weeks (a maximum, not a quota); long horizons pace with legal lulls and a scaled repetition cap |
 | `--history-weeks N` (default 26) | dense `rootPrior/4` + `pairPrior/4` + `pairVolume/3` (`task.prior_record`, the `HistoryEstimator` walk) | the realism base rates: the envelope goes level-conditional and prior-blended — war admissible where the story has earned it — the floor loosens to 500 to match the blend's honest tails, and the pair-history gate switches on (`pairFloor(200)`): classes a well-reported pair's own record refutes are out. `0` = the bare record envelope at floor 300, no gate |
-| `--utilities` (`ground(include_utilities=True)`) | `defaultWeight/2`, `countryWeight/3` | rational-actor penalties: initiator self-harm counts against the telling (below breadth), and the report gains the winners-and-losers ledger. The weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
+| `--utilities` (`ground(include_utilities=True)`) | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: unrecovered initiator self-harm counts against the telling (below breadth) and is forbidden past `irrationalityMax`; backdowns, diversion and unanswered war acts price alongside (their standing weights in `defaults.lp`); the report gains the winners-and-losers ledger and the per-beat price atoms. The state weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if the breadth optimum is not proven |
 | *(API only)* `task.allow_lulls` | `allowLulls` | force lull pacing at short horizons (tests, experiments) |
 | *(API only)* `task.prior_record` | as `--history-weeks` | hand-fed base rates — the estimator's shape, any source |
-| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `tightestTelling`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors), `pairFloor(200)` (under pair history) | every run elects the focal ("whose standing can this window move the most?"), breadth tops the stack with the beat minimum under it, all four shapes hold, and the realism floor and pair-history gate stand; edit `defaults.lp` to change the standing question |
+| *(default, `defaults.lp`)* | `electFocal`, `maximizeLadderShifts`, `tightestTelling`, `shape/1` ×4, `surpriseMax` (300 bare / 500 under priors), `pairFloor(200)` (under pair history), `surpriseBase`/`surpriseSlack` (the joint envelope), `irrationalityMax(100)` + the `backdownWeight`/`diversionWeight`/`unansweredWeight` prices (bite with utilities on) | every run elects the focal ("whose standing can this window move the most?"), breadth tops the stack with the beat minimum under it, all four shapes hold, and the realism floors — per-beat, pair-history and joint — stand; edit `defaults.lp` to change the standing question |
 | *(API only)* `ground(domain)` | (changes the compiled task) | which world model tells the story (the driver passes the live cameo version) |
 | *(API only)* `task.report_changes` | `reportChanges` | the end-of-story report alone, constraint-free — for reading open-ended stories |
 | *(API only)* `task.extra_facts` | verbatim | raw facts per run — how the tests set standing-question facts (`electFocal`, `maximizeLadderShifts`, `surpriseMax`) and pin stories (`force_beat`) with `defaults.lp` stripped |
