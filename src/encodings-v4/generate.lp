@@ -61,6 +61,17 @@ fwf("impose_sanctions",1). fwf("threaten",1). fwf("demand",1). fwf("mobilize",1)
 fwf("arm_ally",1). fwf("cut_aid",1). fwf("expel_diplomats",1). fwf("protest",1).
 fwf("reject_mediation",1). fwf("divert",1). fwf("withdraw",1).
 fwf("concede_demand",5). fwf("provide_aid",2). fwf("recover",1).
+fwf("form_alliance",3).  fwf("yield_to_pressure",3).
+fwf("ceasefire",2). fwf("deescalate_relief",2). fwf("lift_sanctions",2).
+fwf("reward_reform",2).  fwf("concede",2). fwf("sustain_ally",2).
+fwf("condemn",1). fwf("condemn_aggression",1). fwf("back_ally",1).
+fwf("summit",1). fwf("consult",1). fwf("negotiate",1). fwf("mediate",1).
+fwf("mediate_conflict",1). fwf("forge_ties",1). fwf("deescalate",1).
+fwf("demobilize",1). fwf("ease_repression",1).
+
+% the table is total over the live domain; an event class it does not
+% place pays a default rate — unlisted means "forgot", never "free"
+fwf_listed(N) :- fwf(N,_).
 
 #show occurs/2.
 #show implaus/4.
@@ -109,6 +120,7 @@ stopped(t) :- not acted(t).
 
 %% ---- freq: base rates --------------------------------------------------
 implaus(freq, base_rate(N), t, W) :- beatname(N,t), fwf(N,W).
+implaus(freq, unlisted(N),  t, 3) :- beatname(N,t), not fwf_listed(N).
 
 %% ---- coher: no bolts from the blue ------------------------------------
 relprev(S,T,t) :- h2("hostile",S,T,t-1).     relprev(S,T,t) :- h2("tense",S,T,t-1).
@@ -150,6 +162,15 @@ implaus(rational, lurch(S,T), t, 6) :-
 implaus(rational, wartime_recovery(C), t, 2) :-
     occ1("recover",C,t), h2("in_conflict",C,B,t-1).
 
+% patronage flows downhill: aid from a plainly weaker economy to a
+% plainly stronger one has no rational sender
+implaus(rational, upstream_aid(S,T), t, 7) :-
+    occ2("provide_aid",S,T,t),    econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+implaus(rational, upstream_aid(S,T), t, 7) :-
+    occ3("sustain_ally",S,T,P,t), econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+implaus(rational, upstream_aid(S,T), t, 7) :-
+    occ2("arm_ally",S,T,t),       econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+
 %% ---- dynam: escalation shape --------------------------------------------
 prelude(S,T,t) :- dyad(N,S,T,TT), lvlf(N,L2), L2 >= 2, TT < t.
 prelude(S,T,t) :- h2("mobilized",S,T,t-1).
@@ -180,6 +201,13 @@ conflict_started(S,T,t) :- h2("in_conflict",S,T,t), not h2("in_conflict",S,T,t-1
 implaus(dynam, blitz_peace(S,T), t, 3) :-
     cease_between(S,T,t), conflict_started(S,T,TT), TT >= t-1, TT < t.
 
+% a coercive move is answered once the target moves on the pair in a
+% later beat (counter, concession — any dyad beat back), or once the
+% pair stands down; the check program charges what still dangles
+answered(S,T,TT) :- dyad(_,T,S,t), dyad(_,S,T,TT), TT < t.
+answered(S,T,TT) :- deesc(S,T,t),  dyad(_,S,T,TT), TT < t.
+answered(S,T,TT) :- deesc(T,S,t),  dyad(_,S,T,TT), TT < t.
+
 %% ---- doctrine: IR-theory priors -----------------------------------------
 implaus(doctrine, unripe_peace(S,T), t, 3) :-
     occ2("ceasefire",S,T,t), econ(S,XS,t-1), econ(T,XT,t-1), XS >= 4, XT >= 4.
@@ -204,6 +232,20 @@ implaus(doctrine, gunboat(N,S,T), t, 4) :-
 #program check(t).
 
 :- query(t), not acted(min_len).
+
+% dynam: escalation that dangles — a coercive move the target never
+% answers within the telling reads staged. The last two beats get
+% grace: their answer may fall past the horizon.
+implaus(dynam, dangling(N,S,T), TT, 5) :-
+    query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
+    not answered(S,T,TT), TT <= t-2.
+
+% the standing objective: among admissible stories prefer the widest —
+% the one that leaves the most of the world different from where it
+% started (v1's breadth objective in miniature)
+shifted(R,S,T) :- query(t), h2(R,S,T,t), not h2(R,S,T,0).
+shifted(R,S,T) :- query(t), h2(R,S,T,0), not h2(R,S,T,t).
+#maximize { 1@1,R,S,T : shifted(R,S,T) }.
 
 :- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)     } > b_freq.
 :- query(t), #sum{ W,R,TT : implaus(coher,R,TT,W)    } > b_coher.
