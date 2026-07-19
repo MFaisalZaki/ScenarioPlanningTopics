@@ -30,7 +30,7 @@ clingo.script.enable_python()
 class CAMEOScenarioGenerator:
 
     HERE = os.path.dirname(os.path.abspath(__file__))
-    DOMAINFILE = os.path.join(HERE, 'cameo-v15', 'domain.pddl')  # the live model
+    DOMAINFILE = os.path.join(HERE, 'cameo-v16', 'domain.pddl')  # the live model
 
     # the encoding: every .lp in src/encodings/, always loaded together
     # (each file's header explains it; src/encodings/readme.md maps the
