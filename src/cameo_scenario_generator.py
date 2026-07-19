@@ -36,8 +36,7 @@ class CAMEOScenarioGenerator:
     # (each file's header explains it; src/encodings/readme.md maps the
     # whole set — load order does not matter to ASP)
     ENCODINGS_DIR = os.path.join(HERE, 'encodings')
-    ENCODINGS = sorted(f for f in os.listdir(ENCODINGS_DIR)
-                       if f.endswith('.lp'))
+    ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # how each action reads in the news feed: (CAMEO top-level root,
     # how the feed scores it, whether the event is mutual — mutual
@@ -123,17 +122,6 @@ class CAMEOScenarioGenerator:
             include_utilities=args.get('include_utilities', False),
             history_weeks=args.get('history_weeks', 26))
         self._compile(task, args.get('horizon', 5))
-
-    @classmethod
-    def from_task(cls, task, horizon=5):
-        """The API/test route: compile an already-grounded (or
-        hand-built) task — records ride on the task object exactly as
-        ground() attaches them."""
-        self = cls.__new__(cls)
-        self.gdelt_grounder = GdeltGrounder(
-            [str(o.name) for o in task.objects(task.user_type('country'))])
-        self._compile(task, horizon)
-        return self
 
     def _compile(self, task, horizon):
         """The shared tail of both constructors: compile the task with
