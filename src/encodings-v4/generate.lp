@@ -38,6 +38,11 @@ econ(C,X,0) :- numval(variable(("economy",C)), X, 0).
 % schemas whose first two arguments are not an (actor, target) country pair
 dyad_exempt("mediate"). dyad_exempt("mediate_conflict"). dyad_exempt("divert").
 
+% numeric reads, for the causal chain: which numeric variables an
+% action's guards lean on
+numReads(A,V) :- numPrecondition(A,_,expr(V,_),_), V != none.
+numReads(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
+
 % the window's directed stakes (driver motive/3 facts): what each
 % country is playing for (W > 0) or against (W < 0), on compiled
 % world variables. Absent in standalone runs — every rule reading
@@ -133,6 +138,19 @@ econ(C,X,t) :- numval(variable(("economy",C)), X, t).
 % symmetric pair-interaction memory over a 3-beat window
 touch(S,T,t)   :- involved(S,t), involved(T,t), S != T, country(S), country(T).
 recentb(S,T,t) :- touch(S,T,TT), TT < t, TT >= t-3.
+
+% the causal chain (v1 focal.lp's supports in miniature): T1 wrote
+% (V, Val) and nothing has touched V since — as of t, T1's mark still
+% stands; the beat at t is grounded when it reads a standing mark or
+% leans on a resource an earlier beat moved
+causedAny(V,t)     :- caused(V,_,t), not numVariable(V).
+writer(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
+writer(V,Val,T1,t) :- writer(V,Val,T1,t-1), not causedAny(V,t).
+supports(T1,t) :- occurs(A,t), precondition(A,V,Val), writer(V,Val,T1,t-1).
+numWrote(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
+numWrote(V,t)  :- occurs(A,t), numAssign(A,V,_).
+supports(T1,t) :- occurs(A,t), numReads(A,V), numWrote(V,T1), T1 < t.
+grounded(t)    :- supports(_,t).
 
 % ladder motion, for the net-drift gate (levelAt at 0 comes from the
 % same h2 projection of the init)
@@ -256,6 +274,20 @@ implaus(dynam, stutter(N), t, 2) :-
     sameact(t), beatname(N,t),
     N != "recover", N != "sustain_ally", N != "offensive".
 
+% retelling: the same event class on the same principals anywhere in
+% the telling reads staged — repetition also trivially self-grounds
+% the causal chain, so it must not be cheap. Genuinely sustainable
+% beats are exempt.
+sustained("recover"). sustained("sustain_ally"). sustained("offensive").
+implaus(dynam, retold(N,A), t, 4) :-
+    occ1(N,A,t), occ1(N,A,TT), TT < t, not sustained(N).
+implaus(dynam, retold(N,A,B), t, 4) :-
+    occ2(N,A,B,t), occ2(N,A,B,TT), TT < t, not sustained(N).
+implaus(dynam, retold(N,A,B), t, 4) :-
+    occ3(N,A,B,_,t), occ3(N,A,B,_,TT), TT < t, not sustained(N).
+implaus(dynam, retold(N,A,B), t, 4) :-
+    occ4(N,A,B,_,_,t), occ4(N,A,B,_,_,TT), TT < t, not sustained(N).
+
 conflict_started(S,T,t) :- h2("in_conflict",S,T,t), not h2("in_conflict",S,T,t-1).
 implaus(dynam, blitz_peace(S,T), t, 3) :-
     cease_between(S,T,t), conflict_started(S,T,TT), TT >= t-1, TT < t.
@@ -298,6 +330,15 @@ implaus(doctrine, gunboat(N,S,T), t, 4) :-
 implaus(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
+
+% coher: a story is one telling, not an anthology — every beat either
+% follows from an earlier beat's consequences (grounded: it reads a
+% mark an earlier beat left) or starts a new thread. The opener is
+% free; every further thread-start pays, so by the budget a story
+% carries at most one side plot
+firstBeat(TF) :- query(t), TF = #min{ TT : acted(TT) }.
+implaus(coher, loose_thread(TT), TT, 4) :-
+    query(t), acted(TT), not grounded(TT), firstBeat(TF), TT > TF.
 
 % dynam: the record's ladder churns but barely drifts — thaw and
 % souring balance in the archive (driftRate: |down - up| over all
