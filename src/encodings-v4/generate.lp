@@ -38,6 +38,29 @@ econ(C,X,0) :- numval(variable(("economy",C)), X, 0).
 % schemas whose first two arguments are not an (actor, target) country pair
 dyad_exempt("mediate"). dyad_exempt("mediate_conflict"). dyad_exempt("divert").
 
+% the window's directed stakes (driver motive/3 facts): what each
+% country is playing for (W > 0) or against (W < 0), on compiled
+% world variables. Absent in standalone runs — every rule reading
+% them just goes quiet.
+#defined motive/3.
+
+% affiliative stakes: a positive motive on these fluents reads
+% "S wants good relations with T" — coercing T attacks the very
+% relationship S is playing for
+stakeTie("partners"). stakeTie("allied").
+stakeWith(S,T) :- motive(S, variable((F, S, T)), W), stakeTie(F), W > 0.
+stakeWith(S,T) :- motive(S, variable((F, T, S)), W), stakeTie(F), W > 0.
+
+% adversarial stakes: a reason S might coerce T — S plays against
+% some state touching T, or for a non-affiliative claim on T
+advStake(S,T) :- motive(S, variable((_, T, _)), W), W < 0, country(T).
+advStake(S,T) :- motive(S, variable((_, _, T)), W), W < 0, country(T).
+advStake(S,T) :- motive(S, variable((F, S, T)), W), W > 0, not stakeTie(F).
+advStake(S,T) :- motive(S, variable((_, T)), W), W > 0, country(T).
+
+% the relation ladder's rungs, for drift tracking
+lrank("neutral",0). lrank("tense",1). lrank("hostile",2). lrank("in_conflict",3).
+
 % escalation-ladder level (unlisted = 0)
 lvlf("attack",4).  lvlf("strike",4).   lvlf("offensive",4).  lvlf("occupy",4).
 lvlf("join_war",4). lvlf("liberate",4). lvlf("crush_uprising",4).
@@ -49,25 +72,27 @@ lvlf("exploit_occupation",2).
 lvlf("reject_mediation",1). lvlf("renounce_alliance",1). lvlf("backslide",1).
 lvlf("defect_to",1). lvlf("divert",1).
 
-% frequency cost = base-rate rarity of the event class (unlisted = free)
-fwf("government_falls",8).
-fwf("join_war",6).  fwf("surrender",6).
-fwf("strike",5).    fwf("occupy",5).   fwf("defect_to",5). fwf("crush_uprising",5).
-fwf("attack",4).    fwf("liberate",4).
-fwf("offensive",3). fwf("rise_up",3).  fwf("renounce_alliance",3).
-fwf("skirmish",2).  fwf("crackdown",2). fwf("backslide",2).
-fwf("exploit_occupation",2). fwf("sanction_dependent",2). fwf("sanction_supplier",2).
-fwf("impose_sanctions",1). fwf("threaten",1). fwf("demand",1). fwf("mobilize",1).
-fwf("arm_ally",1). fwf("cut_aid",1). fwf("expel_diplomats",1). fwf("protest",1).
-fwf("reject_mediation",1). fwf("divert",1). fwf("withdraw",1).
-fwf("concede_demand",5). fwf("provide_aid",2). fwf("recover",1).
-fwf("form_alliance",3).  fwf("yield_to_pressure",3).
-fwf("ceasefire",2). fwf("deescalate_relief",2). fwf("lift_sanctions",2).
-fwf("reward_reform",2).  fwf("concede",2). fwf("sustain_ally",2).
-fwf("condemn",1). fwf("condemn_aggression",1). fwf("back_ally",1).
-fwf("summit",1). fwf("consult",1). fwf("negotiate",1). fwf("mediate",1).
-fwf("mediate_conflict",1). fwf("forge_ties",1). fwf("deescalate",1).
-fwf("demobilize",1). fwf("ease_repression",1).
+% frequency cost = base-rate rarity of the event class, derived from
+% the record itself: the driver counts each CAMEO root's observed
+% volume over the walked history and dumps rootRate(R, W) — the
+% commonest root costs 1, every halving of the record costs one more,
+% capped at 8 — joined per event class through the news-feed table
+% (observable/3). sev/2 adds the fine structure the root data cannot
+% see: a coup and a street protest are both root 14, an occupation
+% and a skirmish both root 19. Standalone runs without driver facts
+% price every beat at the flat unlisted default instead.
+#defined rootRate/2.
+#defined observable/3.
+sev("government_falls",6). sev("rise_up",2).
+sev("join_war",4). sev("surrender",5). sev("occupy",3). sev("strike",3).
+sev("attack",2). sev("liberate",2). sev("offensive",1).
+sev("defect_to",4). sev("renounce_alliance",2).
+sev("crush_uprising",3). sev("backslide",1). sev("exploit_occupation",1).
+sev("concede_demand",4). sev("yield_to_pressure",2).
+sev("form_alliance",2). sev("ceasefire",1). sev("lift_sanctions",1).
+sev("reward_reform",1). sev("provide_aid",1). sev("sustain_ally",1).
+fwf(N, W+D) :- observable(N, R, _), rootRate(R, W), sev(N, D).
+fwf(N, W)   :- observable(N, R, _), rootRate(R, W), not sev(N, _).
 
 % the table is total over the live domain; an event class it does not
 % place pays a default rate — unlisted means "forgot", never "free"
@@ -109,6 +134,15 @@ econ(C,X,t) :- numval(variable(("economy",C)), X, t).
 touch(S,T,t)   :- involved(S,t), involved(T,t), S != T, country(S), country(T).
 recentb(S,T,t) :- touch(S,T,TT), TT < t, TT >= t-3.
 
+% ladder motion, for the net-drift gate (levelAt at 0 comes from the
+% same h2 projection of the init)
+levelAt(S,T,L,t) :- h2(L,S,T,t), lrank(L,_).
+levelAt(S,T,L,0) :- h2(L,S,T,0), lrank(L,_).
+downshift(S,T,t) :- levelAt(S,T,L1,t-1), levelAt(S,T,L2,t),
+                    lrank(L1,R1), lrank(L2,R2), R2 < R1.
+upshift(S,T,t)   :- levelAt(S,T,L1,t-1), levelAt(S,T,L2,t),
+                    lrank(L1,R1), lrank(L2,R2), R2 > R1.
+
 % one beat per step at most; the driver strips the base encoding's
 % exactly-one rule expecting the pacing choice to live here
 {occurs(Action, t) : action(Action)} 1.
@@ -146,6 +180,14 @@ pressed(S,T,t) :- h2("mobilized",T,S,t-1).
 implaus(coher, capitulation(S,T), t, 8) :-
     occ2(N,S,T,t), concil(N), country(S), country(T), not pressed(S,T,t).
 
+% campaigns need stakes: one unprovoked serious move may be posturing,
+% a second against the same country is a campaign — and a campaign
+% with no adversarial stake behind it and no provocation is theater
+campaign(S,T,t) :- dyad(N2,S,T,t), lvlf(N2,L2), L2 >= 2,
+                   dyad(N1,S,T,TT), TT < t, lvlf(N1,L1), L1 >= 2.
+implaus(coher, groundless_campaign(S,T), t, 7) :-
+    campaign(S,T,t), not advStake(S,T), not pressed(S,T,t).
+
 %% ---- rational: actor consistency ---------------------------------------
 implaus(rational, kick_when_down(N,S,T), t, 5) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 3, econ(T,X,t-1), X <= 0.
@@ -170,6 +212,23 @@ implaus(rational, upstream_aid(S,T), t, 7) :-
     occ3("sustain_ally",S,T,P,t), econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
 implaus(rational, upstream_aid(S,T), t, 7) :-
     occ2("arm_ally",S,T,t),       econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+
+% coercing the relationship you play for: an unprovoked serious move
+% against a country whose good relations are your own stated stake
+implaus(rational, coerce_stake(S,T), t, 5) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, stakeWith(S,T), not pressed(S,T,t).
+
+% an own goal: one action per beat means the beat's actor owns every
+% state change of the beat — charge whoever moves the world against
+% their own stake, proportional to the stake
+actor(A,t) :- occ1(_,A,t).       actor(A,t) :- occ2(_,A,_,t).
+actor(A,t) :- occ3(_,A,_,_,t).   actor(A,t) :- occ4(_,A,_,_,_,t).
+stakeLost(C,V,t) :- motive(C,V,W), W > 0,
+    holds(V, value(V,true), t-1), not holds(V, value(V,true), t).
+stakeLost(C,V,t) :- motive(C,V,W), W < 0,
+    not holds(V, value(V,true), t-1), holds(V, value(V,true), t).
+implaus(rational, own_goal(C,V), t, WW) :-
+    stakeLost(C,V,t), actor(C,t), motive(C,V,W), WW = |W|/5.
 
 %% ---- dynam: escalation shape --------------------------------------------
 prelude(S,T,t) :- dyad(N,S,T,TT), lvlf(N,L2), L2 >= 2, TT < t.
@@ -240,9 +299,25 @@ implaus(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
 
-% the standing objective: among admissible stories prefer the widest —
-% the one that leaves the most of the world different from where it
-% started (v1's breadth objective in miniature)
+% dynam: the record's ladder churns but barely drifts — thaw and
+% souring balance in the archive (driftRate: |down - up| over all
+% counted pair-week transitions). A story may drift, net, only about
+% as far as the archive does; monotone reconciliation and monotone
+% collapse both pay per excess step.
+#defined driftRate/2.
+nPair(P) :- query(t), P = #count{ S,T : country(S), country(T), S != T }.
+nDown(D) :- query(t), D = #count{ S,T,TT : downshift(S,T,TT) }.
+nUp(U)   :- query(t), U = #count{ S,T,TT : upshift(S,T,TT) }.
+implaus(dynam, drift_glut, t, (N-A)*2) :-
+    query(t), nDown(D), nUp(U), N = |D-U|,
+    driftRate(K,M), M > 0, nPair(P), A = (P*t*K)/M + 2, N > A.
+
+% the standing objective, motives on top: first serve the stakes the
+% cast is playing for — each country's motive score of the closing
+% state — and only then breadth: among equally-motivated stories
+% prefer the one that leaves the most of the world changed
+#maximize { W@2,C,V : query(t), motive(C,V,W), W > 0, holds(V,value(V,true),t) ;
+           -W@2,C,V : query(t), motive(C,V,W), W < 0, not holds(V,value(V,true),t) }.
 shifted(R,S,T) :- query(t), h2(R,S,T,t), not h2(R,S,T,0).
 shifted(R,S,T) :- query(t), h2(R,S,T,0), not h2(R,S,T,t).
 #maximize { 1@1,R,S,T : shifted(R,S,T) }.

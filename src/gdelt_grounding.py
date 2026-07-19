@@ -663,6 +663,26 @@ class GdeltGrounder:
         envelope's raw material (realism.lp's observed/4 record)."""
         return self.window_frequencies(self.as_of or date.today(), self.days)
 
+    def freq_weights(self, prior=None):
+        """Per-root rarity weights for the plausibility encoding's
+        frequency family, {root: weight}: the commonest root in the
+        record costs 1 and every halving of a root's observed volume
+        costs one more, capped at 8. Counted from the walked history
+        (prior_record) when one was estimated, else from the instance
+        week alone. Roots the record never shows are absent — the
+        driver completes the table over the domain's own vocabulary
+        at the cap."""
+        counts = defaultdict(int)
+        if prior:
+            for (root, _level), k in prior['roots'].items():
+                counts[root] += k
+        else:
+            for (_a, _b, root), n in self.event_frequencies().items():
+                counts[root] += n
+        top = max(counts.values(), default=0)
+        return {root: min(8, 1 + round(math.log2(top / k)))
+                for root, k in counts.items() if k > 0}
+
     # --- window classification (the same rules that ground tasks) ----------
 
     # Status thresholds, calibrated on the week of 2026-06-23..07-06
@@ -937,6 +957,10 @@ class GdeltGrounder:
         if history_weeks:
             estimator = HistoryEstimator(self, history_weeks)
             task.prior_record, task.transition_record = estimator.estimate()
+        # per-root rarity of the record — the driver dumps it as
+        # rootRate/2, the frequency family's data-derived base rates
+        task.freq_record = self.freq_weights(
+            getattr(task, 'prior_record', None))
         return task
 
 

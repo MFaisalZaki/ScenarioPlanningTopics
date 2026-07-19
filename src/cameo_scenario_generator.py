@@ -239,6 +239,36 @@ class CAMEOScenarioGenerator:
         # turns into UNSAT rather than a free beat)
         prior = getattr(task, 'prior_record', None) or {}
         roots = sorted({r for r, _, _ in self.OBSERVABLE.values()})
+
+        # the frequency family's data-derived base rates: per-root
+        # rarity of the record (task.freq_record), completed over the
+        # domain's own roots — a root the record never shows prices
+        # at the cap
+        rate = getattr(task, 'freq_record', None) or {}
+        if rate:
+            lines += [f'rootRate("{root}", {rate.get(root, 8)}).'
+                      for root in roots]
+
+        # the ladder's net weekly drift in the walked record: thaw
+        # and souring nearly balance in the archive, so the encoding
+        # gates a story's net ladder drift (either direction) against
+        # this rate — dumped as |down - up| over all counted
+        # pair-week transitions
+        order = ('neutral', 'tense', 'hostile', 'in-conflict')
+        ladder_rows = (getattr(task, 'transition_record', None)
+                       or {}).get('ladder') or {}
+        if ladder_rows:
+            down = up = m = 0
+            for frm, row in ladder_rows.items():
+                for to, n in row.items():
+                    if frm not in order or to not in order:
+                        continue
+                    m += n
+                    if order.index(to) < order.index(frm):
+                        down += n
+                    elif order.index(to) > order.index(frm):
+                        up += n
+            lines.append(f'driftRate({abs(down - up)}, {m}).')
         if prior:
             k_of, m_of = prior.get('roots', {}), prior.get('levels', {})
             lines += [f'rootPrior("{root}", @q("{level}"), '
