@@ -1,0 +1,227 @@
+%% generate.lp -- minimal PLAUSIBLE single-scenario generation for a
+%% plasp-style task. Self-contained: generation + plausibility criteria.
+%%
+%%   clingo generate.lp TASK.lp                  (clingo binary with python)
+%%   python3 run.py generate.lp TASK.lp          (pip-only setups)
+%%
+%% Plausibility = five criterion families reified as implaus(Fam,Why,T,W),
+%% each capped by a hard per-family budget (defaults are tight; loosen with
+%% -c b_freq=30 etc.). Families never trade off against each other.
+%%   freq      base-rate rarity of event classes
+%%   coher     no bolts from the blue (unmotivated hostility)
+%%   rational  actor consistency
+%%   dynam     escalation shape (no ladder jumps, flip-flops, broken truces)
+%%   doctrine  IR-theory priors (ripeness, audience costs, abandonment)
+%% Optional: --sign-def=rnd --seed=7 to vary which scenario you get.
+
+#const min_len    = 3.
+#const b_freq     = 14.
+#const b_coher    = 6.
+#const b_rational = 6.
+#const b_dynam    = 8.
+#const b_doctrine = 8.
+
+%% ========================================================================
+#program base.
+
+% closed-world completion: compiled inits list only true atoms, but
+% preconditions need explicit false values
+holds(V, value(V,false), 0) :-
+    variable(V), not initialState(V, value(V,true)), not numVariable(V).
+
+country(C) :- has(C, type("country")).
+
+h1(N,A,0)   :- holds(variable((N,A)),   value(variable((N,A)),true),   0).
+h2(N,A,B,0) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), 0).
+econ(C,X,0) :- numval(variable(("economy",C)), X, 0).
+
+% schemas whose first two arguments are not an (actor, target) country pair
+dyad_exempt("mediate"). dyad_exempt("mediate_conflict"). dyad_exempt("divert").
+
+% escalation-ladder level (unlisted = 0)
+lvlf("attack",4).  lvlf("strike",4).   lvlf("offensive",4).  lvlf("occupy",4).
+lvlf("join_war",4). lvlf("liberate",4). lvlf("crush_uprising",4).
+lvlf("skirmish",3).
+lvlf("impose_sanctions",2). lvlf("sanction_dependent",2). lvlf("sanction_supplier",2).
+lvlf("threaten",2). lvlf("demand",2).  lvlf("mobilize",2). lvlf("arm_ally",2).
+lvlf("cut_aid",2).  lvlf("expel_diplomats",2). lvlf("crackdown",2).
+lvlf("exploit_occupation",2).
+lvlf("reject_mediation",1). lvlf("renounce_alliance",1). lvlf("backslide",1).
+lvlf("defect_to",1). lvlf("divert",1).
+
+% frequency cost = base-rate rarity of the event class (unlisted = free)
+fwf("government_falls",8).
+fwf("join_war",6).  fwf("surrender",6).
+fwf("strike",5).    fwf("occupy",5).   fwf("defect_to",5). fwf("crush_uprising",5).
+fwf("attack",4).    fwf("liberate",4).
+fwf("offensive",3). fwf("rise_up",3).  fwf("renounce_alliance",3).
+fwf("skirmish",2).  fwf("crackdown",2). fwf("backslide",2).
+fwf("exploit_occupation",2). fwf("sanction_dependent",2). fwf("sanction_supplier",2).
+fwf("impose_sanctions",1). fwf("threaten",1). fwf("demand",1). fwf("mobilize",1).
+fwf("arm_ally",1). fwf("cut_aid",1). fwf("expel_diplomats",1). fwf("protest",1).
+fwf("reject_mediation",1). fwf("divert",1). fwf("withdraw",1).
+
+#show occurs/2.
+#show implaus/4.
+
+%% ========================================================================
+#program step(t).
+
+% baseical projections (@base strips compiled _N variant suffixes)
+occ1(@base(N),A,t)       :- occurs(action((N,A)), t).
+occ2(@base(N),A,B,t)     :- occurs(action((N,A,B)), t).
+occ3(@base(N),A,B,C,t)   :- occurs(action((N,A,B,C)), t).
+occ4(@base(N),A,B,C,D,t) :- occurs(action((N,A,B,C,D)), t).
+
+beatname(N,t) :- occ1(N,_,t).
+beatname(N,t) :- occ2(N,_,_,t).
+beatname(N,t) :- occ3(N,_,_,_,t).
+beatname(N,t) :- occ4(N,_,_,_,_,t).
+
+involved(A,t) :- occ1(_,A,t).
+involved(A,t) :- occ2(_,A,_,t).     involved(B,t) :- occ2(_,_,B,t).
+involved(A,t) :- occ3(_,A,_,_,t).   involved(B,t) :- occ3(_,_,B,_,t).
+involved(C,t) :- occ3(_,_,_,C,t).
+involved(A,t) :- occ4(_,A,_,_,_,t). involved(B,t) :- occ4(_,_,B,_,_,t).
+involved(C,t) :- occ4(_,_,_,C,_,t). involved(D,t) :- occ4(_,_,_,_,D,t).
+
+dyad(N,S,T,t) :- occ2(N,S,T,t), country(S), country(T), not dyad_exempt(N).
+dyad(N,S,T,t) :- occ3(N,S,T,X,t), country(S), country(T), not dyad_exempt(N).
+dyad("join_war",X,S,t) :- occ4("join_war",X,S,T,P,t).
+
+h1(N,A,t)   :- holds(variable((N,A)),   value(variable((N,A)),true),   t).
+h2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
+econ(C,X,t) :- numval(variable(("economy",C)), X, t).
+
+% symmetric pair-interaction memory over a 3-beat window
+touch(S,T,t)   :- involved(S,t), involved(T,t), S != T, country(S), country(T).
+recentb(S,T,t) :- touch(S,T,TT), TT < t, TT >= t-3.
+
+% one beat per step at most; the driver strips the base encoding's
+% exactly-one rule expecting the pacing choice to live here
+{occurs(Action, t) : action(Action)} 1.
+acted(t)   :- occurs(_, t).
+stopped(t) :- not acted(t).
+
+% story shape: silence is absorbing
+:- acted(t), stopped(t-1), t > 1.
+
+%% ---- freq: base rates --------------------------------------------------
+implaus(freq, base_rate(N), t, W) :- beatname(N,t), fwf(N,W).
+
+%% ---- coher: no bolts from the blue ------------------------------------
+relprev(S,T,t) :- h2("hostile",S,T,t-1).     relprev(S,T,t) :- h2("tense",S,T,t-1).
+relprev(S,T,t) :- h2("in_conflict",S,T,t-1). relprev(S,T,t) :- h2("sanctions",S,T,t-1).
+relprev(S,T,t) :- h2("talks",S,T,t-1).       relprev(S,T,t) :- h2("partners",S,T,t-1).
+relprev(S,T,t) :- h2("allied",S,T,t-1).      relprev(S,T,t) :- h2("mobilized",S,T,t-1).
+relprev(S,T,t) :- h2("dependent",S,T,t-1).   relprev(S,T,t) :- h2("adjacent",S,T,t-1).
+relprev(S,T,t) :- h2("aid",S,T,t-1).         relprev(S,T,t) :- h2("occupies",S,T,t-1).
+relsymprev(S,T,t) :- relprev(S,T,t).  relsymprev(S,T,t) :- relprev(T,S,t).
+
+implaus(coher, bolt(N,S,T), t, 8) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 1,
+    not relsymprev(S,T,t), not recentb(S,T,t).
+
+%% ---- rational: actor consistency ---------------------------------------
+implaus(rational, kick_when_down(N,S,T), t, 5) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3, econ(T,X,t-1), X <= 0.
+
+implaus(rational, punish_concession(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2,
+    occ2("concede_demand",T,S,TT), TT >= t-2, TT < t.
+
+capit(S,T,t) :- occ2("concede_demand",S,T,t).
+capit(S,T,t) :- occ2("surrender",S,T,t).
+implaus(rational, lurch(S,T), t, 6) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3, capit(S,T,TT), TT >= t-2, TT < t.
+
+implaus(rational, wartime_recovery(C), t, 2) :-
+    occ1("recover",C,t), h2("in_conflict",C,B,t-1).
+
+%% ---- dynam: escalation shape --------------------------------------------
+prelude(S,T,t) :- dyad(N,S,T,TT), lvlf(N,L2), L2 >= 2, TT < t.
+prelude(S,T,t) :- h2("mobilized",S,T,t-1).
+prelude(S,T,t) :- h2("sanctions",S,T,t-1).
+implaus(dynam, ladder_jump(N,S,T), t, 5) :-
+    dyad(N,S,T,t), lvlf(N,4),
+    not h2("in_conflict",S,T,t-1), not prelude(S,T,t).
+
+deesc(S,T,t) :- occ2("deescalate",S,T,t).
+deesc(S,T,t) :- occ2("ceasefire",S,T,t).
+deesc(S,T,t) :- occ2("demobilize",S,T,t).
+deesc(S,T,t) :- occ3("deescalate_relief",S,T,P,t).
+deesc(S,T,t) :- occ3("lift_sanctions",S,T,P,t).
+implaus(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
+
+cease_between(S,T,t) :- occ2("ceasefire",S,T,t).
+cease_between(S,T,t) :- occ2("ceasefire",T,S,t).
+implaus(dynam, truce_broken(S,T), t, 6) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3, cease_between(S,T,TT), TT >= t-3, TT < t.
+
+sameact(t) :- occurs(A,t), occurs(A,t-1).
+implaus(dynam, stutter(N), t, 2) :-
+    sameact(t), beatname(N,t),
+    N != "recover", N != "sustain_ally", N != "offensive".
+
+conflict_started(S,T,t) :- h2("in_conflict",S,T,t), not h2("in_conflict",S,T,t-1).
+implaus(dynam, blitz_peace(S,T), t, 3) :-
+    cease_between(S,T,t), conflict_started(S,T,TT), TT >= t-1, TT < t.
+
+%% ---- doctrine: IR-theory priors -----------------------------------------
+implaus(doctrine, unripe_peace(S,T), t, 3) :-
+    occ2("ceasefire",S,T,t), econ(S,XS,t-1), econ(T,XT,t-1), XS >= 4, XT >= 4.
+
+climb(S,T,t) :- occ2("concede_demand",S,T,t).
+climb(S,T,t) :- occ2("deescalate",S,T,t).
+hurt(S,TT,t) :- econ(S,X1,TT), econ(S,X2,t-1), X2 < X1.
+implaus(doctrine, audience_cost(S,T), t, 5) :-
+    climb(S,T,t), occ2("threaten",S,T,TT), TT >= t-3, TT < t, not hurt(S,TT,t).
+
+implaus(doctrine, abandonment(A,B), t, 4) :-
+    occ2("renounce_alliance",A,B,t), h2("in_conflict",B,C,t-1).
+implaus(doctrine, abandonment(A,B), t, 4) :-
+    occ3("defect_to",A,B,C,t), h2("in_conflict",B,D,t-1).
+
+implaus(doctrine, gunboat(N,S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,4),
+    h1("major_power",S,t-1), not h1("revisionist",S,t-1),
+    not h2("sanctions",S,T,t-1).
+
+%% ========================================================================
+#program check(t).
+
+:- query(t), not acted(min_len).
+
+:- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)     } > b_freq.
+:- query(t), #sum{ W,R,TT : implaus(coher,R,TT,W)    } > b_coher.
+:- query(t), #sum{ W,R,TT : implaus(rational,R,TT,W) } > b_rational.
+:- query(t), #sum{ W,R,TT : implaus(dynam,R,TT,W)    } > b_dynam.
+:- query(t), #sum{ W,R,TT : implaus(doctrine,R,TT,W) } > b_doctrine.
+
+%% ========================================================================
+#script (python)
+import re
+from clingo.symbol import String, SymbolType
+
+def base(name):
+    """Fold a compiled action-variant name back to the lifted name:
+    the disjunctive-conditions remover splits or-preconditions into
+    "name_0", "name_1", ... variants."""
+    return String(re.sub(r'_[0-9]+$', '', name.string))
+
+def q(name):
+    """A task name as the encoding spells it: dashes to underscores.
+    The driver dumps every task-vocabulary value wrapped in @q, so
+    its facts join the compiled task facts by spelling."""
+    return String(name.string.replace('-', '_'))
+
+def pddl(term):
+    """constant("united_states") or "in_conflict" back to the task
+    vocabulary: united-states, in-conflict. The shown report atoms
+    (change/focalCountry/utilityShift) go out through @pddl, so the
+    driver reads them verbatim."""
+    s = (term.string if term.type == SymbolType.String
+         else term.arguments[0].string)
+    return String(s.replace('_', '-'))
+#end.

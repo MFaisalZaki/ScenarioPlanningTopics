@@ -35,7 +35,7 @@ class CAMEOScenarioGenerator:
     # the encoding: every .lp in src/encodings/, always loaded together
     # (each file's header explains it; src/encodings/readme.md maps the
     # whole set — load order does not matter to ASP)
-    ENCODINGS_DIR = os.path.join(HERE, 'encodings')
+    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v4')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # how each action reads in the news feed: (CAMEO top-level root,
