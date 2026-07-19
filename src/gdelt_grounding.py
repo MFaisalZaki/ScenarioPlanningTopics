@@ -257,6 +257,10 @@ class GdeltGrounder:
     MOTIVES = [
         ("RUS", "allied",   ("UKR", "USA"), -20),  # keep Kyiv out of the west
         ("CHN", "partners", ("CHN", "RUS"), 10),   # keep the Moscow tie
+        ("IRN", "partners", ("IRN", "RUS"), 10),   # ...and Tehran's: the
+                                                   # arms-and-sanctions
+                                                   # partnership the event
+                                                   # stream undercounts
     ]
 
     # stated objectives of standing sanctions regimes (GSDB-style

@@ -258,10 +258,11 @@ dilutes alike on pairs that do and don't tell it (Russia's 78
 archived force threats at the US and Israel's 4 stray codings at
 China are both ~0.5%), so `13f` relaxes the share floor
 (`rootFloor("13f", 400)`) and instead requires a real count history
-on well-reported pairs (`histMin("13f", 10, 500)`: 500+ archived
-events demand 10+ occurrences). 78 is routine, 4 is coding noise —
-and "China threatens Iran", the old pooled-root residual, prunes on
-the same rule.
+on well-reported pairs (`histMin("13f", 25, 500)`: 500+ archived
+events demand 25+ occurrences). 78 is routine, 4 is coding noise —
+and the gate follows the archive, not intuition: this window's
+world carries real Beijing–Tehran threat rhetoric (95 occurrences),
+so that class stays admissible while China→Russia (18) does not.
 
 **The joint envelope.** Both verdicts above judge each beat *alone*,
 so a story of beats each just under the floor passes while being
@@ -402,8 +403,13 @@ Each country's stakes are scored at the opening and the close
 (`motiveAt/3`), and the difference rides the campaign judgment and
 the ledger — a war that keeps the occupation pays for its beats,
 and losing a stake breaks a story the state features alone would
-call even. Met stakes are `#show`n (`motiveMet/3`). A motive naming
-an uncompiled variable admits no story.
+call even. Affiliative stakes (`partners`/`allied`) also price
+*conduct*: escalating against a counterparty you are playing for
+costs the stake's worth per beat (`stakeViolation` — the escalatory
+sibling of the backdown cost; it prices China threatening Russia
+over Beijing's own Moscow-tie stake). Met stakes are `#show`n
+(`motiveMet/3`), strained ones as `stakeStrained/3`. A motive
+naming an uncompiled variable admits no story.
 
 The weights arrive as `defaultWeight("feature", W)` (the pooled
 profile) and `countryWeight(Country, "feature", W)` (per-country

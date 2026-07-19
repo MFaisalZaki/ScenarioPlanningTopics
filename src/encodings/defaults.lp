@@ -61,11 +61,14 @@ pairFloor(200) :- hasPairHist.
 % floor for its class). What separates them is the COUNT: on a
 % well-reported pair (500+ archived events) the class needs a real
 % history (10+ occurrences) or the beat is out; thin pairs stay
-% innocent. 78 tells threats are routine, 4 is coding noise — and
-% China threatening Iran, the documented root-13 residual, now
-% prunes on the same rule
+% innocent. The archive splits cleanly: the routine threat dyads run
+% 78+ (RUS-USA 78, USA-CHN 92, RUS-UKR 669, CHN-IRN 95 — this
+% window's world really does carry Beijing-Tehran threat rhetoric)
+% while the noise cluster tops out at 18 (CHN-ISR 11, ISR-RUS 13,
+% CHN-RUS 18 — each of which licensed a wild story threat at a
+% floor of 10). 25 sits in the gap
 rootFloor("13f", 400) :- hasPairHist.
-histMin("13f", 10, 500) :- hasPairHist.
+histMin("13f", 25, 500) :- hasPairHist.
 
 % the joint envelope: the floors judge each beat ALONE, so a story of
 % beats each just under the floor passes while being jointly wild.

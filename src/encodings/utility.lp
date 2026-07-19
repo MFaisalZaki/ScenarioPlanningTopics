@@ -42,7 +42,11 @@
 %% the opening and at the close (motiveAt/3), and the difference
 %% rides the campaign judgment and the ledger: a war that keeps the
 %% occupation pays for its beats, and losing a stake breaks a story
-%% the state features alone would call even. This is where WHO WANTS
+%% the state features alone would call even. Affiliative stakes
+%% (partners, allied — stakeTie) also price CONDUCT: escalating
+%% against a counterparty you are playing for costs the stake's
+%% worth per beat (stakeViolation — the escalatory sibling of the
+%% backdown cost). This is where WHO WANTS
 %% WHAT enters — the weighted features above are dispositions,
 %% common to everyone; motives are directed and particular.
 %%
@@ -150,6 +154,16 @@ knownFeature("diversion"). knownFeature("backdown").
 % atoms against one holds each)
 motiveAt(C, 0, M) :- hasUtility, has(C, type("country")),
     M = #sum { W, V : motive(C, V, W), holds(V, value(V, true), 0) }.
+
+% the AFFILIATIVE stakes: a positive motive on these fluents reads
+% "C wants good relations with B" — so escalating against B coerces
+% the very relationship C is playing for, and the stake prices the
+% beat (below). Adversarial stakes (occupies) imply no such thing
+stakeTie("partners"). stakeTie("allied").
+stakeWith(C, B, W) :- motive(C, variable((F, C, B)), W), W > 0,
+                      stakeTie(F).
+stakeWith(C, B, W) :- motive(C, variable((F, B, C)), W), W > 0,
+                      stakeTie(F).
 
 % the unrest states a government answers for
 unrestState("discontent"). unrestState("protesting"). unrestState("uprising").
@@ -291,6 +305,16 @@ backdown(t, C) :- actorOf(t, C), scoredDyad(t, A, B),
 #minimize { -W, t, "backdown" : backdown(t, C),
             utilityWeight(C, "backdown", W) }.
 
+% ...and the stake-consistency price: the actor raised the ladder
+% against a counterparty it holds an affiliative stake on — coercing
+% the relationship it is playing for costs the stake's worth (the
+% escalatory sibling of the backdown cost; priced, never forbidden —
+% powers do strain relationships they value)
+stakeViolation(t, B, W) :- selfEscalated(C, C, B, t), stakeWith(C, B, W).
+stakeViolation(t, A, W) :- selfEscalated(C, A, C, t), stakeWith(C, A, W).
+
+#minimize { W, t, B, "stake" : stakeViolation(t, B, W) }.
+
 % a war act the news scores on the acting pair (root 19, directed —
 % a mutual clash is already two-sided and needs no answer): the beat
 % the target's silence is judged against, in the check part
@@ -358,5 +382,6 @@ utilityShift(C, D) :- query(t), hasUtility,
 #show irrationality(T, D) : irrational(T, D).
 #show backdownAt(T, @pddl(C)) : backdown(T, C).
 #show unansweredAggression/1.
+#show stakeStrained(T, @pddl(B), W) : stakeViolation(T, B, W).
 #show motiveMet(@pddl(C), V, W) : query(t), motive(C, V, W),
                                   holds(V, value(V, true), t).
