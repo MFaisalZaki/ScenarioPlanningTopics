@@ -60,6 +60,7 @@ fwf("exploit_occupation",2). fwf("sanction_dependent",2). fwf("sanction_supplier
 fwf("impose_sanctions",1). fwf("threaten",1). fwf("demand",1). fwf("mobilize",1).
 fwf("arm_ally",1). fwf("cut_aid",1). fwf("expel_diplomats",1). fwf("protest",1).
 fwf("reject_mediation",1). fwf("divert",1). fwf("withdraw",1).
+fwf("concede_demand",5). fwf("provide_aid",2). fwf("recover",1).
 
 #show occurs/2.
 #show implaus/4.
@@ -121,6 +122,17 @@ relsymprev(S,T,t) :- relprev(S,T,t).  relsymprev(S,T,t) :- relprev(T,S,t).
 implaus(coher, bolt(N,S,T), t, 8) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 1,
     not relsymprev(S,T,t), not recentb(S,T,t).
+
+% conciliation needs a source of pressure: conceding to a country that
+% never demanded, threatened, or squeezed is a bolt from the blue too
+concil("concede_demand"). concil("yield_to_pressure").
+pressed(S,T,t) :- dyad(N,T,S,TT), lvlf(N,L), L >= 2, TT < t.
+pressed(S,T,t) :- h2("sanctions",T,S,t-1).
+pressed(S,T,t) :- h2("hostile",T,S,t-1).
+pressed(S,T,t) :- h2("in_conflict",T,S,t-1).
+pressed(S,T,t) :- h2("mobilized",T,S,t-1).
+implaus(coher, capitulation(S,T), t, 8) :-
+    occ2(N,S,T,t), concil(N), country(S), country(T), not pressed(S,T,t).
 
 %% ---- rational: actor consistency ---------------------------------------
 implaus(rational, kick_when_down(N,S,T), t, 5) :-
