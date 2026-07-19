@@ -24,6 +24,23 @@
 ;;   - recover gains a capacity ceiling (<= (economy ?c) 9): national
 ;;     capacity saturates -- rebuilding is for the damaged, not a free
 ;;     pump above the grounded scale (10 is the scale's top).
+;;   - press-demands ?s ?t (CAMEO 10): the ULTIMATUM UNDER TENSION --
+;;     demand's sibling (the action-split idiom). Gating concede-demand
+;;     on the record left it reachable only downstream of demand, and
+;;     demand opens disputes (revisionist, from neutral) -- so the
+;;     board's STANDING tense dyads could never tell a demand ->
+;;     concession arc at all. press-demands lets any power lay a claim
+;;     on a dyad already tense: boolean-only effect (demanded ?s ?t),
+;;     so the no-vacuous-steps check forbids re-pressing a standing
+;;     claim; the claim clears as before (met by concede-demand,
+;;     dropped by negotiate).
+;;   - back-ally gains (not (allied ?x ?s)): the alliance-friction
+;;     pass (v15) covered threaten and condemn-aggression but missed
+;;     the third road into hostility -- a country allied to BOTH
+;;     belligerents could back one and turn hostile on the other with
+;;     the alliance still standing, the exact allied-and-hostile state
+;;     v15 closed. Siding against a treaty ally passes through
+;;     renounce-alliance first, like every other crossing.
 ;; v15 remains frozen as the previous reference model.
 ;;
 ;; Changes from v14: WINNING BELOW WAR, LOSING WHAT YOU HOLD. A model
@@ -240,6 +257,20 @@
                  (demanded ?s ?t)
                  (not (neutral ?s ?t)) (not (neutral ?t ?s))))
 
+  ;; CAMEO 10: Press demands — the ultimatum under tension: demand's
+  ;; sibling (the action-split idiom, v16). Any power — revisionism
+  ;; opens disputes, but pressing a claim on a dispute already open is
+  ;; ordinary statecraft — lays a claim on a dyad already tense; the
+  ;; claim goes on record and concede-demand can answer it. Boolean-only
+  ;; effect, so the no-vacuous-steps check forbids re-pressing a
+  ;; standing claim. Allies may press demands: allies quarrel below
+  ;; the hostility threshold (the standing alliance-friction reading)
+  (:action press-demands
+    :parameters (?s ?t - country)
+    :precondition (and (tense ?s ?t) (not (demanded ?s ?t))
+                       (not (= ?s ?t)))
+    :effect (demanded ?s ?t))
+
   ;; CAMEO 10/13: Diversionary escalation — a leader facing protests picks
   ;; a foreign dispute to rally the public (protest pauses, grievance
   ;; stays). The dispute is picked with a RIVAL — not a treaty ally:
@@ -346,6 +377,7 @@
   (:action back-ally
     :parameters (?x ?s ?t - country)
     :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
+                       (not (allied ?x ?s))
                        (or (neutral ?x ?s) (tense ?x ?s)))
     :effect (and (hostile ?x ?s) (hostile ?s ?x)
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))

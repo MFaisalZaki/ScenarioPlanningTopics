@@ -51,6 +51,7 @@ class CAMEOScenarioGenerator:
     # squeeze included — is root 17.
     OBSERVABLE = {
         'demand':            ('10', 'dyadic',      False),
+        'press-demands':     ('10', 'dyadic',      False),
         'divert':            ('10', 'dyadic',      False),
         'condemn':           ('11', 'dyadic',      False),
         'condemn-aggression': ('11', 'dyadic',     False),

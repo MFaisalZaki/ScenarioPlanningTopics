@@ -71,7 +71,8 @@ lvlf("attack",4).  lvlf("strike",4).   lvlf("offensive",4).  lvlf("occupy",4).
 lvlf("join_war",4). lvlf("liberate",4). lvlf("crush_uprising",4).
 lvlf("skirmish",3).
 lvlf("impose_sanctions",2). lvlf("sanction_dependent",2). lvlf("sanction_supplier",2).
-lvlf("threaten",2). lvlf("demand",2).  lvlf("mobilize",2). lvlf("arm_ally",2).
+lvlf("threaten",2). lvlf("demand",2).  lvlf("press_demands",2).
+lvlf("mobilize",2). lvlf("arm_ally",2).
 lvlf("cut_aid",2).  lvlf("expel_diplomats",2). lvlf("crackdown",2).
 lvlf("exploit_occupation",2).
 lvlf("reject_mediation",1). lvlf("renounce_alliance",1). lvlf("backslide",1).

@@ -17,6 +17,7 @@ class Scenario:
     # changed an action's signature (directed demobilize, cameo-v10)
     TEMPLATES = {
         'demand':           "{0} presses demands on {1}, souring relations",
+        'press-demands':    "{0} lays its demands before {1} — an ultimatum on the record",
         'divert':           "facing unrest at home, {0}'s leadership manufactures a dispute with {1} to rally the public",
         'condemn':          "{0} publicly condemns the repression in {1}, and relations sour",
         'condemn-aggression': "{0} condemns {1}'s war on {2}, and relations with {1} sour",
