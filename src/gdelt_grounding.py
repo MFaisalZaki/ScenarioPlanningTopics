@@ -85,7 +85,8 @@ from unified_planning.model import Object
 
 # GDELT 1.0 daily export, 0-based column indices
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
-COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 28, 29, 30
+COL_CODE, COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 26, 28, 29, 30
+COL_ARTICLES = 33
 
 
 class GdeltGrounder:
@@ -98,6 +99,7 @@ class GdeltGrounder:
     calibration table beside it)."""
 
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
+    GKG_URL = "http://data.gdeltproject.org/gkg/{day}.gkg.csv.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
 
     MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window (the
@@ -221,6 +223,58 @@ class GdeltGrounder:
         ("CAN", "IRN"),
     }
 
+    # ISO-3 -> FIPS 10-4, the GKG's location coding; covers
+    # COUNTRY_NAMES
+    FIPS = {
+        "USA": "US", "CHN": "CH", "RUS": "RS", "GBR": "UK", "FRA": "FR",
+        "DEU": "GM", "JPN": "JA", "IND": "IN", "CAN": "CA", "KOR": "KS",
+        "PRK": "KN", "TUR": "TU", "POL": "PL", "TWN": "TW", "ISR": "IS",
+        "IRN": "IR", "PAK": "PK", "EGY": "EG", "UKR": "UP", "BLR": "BO",
+        "FIN": "FI", "GEO": "GG", "KAZ": "KZ", "EST": "EN", "LVA": "LG",
+        "LTU": "LH", "NOR": "NO", "ROU": "RO", "HUN": "HU", "SVK": "LO",
+        "MDA": "MD", "CZE": "EZ", "MNG": "MG", "VNM": "VM", "MMR": "BM",
+        "NPL": "NP", "BGD": "BG", "AFG": "AF", "IRQ": "IZ", "AZE": "AJ",
+        "JOR": "JO", "LBN": "LE", "SYR": "SY", "MEX": "MX", "PHL": "RP",
+        "AUS": "AS",
+    }
+
+    # what a dyad's news being ABOUT something implies each side plays
+    # for (_theme_motives): economy-themed coverage clearing this share
+    # of the dyad's articles mints a mutual partnership stake;
+    # sanctions-themed coverage deepens the standing regime's relief
+    # stake (themes carry no direction — the board's SANCTIONS table
+    # supplies it). Thin dyads mint nothing
+    GKG_THEME_SHARE = 4    # theme >= 1/this of the dyad's articles
+    GKG_MIN_ARTS = 200     # ...and the dyad at least this many
+
+    # directed end-state MOTIVES the data cannot see, (country, fluent,
+    # args, weight), ISO codes, weights in the estimator's surprise
+    # units (war_dyad = -40 scale): what each capital is actually
+    # playing for this era, beyond what the board itself implies
+    # (standing wars and sanctions derive their own motives in
+    # _motives — don't duplicate them here; curated entries win on
+    # collision). Editorial, like WAR_AGGRESSORS — edit in place
+    MOTIVES = [
+        ("RUS", "allied",   ("UKR", "USA"), -20),  # keep Kyiv out of the west
+        ("CHN", "partners", ("CHN", "RUS"), 10),   # keep the Moscow tie
+    ]
+
+    # stated objectives of standing sanctions regimes (GSDB-style
+    # coding), (imposer, target); only "policy-change" maps onto the
+    # domain — the imposer wants the target's polity reformed
+    # ((reformed ?t)) — territorial regimes already carry their
+    # stakes through the war motives
+    SANCTION_OBJECTIVES = {
+        ("USA", "IRN"): "policy-change", ("GBR", "IRN"): "policy-change",
+        ("FRA", "IRN"): "policy-change", ("DEU", "IRN"): "policy-change",
+        ("CAN", "IRN"): "policy-change",
+        ("USA", "PRK"): "policy-change", ("JPN", "PRK"): "policy-change",
+        ("KOR", "PRK"): "policy-change", ("AUS", "PRK"): "policy-change",
+        ("USA", "BLR"): "policy-change", ("GBR", "BLR"): "policy-change",
+        ("FRA", "BLR"): "policy-change", ("DEU", "BLR"): "policy-change",
+        ("POL", "BLR"): "policy-change", ("CAN", "BLR"): "policy-change",
+    }
+
     # nominal GDP, ~2025, billions USD (rough; the log scale forgives error)
     GDP_BILLIONS = {
         "USA": 29200, "CHN": 18700, "DEU": 4700, "JPN": 4100, "IND": 4100,
@@ -283,21 +337,24 @@ class GdeltGrounder:
 
     # --- GDELT plumbing -----------------------------------------------------
 
-    def _fetch_day(self, day):
-        """Return the day's raw CSV bytes, downloading into the cache on
-        miss. Returns None when GDELT has no file for that day (yet)."""
+    def _fetch(self, url, name):
+        """Return a GDELT file's raw CSV bytes, downloading into the
+        cache on miss. Returns None when GDELT has no such file (yet)."""
         self.CACHE_DIR.mkdir(exist_ok=True)
-        cached = self.CACHE_DIR / f"{day}.export.CSV.zip"
+        cached = self.CACHE_DIR / name
         if not cached.exists():
-            url = self.GDELT_URL.format(day=day)
             try:
                 with urllib.request.urlopen(url, timeout=90) as resp:
                     cached.write_bytes(resp.read())
             except Exception as e:
-                print(f"  {day}: unavailable ({e})", file=sys.stderr)
+                print(f"  {name}: unavailable ({e})", file=sys.stderr)
                 return None
         with zipfile.ZipFile(cached) as zf:
             return zf.read(zf.namelist()[0])
+
+    def _fetch_day(self, day):
+        return self._fetch(self.GDELT_URL.format(day=day),
+                           f"{day}.export.CSV.zip")
 
     # one parse per daily file, ever: each publish day's rows for this
     # panel, bucketed by EVENT date (daily files carry re-mentions of
@@ -306,13 +363,16 @@ class GdeltGrounder:
     # width is then a sum over buckets — ground(), the utilities
     # estimation, the history estimator and the backtest all read the
     # same numbers by construction.
-    AGG_CACHE_VERSION = 1
+    AGG_CACHE_VERSION = 2   # v2: + 'codes' (full CAMEO code, article
+                            # salience) — the motive layer's raw material
 
     def _day_buckets(self, day):
         """{event_date(int): {'dyads': {(a,b): [n, gsum, q3, q4, c04]},
         'roots': {(a, b, root): n} (domestic folds to (a, a, root)),
-        'volume': {a: n}}} for one publish day, this panel; None when
-        GDELT has no file for the day. Disk-cached per panel."""
+        'codes': {(a, b, code): [n, articles]} (full CAMEO code, same
+        keying), 'volume': {a: n}}} for one publish day, this panel;
+        None when GDELT has no file for the day. Disk-cached per
+        panel."""
         if day in self._day_cache:
             return self._day_cache[day]
         panel = '-'.join(sorted(self.countries))
@@ -326,6 +386,8 @@ class GdeltGrounder:
                           for k, v in b['dyads'].items()},
                 'roots': {tuple(k.split('|')): v
                           for k, v in b['roots'].items()},
+                'codes': {tuple(k.split('|')): v
+                          for k, v in b['codes'].items()},
                 'volume': b['volume']} for ed, b in stored.items()}
         else:
             raw = self._fetch_day(day)
@@ -338,6 +400,7 @@ class GdeltGrounder:
                 json.dump({str(ed): {
                     'dyads': {'|'.join(k): v for k, v in b['dyads'].items()},
                     'roots': {'|'.join(k): v for k, v in b['roots'].items()},
+                    'codes': {'|'.join(k): v for k, v in b['codes'].items()},
                     'volume': b['volume']} for ed, b in buckets.items()}, f)
         self._day_cache[day] = buckets
         return buckets
@@ -352,6 +415,13 @@ class GdeltGrounder:
         buckets = {}
         reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
                             delimiter="\t")
+
+        def bump_code(bkt, a, b, row):
+            key = (a, b, row[COL_CODE])
+            cell = bkt['codes'].setdefault(key, [0, 0])
+            cell[0] += 1
+            cell[1] += int(row[COL_ARTICLES])
+
         for row in reader:
             try:
                 a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
@@ -360,16 +430,18 @@ class GdeltGrounder:
                 ed = int(row[COL_SQLDATE])
                 root = row[COL_ROOT]
                 bkt = buckets.setdefault(
-                    ed, {'dyads': {}, 'roots': {}, 'volume': {}})
+                    ed, {'dyads': {}, 'roots': {}, 'codes': {}, 'volume': {}})
                 bkt['volume'][a] = bkt['volume'].get(a, 0) + 1
                 if b in (a, ""):
                     key = (a, a, root)
                     bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                    bump_code(bkt, a, a, row)
                     continue
                 if b not in wanted:
                     continue
                 key = (a, b, root)
                 bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                bump_code(bkt, a, b, row)
                 stats = bkt['dyads'].setdefault(
                     tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
                 stats[0] += 1
@@ -421,13 +493,28 @@ class GdeltGrounder:
                         protests[a] += n
         return dyads, protests, actor_events
 
+    # the severity split: GDELT's root 13 pools diplomatic warnings
+    # with threats of force, so 11 warnings in a pair's archive
+    # licensed story threats the pair has never actually made
+    # (Israel threatening China). Threats of force (CAMEO 138x/139)
+    # score as their own class '13f' — the class the domain's
+    # `threaten` action reads in the news feed (OBSERVABLE) — and
+    # everything downstream (the realism envelope, the priors walk,
+    # the pair-history gate, the estimator's menus, the backtest)
+    # speaks the split vocabulary by construction, because they all
+    # read these frequencies
+    @staticmethod
+    def _root_of(code):
+        return '13f' if code.startswith(('138', '139')) else code[:2]
+
     def window_frequencies(self, anchor, days):
         """Observed event counts for the window of `days` ending at
         `anchor`: {(actor, target, cameo_root): count}, ISO-3 codes,
-        domestic events keyed (a, a, root). Unlike window_aggregate's
-        state estimation this asks how often an event class OCCURRED,
-        so the event-date filter is the window itself — re-mentions of
-        older events do not count."""
+        domestic events keyed (a, a, root), roots severity-split
+        (_root_of). Unlike window_aggregate's state estimation this
+        asks how often an event class OCCURRED, so the event-date
+        filter is the window itself — re-mentions of older events do
+        not count."""
         publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
                         for i in range(1, days + 1)]
         min_event_date = int((anchor - timedelta(days=days)).strftime("%Y%m%d"))
@@ -440,9 +527,122 @@ class GdeltGrounder:
             for ed, bkt in buckets.items():
                 if ed < min_event_date:
                     continue
-                for key, n in bkt['roots'].items():
-                    counts[key] += n
+                for (a, b, code), (n, _) in bkt['codes'].items():
+                    counts[(a, b, self._root_of(code))] += n
         return dict(counts)
+
+    def window_codes(self, anchor, days):
+        """Observed FULL-code counts with article salience for the
+        window of `days` ending at `anchor`: {(actor, target,
+        cameo_code): [n, articles]}, keyed like window_frequencies
+        (domestic events on (a, a)), same event-date filter. The
+        motive layer's raw material: the 10xx/13xx subtypes carry the
+        content of demands and threats, the article counts carry how
+        loudly the world reported them."""
+        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
+                        for i in range(1, days + 1)]
+        min_event_date = int((anchor - timedelta(days=days)).strftime("%Y%m%d"))
+
+        counts = {}
+        for day in publish_days:
+            buckets = self._day_buckets(day)
+            if buckets is None:
+                continue
+            for ed, bkt in buckets.items():
+                if ed < min_event_date:
+                    continue
+                for key, (n, arts) in bkt['codes'].items():
+                    cell = counts.setdefault(key, [0, 0])
+                    cell[0] += n
+                    cell[1] += arts
+        return counts
+
+    GKG_CACHE_VERSION = 2   # v2: sanctions-themed articles no longer
+                            # count as economy coverage
+
+    def _gkg_day(self, day):
+        """One GKG daily file's theme salience for this panel:
+        {(a, b): [articles, econ_articles, sanctions_articles]} —
+        (a, b) the sorted pair when the row's locations name exactly
+        two panel countries, (c, c) when one. Only the mapped theme
+        families are kept (the zips stay cached, so widening the map
+        later just reparses). None when GDELT has no file for the
+        day. Disk-cached per panel."""
+        panel = '-'.join(sorted(self.countries))
+        cached = (self.CACHE_DIR /
+                  f"gkg{self.GKG_CACHE_VERSION}-{panel}-{day}.json")
+        if cached.exists():
+            with open(cached) as f:
+                return {tuple(k.split('|')): v
+                        for k, v in json.load(f).items()}
+        raw = self._fetch(self.GKG_URL.format(day=day),
+                          f"{day}.gkg.csv.zip")
+        if raw is None:
+            return None
+        of_fips = {self.FIPS[c]: c for c in self.countries
+                   if c in self.FIPS}
+        out = {}
+        reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
+                            delimiter="\t")
+        for row in reader:
+            try:
+                located = {of_fips[block.split('#')[2]]
+                           for block in row[4].split(';')
+                           if block.split('#')[2:3] and
+                           block.split('#')[2] in of_fips}
+                if not 1 <= len(located) <= 2:
+                    continue
+                key = (tuple(sorted(located)) if len(located) == 2
+                       else (min(located), min(located)))
+                arts = int(row[1])
+                themes = row[3]
+                cell = out.setdefault(key, [0, 0, 0])
+                cell[0] += arts
+                if 'SANCTION' in themes:
+                    cell[2] += arts
+                elif 'ECON_' in themes:   # sanctions coverage is
+                    cell[1] += arts       # economy-themed too — count
+                                          # it as sanctions, not trade
+            except (IndexError, ValueError):
+                continue
+        self.CACHE_DIR.mkdir(exist_ok=True)
+        with open(cached, 'w') as f:
+            json.dump({'|'.join(k): v for k, v in out.items()}, f)
+        return out
+
+    def _theme_motives(self, ladder):
+        """Motive rows the window's NEWS argues for, [(country, fluent,
+        args, weight)] in ISO codes: per dyad over the instance
+        window's GKG, economy-themed coverage clearing GKG_THEME_SHARE
+        mints a mutual partnership stake — on dyads the board reads
+        below hostile only; belligerents' war economies dominate their
+        coverage without anyone wanting the trade — and
+        sanctions-themed coverage deepens the standing regime's relief
+        stake. Empty whenever the GKG is unavailable — motives degrade
+        to the board and the curated table."""
+        anchor = self.as_of or date.today()
+        totals = defaultdict(lambda: [0, 0, 0])
+        for i in range(1, self.days + 1):
+            data = self._gkg_day((anchor - timedelta(days=i)).strftime("%Y%m%d"))
+            for key, (arts, econ, sanc) in (data or {}).items():
+                cell = totals[key]
+                cell[0] += arts
+                cell[1] += econ
+                cell[2] += sanc
+        rows = []
+        for (a, b), (arts, econ, sanc) in sorted(totals.items()):
+            if a == b or arts < self.GKG_MIN_ARTS:
+                continue
+            if (econ * self.GKG_THEME_SHARE >= arts
+                    and ladder.get((a, b), 'neutral')
+                    not in ('hostile', 'in-conflict')):
+                rows += [(a, "partners", (a, b), 10),
+                         (b, "partners", (a, b), 10)]
+            if sanc * self.GKG_THEME_SHARE >= arts:
+                rows += [(t, "sanctions", (s, t), -25)
+                         for s, t in ((a, b), (b, a))
+                         if (s, t) in self.SANCTIONS]
+        return rows
 
     def _aggregate(self, days=None):
         """window_aggregate for the instance window, memoized per width
@@ -539,6 +739,38 @@ class GdeltGrounder:
                       if protests.get(c, 0) >= 10
                       and 1000 * protests.get(c, 0)
                       >= 8 * actor_events.get(c, 0))
+
+    def _motives(self, ladder):
+        """The window's motive table, [(country, fluent, args, weight)]
+        in ISO codes — the rational-actor layer's directed stakes
+        (utility.lp prices them at the window's close). Three sources,
+        curated winning on collision: the BOARD — a standing war
+        carries occupation stakes both ways (the aggressor of record
+        plays for (occupies s t), the defender against it), a standing
+        sanctions regime a relief motive for its target and, where its
+        stated objective is policy change (SANCTION_OBJECTIVES), a
+        reform motive for the imposer; the window's NEWS — GKG theme
+        motives (_theme_motives), when the GKG is fetched, overriding
+        the board (the news deepens a standing stake); and the curated
+        MOTIVES table for what neither can see, overriding both."""
+        cset = set(self.countries)
+        rows = {}
+        for s, t in sorted(self.WAR_AGGRESSORS):
+            if (s in cset and t in cset
+                    and ladder.get(tuple(sorted((s, t)))) == 'in-conflict'):
+                rows[(s, "occupies", (s, t))] = 30
+                rows[(t, "occupies", (s, t))] = -40
+        for s, t in sorted(self.SANCTIONS):
+            if s in cset and t in cset:
+                rows[(t, "sanctions", (s, t))] = -15
+                if self.SANCTION_OBJECTIVES.get((s, t)) == "policy-change":
+                    rows[(s, "reformed", (t,))] = 10
+        for c, fluent, args, w in self._theme_motives(ladder):
+            rows[(c, fluent, args)] = w
+        for c, fluent, args, w in self.MOTIVES:
+            if c in cset and all(a in cset for a in args):
+                rows[(c, fluent, args)] = w
+        return [(c, f, a, w) for (c, f, a), w in sorted(rows.items())]
 
     def window_relations(self, anchor, days=None):
         """Classify the window of `days` ending at `anchor` without
@@ -686,6 +918,13 @@ class GdeltGrounder:
                     hold("initiated", s, t)
 
         task.event_record = self.event_frequencies()
+        # the motive table (curated + board-derived + GKG themes),
+        # translated to task object names — the driver dumps it as
+        # motive/3 facts for utility.lp's campaign judgment
+        task.motive_record = [
+            (self.pddl_name(c), fluent,
+             tuple(self.pddl_name(a) for a in args), w)
+            for c, fluent, args, w in self._motives(ladder)]
         if include_utilities:
             record = UtilityEstimator(self).estimate(task)
             task.utility_record = {
@@ -824,7 +1063,7 @@ class UtilityEstimator:
                 menu['forge-ties'] = '06'
                 menu['provide-aid'] = '07'
         elif level == 'tense':
-            menu['threaten'] = '13'
+            menu['threaten'] = '13f'
             menu['consult'] = '04'
             if has_talks:
                 menu['negotiate'] = '05'

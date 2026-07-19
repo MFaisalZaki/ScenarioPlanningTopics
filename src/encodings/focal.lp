@@ -29,7 +29,7 @@
 %% the story that shifts the focal country's standing with the most
 %% distinct countries wins, among the stories the realism envelope
 %% and the shapes admit. The engine optimizes structure, never
-%% probability — how likely the widest admissible week is, it
+%% probability — how likely the widest admissible story is, it
 %% deliberately does not say.
 %%
 %% REQUIRES: the report vocabulary from report.lp (shifted/gained/
@@ -105,7 +105,7 @@ focalLadderMoved(A) :- focalShift(A, B, _), focalCountry(B).
 % possible, among the stories the realism envelope and the shapes
 % admit. Priority 2 keeps it above the tightest-telling beat
 % minimum (pacing.lp, priority 1) and utility.lp's irrationality
-% minimum (priority 0): the widest admissible week first, in the
+% minimum (priority 0): the widest admissible story first, in the
 % fewest beats, at the most rational telling
 #maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
 

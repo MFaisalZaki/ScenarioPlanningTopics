@@ -54,7 +54,12 @@ class CAMEOScenarioGenerator:
         'divert':            ('10', 'dyadic',      False),
         'condemn':           ('11', 'dyadic',      False),
         'condemn-aggression': ('11', 'dyadic',     False),
-        'threaten':          ('13', 'dyadic',      False),
+        'threaten':          ('13f', 'dyadic',     False),  # threats of
+                                                  # FORCE only (138x/139)
+                                                  # — diplomatic warnings
+                                                  # stay root 13 and no
+                                                  # longer license story
+                                                  # threats
         'impose-sanctions':  ('17', 'dyadic',      False),
         'sanction-dependent': ('17', 'dyadic',     False),
         'sanction-supplier': ('17', 'dyadic',      False),
@@ -257,6 +262,14 @@ class CAMEOScenarioGenerator:
                           f'constant(@q("{name_of[b]}")), '
                           f'{pair_m.get((a, b), 0)}).'
                           for a in codes for b in codes]
+
+        # the motive table: directed end-state stakes utility.lp prices
+        # at the window's close — the variable term is emitted whole,
+        # so any fluent arity joins the compiled vocabulary directly
+        for c, fluent, args, w in (getattr(task, 'motive_record', None) or []):
+            var = ', '.join(f'constant(@q("{a}"))' for a in args)
+            lines.append(f'motive(constant(@q("{c}")), '
+                         f'variable((@q("{fluent}"), {var})), {int(w)}).')
 
         for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
             lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else

@@ -13,15 +13,8 @@
             "args": [
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
                 "--horizon", "8",
-                // "--utilities", "${workspaceFolder}/src/utilities-example.json"
-                // "--focal", "USA", 
-                // "--focal", "auto", 
-                // "--maximize-shifts",
-                // "--shape", "multi_theater",
-                // "--shape", "plot",
-                // "--shape", "crisis_diplomacy",
-                // "--shape", "escalation",
-                // λ=60 / 90 / 130 / 200 (identical)
+                "--utilities", 
+                "--budget", "400"
             ]
         }
     ]

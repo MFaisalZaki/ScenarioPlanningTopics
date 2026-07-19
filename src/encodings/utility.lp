@@ -7,7 +7,7 @@
 %% story in proportion to the loss, UNLESS the initiator ends the
 %% window at or above where it began it. Nations invest in
 %% conflict — the mobilization that buys next week's leverage is
-%% forgiven when the week pays it back; the campaign that never
+%% forgiven when the story pays it back; the campaign that never
 %% pays is not. Unforgiven
 %% self-harm is priced, and past the irrationalityMax cap
 %% (defaults.lp) FORBIDDEN — the rational-actor sibling of the
@@ -35,6 +35,17 @@
 %% from revealed choice and cannot see story history — with
 %% countryWeight overrides like any feature.
 %%
+%% And MOTIVES: directed end-state stakes, motive(C, V, W) facts
+%% dumped from task.motive_record — standing wars and sanctions read
+%% off the board, what the window's news is about (GKG themes), and
+%% the grounder's curated table. Each country's stakes are scored at
+%% the opening and at the close (motiveAt/3), and the difference
+%% rides the campaign judgment and the ledger: a war that keeps the
+%% occupation pays for its beats, and losing a stake breaks a story
+%% the state features alone would call even. This is where WHO WANTS
+%% WHAT enters — the weighted features above are dispositions,
+%% common to everyone; motives are directed and particular.
+%%
 %% HOW: utilAt(C, t, U) sums the weighted features over holds at t
 %% (duplicated for t = 0, the opening state, like shapes.lp's
 %% tracking); the initiator of each beat is its first parameter — the
@@ -45,9 +56,9 @@
 %% (and caps) the rest. Every penalty lands at priority 0, the
 %% bottom of the stack — below breadth (focal.lp, priority 2) and
 %% the tightest-telling beat minimum (pacing.lp, priority 1): the
-%% widest admissible week, in the fewest beats, at the most rational
+%% widest admissible story, in the fewest beats, at the most rational
 %% telling. The end-of-story ledger (utilityShift/2, #shown) reports
-%% who won and lost the week; irrationality/2, backdownAt/2 and
+%% who won and lost the window; irrationality/2, backdownAt/2 and
 %% unansweredAggression/1 are #shown beside it, so a told story
 %% explains its own prices.
 %%
@@ -79,12 +90,15 @@
 %% has from the base encoding and task facts; irrationalityMax/
 %% backdownWeight/diversionWeight/unansweredWeight from defaults.lp.
 %% ENABLED BY: defaultWeight/2 / countryWeight/3 facts
-%% (ground(utilities=FILE)); inert without them.
+%% (ground(utilities=FILE)); inert without them. motive/3 facts
+%% sharpen the campaign judgment and the ledger — dumped on every
+%% grounding, priced only when the weights are on.
 
 #program base.
 
 #defined defaultWeight/2.
 #defined countryWeight/3.
+#defined motive/3.
 #defined irrationalityMax/1.
 #defined backdownWeight/1.
 #defined diversionWeight/1.
@@ -118,6 +132,24 @@ knownFeature("threatened"). knownFeature("unrest").
 knownFeature("rival_economy").
 knownFeature("diversion"). knownFeature("backdown").
 :- utilityWeight(_, F, _), not knownFeature(F).
+
+% MOTIVES: directed end-state stakes (dumped from task.motive_record
+% — the board's standing wars and sanctions, GKG themes, the curated
+% table). motive(C, V, W) reads "C is playing for world variable V at
+% worth W" (negative: playing against it); the stake is scored at the
+% opening and at the close, and the difference joins the campaign
+% judgment and the ledger below — so a war that keeps the occupation
+% pays for its beats, and losing a stake breaks a story the state
+% features alone would call even. A motive naming a variable the
+% domain does not compile, or a non-country, admits no story
+:- motive(_, V, _), not variable(V).
+:- motive(C, _, _), not has(C, type("country")).
+
+% each country's motive score of a state (empty sum = 0, so every
+% country prices; small joins by construction — a handful of motive
+% atoms against one holds each)
+motiveAt(C, 0, M) :- hasUtility, has(C, type("country")),
+    M = #sum { W, V : motive(C, V, W), holds(V, value(V, true), 0) }.
 
 % the unrest states a government answers for
 unrestState("discontent"). unrestState("protesting"). unrestState("uprising").
@@ -269,17 +301,25 @@ aggression(t, A, B) :- hasUtility, eventName(t, N), actionBase(N, E),
 
 #program check(t).
 
+% ...and the close-of-window motive score, beside it
+motiveAt(C, t, M) :- query(t), hasUtility, has(C, type("country")),
+    M = #sum { W, V : motive(C, V, W), holds(V, value(V, true), t) }.
+
 % the campaign judgment: a beat's loss is FORGIVEN when its
-% initiator ends the window at or above where it BEGAN it —
-% investment reads rational exactly when the week pays the actor
-% back; the campaign that never pays keeps its price, beat by beat.
-% (Anchored at the opening state deliberately: utilAt(C, 0, U) is
-% one ground fact per country, so this join stays small — anchoring
-% at the pre-beat mark instead multiplies two choice-dependent
-% aggregate value domains and chokes the solver on the cross
-% product)
-aheadAtClose(C) :- query(t), hasUtility, utilAt(C, 0, U0),
-                   utilAt(C, t, U1), U1 >= U0.
+% initiator ends the window at or above where it BEGAN it — state
+% features AND motive stakes together: a war that keeps the
+% occupation pays for its beats, a story that loses a stake is not
+% excused by an even state ledger. Investment reads rational exactly
+% when the story pays the actor back; the campaign that never pays
+% keeps its price, beat by beat. (Anchored at the opening state
+% deliberately: utilAt(C, 0, U) and motiveAt(C, 0, M) are one ground
+% fact per country, so this join stays small — anchoring at the
+% pre-beat mark instead multiplies two choice-dependent aggregate
+% value domains and chokes the solver on the cross product)
+aheadAtClose(C) :- query(t), hasUtility,
+                   utilAt(C, 0, U0), motiveAt(C, 0, M0),
+                   utilAt(C, t, U1), motiveAt(C, t, M1),
+                   U1 + M1 >= U0 + M0.
 recovered(T) :- query(t), selfHarm(T, _), actorOf(T, C),
                 aheadAtClose(C).
 irrational(T, D) :- query(t), selfHarm(T, D), not recovered(T).
@@ -303,14 +343,20 @@ unansweredAggression(T) :- query(t), aggression(T, _, _),
 #minimize { W, T, "unanswered" : unansweredAggression(T),
             unansweredWeight(W) }.
 
-% the ledger: who won and lost the week, read off by the driver —
-% shown in the task's dash spelling (@pddl, soundness.lp)
-utilityShift(C, D) :- query(t), hasUtility, utilAt(C, 0, U0),
-                      utilAt(C, t, U1), D = U1 - U0, D != 0.
+% the ledger: who won and lost the window — motive stakes included —
+% read off by the driver, shown in the task's dash spelling (@pddl,
+% soundness.lp)
+utilityShift(C, D) :- query(t), hasUtility,
+                      utilAt(C, 0, U0), motiveAt(C, 0, M0),
+                      utilAt(C, t, U1), motiveAt(C, t, M1),
+                      D = (U1 + M1) - (U0 + M0), D != 0.
 #show utilityShift(@pddl(C), D) : utilityShift(C, D).
 
 % ...and the prices themselves, shown: which beats the telling paid
-% for (pure diagnosis, nothing joins on them)
+% for, and which stakes hold when the window closes (pure diagnosis,
+% nothing joins on them)
 #show irrationality(T, D) : irrational(T, D).
 #show backdownAt(T, @pddl(C)) : backdown(T, C).
 #show unansweredAggression/1.
+#show motiveMet(@pddl(C), V, W) : query(t), motive(C, V, W),
+                                  holds(V, value(V, true), t).

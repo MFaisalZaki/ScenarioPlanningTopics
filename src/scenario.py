@@ -142,11 +142,12 @@ class Scenario:
                                     # weeks), for the narration's span word
 
     def span(self):
-        """What the window reads as in prose: the default 5-beat story
-        tells a week of headlines; longer horizons read as their
-        calendar span (beats are weeks)."""
+        """What the window reads as in prose: beats are weeks, so a
+        lone beat tells a week of headlines, the default 5-beat story
+        rounds to a month, and ~13 beats tell the quarter."""
         h = self.horizon or 0
-        return 'week' if h <= 6 else 'month' if h <= 9 else 'quarter'
+        return ('week' if h <= 1 else 'month' if h <= 8 else
+                'quarter' if h <= 13 else 'year')
 
     # --- wording helpers --------------------------------------------------
 

@@ -25,7 +25,7 @@
 %% restores the discipline structurally: minimize the number of
 %% acted beats at priority 1 — BELOW breadth (focal.lp, priority 2),
 %% ABOVE irrationality (utility.lp, priority 0) — so the solver
-%% tells the widest admissible week in the fewest beats: every beat
+%% tells the widest admissible story in the fewest beats: every beat
 %% must buy breadth, satisfy a shape, or scaffold a beat that does.
 %%
 %% REQUIRES: action/1 from the compiled task facts.
@@ -54,7 +54,7 @@ stopped(t) :- not acted(t).
 % that starts late is the same story told later
 :- stopped(t), t == 1.
 
-% the tightest telling: among the widest admissible weeks (breadth,
+% the tightest telling: among the widest admissible stories (breadth,
 % priority 2), the one with the fewest beats — padding that buys no
 % breadth and serves no shape drops out
 #minimize { 1@1, t : acted(t), tightestTelling }.

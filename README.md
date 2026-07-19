@@ -11,7 +11,7 @@ deliberately attaches **no probability** to what it tells: a
 scenario is a realistic, internally consistent future, not a
 forecast — realism is a gate, and structure (a protagonist, breadth,
 narrative shape) picks the story among the admissible. Beats are
-weeks: the default five-beat window reads as the week's headlines,
+weeks: the default five-beat window reads as a month of headlines,
 `--horizon 13` tells a quarter, with quiet weeks as pauses.
 
 Everything of substance lives in two places:
@@ -226,7 +226,7 @@ structure is optimized:
 | Priority | Objective |
 |---|---|
 | 2 | **breadth** (the top of the stack): the focal ladder ends shifted with as many distinct countries as the world model, the shapes and the envelope together admit |
-| 1 | **the tightest telling**: among the widest admissible weeks, the fewest acted beats — every beat must buy breadth, satisfy a shape, or scaffold a beat that does; self-justifying padding drops out |
+| 1 | **the tightest telling**: among the widest admissible stories, the fewest acted beats — every beat must buy breadth, satisfy a shape, or scaffold a beat that does; self-justifying padding drops out |
 | 0 | irrationality (with `--utilities` only): at the widest and tightest, the most rational telling |
 
 With no objective active (a bare test) the solve is pure
@@ -249,7 +249,7 @@ The story:
    3. Borvia presses demands on Alden, souring relations.
    4. Borvia presses demands on Cedra, souring relations.
    5. Borvia and Cedra open direct talks.
-The week belongs to Borvia.
+The month belongs to Borvia.
 What changed:
   - Alden / Borvia: neutral -> tense
   - Borvia / Cedra: neutral -> tense
@@ -265,7 +265,7 @@ question is visible:
   *chose* borvia — exactly one `focalCountry` is elected, and since
   the breadth objective ranges over that choice too, the elected
   country is the one whose standing the window can move the most.
-  "The week belongs to Borvia."
+  "The month belongs to Borvia."
 - **Breadth** (`maximizeLadderShifts`): borvia's ladder ends shifted
   with alden *and* cedra — the maximum a three-country world allows.
   Nothing prices the widening; what checks it is the envelope (every
@@ -286,15 +286,15 @@ question is visible:
   its place — alden's rebuilding (beat 1) is not filler, it funds
   the aid of beat 2 through the economy it restored (a causal link
   the encoding tracks via `writer`/`supports`); the aid is part of
-  what the week ends up changing; the demands write the ladder
+  what the window ends up changing; the demands write the ladder
   shifts, the talks the channel.
 - **Soundness**: each beat after the first involves an actor already
   in the cast or reads a fact an earlier beat wrote; every beat
   changes the world; the story ends at the horizon.
 
 And no number claims to say how likely all that is — by design: the
-week is *admissible* against the record and the archive, sound as a
-story, maximal in breadth and minimal in length; its probability the
+story is *admissible* against the record and the archive, sound as a
+telling, maximal in breadth and minimal in length; its probability the
 engine deliberately does not compute.
 
 ## The sandbox dump
@@ -366,7 +366,7 @@ exactly-one choice.
 `--utilities` (API: `ground(include_utilities=True)`) learns each
 country's weights from the window by revealed preference; the report
 then gains a winners-and-losers ledger, and among the widest
-admissible weeks the most rational telling wins.
+admissible stories the most rational telling wins.
 
 **Measuring realism**: `src/backtest.py` is the instrument — it
 replays past anchors, scores the story's predicted ladder shifts and

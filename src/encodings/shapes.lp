@@ -20,7 +20,7 @@
 %%                              fact — small worlds may admit none)
 %%   shape("plot")              the story is ONE plot: every beat's
 %%                              surviving write is part of what the
-%%                              week ends up changing, or feeds a
+%%                              window ends up changing, or feeds a
 %%                              later justified beat through a causal
 %%                              link — the focal justification with
 %%                              the goal generalized to ALL net
@@ -101,7 +101,7 @@ twoTheaters :- costPair(T1, A1, B1), costPair(T2, A2, B2),
                A1 != A2, A1 != B2, B1 != A2, B1 != B2.
 :- shape("multi_theater"), not twoTheaters.
 
-% plot: the goal is EVERYTHING the week ends up changing — the focal
+% plot: the goal is EVERYTHING the window ends up changing — the focal
 % goal marks generalized to every net change, feeding the shared
 % justification machinery (writer/supports/justified in focal.lp)
 goalMark(variable((L, A, B)), value(variable((L, A, B)), true))  :- shape("plot"), shifted(A, B, _, L).

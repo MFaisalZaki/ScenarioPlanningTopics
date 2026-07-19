@@ -50,7 +50,24 @@ surpriseMax(500) :- hasPriors.
 % tightest bound wins
 pairFloor(200) :- hasPairHist.
 
-% the joint envelope: the floors judge each beat ALONE, so a week of
+% ...and the rare-class exception: threats of FORCE ('13f', the
+% severity split). Their share of a dyad's reporting is ~0.5% on
+% threatening and non-threatening pairs alike — Russia's 78 archived
+% force threats at the United States dilute in its 16k-event record
+% to the same share as Israel's 4 stray codings in its 786-event
+% China record — so the share floor cannot separate them and is
+% relaxed to 400 for the class (only catastrophic absence on a huge
+% record still convicts by share; a rootFloor REPLACES the standing
+% floor for its class). What separates them is the COUNT: on a
+% well-reported pair (500+ archived events) the class needs a real
+% history (10+ occurrences) or the beat is out; thin pairs stay
+% innocent. 78 tells threats are routine, 4 is coding noise — and
+% China threatening Iran, the documented root-13 residual, now
+% prunes on the same rule
+rootFloor("13f", 400) :- hasPairHist.
+histMin("13f", 10, 500) :- hasPairHist.
+
+% the joint envelope: the floors judge each beat ALONE, so a story of
 % beats each just under the floor passes while being jointly wild.
 % Every told beat's price in excess of the baseline sums, and the sum
 % may not top the slack. Calibration: one beat at the very floor

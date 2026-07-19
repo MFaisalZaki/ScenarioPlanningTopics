@@ -17,7 +17,7 @@ generator asks the full question with no flags:
 | `defaults.lp` | the standing configuration: elected focal, lexicographic breadth, all four shapes, the realism floor — as facts | always |
 | `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls`; the tightest-telling beat minimum | always (`tightestTelling` switches on the beat minimum) |
 | `soundness.lp` | one connected plot; landmarks (lull-aware); horizon-scaled repetition cap; closed-world falsity | always |
-| `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor; the week's *joint* surplus over the baseline capped at the slack. Gates, not objectives | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
+| `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor; the story's *joint* surplus over the baseline capped at the slack. Gates, not objectives | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
 | `report.lp` | net changes at the window's close, plus the per-beat `interaction/4` trace, `#show`n | `hasReport` (any asker) |
 | `focal.lp` | the "what about X?" question; justification machinery; the breadth objective | `focalCountry` / `electFocal` |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
@@ -112,7 +112,7 @@ question, breadth), a story may rest early on a landmark — and
 under `tightestTelling` (a standing default) the beat count is
 *minimized* below breadth: beats are unpriced, so without it any
 lasting change is self-justifying padding and the window simply
-fills; with it, the widest admissible week is told in the fewest
+fills; with it, the widest admissible story is told in the fewest
 beats that carry it.
 
 Under **`allowLulls`** (driver-emitted on horizons above 6) the
@@ -141,6 +141,11 @@ Encoded as constraints on `occurs`/`caused` chains:
   identical event is told more than twice per story — repetition is
   padding, not plot. (The cap scales: one more telling per four
   beats of horizon beyond 11.)
+- **Provoked concessions**: `concede-demand` is a response event — S
+  buying peace with T needs T to have *pressed* S earlier in the
+  story (a demand, threat, sanction or war act, the `pressing/1`
+  table). The record usually supports the pressure; the story must
+  show it — no payoff without setup.
 - **Endings**: a story that stops early must stop on a *landmark* (a
   stabilizing move or a punchline — ceasefire, attack, a treaty, a
   government falling, a liberation …); an open thread at the horizon
@@ -243,11 +248,26 @@ absence starts to convict, one or two stray codings on a deep
 record do not acquit, and ~1.5% of the pair's reporting does. Thin
 pairs are innocent: with little record there is nothing to refute.
 
+Two refinements ride on the gate. **The severity split**: GDELT's
+root 13 pools diplomatic warnings with threats of force, so a few
+warnings in any pair's archive licensed story threats the pair has
+never made; threats of force (CAMEO 138x/139) score as their own
+class `13f` (`GdeltGrounder._root_of`), the class the `threaten`
+action reads. **The rare-class count gate**: a rare class's *share*
+dilutes alike on pairs that do and don't tell it (Russia's 78
+archived force threats at the US and Israel's 4 stray codings at
+China are both ~0.5%), so `13f` relaxes the share floor
+(`rootFloor("13f", 400)`) and instead requires a real count history
+on well-reported pairs (`histMin("13f", 10, 500)`: 500+ archived
+events demand 10+ occurrences). 78 is routine, 4 is coding noise —
+and "China threatens Iran", the old pooled-root residual, prunes on
+the same rule.
+
 **The joint envelope.** Both verdicts above judge each beat *alone*,
-so a week of beats each just under the floor passes while being
+so a story of beats each just under the floor passes while being
 jointly wild. The third gate closes that: every told beat's price in
 excess of a baseline (`surpriseBase` — 200 bare / 350 under priors,
-`defaults.lp`) sums into `beatSurplus`, and the week's total excess
+`defaults.lp`) sums into `beatSurplus`, and the story's total excess
 may not top `surpriseSlack(150)`. One beat at the very floor still
 fits alone (500 − 350 = 150: the rare-but-forced attack survives,
 but then every other beat must price ordinary); five beats at 290
@@ -268,7 +288,7 @@ the widest telling *within* the shape, and multiple shapes conjoin:
   talks open there later, or the pair steps back down.
 - `multi_theater` — two beats whose scored pairs share no participant.
 - `plot` — the story is ONE plot: every beat's surviving write is part
-  of what the week ends up changing, or feeds a later justified beat
+  of what the window ends up changing, or feeds a later justified beat
   through a causal link (the focal justification with the goal
   generalized to all net changes).
 
@@ -363,6 +383,28 @@ them, since revealed preference sees state deltas, not story
 history — and `countryWeight` overrides them per country like any
 feature.
 
+**Motives — who wants what.** The features above are dispositions,
+common to everyone; `motive(C, V, W)` facts are *directed and
+particular*: country C is playing for world variable V at worth W
+(negative: playing against it). The grounder dumps them on every
+grounding (`task.motive_record`) from three sources, each
+overriding the last: the **board** — a standing war carries
+occupation stakes both ways (the aggressor of record plays for
+`occupies`, the defender against it), a standing sanctions regime a
+relief stake for its target and, where its stated objective is
+policy change (`SANCTION_OBJECTIVES`), a reform stake for the
+imposer; the **news** — GKG theme coverage per dyad
+(`_theme_motives`: economy-themed coverage on a below-hostile dyad
+mints a mutual partnership stake, sanctions-themed coverage deepens
+the standing relief stake); and the **curated `MOTIVES` table** for
+what neither can see (Russia against Kyiv's western alignment).
+Each country's stakes are scored at the opening and the close
+(`motiveAt/3`), and the difference rides the campaign judgment and
+the ledger — a war that keeps the occupation pays for its beats,
+and losing a stake breaks a story the state features alone would
+call even. Met stakes are `#show`n (`motiveMet/3`). A motive naming
+an uncompiled variable admits no story.
+
 The weights arrive as `defaultWeight("feature", W)` (the pooled
 profile) and `countryWeight(Country, "feature", W)` (per-country
 overrides) facts, merged in the encoding into each country's profile.
@@ -406,7 +448,7 @@ irrational(T, D) :- query(t), selfHarm(T, D), not recovered(T).
 (the demand conceded, the rival ground down), the beat costs
 nothing; if the campaign never pays, the 5 lands at priority 0 —
 *below* the breadth objective (priority 2), so among the widest
-admissible weeks the most rational telling wins. The
+admissible stories the most rational telling wins. The
 `rival_economy` term is what redeems coercion in the state ledger
 itself: if sanctions cost the imposer 2 economy-weighted points
 but grind a rival's economy by 4 with `rival_economy` at −3, the net
@@ -453,7 +495,7 @@ scored pair, so one rule covers the whole action vocabulary;
 domestic beats (protests, recover, mobilize) fall out of the
 country guards.
 
-**Example.** A week that opened neutral and told
+**Example.** A story that opened neutral and told
 `demand(borvia, alden)` and `forge-ties(borvia, cedra)` shows
 
 ```prolog
@@ -493,8 +535,8 @@ one admissible story is as good as another.
 `tests/test_standing.py` pins it). The record: alden and borvia
 traded war reports, cedra talked at everyone. Breadth asks for the
 focal ladder to end shifted with as many countries as possible; on
-three countries the maximum is two, and the envelope admits a week
-that reaches it; the tightest telling then trims the week to the
+three countries the maximum is two, and the envelope admits a story
+that reaches it; the tightest telling then trims it to the
 five beats that carry it — alden rebuilds at home, extends aid to
 borvia (the rebuilding funds it), borvia presses demands on alden
 and on cedra (the two shifts), and borvia and cedra open direct
@@ -518,6 +560,7 @@ what actually changes in the solve.
 | `--horizon N` | grounding of `step(1..N)`; `allowLulls` above 6 | the window length in beats — beats are weeks (a maximum, not a quota); long horizons pace with legal lulls and a scaled repetition cap |
 | `--history-weeks N` (default 26) | dense `rootPrior/4` + `pairPrior/4` + `pairVolume/3` (`task.prior_record`, the `HistoryEstimator` walk) | the realism base rates: the envelope goes level-conditional and prior-blended — war admissible where the story has earned it — the floor loosens to 500 to match the blend's honest tails, and the pair-history gate switches on (`pairFloor(200)`): classes a well-reported pair's own record refutes are out. `0` = the bare record envelope at floor 300, no gate |
 | `--utilities` (`ground(include_utilities=True)`) | `defaultWeight/2`, `countryWeight/3` | rational-actor pricing: unrecovered initiator self-harm counts against the telling (below breadth) and is forbidden past `irrationalityMax`; backdowns, diversion and unanswered war acts price alongside (their standing weights in `defaults.lp`); the report gains the winners-and-losers ledger and the per-beat price atoms. The state weights are learned from the grounding window by `UtilityEstimator` (revealed preference, shrunk toward its `PRIOR`); off by default |
+| *(always dumped)* `task.motive_record` | `motive/3` | directed end-state stakes — the board's standing wars/sanctions, GKG theme motives, the curated `MOTIVES` table — scored at open and close into the campaign judgment and the ledger; priced only with the weights on |
 | `--budget S` | — | anytime cap: the best story found in S seconds stands in if the breadth optimum is not proven |
 | *(API only)* `task.allow_lulls` | `allowLulls` | force lull pacing at short horizons (tests, experiments) |
 | *(API only)* `task.prior_record` | as `--history-weeks` | hand-fed base rates — the estimator's shape, any source |

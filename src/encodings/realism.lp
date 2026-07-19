@@ -64,13 +64,13 @@
 %% favor because the walk includes the window.
 %%
 %% And a third: the JOINT ENVELOPE. Both verdicts above judge each
-%% beat ALONE, so a week of beats each just under the floor passes
+%% beat ALONE, so a story of beats each just under the floor passes
 %% while being jointly wild. beatSurplus prices every told beat's
-%% excess over a baseline (surpriseBase, defaults.lp) and the week's
+%% excess over a baseline (surpriseBase, defaults.lp) and the story's
 %% total excess may not top the slack (surpriseSlack): one beat at
 %% the very floor still fits alone, a pile-up of near-floor beats
 %% does not. Still a gate, not an objective — the surplus sum is
-%% never minimized, and which admissible week is told stays the
+%% never minimized, and which admissible story is told stays the
 %% standing question's business.
 %%
 %% REQUIRES: eventName/actionBase from soundness.lp; acted from
@@ -123,6 +123,8 @@ def blend(n, total, k, m, roots, ess):
 #defined pairPrior/4.
 #defined pairVolume/3.
 #defined pairFloor/1.
+#defined rootFloor/2.
+#defined histMin/3.
 
 % inert without a record — and priors judge on their own: raising the
 % record gate makes the pair evidence ground as zero counts
@@ -307,25 +309,39 @@ priced(t) :- stepCost(t, _), acted(t).
 :- stepCost(t, W), surpriseMax(M), W > M, acted(t).
 
 % ...and the pair-history gate's: no beat may tell a class the
-% acting pair's own record refutes (pairFloor, defaults.lp) — the
-% directional sibling of the floor above, keyed on the same scored
-% pair
-histCost(t, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
-                  pairHistCost(B, A, C, W).
-:- histCost(t, W), pairFloor(F), W > F, acted(t).
+% acting pair's own record refutes — the directional sibling of the
+% floor above, keyed on the same scored pair. The floor is the
+% standing pairFloor unless the class carries its own rootFloor
+% (defaults.lp): a structurally rare class (force threats) needs a
+% floor the pooled calibration would misread as refuted
+histCost(t, B, W) :- eventName(t, N), actionBase(N, B), costPair(t, A, C),
+                     pairHistCost(B, A, C, W).
+histFloor(B, F) :- observable(B, R, _), rootFloor(R, F).
+histFloor(B, F) :- observable(B, R, _), pairFloor(F), not rootFloor(R, _).
+:- histCost(t, B, W), histFloor(B, F), W > F, acted(t).
+
+% ...and the rare-class count gate (histMin, defaults.lp): a rare
+% class's share is diluted alike on pairs that do and don't tell it,
+% so on a well-reported pair the class must have a real COUNT
+% history — 78 archived force threats are routine, 4 are coding
+% noise, and the share floor cannot tell them apart. Thin pairs
+% stay innocent, as everywhere in this file
+:- eventName(t, N), actionBase(N, B), observable(B, R, _),
+   histMin(R, K0, M0), costPair(t, A, C),
+   histN(A, C, R, K), K < K0, histT(A, C, M), M >= M0, acted(t).
 
 % each told beat's price in excess of the joint envelope's baseline
 % (surpriseBase, defaults.lp) — the coin the envelope counts
 beatSurplus(t, W - B) :- stepCost(t, W), surpriseBase(B), W > B,
                          acted(t).
 
-% ...and the price itself, shown: which beats carry the week's
+% ...and the price itself, shown: which beats carry the story's
 % surprise (pure diagnosis, nothing joins on it)
 #show beatCost(t, W) : stepCost(t, W), acted(t).
 
 #program check(t).
 
-% the joint envelope's verdict: the week's total excess over the
+% the joint envelope's verdict: the story's total excess over the
 % baseline may not top the slack (surpriseSlack, defaults.lp) —
 % beats admissible one by one may still be jointly against the
 % record

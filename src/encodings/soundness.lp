@@ -28,7 +28,8 @@
 %%
 %% REQUIRES: acted/stopped from pacing.lp; needsJustification from
 %% focal.lp / shapes.lp (under justification the goal defines done,
-%% so the landmark gate stands down); the compiled task vocabulary.
+%% so the landmark gate stands down); costPair from realism.lp (the
+%% provoked-concession gate); the compiled task vocabulary.
 %% PROVIDES: eventName/2, involves/2, actionBase/2, trueAt/2 — read
 %% by realism.lp and the report/justification files — and the
 %% script functions @q / @pddl, the spelling boundary used by the
@@ -112,6 +113,17 @@ landmark("occupy"). landmark("withdraw"). landmark("backslide").
 % opener and the occupier's squeeze a continuation — neither ends
 landmark("liberate"). landmark("deescalate_relief").
 landmark("concede_demand").
+
+% the moves that PRESS a country — what a concession answers.
+% concede-demand is a response event: told without its stimulus it
+% reads as capitulation from nowhere (and the breadth objective's
+% cheapest normalization scaffold). The week's record may well
+% support the pressure (it usually does) — but the story must SHOW
+% it: no payoff without setup
+pressing("demand"). pressing("threaten"). pressing("impose_sanctions").
+pressing("sanction_dependent"). pressing("sanction_supplier").
+pressing("expel_diplomats"). pressing("cut_aid").
+pressing("attack"). pressing("strike"). pressing("offensive").
 
 % compiled name -> lifted name, derived from the action rules the task
 % facts introduce (eventCost is keyed by the lifted vocabulary)
@@ -206,6 +218,19 @@ survivorOf(t-1)  :- flippedTo(V, _, t-1), not flippedBack(V, t).
    holds(variable(("protesting", P, G)), value(variable(("protesting", P, G)), true), t-1).
 
 % --- narrative repetition -----------------------------------------------
+
+% --- provoked concessions ---------------------------------------------
+
+% who has pressed whom so far, cumulative (costPair orients every
+% arity initiator-first — realism.lp)
+pressedBy(S, T, t) :- eventName(t, N), actionBase(N, B), pressing(B),
+                      costPair(t, T, S).
+pressedBy(S, T, t) :- pressedBy(S, T, t-1).
+
+% a concession answers TOLD pressure: S buying peace with T needs T
+% to have pressed S earlier in the story
+:- eventName(t, N), actionBase(N, "concede_demand"), costPair(t, S, T),
+   not pressedBy(S, T, t-1).
 
 % no beat repeats its predecessor: the same event twice in a row is a
 % continuation, not a development — something must happen in between.

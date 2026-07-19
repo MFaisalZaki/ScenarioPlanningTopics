@@ -45,7 +45,7 @@ sit under it):
  3. Borvia presses demands on Alden.                demand(borvia,alden)      170
  4. Borvia presses demands on Cedra.                demand(borvia,cedra)      130
  5. Borvia and Cedra open direct talks.             consult(borvia,cedra)     160
-The week belongs to Borvia.                         (elected focal)
+The month belongs to Borvia.                        (elected focal)
 What changed: alden/borvia neutral→tense; borvia/cedra neutral→tense;
               alden→borvia aid; alden/borvia partners; borvia/cedra talks
 ```
@@ -75,7 +75,7 @@ Before any encoding file speaks, the compiled PDDL preconditions
 have already carved hardest. The board offers **41 ground actions**
 per beat, but:
 
-- the *lowest-weighted* event of the week is inadmissible —
+- the *lowest-weighted* event on the board is inadmissible —
   `attack(alden, borvia)` weighs only 23 (war on that pair is what
   the news reported) but `attack` requires an already **hostile**
   dyad, a **mobilized** attacker and an economy above the war floor;
@@ -115,9 +115,9 @@ not a scenario.
 **In this solve:** it defines the candidate space — stories of one
 to five beats — and, under `tightestTelling`, supplies the beat
 minimum (`#minimize { 1@1, t : acted(t), ... }`, priority 1, below
-breadth). The engine floor returns a one-beat week because the
+breadth). The engine floor returns a one-beat story because the
 first admissible story the solver finds is enough; the full
-question returns a five-beat week because breadth and the shapes
+question returns a five-beat story because breadth and the shapes
 *need* five beats and the beat minimum refuses a sixth — every beat
 is there because some constraint demands it, never for color, and
 now that is enforced rather than hoped: with beats unpriced, any
@@ -186,7 +186,7 @@ The envelope never *ranks* — everything inside it is equally
 admissible, and what fills the window is decided by the batches
 below.
 
-## `report.lp` — what the week changed, derived
+## `report.lp` — what the window changed, derived
 
 Pure derivation, gated on `hasReport` (raised by the focal question
 and by any shape): compare beat 0 to the horizon, net of reversals,
@@ -232,7 +232,7 @@ shifted with, at priority 2:
 
 Third rung: one demand shifts borvia's ladder with one country; two
 demands shift it with both neighbors — the maximum a three-country
-world allows — so the two-demand week wins. In the final story the
+world allows — so the two-demand telling wins. In the final story the
 same pressure holds: borvia ends shifted with alden *and* cedra.
 What checks breadth's ambition is the floor, not a price: a widening
 beat over `surpriseMax` is out however much breadth it would buy
@@ -277,11 +277,11 @@ four hold at once. What each one did here:
   participant): beat 1 is scored on (alden, alden), beat 4 on
   (borvia, cedra) — disjoint. This is the shape that *forces the
   second theater into existence*: every other beat touches borvia.
-- **plot** (every beat justified toward the week's net changes —
+- **plot** (every beat justified toward the window's net changes —
   the focal machinery with the goal generalized): the chain above.
 
 **What the shapes killed — and what the beat minimum killed.** The
-breadth rung's two-demand week is the concrete example:
+breadth rung's two-demand telling is the concrete example:
 `demand(b,c)` + `demand(b,a)` satisfies breadth but dies under the
 standing question — multi_theater (borvia is in both scored pairs)
 and crisis_diplomacy (two escalations, neither answered) — and it
@@ -321,18 +321,23 @@ own revealed choices, shrunk toward its `PRIOR` profile), every beat
 that leaves its own initiator worse off by the weighted state
 features would enter the raw ledger — and be judged by the
 CAMPAIGN at the window's close: forgiven if the initiator ends the
-week at or above where it began it, counted against the telling at
+window at or above where it began it, counted against the telling at
 priority 0 if not — *below* breadth: among the widest admissible
-weeks, the most rational one wins — and forbidden outright past
+stories, the most rational one wins — and forbidden outright past
 `irrationalityMax`. Borvia's demands, which raise its own
 `tense_dyad` count, would carry a rationality penalty only if the
-week never pays borvia back for the pressure. The backdown price
+story never pays borvia back for the pressure. The backdown price
 would make borvia's later `deescalate` on a dyad it escalated cost
 standing, the diversion payoff would make an embattled government's
 outward hostility rational, an unanswered war act would price its
 victim's silence — and the report would gain a winners-and-losers
 ledger (`utilityShift/2`) plus the per-beat price atoms
 (`irrationality/2`, `backdownAt/2`, `unansweredAggression/1`).
+Motive facts (`motive/3` — the board's standing wars and sanctions,
+GKG themes, the curated table) would sharpen the judgment further:
+each country's directed stakes score at the opening and the close,
+so the campaign that keeps its stake is forgiven its costs and the
+story that loses one is not saved by an even state ledger.
 
 ## Reproduce it
 
