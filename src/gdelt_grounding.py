@@ -29,16 +29,17 @@ aggregates cache (agg*.json beside the zips) means each daily export
 is parsed once ever — the walks and the backtest are I/O-free once
 warm.
 
-The classification judgment itself lives in encodings/grounding.lp,
-as pure ASP rules over the window's raw integer aggregates
-(task.dyad_record, attached here): the DYNAMIC opening state —
-ladder levels, talks, cooperative partnerships, discontent, war
-footings — is derived inside the main solve, and the driver copies
-it back onto the UP task after grounding so validation and
-narration see the same world; all thresholds, and the week they
-were calibrated on, are documented there. Python only downloads,
-aggregates, writes the curated traits and transcribes (plus the
-thin-dyad re-read decision, which triggers I/O).
+The classification judgment lives in the class itself — pure
+integer-comparison rules over the window's raw aggregates
+(_verdict / _relations_for / _discontent_for): the DYNAMIC opening
+state — ladder levels, talks, cooperative partnerships, discontent,
+war footings, the aggressor of record — is inferred here and
+written STRAIGHT into the task's initial state, so the solver
+starts from a finished board and validation and narration see the
+same world by construction. All thresholds, and the week they were
+calibrated on, are documented at the classifier. One classification
+path serves everything: ground(), window_relations (the estimates)
+and the backtest judge a window with the same rules.
 Relations are set symmetrically (both directions get the same status),
 matching the behaviour space's symmetric-dyad assumption. A 'cooperative'
 verdict folds to neutral on the security ladder and joins the
@@ -57,10 +58,10 @@ measurements — edit them in place or override them in a subclass):
   (dependent a b)        dependence asymmetry (directed): "a needs b more"
   (talks s t)            open channels on tense-or-worse dyads where the
                          consult share (CAMEO root 04) clears the talks
-                         threshold (grounding.lp)
+                         threshold (_relations_for)
   one population group per country; (discontent ...) where protest events
                          (root 14) clear the protest share and floor
-                         (grounding.lp) of the country's event volume
+                         (_discontent_for) of the country's event volume
   (mobilized c)          for countries currently party to an in-conflict
                          dyad: whoever is at war is on a war footing
 
@@ -79,7 +80,6 @@ from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
-import clingo
 from unified_planning.io import PDDLReader
 from unified_planning.model import Object
 
@@ -94,17 +94,15 @@ class GdeltGrounder:
     class attributes, so a variant analysis (say, a Taiwan-strait
     grounding that treats CHN as revisionist) is a subclass
     overriding a table, not a copy of the module; the classification
-    thresholds are grounding.lp's rules."""
+    thresholds are the class's own rules (_verdict, with the
+    calibration table beside it)."""
 
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
-    GROUNDING_LP = (Path(__file__).resolve().parent
-                    / "encodings" / "grounding.lp")
 
     MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window (the
-                             # fetch trigger; rides task.dyad_record into
-                             # grounding.lp as the classification gate, so
-                             # one source of truth)
+                             # fetch trigger and the classification gate
+                             # in _relations_for — one source of truth)
     THIN_LOOKBACK_FACTOR = 4  # ...this many times the days window; only
                               # dyads still thin THERE default to neutral.
                               # A pair that merely went quiet this week
@@ -173,11 +171,11 @@ class GdeltGrounder:
     # aggressor of record for STANDING wars, directed (initiator,
     # victim): a war already running when the window opens carries no
     # in-window attack to set the domain's (initiated ...) mark, so
-    # grounding.lp seeds it from this table wherever the verdict
-    # still reads in-conflict — the on-record victim of a standing
-    # war is then not condemnable (cameo-v15's condemn-aggression
-    # guard). Standing wars among the usual scenario actors only;
-    # extend as needed
+    # ground() seeds it from this table wherever the verdict still
+    # reads in-conflict — the on-record victim of a standing war is
+    # then not condemnable (cameo-v15's condemn-aggression guard).
+    # Standing wars among the usual scenario actors only; extend as
+    # needed
     WAR_AGGRESSORS = {("RUS", "UKR")}
 
     # standing trade partnerships: top-tier bilateral goods trade
@@ -463,40 +461,84 @@ class GdeltGrounder:
 
     # --- window classification (the same rules that ground tasks) ----------
 
-    def _relations_for(self, dyads, long_dyads):
-        """One window's aggregates through grounding.lp's verdict
-        rules, standalone: (ladder levels per pair, talks pairs,
-        partners pairs), ISO-keyed, levels dash-spelled, the curated
-        trade table merged into the partners side. The single
-        classification path — grounded tasks (via the main solve),
-        estimates and the backtest all judge a window with these
-        rules."""
-        lines = [f'country(constant("{c}")).' for c in self.countries]
-        lines.append(f'minDyadEvents({self.MIN_DYAD_EVENTS}).')
-        for pred, table in (('dyadStat', dyads), ('dyadStatLong', long_dyads)):
-            lines += [f'{pred}(constant("{a}"), constant("{b}"), '
-                      f'{n}, {round(g * 100)}, {q3}, {q4}, {c04}).'
-                      for (a, b), (n, g, q3, q4, c04) in sorted(table.items())]
+    # Status thresholds, calibrated on the week of 2026-06-23..07-06
+    # (mean Goldstein / QuadClass-4 share, symmetric per pair):
+    #   RUS-UKR -3.75/.42 and ISR-PSE -2.14/.35 -> in-conflict
+    #   IND-PAK -1.34/.25                       -> hostile
+    #   CHN-TWN +0.14 (q3 .22), RUS-USA +0.04   -> tense
+    #   CAN-USA +1.87/.08                       -> cooperative
+    #   CHN-USA +1.22/.10                       -> neutral
+    #   POL-USA +0.08/.25 (wk of 07-09)         -> tense, NOT hostile:
+    #                                              the q4 route needs
+    #                                              non-positive tone
+    # Every threshold is a rational comparison cross-multiplied onto
+    # raw integer counts (the Goldstein sum enters x100) — the exact
+    # integer semantics the verdicts have always had.
 
-        ctl = clingo.Control(['--warn=no-atom-undefined'])
-        ctl.load(str(self.GROUNDING_LP))
-        ctl.add('base', [], '\n'.join(lines))
-        ctl.ground([('base', [])])
-        sa = ctl.symbolic_atoms
-        code = lambda t: t.arguments[0].string
-        ladder = {(code(s.symbol.arguments[0]), code(s.symbol.arguments[1])):
-                  s.symbol.arguments[2].string.replace('_', '-')
-                  for s in sa.by_signature('level', 3)}
-        talks = sorted((code(s.symbol.arguments[0]),
-                        code(s.symbol.arguments[1]))
-                       for s in sa.by_signature('talksTie', 2))
+    @staticmethod
+    def _verdict(n, g100, q3, q4):
+        """One classifiable stats row -> its verdict tier. A q4 burst
+        on an otherwise positive dyad is a news artifact, not
+        hostility (POL-USA above), so the q4 routes into in-conflict
+        and hostile both need the tone to agree — tone alone still
+        suffices for hostile."""
+        if 10 * q4 >= 3 * n and g100 <= -150 * n:
+            return 'in-conflict'
+        if g100 <= -50 * n or (5 * q4 >= n and g100 <= 0):
+            return 'hostile'
+        if g100 <= 75 * n or 50 * q3 >= 9 * n:
+            return 'tense'
+        if g100 >= 175 * n and 10 * q4 < n:
+            return 'cooperative'
+        return 'neutral'
+
+    def _relations_for(self, dyads, long_dyads):
+        """One window's aggregates through the verdict rules:
+        (ladder levels per pair, talks pairs, partners pairs),
+        ISO-keyed on canonical sorted pairs, levels dash-spelled,
+        the curated trade table merged into the partners side. The
+        single classification path — grounded tasks, the estimates
+        and the backtest all judge a window with these rules. A pair
+        thin in the short window classifies off the long re-read
+        where the driver fetched one; thin in both reads neutral
+        (the thin-dyad re-read itself stays in ground()/
+        window_relations: it triggers I/O). A 'cooperative' verdict
+        is a partnership signal, not a security level: it joins the
+        partners side and folds to neutral on the ladder. Channels
+        (talks) are only meaningful on tense-or-worse dyads —
+        consult share (CAMEO root 04) at least .20 of the pair's
+        classified window."""
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
+                 for b in self.countries[i + 1:]]
+        ladder, talks, coop = {}, [], set()
+        for p in pairs:
+            row = dyads.get(p)
+            if not (row and row[0] >= self.MIN_DYAD_EVENTS):
+                row = long_dyads.get(p)
+            if not (row and row[0] >= self.MIN_DYAD_EVENTS):
+                ladder[p] = 'neutral'
+                continue
+            n, g, q3, q4, c04 = row
+            verdict = self._verdict(n, round(g * 100), q3, q4)
+            if verdict == 'cooperative':
+                coop.add(p)
+                verdict = 'neutral'
+            ladder[p] = verdict
+            if verdict != 'neutral' and 5 * c04 >= n:
+                talks.append(p)
         cset = set(self.countries)
-        partners = sorted({tuple(sorted(p)) for p in self.TRADE_PARTNERS
-                           if p <= cset}
-                          | {(code(s.symbol.arguments[0]),
-                              code(s.symbol.arguments[1]))
-                             for s in sa.by_signature('coopPartner', 2)})
-        return ladder, talks, partners
+        partners = sorted({tuple(sorted(pr)) for pr in self.TRADE_PARTNERS
+                           if pr <= cset} | coop)
+        return ladder, sorted(talks), partners
+
+    def _discontent_for(self, protests, actor_events):
+        """Popular discontent per country: protest events (CAMEO
+        root 14) reach 8 per 1000 of the country's event volume, and
+        never off fewer than 10 protest events."""
+        return sorted(c for c in self.countries
+                      if protests.get(c, 0) >= 10
+                      and 1000 * protests.get(c, 0)
+                      >= 8 * actor_events.get(c, 0))
 
     def window_relations(self, anchor, days=None):
         """Classify the window of `days` ending at `anchor` without
@@ -517,8 +559,8 @@ class GdeltGrounder:
     def dyad_relations(self):
         """window_relations for the instance window: (ladder levels
         per pair, talks pairs, partners pairs) — the same verdict
-        rules (encodings/grounding.lp) that set a grounded task's
-        opening state, so estimates and grounded tasks agree by
+        rules (_relations_for) that set a grounded task's opening
+        state, so estimates and grounded tasks agree by
         construction."""
         return self.window_relations(None)
 
@@ -526,15 +568,18 @@ class GdeltGrounder:
 
     def ground(self, domain, include_utilities=False, history_weeks=0):
         """Parse the domain PDDL file into an empty task (named for
-        the window: cameo-<as_of>), write the CURATED opening state
-        (the trait tables plus economies and populations — what the
-        event stream cannot see), and attach the raw records:
-        task.event_record (observed event counts, from
-        event_frequencies()) and task.dyad_record (the window's
-        dyad/protest aggregates plus the curated aggressors of
-        record — grounding.lp derives the dynamic opening state from
-        them inside the solve, initiated seeding included; the
-        driver copies it back onto the task). include_utilities: learn each
+        the window: cameo-<as_of>) and write the COMPLETE opening
+        state: the curated traits (the tables plus economies and
+        populations — what the event stream cannot see) and the
+        DYNAMIC relations the class infers itself from the window's
+        aggregates (_relations_for / _discontent_for — the same
+        rules window_relations serves the estimates and the backtest
+        with): ladder levels, channels, earned partnerships,
+        discontent, war footings and the aggressor of record. The
+        solver starts from a finished board; nothing is derived
+        in-program. Also attaches task.event_record (observed event
+        counts, from event_frequencies() — the realism envelope's
+        raw material). include_utilities: learn each
         country's utility weights from its observed choices in this
         very window (UtilityEstimator, revealed preference) and
         attach them as task.utility_record, keyed by task object
@@ -549,10 +594,9 @@ class GdeltGrounder:
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
-        # the thin-dyad re-read (kept in Python: it triggers I/O):
-        # dyads too thin to classify this week get one longer look
-        # before grounding.lp defaults them to neutral — a pair that
-        # merely went quiet keeps its standing level
+        # the thin-dyad re-read: dyads too thin to classify this week
+        # get one longer look before defaulting to neutral — a pair
+        # that merely went quiet keeps its standing level
         pairs = [tuple(sorted((a, b))) for i, a in enumerate(countries)
                  for b in countries[i + 1:]]
         long_dyads = {}
@@ -593,12 +637,6 @@ class GdeltGrounder:
         for a, b in allies:
             hold("allied", a, b)
             hold("allied", b, a)
-        # the curated trade table only: partnerships earned by a
-        # 'cooperative' event verdict are grounding.lp's to derive
-        for a, b in sorted(tuple(sorted(p)) for p in self.TRADE_PARTNERS
-                           if p <= cset):
-            hold("partners", a, b)
-            hold("partners", b, a)
         for a, b in deps:
             hold("dependent", a, b)
         for s, t in sancs:
@@ -607,21 +645,47 @@ class GdeltGrounder:
             task.set_initial_value(task.fluent("economy")(objs[c]), econ[c])
             task.set_initial_value(
                 task.fluent("population-of")(pops[c], objs[c]), True)
+        # --- the DYNAMIC opening state, inferred right here ---------------
+        # the same verdict rules the estimates and the backtest use
+        # (window_relations), applied straight to the task init
+        ladder, talks, partners = self._relations_for(dyads, long_dyads)
+        for (a, b), level in sorted(ladder.items()):
+            hold(level, a, b)
+            hold(level, b, a)
+        for a, b in talks:
+            hold("talks", a, b)
+            hold("talks", b, a)
+        # the curated trade table plus the partnerships earned by a
+        # 'cooperative' event verdict — _relations_for merges them
+        for a, b in partners:
+            hold("partners", a, b)
+            hold("partners", b, a)
+        for c in self._discontent_for(protests, actor_events):
+            task.set_initial_value(
+                task.fluent("discontent")(pops[c], objs[c]), True)
+        # whoever is at war is on a war footing — directed fronts on
+        # cameo-v10+, a unary posture on older domains
+        at_war = sorted(tuple(sorted(p)) for p, l in ladder.items()
+                        if l == 'in-conflict')
+        if len(task.fluent("mobilized").signature) == 2:
+            for a, b in at_war:
+                hold("mobilized", a, b)
+                hold("mobilized", b, a)
+        else:
+            for c in sorted({c for p in at_war for c in p}):
+                hold("mobilized", c)
+        # the aggressor of record: a war already standing when the
+        # window opens carries no in-window attack to set the
+        # (initiated ...) mark, so the curated table seeds it
+        # wherever the verdict still reads in-conflict (the fluent
+        # exists on cameo-v15+; older domains skip the seeding)
+        if any(f.name == 'initiated' for f in task.fluents):
+            for s, t in sorted(self.WAR_AGGRESSORS):
+                if (s in cset and t in cset
+                        and ladder.get(tuple(sorted((s, t)))) == 'in-conflict'):
+                    hold("initiated", s, t)
+
         task.event_record = self.event_frequencies()
-        # everything the dynamic opening state derives from, raw —
-        # ladder levels, talks, cooperative partnerships, discontent,
-        # war footings and the aggressor-of-record seeding are
-        # grounding.lp rules over these
-        task.dyad_record = {
-            'min_events': self.MIN_DYAD_EVENTS,
-            'stats': {p: (n, round(g * 100), q3, q4, c04)
-                      for p, (n, g, q3, q4, c04) in sorted(dyads.items())},
-            'long': {p: (n, round(g * 100), q3, q4, c04)
-                     for p, (n, g, q3, q4, c04) in sorted(long_dyads.items())},
-            'protests': dict(sorted(protests.items())),
-            'volume': dict(sorted(actor_events.items())),
-            'aggressors': sorted((s, t) for s, t in self.WAR_AGGRESSORS
-                                 if s in cset and t in cset)}
         if include_utilities:
             record = UtilityEstimator(self).estimate(task)
             task.utility_record = {
@@ -870,7 +934,7 @@ class UtilityEstimator:
         the task: decode the grounding window's events
         (task.event_record, attached by ground()) against the
         window's classified state (the grounder's dyad_relations —
-        the same grounding.lp instrument, reading the same memoized
+        the same verdict instrument, reading the same memoized
         aggregates) into model choices, and fit the logit shrunk
         toward PRIOR. The fitted ln-odds convert to surprise units
         (x SCALE), so the returned weights ({'default': the pooled
@@ -900,7 +964,7 @@ class HistoryEstimator:
 
     Walks N consecutive beat-windows (the grounder's `days` wide)
     ending at the grounding anchor, classifies each with the same
-    grounding.lp verdicts that set a task's opening state
+    verdict rules that set a task's opening state
     (window_relations — one classification path by construction), and
     counts each window FORWARD-conditionally against the next:
 

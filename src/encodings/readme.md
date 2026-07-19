@@ -1,6 +1,6 @@
 # The scenario encoding
 
-Nine files, one job: turn a compiled planning task into a generator
+Eight files, one job: turn a compiled planning task into a generator
 of **realistic stories** of a time window — one news-style event per
 beat, causally connected, every beat inside the envelope of what the
 news actually reported. The engine deliberately attaches **no
@@ -14,12 +14,11 @@ generator asks the full question with no flags:
 
 | File | Job | Enabled by |
 |---|---|---|
-| `grounding.lp` | the opening state itself, derived from the raw news aggregates | `dyadStat/7` (`task.dyad_record`) |
 | `defaults.lp` | the standing configuration: elected focal, lexicographic breadth, all four shapes, the realism floor — as facts | always |
 | `pacing.lp` | the horizon is a window, not a quota; lulls under `allowLulls`; the tightest-telling beat minimum | always (`tightestTelling` switches on the beat minimum) |
 | `soundness.lp` | one connected plot; landmarks (lull-aware); horizon-scaled repetition cap; closed-world falsity | always |
 | `realism.lp` | the record admits every beat — surprise weights blended toward per-level base rates, conditioned on the pair's level at the previous beat, and pruned at the `surpriseMax` floor. A gate, not an objective | `observed/4` counts; `rootPrior/4` counts switch on the conditional envelope (`task.prior_record`) |
-| `report.lp` | net changes at the window's close, `#show`n | `hasReport` (any asker) |
+| `report.lp` | net changes at the window's close, plus the per-beat `interaction/4` trace, `#show`n | `hasReport` (any asker) |
 | `focal.lp` | the "what about X?" question; justification machinery; the breadth objective | `focalCountry` / `electFocal` |
 | `shapes.lp` | narrative constraints: escalation, crisis diplomacy, multi-theater, plot | `shape/1` facts |
 | `utility.lp` | rational actors: self-harm penalized, winners-and-losers ledger | `defaultWeight`/`countryWeight` facts |
@@ -36,10 +35,10 @@ The wider pipeline:
    of a simplified world model whose action vocabulary (threaten,
    negotiate, impose sanctions, attack, cease fire, …) is based on
    CAMEO, a standard taxonomy for coding political events. The
-   distilling verdicts are themselves ASP — `grounding.lp` in this
-   directory derives the dynamic opening state from the raw
-   aggregates inside the main solve; Python only downloads,
-   aggregates and writes the curated traits. The live
+   distilling verdicts are the grounder's own rules
+   (`GdeltGrounder._verdict`, with its calibration table beside it),
+   written straight into the task's initial state — the solver
+   starts from a finished board. The live
    model is `src/cameo-v15/` (earlier versions stay frozen alongside).
 3. **Solve.** The clingo solver fills the window subject to the rules
    in these encodings and returns a realistic sound story — under
@@ -83,40 +82,23 @@ inadmissible, everything under it is *equally* admissible. Surprise
 is never summed, never minimized, and never decoded into a
 probability: realism is a gate, not a score.
 
-### `grounding.lp` — the opening state, derived from the news
+### The opening state — inferred by the grounder, not derived here
 
-The driver dumps one window's raw aggregates (`task.dyad_record`) as
-integer facts, and pure rules derive the board the story starts
-from: the security-ladder level per pair, open channels, earned
-partnerships, discontent, war footings — and, on standing wars, the
-aggressor of record: a curated `warAggressor/2` fact seeds the
-domain's `initiated` mark wherever the verdict still reads
-in-conflict, so cameo-v15's condemn-aggression guard protects the
-invaded side of wars that predate the window too. All of it lands
-as `initialState/2` atoms joining the compiled task facts. Every
-threshold is a rational comparison cross-multiplied onto raw
-counts, so no float or `@`-call appears; the calibration table
-lives in the file header.
-
-**Example.** A heavy week on one pair enters as one fact — n events,
-Goldstein sum ×100, quad-3, quad-4 and consult counts:
-
-```prolog
-dyadStat(constant("russia"), constant("ukraine"), 500, -187500, 30, 210, 5).
-```
-
-The in-conflict rule asks for a quad-4 share ≥ .30 *and* a mean tone
-≤ −1.5, spelled without division:
-
-```prolog
-verdict(A, B, "in_conflict") :- stat(A, B, N, G, _, Q4, _),
-                                10*Q4 >= 3*N, G <= -150*N.
-```
-
-Here `10·210 = 2100 ≥ 3·500 = 1500` (share .42) and
-`−187500 ≤ −150·500 = −75000` (mean −3.75): the dyad opens at war —
-and `mobilized` follows by one more rule ("whoever is at war is on a
-war footing"). A pair with no fact at all opens `"neutral"`.
+The board the story starts from — the security-ladder level per
+pair, open channels, earned partnerships, discontent, war footings
+and, on standing wars, the aggressor of record — is classified by
+`GdeltGrounder` itself (`_verdict`/`_relations_for`, calibration
+table beside them: the same rules the history walk and the backtest
+judge windows with) and written straight into the task's initial
+state before compilation. The encodings receive a finished world:
+no opening-state facts, no in-solve derivation, and validation and
+narration see the same board by construction. The in-conflict
+threshold, for instance, asks for a quad-4 share ≥ .30 *and* a mean
+tone ≤ −1.5, cross-multiplied onto raw integer counts
+(`10*q4 >= 3*n and g100 <= -150*n`) — RUS-UKR's 500-event, −3.75,
+.42-share week opens at war, `mobilized` follows ("whoever is at
+war is on a war footing"), and a pair too thin to classify opens
+`neutral` after one longer look.
 
 ### `pacing.lp` — the horizon is a window, not a quota
 
@@ -404,6 +386,14 @@ reads back — already respelled to the task's dashes (`@pddl`,
 These are pure derivation rules — requesting the report never changes
 which story wins.
 
+Beside the net changes, the report also shows the story's unified
+interaction trace: one `interaction(A, B, E, t)` atom per told
+inter-country beat — country A did event class E to country B at
+beat t. `costPair` (realism.lp) collapses every action arity to the
+scored pair, so one rule covers the whole action vocabulary;
+domestic beats (protests, recover, mobilize) fall out of the
+country guards.
+
 **Example.** A week that opened neutral and told
 `demand(borvia, alden)` and `forge-ties(borvia, cedra)` shows
 
@@ -460,7 +450,6 @@ what actually changes in the solve.
 | CLI option | Fact(s) emitted | Effect |
 |---|---|---|
 | `--gdelt C1 C2 …` | the task itself + `observed/4` counts (+ the `observable/3` table) | grounds the world from GDELT for these countries and gates every beat against the observed record |
-| *(automatic)* `task.dyad_record` | `dyadStat/7`, `dyadStatLong/7`, `protests/2`, `actorEvents/2`, `minDyadEvents/1` | `grounding.lp` derives the dynamic opening state from the raw aggregates inside the solve; the driver copies it back onto the UP task for validation and narration |
 | `--as-of DATE` | (shapes the record) | anchor the window historically — reproducible from the cache |
 | `--horizon N` | grounding of `step(1..N)`; `allowLulls` above 6 | the window length in beats — beats are weeks (a maximum, not a quota); long horizons pace with legal lulls and a scaled repetition cap |
 | `--history-weeks N` (default 26) | dense `rootPrior/4` + `pairPrior/4` + `pairVolume/3` (`task.prior_record`, the `HistoryEstimator` walk) | the realism base rates: the envelope goes level-conditional and prior-blended — war admissible where the story has earned it — the floor loosens to 500 to match the blend's honest tails, and the pair-history gate switches on (`pairFloor(200)`): classes a well-reported pair's own record refutes are out. `0` = the bare record envelope at floor 300, no gate |

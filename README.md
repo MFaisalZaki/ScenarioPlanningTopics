@@ -41,7 +41,7 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 |---|---|
 | `src/main.py` | the product: ground → dump → solve → narrate |
 | `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) — plus `HistoryEstimator`, the archive walk behind the realism base rates |
-| `src/grounding.lp` | the opening-state verdicts: every classification threshold, as pure ASP rules (lives in `src/encodings/`) |
+| *(in the grounder)* `_verdict` / `_relations_for` | the opening-state verdicts: every classification threshold, as pure integer rules with the calibration table beside them |
 | `src/cameo_scenario_generator.py` | task → program → story: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-window report |
 | `src/backtest.py` | the measuring instrument: generate at a past anchor, score the story's shifts and beats against what the next windows actually reported |
@@ -87,21 +87,23 @@ protesting (→ repressed) → uprising → reformed`.
 window (cached in `src/gdelt-cache/`, so reruns are network-free),
 aggregates events per country pair, and classifies every dyad onto
 the ladder using mean Goldstein tone and conflict-class shares. The
-classification itself is ASP: `src/grounding.lp` holds every
-threshold as pure rules over the raw integer aggregates (a tiny
-separate solve — Python downloads, aggregates and transcribes), with
-thresholds calibrated against known weeks (RUS-UKR must read
-in-conflict, CAN-USA cooperative, and so on; the calibration table is
-in that file's header). Curated tables add what the event stream
-cannot see: borders, alliances, standing sanctions regimes, trade
-ties, an economy score per country (a log blend of GDP and military
-spending) — and the aggressor of record for standing wars
-(`WAR_AGGRESSORS`), which seeds the domain's `initiated` mark
-wherever the verdict still reads in-conflict, so a bystander can
-never condemn the invaded side of a war that predates the window.
-`ground()` writes all of it into the init state of a task parsed
-from the domain PDDL — a real-world sibling of the toy problem
-above.
+classification is the class's own: every threshold is a rational
+comparison cross-multiplied onto the raw integer aggregates
+(`_verdict`/`_relations_for`), calibrated against known weeks
+(RUS-UKR must read in-conflict, CAN-USA cooperative, and so on; the
+calibration table sits beside the classifier), and one path serves
+everything — grounded tasks, the history walk and the backtest all
+judge a window with the same rules. Curated tables add what the
+event stream cannot see: borders, alliances, standing sanctions
+regimes, trade ties, an economy score per country (a log blend of
+GDP and military spending) — and the aggressor of record for
+standing wars (`WAR_AGGRESSORS`), which seeds the domain's
+`initiated` mark wherever the verdict still reads in-conflict, so a
+bystander can never condemn the invaded side of a war that predates
+the window. `ground()` writes all of it — curated traits and
+inferred relations alike — into the init state of a task parsed
+from the domain PDDL: the solver starts from a finished board, and
+validation and narration see the same world by construction.
 
 A handful of records ride along on the task object, and this is the
 whole Python↔ASP interface — every one of them raw integer counts;
@@ -111,7 +113,7 @@ all smoothing, blending and weighting is the encodings' business:
   was reported this window. This becomes the realism envelope.
 - `task.prior_record` — the realism base rates: `HistoryEstimator`
   walks 26 past windows (`--history-weeks`), classifies each with
-  the same `grounding.lp` verdicts that set the opening state, and
+  the same verdict rules that set the opening state, and
   counts each window forward against the next — how often each
   CAMEO root gets reported on a dyad standing at each ladder level,
   plus each directed pair's own class record. The level rows
@@ -369,7 +371,7 @@ admissible weeks the most rational telling wins.
 **Measuring realism**: `src/backtest.py` is the instrument — it
 replays past anchors, scores the story's predicted ladder shifts and
 beats against the following windows' verdicts (the same
-`grounding.lp` rules), and reports hit rates against the persistence
+verdict rules), and reports hit rates against the persistence
 baseline. Since the engine claims no probability, the scoring is
 purely structural: did the realistic story's shifts and beats match
 what the news went on to report. Tune the floor or a threshold

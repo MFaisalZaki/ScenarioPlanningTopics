@@ -296,22 +296,21 @@ crisis_diplomacy needs both beats on one dyad, multi_theater needs
 them disjoint — and clingo proves UNSAT rather than bending a
 shape.
 
-## `grounding.lp` — inert here, and what it would do
+## The opening state — the grounder's, not an encoding's
 
 The toy hands the solver a handwritten opening state
-(`problem.pddl`: all dyads neutral, borvia's street discontent) and
-no `task.dyad_record`, so this file contributed nothing — by design:
-without `dyadStat/7` facts every rule in it is inert, and a
-handwritten problem keeps its own board. On a GDELT-grounded task
-the board itself would be derived here: a fact like
-`dyadStat(constant("alden"), constant("borvia"), 50, -10000, 5, 20, 15)`
-(50 events, mean tone −2.0, q4 share .40, 15 consults) opens the
-dyad at **in-conflict with open channels**, `mobilized` follows by
-rule, a curated `warAggressor` fact would seed the aggressor's
-`initiated` mark (so no one condemns the invaded side), and the
-verdicts land as `initialState/2` atoms the driver copies back onto
-the UP task — so validation and narration see the same derived
-world.
+(`problem.pddl`: all dyads neutral, borvia's street discontent), so
+nothing was inferred — a handwritten problem keeps its own board.
+On a GDELT-grounded task the board arrives the same way, just
+inferred: `GdeltGrounder` classifies the window's raw aggregates
+with its own verdict rules (a 50-event, mean-tone −2.0, q4-share
+.40 week opens a dyad at **in-conflict with open channels**,
+`mobilized` follows — whoever is at war is on a war footing — and a
+curated aggressor of record seeds the `initiated` mark so no one
+condemns the invaded side) and writes it all into the task init
+before compilation. Either way the encodings receive a finished
+world, and validation and narration see the same board by
+construction.
 
 ## `utility.lp` — inert here, and what it would do
 

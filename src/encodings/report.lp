@@ -15,6 +15,16 @@
 %%                    per-country street states — discontent,
 %%                    protesting, repressed, uprising, reformed
 %%
+%% ...and, beside the net changes, the story's unified interaction
+%% trace, one atom per told inter-country beat:
+%%   interaction(A, B, E, t)          country A did event class E to
+%%                    country B at beat t — every country-to-country
+%%                    interaction in one vocabulary (costPair
+%%                    collapses the action arities, actionBase folds
+%%                    compiled variants to the lifted name); domestic
+%%                    beats score on (C, C) or a population group and
+%%                    fall out of the country guards
+%%
 %% HOW: symmetric relations are maintained in both directions by
 %% every action and initialised both ways, so one canonical reading
 %% (A < B) is the whole story; directed ties keep their direction. A
@@ -74,6 +84,18 @@ initDomestic("reformed", G) :- hasReport,
 #show change/5.
 #show change/4.
 #show change/3.
+#show interaction/4.
+
+#program step(t).
+
+% the unified interaction trace: at beat t, country A did event class
+% E to country B — costPair (realism.lp) collapses every action arity
+% to the scored pair, the country guards drop the domestic beats, and
+% the head respells to the task's dashes like change/N (pure output,
+% nothing joins on it)
+interaction(@pddl(A), @pddl(B), @pddl(E), t) :- hasReport,
+    costPair(t, A, B), country(A), country(B), A != B,
+    eventName(t, N), actionBase(N, E).
 
 #program check(t).
 

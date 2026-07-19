@@ -19,8 +19,8 @@
 electFocal.
 maximizeLadderShifts.
 tightestTelling.
-shape("escalation").
-shape("crisis_diplomacy").
+% shape("escalation").
+% shape("crisis_diplomacy").
 shape("multi_theater").
 shape("plot").
 

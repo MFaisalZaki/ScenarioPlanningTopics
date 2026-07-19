@@ -3,7 +3,7 @@
 For each anchor date T in a range: ground and solve exactly as the
 product does (CAMEOScenarioGenerator with the standing question),
 then reground the window ending at T + horizon weeks with the same
-grounding.lp verdicts (window_relations — one classification path by
+verdict rules (window_relations — one classification path by
 construction) and score the story against what actually happened:
 
 - STATE: the predicted end-of-window ladder level per dyad (opening
