@@ -5,10 +5,11 @@
 %% antagonistCountry/1 facts -- input-driven, like the focal, one
 %% fact per antagonist: several countries may hold the role at once
 %% (the encircled-protagonist story), and every rule below is
-%% set-based, so plurality costs nothing. The role is relational by
-%% nature: an antagonist is defined by opposition to the
-%% protagonist, so naming one without a focal (or naming the focal
-%% itself, or a non-country) admits no story at all. What the role
+%% set-based, so plurality costs nothing. The role is relational:
+%% an antagonist without a focal, equal to it, or outside the cast
+%% admits no story at all. (Solver election of the role was built
+%% and deleted: it cast token contests and padded the cast to pay
+%% for them -- the analyst names the opposition.) What the role
 %% asks, of EACH holder:
 %%   THE CONTEST IS TOLD   at least one serious coercive beat
 %%                         (ladder level 2+) by the antagonist

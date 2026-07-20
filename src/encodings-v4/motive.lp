@@ -35,6 +35,10 @@
 %%                   detente driver
 %%   second_front    the mover is bleeding in an active war elsewhere:
 %%                   two-front avoidance drives calm on this dyad
+%%   embattled       a third party's war rages on the counterpart:
+%%                   aid and ties toward a country under attack are
+%%                   the patron's move (the on-record aggressor never
+%%                   wears the victim's clause)
 %%   trade_tie / treaty_tie / lifeline
 %%                   the tie itself: a standing partnership, alliance,
 %%                   or dependency is a reason to settle what strains
@@ -218,6 +222,16 @@ drv(S,T,reciprocity(T),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
 % drives calm on this dyad (two-front avoidance)
 drv(S,T,second_front(S,U),t) :- thawBeat(S,T,t),
                                 h2("in_conflict",S,U,t-1), U != T.
+
+% the counterpart is EMBATTLED: a third party's war rages on it —
+% aid and ties toward a country under attack are the patron's move,
+% and the war is the reason the reader expects to hear (not the
+% technically-shared foe two theaters away). The initiated guard
+% keeps the on-record aggressor from wearing the victim's clause;
+% wars with no record carry no mark and stay two-sided, as elsewhere
+drv(S,T,embattled(T,U),t) :- thawBeat(S,T,t),
+                             h2("in_conflict",T,U,t-1), U != S,
+                             not h2("initiated",T,U,t-1).
 
 % the tie itself: standing trade or treaty bonds on the pair are a
 % reason to settle what strains them (commercial peace; alliance

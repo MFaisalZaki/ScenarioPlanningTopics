@@ -1,8 +1,11 @@
 """A scenario: one generated plan read as a story about the world.
 
-Scenario(task, plan) narrates the plan — the opening state of the
-world, then one sentence per event, and the end-of-window report. A
-scenario is a realistic story, not a forecast: it deliberately
+Scenario(task, plan, shown) narrates the plan — the opening state of
+the world, then one sentence per event (each led by its strongest
+drivenBy reason), and the end-of-window report. The solver model's
+shown symbols are digested by the scenario itself: the caller hands
+over the model and the scenario computes whatever it wants from it.
+A scenario is a realistic story, not a forecast: it deliberately
 carries no probability of happening.
 """
 
@@ -94,6 +97,7 @@ class Scenario:
         'reciprocity':     "answering {0}'s outstretched hand",
         'occupation':      "under the shadow of the occupation",
         'second-front':    "bleeding on another front",
+        'embattled':       "with {1}'s war raging",
         'encircled':       "hemmed in on every side",
         'common-foe':      "with {0} a threat to both",
         'mutual-friend':   "in {0}'s shared orbit",
@@ -170,33 +174,62 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, changes=None,
-                 focal=None, utilities=None, beats=None, horizon=None,
-                 reasons=None, mood_settled=None):
-        self.reasons = reasons or {}   # beat -> [(kind, args...), ...]:
-                                       # the drivenBy ledger, spoken as
-                                       # leading clauses in the telling
-        self.mood_settled = mood_settled or set()
-                                       # beats whose relief actually
-                                       # calmed a standing discontent
-                                       # (moodSettled/1) — the relief
-                                       # template only claims a settled
-                                       # mood when one settled
-        self.focal = focal          # the solver-elected protagonist (elect
-                                    # runs — the standing default: the country
-                                    # whose standing the window moves most)
-        self.utilities = utilities or []    # the utility ledger (utility
-                                            # runs only): (country, net
-                                            # delta), winners first
+    def __init__(self, task, plan, shown=None, horizon=None):
+        """task and plan carry the world and its events; `shown` is
+        the solver model's shown symbols, digested HERE — the
+        net-change report, the roles, the drivenBy reasons, the
+        relief truth marks — so the caller hands over the model and
+        the scenario computes whatever it wants from it."""
         self.task = task
         self.plan = plan
-        self.changes = changes or []    # net relation changes over the story
-                                        # (report runs only): ('shift', a, b,
-                                        # from, to) / ('gained'|'lost', rel, a, b)
-        self.beats = beats or []    # the acted beat numbers, in plan order —
-                                    # gaps are lulls (allowLulls runs only)
         self.horizon = horizon      # the window length in beats (beats are
                                     # weeks), for the narration's span word
+        shown = list(shown or [])
+
+        # the acted beat numbers, in plan order — gaps are lulls
+        # (allowLulls runs only)
+        self.beats = sorted(s.arguments[1].number for s in shown
+                            if s.match('occurs', 2))
+
+        # net relation changes over the story (report runs only):
+        # ('shift', a, b, from, to) / ('gained'|'lost', rel, a, b) /
+        # ('dom-gained'|'dom-lost', state, g)
+        self.changes = sorted(
+            (tuple(a.string for a in s.arguments)
+             for s in shown if s.name == 'change'),
+            key=lambda c: (c[0] != 'shift', c))
+
+        # the roles: the named protagonist and the opposition cast
+        # against it
+        self.focal = next((s.arguments[0].string for s in shown
+                           if s.match('focalCountry', 1)), None)
+        self.antagonists = sorted(s.arguments[0].string for s in shown
+                                  if s.match('antagonistCountry', 1))
+
+        # the utility ledger (utility runs only): (country, net
+        # delta), winners first
+        self.utilities = sorted(
+            ((s.arguments[0].string, s.arguments[1].number)
+             for s in shown if s.match('utilityShift', 2)),
+            key=lambda u: (-u[1], u[0]))
+
+        # the drivenBy ledger: beat -> [(kind, arg, ...), ...],
+        # spoken as leading clauses in the telling
+        self.reasons = {}
+        for s in shown:
+            if not s.match('drivenBy', 2):
+                continue
+            term = s.arguments[1]
+            args = [(a.arguments[0].string if a.name == 'constant'
+                     else str(a)).replace('_', '-')
+                    for a in term.arguments]
+            self.reasons.setdefault(s.arguments[0].number, []).append(
+                (term.name, *args))
+
+        # beats whose relief actually calmed a standing discontent —
+        # the relief template only claims a settled mood when one did
+        self.mood_settled = {s.arguments[0].number for s in shown
+                             if s.match('moodSettled', 1)}
 
     def span(self):
         """What the window reads as in prose: beats are weeks, so a
@@ -257,8 +290,13 @@ class Scenario:
                 text = f'{reason}, {text}'
             lines.append(f'  {t:>2}. ' + self._sentence(text))
         if self.focal:
-            lines.append(f'The {self.span()} belongs to '
-                         f'{self.pretty(self.focal)}.')
+            line = (f'The {self.span()} belongs to '
+                    f'{self.pretty(self.focal)}.')
+            if self.antagonists:
+                line += (' Opposite it: '
+                         + ', '.join(self.pretty(a)
+                                     for a in self.antagonists) + '.')
+            lines.append(line)
         if self.changes:
             lines.append('What changed:')
             lines += ['  - ' + self._change_phrase(c) for c in self.changes]

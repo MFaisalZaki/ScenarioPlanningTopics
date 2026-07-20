@@ -402,22 +402,6 @@ class CAMEOScenarioGenerator:
         lines += [str(f) for f in (getattr(task, 'extra_facts', None) or [])]
         return '\n'.join(lines)
 
-    @staticmethod
-    def _reasons(shown):
-        """The drivenBy ledger keyed by beat: [(kind, arg, ...), ...],
-        constant terms unwrapped and respelled for the renderer."""
-        out = {}
-        for s in shown:
-            if not s.match('drivenBy', 2):
-                continue
-            term = s.arguments[1]
-            args = [(a.arguments[0].string if a.name == 'constant'
-                     else str(a)).replace('_', '-')
-                    for a in term.arguments]
-            out.setdefault(s.arguments[0].number, []).append(
-                (term.name, *args))
-        return out
-
     def outcome(self, budget=None, validate=True):
         """A realistic sound story of the window — under the standing
         breadth objective (defaults.lp) the widest one, and with no
@@ -442,24 +426,8 @@ class CAMEOScenarioGenerator:
                 shown = model.symbols(shown=True)
                 plan = self.planner._extract_plan(
                     {s for s in shown if s.match('occurs', 2)})
-                best = Scenario(
-                    self.task, plan,
-                    changes=sorted(
-                        (tuple(a.string for a in s.arguments)
-                         for s in shown if s.name == 'change'),
-                        key=lambda c: (c[0] != 'shift', c)),
-                    focal=next((s.arguments[0].string for s in shown
-                                if s.match('focalCountry', 1)), None),
-                    utilities=sorted(
-                        ((s.arguments[0].string, s.arguments[1].number)
-                         for s in shown if s.match('utilityShift', 2)),
-                        key=lambda u: (-u[1], u[0])),
-                    beats=sorted(s.arguments[1].number for s in shown
-                                 if s.match('occurs', 2)),
-                    horizon=self.horizon,
-                    reasons=self._reasons(shown),
-                    mood_settled={s.arguments[0].number for s in shown
-                                  if s.match('moodSettled', 1)})
+                best = Scenario(self.task, plan, shown,
+                                horizon=self.horizon)
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound story IS the answer
                 if not model.cost or model.optimality_proven:
