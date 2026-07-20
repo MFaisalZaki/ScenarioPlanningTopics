@@ -38,6 +38,13 @@
 %%                   it (commercial peace, alliance management)
 %%   standing_claim  the counterpart's documented demand stands on the
 %%                   mover: pressure, even lodged before the telling
+%%   aid_tie         aid already flows on the pair: donors conciliate
+%%                   clients and clients their patrons
+%%   occupation      an occupation stands on the pair: expensive to
+%%                   the wearer of the boot, heavier on the worn
+%%   allys_peace     cascading detente: the mover's ally or partner
+%%                   has already, itself with reason, settled with
+%%                   the counterpart
 %%   reform          the counterpart has reformed: engagement rewards
 %%                   it (reward-reform's reading, generalized)
 %%   record_momentum this window's news already shows the channel
@@ -162,6 +169,28 @@ drv(S,T,treaty_tie(S,T),t) :- thawBeat(S,T,t), h2("allied",S,T,t-1).
 drv(S,T,lifeline(S,T),t)   :- thawBeat(S,T,t), h2("dependent",S,T,t-1).
 drv(S,T,lifeline(T,S),t)   :- thawBeat(S,T,t), h2("dependent",T,S,t-1).
 
+% aid already flows on the pair: donors conciliate their clients and
+% clients their patrons — the flow is a stake in calm
+drv(S,T,aid_tie(S,T),t) :- thawBeat(S,T,t), h2("aid",S,T,t-1).
+drv(S,T,aid_tie(T,S),t) :- thawBeat(S,T,t), h2("aid",T,S,t-1).
+
+% an occupation on the pair: the boot is expensive to the wearer and
+% heavier on the worn — either side settling is driven by its weight
+drv(S,T,occupation(S,T),t) :- thawBeat(S,T,t), h2("occupies",S,T,t-1).
+drv(S,T,occupation(T,S),t) :- thawBeat(S,T,t), h2("occupies",T,S,t-1).
+
+% cascading detente: an ally or partner of the mover has already —
+% and itself with reason — settled with the counterpart; following
+% a friend to the table is follow-through, not mystery
+tie2(S,U,t) :- h2("partners",S,U,t-1), country(S), country(U).
+tie2(S,U,t) :- h2("allied",S,U,t-1), country(S), country(U).
+drv(S,T,allys_peace(U),t) :- thawBeat(S,T,t), tie2(S,U,t), U != T,
+                             dyad(N,U,T,TT), thawc(N), TT < t,
+                             mDriven(TT).
+drv(S,T,allys_peace(U),t) :- thawBeat(S,T,t), tie2(S,U,t), U != T,
+                             dyad(N,T,U,TT), thawc(N), TT < t,
+                             mDriven(TT).
+
 % a standing claim on the mover: the documented demand is pressure
 % even when its lodging predates the telling
 drv(S,T,standing_claim(T,S),t) :- thawBeat(S,T,t),
@@ -176,7 +205,10 @@ drv(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
 
 % the mover is hurting at home: ripeness
 drv(S,T,strain(S),t) :- thawBeat(S,T,t), econ(S,X,t-1), X <= 1.
+% ...an unquiet street, or one held down by force: a lid is not calm,
+% and the regime holding it seeks quiet abroad
 unquiet("discontent"). unquiet("protesting"). unquiet("uprising").
+unquiet("repressed").
 drv(S,T,strain(S),t) :- thawBeat(S,T,t), unquiet(U), h2(U,P,S,t-1).
 
 % a live thread: the pair was on stage together earlier -- but only
@@ -236,6 +268,13 @@ drivenBy(t,told_pressure(X,Y))   :- escBeat(S,T,t), dyad(N,X,Y,TT),
 drivenBy(t,diversion(S))         :- escBeat(S,T,t), unquiet(U),
                                     h2(U,P,S,t-1).
 drivenBy(t,standing_claim(S,T))  :- escBeat(S,T,t), h2("demanded",S,T,t-1).
+% ...resistance to an occupier, solidarity with an ally's fight, and
+% resentment of the counterpart's patronage of one's enemy
+drivenBy(t,occupied(T,S))        :- escBeat(S,T,t), h2("occupies",T,S,t-1).
+drivenBy(t,ally_solidarity(U))   :- escBeat(S,T,t), tie2(S,U,t),
+                                    foe(U,T,t), U != T.
+drivenBy(t,arming_enemy(T,U))    :- escBeat(S,T,t), h2("aid",T,U,t-1),
+                                    foe(S,U,t).
 
 % --- the price ----------------------------------------------------------
 
