@@ -12,9 +12,9 @@
             "justMyCode": false,
             "args": [
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
-                "--horizon", "8",
+                "--horizon", "10",
                 "--utilities", 
-                "--budget", "400"
+                "--budget", "600"
             ]
         }
     ]

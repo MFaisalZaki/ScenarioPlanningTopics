@@ -15,7 +15,9 @@
 %% Optional: --sign-def=rnd --seed=7 to vary which scenario you get.
 
 #const min_len    = 3.
-#const b_freq     = 14.
+#const b_freq     = 6.   % base; the freq cap scales with the telling:
+                         % b_freq + 2 per beat-week (an 8-week window
+                         % admits more eventfulness than a 3-week one)
 #const b_coher    = 6.
 #const b_rational = 6.
 #const b_dynam    = 8.
@@ -364,7 +366,19 @@ shifted(R,S,T) :- query(t), h2(R,S,T,t), not h2(R,S,T,0).
 shifted(R,S,T) :- query(t), h2(R,S,T,0), not h2(R,S,T,t).
 #maximize { 1@1,R,S,T : shifted(R,S,T) }.
 
-:- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)     } > b_freq.
+% the cast: a country is IN the story when it acts in a beat the plot
+% runs through — one that follows from an earlier beat's consequences
+% (grounded) or that a later beat leans on (supports). A disconnected
+% cameo earns nothing, so widening the cast means widening the chain.
+% Bid at the MOTIVE tier, worth a bit less than the smallest stake:
+% below @2 the cast could never outbid a single stake point, and the
+% motive-optimal telling for a quiet board is a three-hander forever.
+inPlot(TT)    :- query(t), grounded(TT).
+inPlot(TT)    :- query(t), supports(TT,_).
+castMember(C) :- query(t), actor(C,TT), inPlot(TT), country(C).
+#maximize { 8@2,C : castMember(C) }.
+
+:- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)     } > b_freq + 2*t.
 :- query(t), #sum{ W,R,TT : implaus(coher,R,TT,W)    } > b_coher.
 :- query(t), #sum{ W,R,TT : implaus(rational,R,TT,W) } > b_rational.
 :- query(t), #sum{ W,R,TT : implaus(dynam,R,TT,W)    } > b_dynam.

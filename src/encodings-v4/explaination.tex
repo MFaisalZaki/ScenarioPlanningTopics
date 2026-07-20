@@ -1,0 +1,534 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{aspkw}{RGB}{0,90,160}
+\definecolor{aspcm}{RGB}{110,110,110}
+\definecolor{aspstr}{RGB}{150,60,0}
+
+\lstdefinelanguage{ASP}{
+  morekeywords={not},
+  sensitive=true,
+  morecomment=[l]{\%},
+  morestring=[b]",
+}
+\lstset{
+  language=ASP,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{aspkw}\bfseries,
+  commentstyle=\color{aspcm}\itshape,
+  stringstyle=\color{aspstr},
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framerule=0.3pt,
+  xleftmargin=1em,
+  aboveskip=0.8em,
+  belowskip=0.8em,
+  breaklines=true,
+}
+
+\newcommand{\pred}[1]{\texttt{#1}}
+\newcommand{\famn}[1]{\textsf{#1}}
+
+\title{Plausibility as Bounded Inconsistency:\\
+Criterion Families for Scenario Generation\\
+in Answer Set Programming}
+\author{Design and encoding notes}
+\date{July 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+A compiled planning domain generates \emph{possible} trajectories: any
+sequence of actions whose preconditions hold. Scenario work needs
+\emph{plausible} trajectories, and preconditions cannot supply that, because
+they encode what agents can do, never what they are likely to do. This note
+documents a mechanism that adds plausibility to a plasp-style trajectory
+program: five families of criteria, each grounded in a distinct body of
+research on political forecasting and interstate conflict, reified as
+weighted violation atoms and capped by hard per-family budgets. For each
+family we give the theoretical basis, the actual encoding, the
+operationalization choices, and---separately and explicitly---which parts
+are citable theory and which are design judgment. Generated scenarios are
+model artifacts, not forecasts.
+\end{abstract}
+
+\section{The position: plausibility is not probability}
+\label{sec:position}
+
+The mechanism rests on a claim from the scenario-planning literature itself:
+scenario plausibility is a property of \emph{internal coherence}, not an
+estimate of likelihood. Wack's original Shell essays~\cite{wack1985} argue
+that scenarios earn credibility by hanging together---by surviving the
+audience's causal scrutiny---rather than by carrying probability numbers;
+Ram\'irez and Selin~\cite{ramirez2014} make the conceptual separation
+explicit and warn against collapsing plausibility into probability; van der
+Heijden~\cite{vanderheijden1996} lists internal consistency as the test a
+scenario must pass to function as a strategic conversation piece.
+
+Operationally we read this as: a trajectory is plausible when its
+\emph{departures from expectation are few, small, and inspectable}. Each
+criterion detects one kind of departure and emits a weighted, reified atom
+\begin{center}
+\pred{implaus(Family, Reason, T, W)}
+\end{center}
+rather than rejecting the trajectory outright. Plausibility is then
+enforced as a \emph{budget}: for every family $F$ with budget $B_F$, an
+answer set is admitted iff
+\[
+\sum_{\;\pred{implaus}(F,\,r,\,t,\,w)\;} w \;\le\; B_F .
+\]
+Two design consequences matter. First, families never trade off: a
+trajectory cannot buy an incoherent bolt from the blue by being otherwise
+statistically bland, because \famn{coher} and \famn{freq} have separate caps.
+Second, because violations are reified atoms in the answer set, every
+generated scenario carries its own audit trail---the list of expectation
+departures it committed---which is precisely the ``assumptions annex'' a
+scenario workshop needs.
+
+Budgets were chosen over an optimization objective deliberately. Minimizing
+total implausibility drives the generator toward the emptiest admissible
+world; maximizing anything invites reward hacking (in testing, an
+interestingness objective promptly discovered that breaking a truce and
+re-declaring the same war farmed event points---the optimizer found the
+exploit within seconds). Hard caps leave the interior of the plausibility
+region free for enumeration, sampling, or downstream objectives.
+
+\section{Preliminaries: the projection vocabulary}
+\label{sec:prelim}
+
+The criteria are written against a thin projection layer over the compiled
+plasp facts, not against the raw \pred{holds}/\pred{occurs} atoms. The
+layer supplies, per timestep $t$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\pred{occ$_k$(N,\,A$_1$..A$_k$,\,t)} & canonical occurrence; compiled
+variant suffixes (\pred{attack\_0}) stripped\\
+\pred{beatname(N,t)} & the (single) action class of beat $t$\\
+\pred{h1(N,A,t)}, \pred{h2(N,A,B,t)} & unary/binary fluent $N$ holds
+(true-valued) at $t$\\
+\pred{econ(C,X,t)} & numeric economy fluent of country $C$\\
+\pred{dyad(N,S,T,t)} & directed act: country $S$ does $N$ to country $T$\\
+\pred{touch(S,T,t)}, \pred{recentb(S,T,t)} & pair interacted at $t$ /
+within the last three beats\\
+\pred{lvlf(N,L)} & escalation-ladder level of action class $N$
+(Sec.~\ref{sec:dynam})\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Two structural rules accompany the layer: a closed-world completion of the
+initial state (compiled inits list only true atoms, while preconditions
+require explicit false values), and an absorbing-stop rule with a minimum
+length, which excludes the degenerate empty story. Neither is a
+plausibility criterion; both are prerequisites for the generator to have a
+meaningful search space at all.
+
+\section{Family \famn{freq}: base rates}
+\label{sec:freq}
+
+\subsection*{Basis}
+The forecasting literature's most robust finding is that good geopolitical
+judgment starts from the \emph{outside view}: the base rate of the event
+class, prior to any case-specific story. Kahneman and
+Tversky~\cite{kahneman1973} established base-rate neglect as a systematic
+error; Tetlock~\cite{tetlock2005} showed that forecasters who anchor on
+distributional frequencies outperform those who reason from scenario-like
+inside views. The empirical backdrop from the Correlates of War and UCDP
+programs is stark: interstate war onset, state collapse, and alliance
+defection are rare events per dyad-year, while diplomatic and low-level
+coercive acts are common~\cite{bremer1992,gleditsch2002}.
+
+\subsection*{Encoding}
+Each action class carries a frequency cost; each occurrence pays it.
+Unlisted classes (routine diplomacy) are free.
+
+\begin{lstlisting}
+% frequency cost = base-rate rarity of the event class (unlisted = free)
+fwf("government_falls",8).
+fwf("join_war",6).   fwf("surrender",6).
+fwf("strike",5).     fwf("occupy",5).     fwf("defect_to",5).
+fwf("attack",4).     fwf("offensive",3).  fwf("skirmish",2).
+fwf("impose_sanctions",1).  fwf("threaten",1).  fwf("mobilize",1).
+% ... (full table in generate.lp)
+
+implaus(freq, base_rate(N), t, W) :- beatname(N,t), fwf(N,W).
+\end{lstlisting}
+
+\subsection*{Operationalization notes}
+The costs are \emph{unconditional}: a wartime offensive pays the same as a
+peacetime one. Conditioning on context is delegated to the other families
+(\famn{coher} surcharges unmotivated acts; \famn{dynam} surcharges
+badly-sequenced ones), which keeps each family auditable in isolation. The
+consequence is that eventful trajectories are expensive per se---defensible
+as a statement that violent worlds are rarer than quiet ones, but it is a
+modeling stance, not a theorem. The numeric weights are hand-set ordinals
+whose \emph{ordering} follows the empirical rarity ranking; a principled
+replacement is $w \approx \mathrm{round}(k\cdot(-\log p))$ with $p$
+estimated per CAMEO-coded class from event data
+(GDELT/ACLED/UCDP)~\cite{schrodt2012}, with the caveat of
+Section~\ref{sec:provenance} on beat-time versus calendar time.
+
+\section{Family \famn{coher}: no bolts from the blue}
+\label{sec:coher}
+
+\subsection*{Basis}
+Militarized disputes overwhelmingly arise between states with a prior
+relationship: contiguity, rivalry, standing grievance, or recent
+interaction. Bremer's ``Dangerous Dyads''~\cite{bremer1992} identified the
+dyadic covariates of dispute onset; the enduring-rivalries research program
+(Diehl and Goertz~\cite{diehl2000}) showed that a large share of all
+militarized disputes occur within a small set of persistent rival pairs.
+Hostility between strangers is the anomaly. This is simultaneously the
+intuitive-logics school's internal-consistency demand: an audience will
+reject an unmotivated attack faster than an improbable
+one~\cite{vanderheijden1996}.
+
+\subsection*{Encoding}
+A hostile-side act (ladder level $\ge 1$, Sec.~\ref{sec:dynam}) toward a
+country with which the actor has \emph{no standing relation in either
+direction} and \emph{no interaction within three beats} is a bolt from the
+blue---the single heaviest flag in the system.
+
+\begin{lstlisting}
+% standing relation at the previous beat (12 relation fluents)
+relprev(S,T,t) :- h2("hostile",S,T,t-1).
+relprev(S,T,t) :- h2("tense",S,T,t-1).
+relprev(S,T,t) :- h2("in_conflict",S,T,t-1).
+relprev(S,T,t) :- h2("partners",S,T,t-1).
+% ... sanctions, talks, allied, mobilized, dependent, adjacent, aid, occupies
+relsymprev(S,T,t) :- relprev(S,T,t).
+relsymprev(S,T,t) :- relprev(T,S,t).
+
+implaus(coher, bolt(N,S,T), t, 8) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 1,
+    not relsymprev(S,T,t), not recentb(S,T,t).
+\end{lstlisting}
+
+\subsection*{Operationalization notes}
+The relation set includes weak ties (adjacency, aid, dependence) so that
+the criterion fires only on genuine strangers; positive diplomacy toward a
+stranger is deliberately exempt (level 0), since forging ties from nothing
+is how relations begin. In a relationally dense initial state the rule is
+correspondingly conservative---in the test domain exactly two country
+pairs are bare, and a reachability probe confirmed the criterion fires
+there and only there. The three-beat memory window and the weight 8 are
+design constants; the window length trades recall of motivation against
+story length and has no empirical anchor.
+
+\section{Family \famn{rational}: actor consistency}
+\label{sec:rational}
+
+\subsection*{Basis}
+The bargaining model of war~\cite{fearon1995} and the expected-utility
+tradition~\cite{bdm1981} treat war as costly bargaining: fighting is
+instrumental to extracting or defending terms. Stylized implications
+follow. Attacking an adversary that has already collapsed spends cost
+without a bargaining object; punishing a concession one has just extracted
+destroys the incentive structure that produced it; capitulating and then
+aggressing against the same party within two beats reverses a revealed
+preference without any new information. These specific rules are
+\emph{implications drawn from} the framework for this encoding---they are
+not named results in the literature.
+
+\subsection*{Encoding}
+\begin{lstlisting}
+implaus(rational, kick_when_down(N,S,T), t, 5) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3, econ(T,X,t-1), X <= 0.
+
+implaus(rational, punish_concession(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2,
+    occ2("concede_demand",T,S,TT), TT >= t-2, TT < t.
+
+capit(S,T,t) :- occ2("concede_demand",S,T,t).
+capit(S,T,t) :- occ2("surrender",S,T,t).
+implaus(rational, lurch(S,T), t, 6) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3, capit(S,T,TT), TT >= t-2, TT < t.
+
+implaus(rational, wartime_recovery(C), t, 2) :-
+    occ1("recover",C,t), h2("in_conflict",C,B,t-1).
+\end{lstlisting}
+
+\subsection*{Operationalization notes}
+Collapse is proxied by the domain's numeric economy fluent
+($\pred{econ}\le 0$), the only continuous state available; a richer domain
+would use military capacity. The two-beat windows encode ``without new
+information'' crudely---an intervening shock would justify the reversal,
+and the rules do not check for one. \pred{wartime\_recovery} is the
+weakest member (weight 2): economies do rebuild during wars; the flag
+marks it as noteworthy, not forbidden.
+
+\section{Family \famn{dynam}: escalation shape}
+\label{sec:dynam}
+
+\subsection*{Basis}
+Kahn's escalation ladder~\cite{kahn1965} is the canonical claim that
+conflict intensity moves through ordered rungs, and that rung-skipping is
+exceptional; Osgood's GRIT~\cite{osgood1962} makes the complementary claim
+for de-escalation as graduated reciprocation. The Militarized Interstate
+Dispute coding scheme independently orders hostility as threat
+$\rightarrow$ display $\rightarrow$ use of force $\rightarrow$
+war~\cite{palmer2015}, which is structurally the ladder used here:
+
+\begin{center}
+\small
+\begin{tabular}{@{}cl@{}}
+\toprule
+level & action classes\\
+\midrule
+4 & attack, strike, offensive, occupy, join\_war, liberate, crush\_uprising\\
+3 & skirmish\\
+2 & sanctions (all), threaten, demand, mobilize, arm\_ally, cut\_aid,
+    expel\_diplomats, crackdown\\
+1 & reject\_mediation, renounce\_alliance, backslide, defect\_to, divert\\
+0 & everything else (diplomacy, concession, mediation, internal politics)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Truce fragility and conflict dwell time come from the peace-durability
+literature: Fortna~\cite{fortna2004} shows ceasefire survival is variable
+and structured, and the conflict-duration research consistently finds wars
+are not one-beat events.
+
+\subsection*{Encoding}
+\begin{lstlisting}
+% kinetic act with no war, no coercive prelude, no standing pressure
+prelude(S,T,t) :- dyad(N,S,T,TT), lvlf(N,L2), L2 >= 2, TT < t.
+prelude(S,T,t) :- h2("mobilized",S,T,t-1).
+prelude(S,T,t) :- h2("sanctions",S,T,t-1).
+implaus(dynam, ladder_jump(N,S,T), t, 5) :-
+    dyad(N,S,T,t), lvlf(N,4),
+    not h2("in_conflict",S,T,t-1), not prelude(S,T,t).
+
+% de-escalate then re-escalate the same dyad within two beats
+implaus(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
+
+% breaking a truce agreed within the last three beats
+implaus(dynam, truce_broken(S,T), t, 6) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 3,
+    cease_between(S,T,TT), TT >= t-3, TT < t.
+
+% identical ground action twice in a row (campaign-style acts exempt)
+implaus(dynam, stutter(N), t, 2) :-
+    sameact(t), beatname(N,t),
+    N != "recover", N != "sustain_ally", N != "offensive".
+
+% war declared one beat, peace the next
+implaus(dynam, blitz_peace(S,T), t, 3) :-
+    cease_between(S,T,t), conflict_started(S,T,TT), TT >= t-1, TT < t.
+\end{lstlisting}
+
+\subsection*{Operationalization notes}
+The domain's own preconditions already build part of the ladder (kinetic
+acts largely require prior mobilization), so \pred{ladder\_jump} catches
+what slips through---notably compiled action variants with weaker
+preconditions. \pred{truce\_broken} is weighted above \pred{flip\_flop}
+because violated ceasefires are both rarer and more consequential than
+generic wobble, consistent with the durability findings. \pred{stutter}
+has no political-science basis; it is dramaturgy---repeated identical
+beats read as a broken record---and is labeled as such.
+
+\section{Family \famn{doctrine}: IR-theory priors}
+\label{sec:doctrine}
+
+\subsection*{Basis}
+This is the one family whose rules cite named theories one-to-one.
+Zartman's ripeness theory~\cite{zartman2000}: parties settle when locked in
+a mutually hurting stalemate, so peace without pain is suspect. Fearon's
+audience-cost model~\cite{fearon1994}: public threats create domestic
+costs for backing down, so costless climb-downs should be rare.
+Alliance-reliability research (Leeds et al.~\cite{leeds2003}): alliance
+commitments are honored in roughly three-quarters of invocation
+opportunities, making mid-war abandonment the marked case. Coercive
+diplomacy (George~\cite{george1991}): status-quo powers escalate through
+graduated pressure---sanctions before force.
+
+\subsection*{Encoding}
+\begin{lstlisting}
+% Zartman: ceasefire without a mutually hurting stalemate
+implaus(doctrine, unripe_peace(S,T), t, 3) :-
+    occ2("ceasefire",S,T,t),
+    econ(S,XS,t-1), econ(T,XT,t-1), XS >= 4, XT >= 4.
+
+% Fearon: threaten, then climb down unscathed within three beats
+hurt(S,TT,t) :- econ(S,X1,TT), econ(S,X2,t-1), X2 < X1.
+implaus(doctrine, audience_cost(S,T), t, 5) :-
+    climb(S,T,t), occ2("threaten",S,T,TT),
+    TT >= t-3, TT < t, not hurt(S,TT,t).
+
+% Leeds et al.: walking out on an ally currently at war
+implaus(doctrine, abandonment(A,B), t, 4) :-
+    occ2("renounce_alliance",A,B,t), h2("in_conflict",B,C,t-1).
+
+% George: status-quo major powers sanction before they shoot
+implaus(doctrine, gunboat(N,S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,4),
+    h1("major_power",S,t-1), not h1("revisionist",S,t-1),
+    not h2("sanctions",S,T,t-1).
+\end{lstlisting}
+
+\subsection*{Operationalization notes}
+Each rule compresses a rich theory into one fluent test. Ripeness becomes
+an economy threshold ($\ge 4$ on a $0$--$10$ scale meaning ``not hurting
+enough''), which ignores battlefield stalemate, the theory's other half.
+The audience-cost rule proxies ``having paid a price'' by economic
+decline, missing reputational and military costs. \pred{gunboat} uses the
+domain's static \pred{major\_power}/\pred{revisionist} labels as the
+status-quo-power test. These compressions are the price of encoding
+qualitative theory against a small fluent vocabulary; the weights here are
+ordinal by argument, since no frequency data exists for theory violations.
+
+\section{Budget semantics and tuning surface}
+\label{sec:budgets}
+
+The admission test is five independent hard caps, implemented as one
+integrity constraint per family at the query horizon:
+
+\begin{lstlisting}
+:- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)     } > b_freq.
+:- query(t), #sum{ W,R,TT : implaus(coher,R,TT,W)    } > b_coher.
+:- query(t), #sum{ W,R,TT : implaus(rational,R,TT,W) } > b_rational.
+:- query(t), #sum{ W,R,TT : implaus(dynam,R,TT,W)    } > b_dynam.
+:- query(t), #sum{ W,R,TT : implaus(doctrine,R,TT,W) } > b_doctrine.
+\end{lstlisting}
+
+Budgets are \texttt{\#const}s (defaults $14/6/6/8/8$), so consumer
+profiles are pure configuration: a stress-testing run loosens everything;
+a foresight run holds \famn{coher} and \famn{doctrine} near zero while
+letting \famn{freq} breathe (audiences forgive improbability, never
+incoherence); a calibration-oriented run tightens all bands and treats the
+summed cost as a quasi-log-likelihood for downstream reweighting. The
+weight scale is ordinal ($1$--$2$ mild, $3$--$5$ notable, $6$--$8$
+severe); only ratios within a family are meaningful, which is a further
+reason families must not share a budget.
+
+\section{Epistemic status and provenance}
+\label{sec:provenance}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.30\textwidth}p{0.30\textwidth}p{0.30\textwidth}@{}}
+\toprule
+\textbf{Cited theory or finding} & \textbf{Operationalization
+(design judgment)} & \textbf{Hand-set numbers}\\
+\midrule
+Base-rate primacy; rarity ordering of event classes.
+Dyadic origins of disputes; enduring rivalries.
+Bargaining model of war. Escalation ladder; MID hostility ordering;
+truce fragility. Ripeness, audience costs, alliance reliability,
+coercive-diplomacy sequencing. Plausibility--probability separation. &
+Mapping each claim onto this domain's fluents (economy as ``hurting'',
+relation fluents as ``standing relation''); window lengths (2--3 beats);
+the unconditional-\famn{freq} decision; the family taxonomy itself; budget
+rather than objective semantics; the \pred{stutter} rule. &
+All \pred{fwf} costs; all rule weights; all default budgets; the
+economy thresholds ($\le 0$, $\ge 4$).\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two upgrade paths exist for the third column. Frequencies: map action
+classes to CAMEO codes and estimate class incidence from event data,
+setting $w \propto -\log p$; the Goldstein intensity
+scale~\cite{goldstein1992} similarly disciplines the ladder. The caveat is
+structural: the generator runs on abstract story beats, not calendar time,
+so what transfers from data is the ordering and rough ratios between
+classes---calibrating exact magnitudes to beat-time would be false
+precision. Doctrine weights have no frequency interpretation at all and
+should remain ordinal-by-argument, with the citation carried in the rule
+comment.
+
+Finally, the standing disclaimer that belongs on every output of this
+system: generated scenarios are model artifacts---witnesses to the
+consistency of a declared theory set with a declared initial state---not
+forecasts.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem{wack1985} P.~Wack. Scenarios: Uncharted waters ahead.
+\emph{Harvard Business Review}, 63(5):72--89, 1985.
+
+\bibitem{ramirez2014} R.~Ram\'irez and C.~Selin. Plausibility and
+probability in scenario planning. \emph{Foresight}, 16(1):54--74, 2014.
+
+\bibitem{vanderheijden1996} K.~van der Heijden. \emph{Scenarios: The Art
+of Strategic Conversation}. Wiley, 1996.
+
+\bibitem{kahneman1973} D.~Kahneman and A.~Tversky. On the psychology of
+prediction. \emph{Psychological Review}, 80(4):237--251, 1973.
+
+\bibitem{tetlock2005} P.~E. Tetlock. \emph{Expert Political Judgment: How
+Good Is It? How Can We Know?} Princeton University Press, 2005.
+
+\bibitem{bremer1992} S.~A. Bremer. Dangerous dyads: Conditions affecting
+the likelihood of interstate war, 1816--1965. \emph{Journal of Conflict
+Resolution}, 36(2):309--341, 1992.
+
+\bibitem{diehl2000} P.~F. Diehl and G.~Goertz. \emph{War and Peace in
+International Rivalry}. University of Michigan Press, 2000.
+
+\bibitem{gleditsch2002} N.~P. Gleditsch et al. Armed conflict 1946--2001:
+A new dataset. \emph{Journal of Peace Research}, 39(5):615--637, 2002.
+
+\bibitem{fearon1995} J.~D. Fearon. Rationalist explanations for war.
+\emph{International Organization}, 49(3):379--414, 1995.
+
+\bibitem{fearon1994} J.~D. Fearon. Domestic political audiences and the
+escalation of international disputes. \emph{American Political Science
+Review}, 88(3):577--592, 1994.
+
+\bibitem{bdm1981} B.~Bueno de Mesquita. \emph{The War Trap}. Yale
+University Press, 1981.
+
+\bibitem{kahn1965} H.~Kahn. \emph{On Escalation: Metaphors and
+Scenarios}. Praeger, 1965.
+
+\bibitem{osgood1962} C.~E. Osgood. \emph{An Alternative to War or
+Surrender}. University of Illinois Press, 1962.
+
+\bibitem{palmer2015} G.~Palmer et al. The MID4 dataset: Procedures, coding
+rules and description. \emph{Conflict Management and Peace Science},
+32(2):222--242, 2015.
+
+\bibitem{fortna2004} V.~P. Fortna. \emph{Peace Time: Cease-Fire Agreements
+and the Durability of Peace}. Princeton University Press, 2004.
+
+\bibitem{zartman2000} I.~W. Zartman. Ripeness: The hurting stalemate and
+beyond. In \emph{International Conflict Resolution After the Cold War},
+National Academy Press, 2000.
+
+\bibitem{leeds2003} B.~A. Leeds. Alliance reliability in times of war.
+\emph{International Organization}, 57(4):801--827, 2003.
+
+\bibitem{george1991} A.~L. George. \emph{Forceful Persuasion: Coercive
+Diplomacy as an Alternative to War}. USIP Press, 1991.
+
+\bibitem{goldstein1992} J.~S. Goldstein. A conflict--cooperation scale for
+WEIS events data. \emph{Journal of Conflict Resolution}, 36(2):369--385,
+1992.
+
+\bibitem{schrodt2012} P.~A. Schrodt. Precedents, progress, and prospects
+in political event data. \emph{International Interactions},
+38(4):546--569, 2012.
+
+\end{thebibliography}
+
+\end{document}
