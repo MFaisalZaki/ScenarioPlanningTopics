@@ -457,7 +457,9 @@ class CAMEOScenarioGenerator:
                     beats=sorted(s.arguments[1].number for s in shown
                                  if s.match('occurs', 2)),
                     horizon=self.horizon,
-                    reasons=self._reasons(shown))
+                    reasons=self._reasons(shown),
+                    mood_settled={s.arguments[0].number for s in shown
+                                  if s.match('moodSettled', 1)})
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound story IS the answer
                 if not model.cost or model.optimality_proven:

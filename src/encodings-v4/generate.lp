@@ -146,6 +146,16 @@ beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 actor(A,t) :- occ1(_,A,t).       actor(A,t) :- occ2(_,A,_,t).
 actor(A,t) :- occ3(_,A,_,_,t).   actor(A,t) :- occ4(_,A,_,_,_,t).
 
+% the relief templates' truth condition, shown for the renderer: the
+% street actually stood discontented when the package lifted —
+% deleting an absent fluent settles nothing, and the telling must
+% not claim it did
+moodSettled(t) :- occ3("deescalate_relief",S,T,P,t),
+                  h2("discontent",P,T,t-1).
+moodSettled(t) :- occ3("lift_sanctions",S,T,P,t),
+                  h2("discontent",P,T,t-1).
+#show moodSettled/1.
+
 %% ========================================================================
 #program check(t).
 
@@ -172,6 +182,17 @@ inPlot(TT)    :- query(t), grounded(TT).
 inPlot(TT)    :- query(t), supports(TT,_).
 castMember(C) :- query(t), actor(C,TT), inPlot(TT), country(C).
 #maximize { 8@2,C : castMember(C) }.
+
+% ...and the ORDINARINESS TIEBREAK, at the very bottom of the stack:
+% among stories the question tiers above have tied, prefer the one
+% that spends the least implausibility. The budgets stay the law and
+% this must never trade coverage for blandness (hence strictly below
+% breadth) — it exists because a budget alone leaves the solver
+% INDIFFERENT between an ordinary telling and a bizarre-but-
+% admissible one that reach the same objectives: a superpower's
+% concession and a consultation both opened the same channel, and
+% nothing preferred the cheaper story
+#minimize { W@0,F,R,TT : implaus(F,R,TT,W) }.
 
 %% ========================================================================
 #script (python)

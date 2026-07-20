@@ -16,9 +16,12 @@
 %% what a lift LIFTS -- "they were hostile" answers "could they?",
 %% never "why now?". The drivers below are all facts BEYOND the
 %% fluents the action consumes:
-%%   told_pressure   the dispute escalated ON STAGE -- a told
-%%                   coercive beat (ladder level 2+) on the pair, in
-%%                   either direction: settling answers it
+%%   told_pressure / own_campaign
+%%                   the dispute escalated ON STAGE -- a told
+%%                   coercive beat (ladder level 2+) on the pair:
+%%                   the counterpart's pressure is answered, the
+%%                   mover's own campaign is wound down (one
+%%                   license, two spoken names)
 %%   under_sanctions / gunpoint
 %%                   the counterpart's material pressure stands on
 %%                   the MOVER -- its sanctions, its forces massed:
@@ -138,16 +141,18 @@ brokerBeat(M,S,T,t) :- occ3("mediate_conflict",M,S,T,t).
 
 % --- the drivers --------------------------------------------------------
 
-% the dispute escalated on stage: a told coercive beat on the pair,
-% either direction (the capitulation gate's pressed/3 is deliberately
-% NOT reused here -- it counts standing hostility and sanctions,
-% which for a thaw are the beat's own precondition, and a gate the
-% precondition satisfies is no gate)
-drv(S,T,told_pressure(X,Y),t) :- thawBeat(S,T,t), dyad(N,X,Y,TT),
-                                 lvlf(N,L), L >= 2, TT < t,
-                                 sympr(X,Y,S,T).
-sympr(S,T,S,T) :- country(S), country(T), S != T.
-sympr(T,S,S,T) :- country(S), country(T), S != T.
+% the dispute escalated on stage: a told coercive beat on the pair
+% (the capitulation gate's pressed/3 is deliberately NOT reused here
+% -- it counts standing hostility and sanctions, which for a thaw
+% are the beat's own precondition, and a gate the precondition
+% satisfies is no gate). The two directions carry the same license
+% but their own names: the counterpart's pressure is ANSWERED, the
+% mover's own campaign is WOUND DOWN -- the renderer must not say
+% "answering the pressure" of a move the mover made itself
+drv(S,T,told_pressure(T,S),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
+                                 lvlf(N,L), L >= 2, TT < t.
+drv(S,T,own_campaign(S,T),t)  :- thawBeat(S,T,t), dyad(N,S,T,TT),
+                                 lvlf(N,L), L >= 2, TT < t.
 
 % ...or the counterpart's material pressure stands on the MOVER --
 % its sanctions, its forces massed: holding out costs. (The mover's
@@ -315,9 +320,8 @@ escBeat(S,T,t) :- dyad(N,S,T,t), lvlf(N,L), L >= 2.
 drivenBy(t,against_stake(S,T))   :- escBeat(S,T,t), advStake(S,T).
 drivenBy(t,under_sanctions(T,S)) :- escBeat(S,T,t), h2("sanctions",T,S,t-1).
 drivenBy(t,gunpoint(T,S))        :- escBeat(S,T,t), h2("mobilized",T,S,t-1).
-drivenBy(t,told_pressure(X,Y))   :- escBeat(S,T,t), dyad(N,X,Y,TT),
-                                    lvlf(N,L), L >= 2, TT < t,
-                                    sympr(X,Y,S,T).
+drivenBy(t,told_pressure(T,S))   :- escBeat(S,T,t), dyad(N,T,S,TT),
+                                    lvlf(N,L), L >= 2, TT < t.
 drivenBy(t,diversion(S))         :- escBeat(S,T,t), unquiet(U),
                                     h2(U,P,S,t-1).
 drivenBy(t,standing_claim(S,T))  :- escBeat(S,T,t), h2("demanded",S,T,t-1).

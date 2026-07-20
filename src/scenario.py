@@ -83,6 +83,7 @@ class Scenario:
         'under-sanctions': "with {0}'s sanctions biting",
         'gunpoint':        "with {0}'s forces massed",
         'standing-claim':  "with {0}'s demands standing on the record",
+        'own-campaign':    "winding down its own campaign",
         'occupied':        "striking back at its occupier",
         'against-stake':   "pressing its declared quarrel with {1}",
         'arming-enemy':    "answering {0}'s arming of {1}",
@@ -171,10 +172,16 @@ class Scenario:
 
     def __init__(self, task, plan, changes=None,
                  focal=None, utilities=None, beats=None, horizon=None,
-                 reasons=None):
+                 reasons=None, mood_settled=None):
         self.reasons = reasons or {}   # beat -> [(kind, args...), ...]:
                                        # the drivenBy ledger, spoken as
                                        # leading clauses in the telling
+        self.mood_settled = mood_settled or set()
+                                       # beats whose relief actually
+                                       # calmed a standing discontent
+                                       # (moodSettled/1) — the relief
+                                       # template only claims a settled
+                                       # mood when one settled
         self.focal = focal          # the solver-elected protagonist (elect
                                     # runs — the standing default: the country
                                     # whose standing the window moves most)
@@ -241,6 +248,9 @@ class Scenario:
             text = (self.TEMPLATES.get((base, len(params)))
                     or self.TEMPLATES.get(
                         base, base + ' (' + ', '.join(params) + ')'))
+            if base == 'deescalate-relief' and beat not in self.mood_settled:
+                text = ("{0} steps back from confrontation with {1} "
+                        "and lifts its sanctions")
             text = text.format(*params)
             reason = self._reason_clause(beat)
             if reason:
