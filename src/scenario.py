@@ -205,8 +205,8 @@ class Scenario:
                                     # weeks), for the narration's span word
         shown = list(shown or [])
 
-        # the acted beat numbers, in plan order — gaps are lulls
-        # (allowLulls runs only)
+        # the acted beat numbers, in plan order — contiguous now that
+        # the lull relaxation is retired
         self.beats = sorted(s.arguments[1].number for s in shown
                             if s.match('occurs', 2))
 
@@ -236,13 +236,6 @@ class Scenario:
                      else str(a)).replace('_', '-')
                     for a in term.arguments]
             self.assumptions.append((term.name.replace('_', '-'), *args))
-
-        # the utility ledger (utility runs only): (country, net
-        # delta), winners first
-        self.utilities = sorted(
-            ((s.arguments[0].string, s.arguments[1].number)
-             for s in shown if s.match('utilityShift', 2)),
-            key=lambda u: (-u[1], u[0]))
 
         # the drivenBy ledger: beat -> [(kind, arg, ...), ...],
         # spoken as leading clauses in the telling
@@ -311,7 +304,8 @@ class Scenario:
         prev_reason = None
         for t, (beat, ai) in enumerate(zip(beats, self.plan.actions), 1):
             gap = beat - last_beat - 1
-            if gap > 0:      # an interior lull (allowLulls runs only)
+            if gap > 0:      # defensive: the encoding no longer
+                             # admits interior lulls
                 lines.append('      — a quiet week passes' if gap == 1
                              else f'      — {gap} quiet weeks pass')
             last_beat = beat
@@ -344,10 +338,6 @@ class Scenario:
         if self.changes:
             lines.append('What changed:')
             lines += ['  - ' + self._change_phrase(c) for c in self.changes]
-        if self.utilities:
-            lines.append('Winners and losers:')
-            lines += [f'  - {self.pretty(c)}: {d:+d}'
-                      for c, d in self.utilities]
         return '\n'.join(lines)
 
     def _reason_clause(self, beat):

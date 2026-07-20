@@ -12,18 +12,14 @@ Usage, from code:
                        as_of="2026-07-09").ground(domain_path)
 
 ground() also attaches task.event_record (the observed event counts
-the encoding's realism envelope gates beats by); with
+the frequency and motive families read); with
 history_weeks=N it walks N past windows and attaches
 task.prior_record + task.transition_record — HistoryEstimator
 (below) counts the archive's per-level root base rates, quiet share
-and week-over-week ladder/tie transitions (the priors condition the
-admissibility floor; the quiet share and transitions ride along
-unread since the engine stopped pricing probability, kept for
-analysis); and with include_utilities=True
-it learns and attaches task.utility_record — UtilityEstimator
-(below) infers each country's weights from its observed choices in
-the grounding window itself (revealed preference, shrunk toward an
-analyst prior), using the grounder's own classifier instruments;
+and week-over-week ladder/tie transitions (freq_weights prices
+per-root rarity from the priors and the driver dumps the ladder
+transitions' net drift as driftRate/2; the rest rides along unread
+since the engine stopped pricing probability, kept for analysis);
 everything feeds the solver directly, no file in between. A per-day
 aggregates cache (agg*.json beside the zips) means each daily export
 is parsed once ever — the walks and the backtest are I/O-free once
@@ -364,9 +360,9 @@ class GdeltGrounder:
     # panel, bucketed by EVENT date (daily files carry re-mentions of
     # older events, and different consumers cut the tail differently),
     # persisted as a small JSON beside the zips. Any window of any
-    # width is then a sum over buckets — ground(), the utilities
-    # estimation, the history estimator and the backtest all read the
-    # same numbers by construction.
+    # width is then a sum over buckets — ground(), the history
+    # estimator and the backtest all read the same numbers by
+    # construction.
     AGG_CACHE_VERSION = 2   # v2: + 'codes' (full CAMEO code, article
                             # salience) — the motive layer's raw material
 
@@ -650,8 +646,7 @@ class GdeltGrounder:
 
     def _aggregate(self, days=None):
         """window_aggregate for the instance window, memoized per width
-        — the window is fixed, so one pass serves ground() and the
-        utilities estimation alike."""
+        — the window is fixed, so one pass serves every reader."""
         days = self.days if days is None else days
         if days not in self._aggregated:
             self._aggregated[days] = self.window_aggregate(
@@ -767,7 +762,8 @@ class GdeltGrounder:
     def _motives(self, ladder):
         """The window's motive table, [(country, fluent, args, weight)]
         in ISO codes — the rational-actor layer's directed stakes
-        (utility.lp prices them at the window's close). Three sources,
+        (the motive family prices them at the window's close). Three
+        sources,
         curated winning on collision: the BOARD — a standing war
         carries occupation stakes both ways (the aggressor of record
         plays for (occupies s t), the defender against it), a standing
@@ -822,7 +818,7 @@ class GdeltGrounder:
 
     # --- task assembly ----------------------------------------------------
 
-    def ground(self, domain, include_utilities=False, history_weeks=0):
+    def ground(self, domain, history_weeks=0):
         """Parse the domain PDDL file into an empty task (named for
         the window: cameo-<as_of>) and write the COMPLETE opening
         state: the curated traits (the tables plus economies and
@@ -834,19 +830,14 @@ class GdeltGrounder:
         discontent, war footings and the aggressor of record. The
         solver starts from a finished board; nothing is derived
         in-program. Also attaches task.event_record (observed event
-        counts, from event_frequencies() — the realism envelope's
-        raw material). include_utilities: learn each
-        country's utility weights from its observed choices in this
-        very window (UtilityEstimator, revealed preference) and
-        attach them as task.utility_record, keyed by task object
-        name and solver-ready; off by default. history_weeks: walk
+        counts, from event_frequencies() — the frequency and motive
+        families' raw material). history_weeks: walk
         that many past windows (HistoryEstimator) and attach
-        task.prior_record (per-level root base rates, for
-        realism.lp's prior blending — the conditional admissibility
-        floor — plus each directed pair's own class record, for the
-        pair-history gate) and task.transition_record (pooled
-        week-over-week ladder/tie transition counts; rides unread,
-        kept for analysis); 0 skips the walk. Returns the task."""
+        task.prior_record (per-level root base rates — freq_weights
+        prices per-root rarity from them) and task.transition_record
+        (pooled week-over-week ladder/tie transition counts — the
+        driver dumps the ladder net drift as driftRate/2); 0 skips
+        the walk. Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -944,16 +935,11 @@ class GdeltGrounder:
         task.event_record = self.event_frequencies()
         # the motive table (curated + board-derived + GKG themes),
         # translated to task object names — the driver dumps it as
-        # motive/3 facts for utility.lp's campaign judgment
+        # motive/3 facts for the motive family's campaign judgment
         task.motive_record = [
             (self.pddl_name(c), fluent,
              tuple(self.pddl_name(a) for a in args), w)
             for c, fluent, args, w in self._motives(ladder)]
-        if include_utilities:
-            record = UtilityEstimator(self).estimate(task)
-            task.utility_record = {
-                k if k == 'default' else self.pddl_name(self.to_code(k)): v
-                for k, v in record.items()}
         if history_weeks:
             estimator = HistoryEstimator(self, history_weeks)
             task.prior_record, task.transition_record = estimator.estimate()
@@ -962,264 +948,6 @@ class GdeltGrounder:
         task.freq_record = self.freq_weights(
             getattr(task, 'prior_record', None))
         return task
-
-
-class UtilityEstimator:
-    """Country utility weights inferred from GDELT behavior — revealed
-    preference: given the state each country was in and the menu of
-    moves it could have made, the moves it made reveal what it
-    values. Built on a grounder's own instruments (dyad_relations,
-    the curated tables, and the grounder's own window — the very
-    period and cast that ground the task), so estimates and grounded
-    tasks agree by construction — hand it a subclassed grounder and
-    the estimation follows its overrides.
-    Always driven from inside the grounder: ground(
-    include_utilities=True) constructs one and passes estimate() the
-    very UP task it is grounding."""
-
-    # the utility feature vocabulary — must mirror utility.lp
-    FEATURES = ('economy', 'partners', 'allied', 'tense_dyad',
-                'hostile_dyad', 'war_dyad', 'sanctioned', 'threatened',
-                'unrest', 'rival_economy')
-    LADDER_FEATURE = {'tense': 'tense_dyad', 'hostile': 'hostile_dyad',
-                      'in-conflict': 'war_dyad'}
-    UNREST = ('discontent', 'protesting', 'uprising')
-
-    SCALE = 100 * math.log10(math.e)   # ln-odds -> surprise units (~43.4)
-
-    # the analyst prior, in surprise units: the fit is L2-shrunk
-    # toward this profile, so one thin week of choices moves each
-    # weight only where it carries evidence — everything else keeps
-    # the belief (features absent here shrink toward 0)
-    PRIOR = {'economy': 10, 'partners': 15, 'allied': 15,
-             'tense_dyad': -5, 'hostile_dyad': -15, 'war_dyad': -40,
-             'sanctioned': -10, 'threatened': -10, 'unrest': -15}
-
-    # fit hyper-parameters (the shrink is the prior's stickiness)
-    SHRINK = 1.0
-    LEARNING_RATE = 0.5
-    ITERATIONS = 300
-
-    def __init__(self, grounder):
-        self.grounder = grounder
-
-    def _rival_params(self, action):
-        """Parameters the preconditions prove hostile-or-worse with
-        the actor (positive hostile/in-conflict literals, actor-first)."""
-        actor = action.parameters[0].name
-        rivals = set()
-
-        def walk(node):
-            if node.is_fluent_exp():
-                if node.fluent().name in ('hostile', 'in-conflict'):
-                    args = node.args
-                    if (args[0].is_parameter_exp()
-                            and args[0].parameter().name == actor
-                            and args[1].is_parameter_exp()):
-                        rivals.add(args[1].parameter().name)
-                return
-            if node.is_not():
-                return
-            for child in node.args:
-                walk(child)
-
-        for pre in action.preconditions:
-            walk(pre)
-        return rivals
-
-    def action_profiles(self, task):
-        """Per lifted action of a parsed domain: the INITIATOR's
-        feature-delta vector, {action name: {feature: int delta}} —
-        extracted from the PDDL effects so it stays in sync with the
-        domain. Conventions: the actor is the first parameter (the
-        same convention the news pricing and utility.lp use — actions
-        with a group-typed first parameter are population moves and
-        are skipped); symmetric fluents are counted actor-first only;
-        zero-delta features are omitted. The rival_economy delta
-        counts economy losses of parameters the preconditions prove
-        hostile-or-worse with the actor."""
-        profiles = {}
-        for a in task.actions:
-            if not a.parameters or a.parameters[0].type.name != 'country':
-                continue
-            actor = a.parameters[0].name
-            rivals = self._rival_params(a)
-            delta = {}
-
-            def bump(feature, d):
-                if d:
-                    delta[feature] = delta.get(feature, 0) + d
-
-            for eff in a.effects:
-                name = eff.fluent.fluent().name
-                args = [arg.parameter().name if arg.is_parameter_exp() else None
-                        for arg in eff.fluent.args]
-                if eff.kind.name in ('INCREASE', 'DECREASE'):
-                    d = int(eff.value.constant_value()) * (
-                        1 if eff.kind.name == 'INCREASE' else -1)
-                    if name == 'economy':
-                        if args[0] == actor:
-                            bump('economy', d)
-                        elif args[0] in rivals:
-                            bump('rival_economy', d)
-                    continue
-                sign = 1 if eff.value.is_true() else -1
-                if name in ('partners', 'allied') and args[0] == actor:
-                    bump(name, sign)
-                elif name in self.LADDER_FEATURE and args[0] == actor:
-                    bump(self.LADDER_FEATURE[name], sign)
-                elif name == 'sanctions' and len(args) > 1 and args[1] == actor:
-                    bump('sanctioned', sign)
-                elif name == 'mobilized' and len(args) > 1 and args[1] == actor:
-                    bump('threatened', sign)
-                elif name in self.UNREST and len(args) > 1 and args[1] == actor:
-                    bump('unrest', sign)
-            profiles[a.name] = delta
-        return profiles
-
-    def menu_for(self, level, has_talks, has_partners, adjacent):
-        """The decodable dyadic moves available at a state, {action:
-        CAMEO root}. State-level guards only — static gates
-        (revisionist, major-power, mobilized) are deliberately
-        ignored: observed behavior outruns the toy gates, and the menu
-        should reflect what the actor visibly chose among. The
-        subclass override point for a different decoding policy."""
-        menu = {}
-        if level == 'neutral':
-            menu['demand'] = '10'
-            if not has_partners:
-                menu['forge-ties'] = '06'
-                menu['provide-aid'] = '07'
-        elif level == 'tense':
-            menu['threaten'] = '13f'
-            menu['consult'] = '04'
-            if has_talks:
-                menu['negotiate'] = '05'
-                menu['expel-diplomats'] = '16'
-        elif level == 'hostile':
-            menu['impose-sanctions'] = '17'
-            if adjacent:
-                menu['skirmish'] = '19'
-            if has_talks:
-                menu['deescalate'] = '08'
-        elif level == 'in-conflict':
-            menu['offensive'] = '19'
-            if has_talks:
-                menu['ceasefire'] = '08'
-        return menu
-
-    def decode_week(self, state, counts):
-        """One window's dyadic events as choice observations:
-        [(actor, chosen action, [menu actions], weight)]. state is
-        dyad_relations' output — (ladder per pair, talks pairs,
-        partners pairs), keys canonicalized here; counts is
-        event_frequencies' {(a, b, root): n}. The CAMEO root names
-        the family, the classified state disambiguates it; events the
-        state-guarded menu cannot explain are skipped and counted.
-        Weights are the decodable count shares per (actor, target) —
-        coverage-normalized, so volume does not impersonate
-        preference. Returns (observations, skipped events)."""
-        ladder, talks, partners = state
-        ladder = {tuple(sorted(p)): level for p, level in ladder.items()}
-        talks = {tuple(sorted(p)) for p in talks}
-        partners = {tuple(sorted(p)) for p in partners}
-
-        by_pair = {}
-        for (a, b, root), n in counts.items():
-            if a != b:
-                by_pair.setdefault((a, b), {})[root] = n
-
-        observations, skipped = [], 0
-        for (a, b), roots in sorted(by_pair.items()):
-            pair = tuple(sorted((a, b)))
-            level = ladder.get(pair)
-            if level is None:
-                skipped += sum(roots.values())
-                continue
-            menu = self.menu_for(level, pair in talks, pair in partners,
-                                 frozenset(pair) in self.grounder.ADJACENT)
-            action_of = {root: act for act, root in menu.items()}
-            matched = {root: n for root, n in roots.items()
-                       if root in action_of}
-            skipped += sum(roots.values()) - sum(matched.values())
-            total = sum(matched.values())
-            if not total or len(menu) < 2:
-                continue
-            for root, n in sorted(matched.items()):
-                observations.append((a, action_of[root],
-                                     sorted(menu), n / total))
-        return observations, skipped
-
-    def fit(self, observations, profiles, prior):
-        """Multinomial logit by gradient ascent, P(action) ~
-        exp(W_c . delta) with W_c = global + offset_c: the global
-        L2-shrunk toward the prior (ln-odds), the offsets toward
-        zero — the prior is the belief, data moves each weight only
-        where it has evidence, and countries with little data keep
-        the prior. Returns ({country: {feature: ln-odds}}, pooled
-        {feature: ln-odds})."""
-        delta = lambda name, f: profiles.get(name, {}).get(f, 0)
-        prior = {f: prior.get(f, 0.0) for f in self.FEATURES}
-        countries = sorted({c for c, _, _, _ in observations})
-        g = dict(prior)
-        offsets = {c: dict.fromkeys(self.FEATURES, 0.0) for c in countries}
-        volume = {c: max(sum(w for cc, _, _, w in observations if cc == c),
-                         1.0) for c in countries}
-        total = max(sum(w for _, _, _, w in observations), 1.0)
-
-        for _ in range(self.ITERATIONS):
-            grad_g = dict.fromkeys(self.FEATURES, 0.0)
-            grad_o = {c: dict.fromkeys(self.FEATURES, 0.0) for c in countries}
-            for c, chosen, menu, weight in observations:
-                w = {f: g[f] + offsets[c][f] for f in self.FEATURES}
-                score = [sum(w[f] * d for f, d in
-                             profiles.get(m, {}).items())
-                         for m in menu]
-                top = max(score)         # softmax stability shift
-                exps = [math.exp(s - top) for s in score]
-                z = sum(exps)
-                for f in self.FEATURES:
-                    expected = sum(e * delta(m, f)
-                                   for e, m in zip(exps, menu)) / z
-                    push = weight * (delta(chosen, f) - expected)
-                    grad_g[f] += push
-                    grad_o[c][f] += push
-            for f in self.FEATURES:
-                g[f] += self.LEARNING_RATE * (
-                    grad_g[f] / total - self.SHRINK * (g[f] - prior[f]))
-            for c in countries:
-                for f in self.FEATURES:
-                    offsets[c][f] += self.LEARNING_RATE * (
-                        grad_o[c][f] / volume[c]
-                        - self.SHRINK * offsets[c][f])
-
-        return ({c: {f: g[f] + o for f, o in offsets[c].items()}
-                 for c in countries}, g)
-
-    def estimate(self, task):
-        """The estimation, on exactly the period and cast that ground
-        the task: decode the grounding window's events
-        (task.event_record, attached by ground()) against the
-        window's classified state (the grounder's dyad_relations —
-        the same verdict instrument, reading the same memoized
-        aggregates) into model choices, and fit the logit shrunk
-        toward PRIOR. The fitted ln-odds convert to surprise units
-        (x SCALE), so the returned weights ({'default': the pooled
-        profile, plus one entry per observed country}) attach
-        straight to task.utility_record. task: the parsed UP problem
-        whose lifted actions define the feature deltas — ground()
-        hands over the very task it is grounding, so the choices are
-        priced in the same domain that tells the story, from the
-        very week it tells."""
-        profiles = self.action_profiles(task)
-        prior_ln = {f: w / self.SCALE for f, w in self.PRIOR.items()}
-        observations, _ = self.decode_week(self.grounder.dyad_relations(),
-                                           task.event_record)
-        fitted, pooled = self.fit(observations, profiles, prior_ln)
-        surprise = lambda ws: {f: round(w * self.SCALE) for f, w in ws.items()
-                               if round(w * self.SCALE)}
-        return {'default': surprise(pooled),
-                **{c: surprise(ws) for c, ws in sorted(fitted.items())}}
 
 
 class HistoryEstimator:
@@ -1282,8 +1010,10 @@ class HistoryEstimator:
 
     def estimate(self):
         """(prior_record, transition_record) for the walk — raw
-        integer counts; the prior_record roots/levels become the
-        driver's dense rootPrior facts (the rest rides unread)."""
+        integer counts; freq_weights prices per-root rarity from the
+        prior_record roots and the driver dumps the ladder
+        transitions' net drift as driftRate/2 (the rest rides
+        unread)."""
         g = self.grounder
         print(f'  estimating base rates from {self.weeks} windows '
               f'of {g.days} days...', file=sys.stderr)

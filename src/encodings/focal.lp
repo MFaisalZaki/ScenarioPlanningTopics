@@ -1,135 +1,63 @@
-%% focal.lp — the "what about X?" question, and the justification
-%% machinery it shares with shape("plot").
+%% focal.lp -- the protagonist question: whose window is this?
 %%
-%% WHAT IT DOES: with a named focalCountry/1 fact, the story
-%% must leave the focal country's standing changed at the end — a
-%% ladder shift, or a tie gained or lost, net of reversals. With an
-%% electFocal fact instead (defaults.lp — the standing default), the
-%% solver ELECTS the focal: exactly one country is chosen, and since
-%% the breadth objective ranges over that choice too, the elected
-%% country is the one whose standing the window can move the most.
-%% Focal stories are also JUSTIFIED: every beat writes part of the
-%% answer or feeds a later justified beat through a causal link —
-%% relevance is structural, so a beat the realism envelope admits is
-%% still out if nothing needs it. And the goal defines done: a
-%% justified story may rest on any justified beat (soundness.lp gates
-%% its landmark endings on needsJustification).
+%% The objectives already produce an implicit protagonist -- the
+%% stake and cast tiers pull the telling toward whoever the window
+%% can move -- but nothing names one, and a story can drift into an
+%% ensemble of fragments. This file asks the v1 focal question in
+%% v4's idiom: the solver ELECTS exactly one focal country, and the
+%% top of the objective stack maximizes the BREADTH of its window --
+%% the number of distinct counterparts its standing has net-moved
+%% with by the close (shifted/3: the ladder, ties, sanctions,
+%% postures, claims -- any standing relation, either direction).
+%% Since the objectives range over the election too, the elected
+%% country is the one whose standing this window can move the most:
+%% the story of the week, with its protagonist named.
 %%
-%% HOW: the justification core is writer/supports/justified —
-%% writer(V, Val, T1, t) says T1's write of (V, Val) still stands at
-%% t; supports(T1, T2) says the event at T2 read T1's standing write
-%% as a precondition, or leaned on a numeric resource T1 moved;
-%% justified closes the chain from the goal marks backwards. The goal
-%% marks here are the end-state values realizing a net FOCAL change;
-%% shapes.lp contributes the generalized marks for shape("plot"), and
-%% both feed the same justified/1.
+%% Deliberately objective-only: no gate ties beats to the focal (the
+%% families keep governing what may be told; loose_thread already
+%% bounds side plots), so a beat that serves no focal breadth can
+%% still be told when the lower tiers want it -- the protagonist
+%% shapes the telling, it does not censor the world. Priorities:
+%% focal breadth @4, the antagonist's spine @3 (antagonist.lp),
+%% stakes and cast @2, world breadth @1.
 %%
-%% OBJECTIVE: maximizeLadderShifts (defaults.lp — the standing
-%% default) maximizes the BREADTH of the focal ladder's movement:
-%% the story that shifts the focal country's standing with the most
-%% distinct countries wins, among the stories the realism envelope
-%% and the shapes admit. The engine optimizes structure, never
-%% probability — how likely the widest admissible story is, it
-%% deliberately does not say.
-%%
-%% REQUIRES: the report vocabulary from report.lp (shifted/gained/
-%% lost are what "standing changed" means); acted from pacing.lp;
-%% caused/precondition/numPrecondition/numEffect/numAssign from the
-%% base encoding; has/2 (typed objects) for the election choice.
-%% ENABLED BY: focalCountry/1 or electFocal; inert without them
-%% (needsJustification also fires for shape("plot") — shapes.lp).
+%% INPUT-DRIVEN, for now: the protagonist is the driver's
+%% focalCountry/1 fact (the driver's `focal` arg), and the file is
+%% inert without one. Election -- the solver picking the country
+%% whose standing the window can move the most -- is one choice rule
+%% away (`1 { focal(C) : country(C) } 1.`) and deliberately parked:
+%% breadth-of-movement elects the most MOVABLE country, not the one
+%% the week's news is about, and that verdict wants its own
+%% weighting before it runs free. The focal goes back out as
+%% focalCountry in the task's dash spelling (@pddl) -- the driver's
+%% v1-era reader and the renderer's "the week belongs to" line pick
+%% it up unchanged.
 
 #program base.
 
 #defined focalCountry/1.
-#defined maximizeLadderShifts/0.
-#defined electFocal/0.
-hasFocal :- focalCountry(_).
 
-% the solver may elect the protagonist itself (electFocal, the
-% standing default): exactly one country becomes focal, and the
-% objectives decide which — the country whose standing most plausibly
-% changes this window. Every downstream focal rule (constraint,
-% justification, report, breadth) applies to the elected country
-% unchanged; a named focalCountry fact satisfies the choice, so
-% naming beats electing.
-1 { focalCountry(C) : has(C, type("country")) } 1 :- electFocal.
-% shown in the task's dash spelling (@pddl, soundness.lp); the atom
-% itself keeps the compiled spelling for the joins below
-#show focalCountry(@pddl(C)) : focalCountry(C).
+focal(C) :- focalCountry(C).
 
-% a focal question always carries its report
-hasReport :- hasFocal.
+% a focal naming a non-country admits no story at all, rather than
+% silently asking no question
+:- focalCountry(C), not country(C).
 
-% the justification machinery runs for a focal question and for
-% shape("plot") — shapes.lp adds its own needsJustification rule
-needsJustification :- hasFocal.
-
-% the numeric fluents each action reads (either comparison side)
-numReads(A, V) :- needsJustification, numPrecondition(A, _, expr(V, _), _), V != none.
-numReads(A, V) :- needsJustification, numPrecondition(A, _, _, expr(V, _)), V != none.
-
-#program step(t).
-
-% the surviving write: T1 wrote (V, Val) and nothing has touched V
-% since — as of t, T1's mark still stands
-causedAny(V, t) :- caused(V, _, t), needsJustification, not numVariable(V).
-writer(V, Val, t, t) :- caused(V, Val, t), needsJustification, not numVariable(V).
-writer(V, Val, T1, t) :- writer(V, Val, T1, t-1), not causedAny(V, t).
-
-% causal link: the event at t reads a fact whose standing writer is T1,
-% or leans on a resource an earlier event moved
-supports(T1, t) :- occurs(A, t), precondition(A, V, Val),
-                   writer(V, Val, T1, t-1).
-supports(T1, t) :- occurs(A, t), numReads(A, V), numWrote(V, T1), T1 < t.
-
-numWrote(V, t) :- needsJustification, occurs(A, t), numEffect(A, V, D), D != 0.
-numWrote(V, t) :- needsJustification, occurs(A, t), numAssign(A, V, _).
+#show focalCountry(@pddl(C)) : focal(C).
 
 #program check(t).
 
-% which net changes involve the focal country
-focalShift(A, B, To) :- shifted(A, B, _, To), focalCountry(A).
-focalShift(A, B, To) :- shifted(A, B, _, To), focalCountry(B).
-focalGain(R, A, B)   :- gained(R, A, B), focalCountry(A).
-focalGain(R, A, B)   :- gained(R, A, B), focalCountry(B).
-focalLoss(R, A, B)   :- lost(R, A, B), focalCountry(A).
-focalLoss(R, A, B)   :- lost(R, A, B), focalCountry(B).
+% a counterpart the window moved: the focal's standing with B reads
+% net-different at the close, in any standing relation, either
+% direction
+focalMoved(B) :- query(t), focal(F), shifted(R,F,B), country(B), B != F.
+focalMoved(B) :- query(t), focal(F), shifted(R,B,F), country(B), B != F.
 
-% the countries the focal ladder ends shifted with
-focalLadderMoved(B) :- focalShift(A, B, _), focalCountry(A).
-focalLadderMoved(A) :- focalShift(A, B, _), focalCountry(B).
+% the protagonist question outranks the stack: the widest focal
+% window wins; the antagonist's spine (@3, antagonist.lp), then
+% stakes and cast, pick among the widest tellings
+#maximize { 1@4,B : focalMoved(B) }.
 
-% the top of the standing stack (maximizeLadderShifts —
-% defaults.lp): shift the focal ladder with as many countries as
-% possible, among the stories the realism envelope and the shapes
-% admit. Priority 2 keeps it above the tightest-telling beat
-% minimum (pacing.lp, priority 1) and utility.lp's irrationality
-% minimum (priority 0): the widest admissible story first, in the
-% fewest beats, at the most rational telling
-#maximize { 1@2, C : focalLadderMoved(C), maximizeLadderShifts }.
-
-% the focal country's standing with someone must be different at the end
-focalMoved :- focalLadderMoved(_).
-focalMoved :- focalGain(_, _, _).
-focalMoved :- focalLoss(_, _, _).
-:- query(t), hasFocal, not focalMoved.
-
-% the goal marks: the end-state values that realize a net focal change
-% (every mark has a writer — a net change is a departure from the
-% opening state, so some event wrote its final value)
-goalMark(variable((L, A, B)), value(variable((L, A, B)), true))  :- focalShift(A, B, L).
-goalMark(variable((L, B, A)), value(variable((L, B, A)), true))  :- focalShift(A, B, L).
-goalMark(variable((R, A, B)), value(variable((R, A, B)), true))  :- focalGain(R, A, B).
-goalMark(variable((R, B, A)), value(variable((R, B, A)), true))  :- focalGain(R, A, B), symTie(R).
-goalMark(variable((R, A, B)), value(variable((R, A, B)), false)) :- focalLoss(R, A, B).
-goalMark(variable((R, B, A)), value(variable((R, B, A)), false)) :- focalLoss(R, A, B), symTie(R).
-
-% justification: a beat whose surviving write is part of the answer,
-% or one a later justified beat read from (shared with shape("plot"),
-% whose goal marks arrive from shapes.lp)
-justified(T)  :- query(t), writer(V, Val, T, t), goalMark(V, Val).
-justified(T1) :- supports(T1, T2), justified(T2).
-
-% every beat earns its place
-:- query(t), hasFocal, acted(T), not justified(T).
+% ...and the report: which counterparts moved (pure diagnosis,
+% nothing joins on it)
+#show focalMoved/1.

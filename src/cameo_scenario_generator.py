@@ -30,12 +30,12 @@ clingo.script.enable_python()
 class CAMEOScenarioGenerator:
 
     HERE = os.path.dirname(os.path.abspath(__file__))
-    DOMAINFILE = os.path.join(HERE, 'cameo-v16', 'domain.pddl')  # the live model
+    DOMAINFILE = os.path.join(HERE, 'cameo', 'domain.pddl')  # the live model
 
     # the encoding: every .lp in src/encodings/, always loaded together
     # (each file's header explains it; src/encodings/readme.md maps the
     # whole set — load order does not matter to ASP)
-    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v4')
+    ENCODINGS_DIR = os.path.join(HERE, 'encodings')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # how each action reads in the news feed: (CAMEO top-level root,
@@ -44,9 +44,10 @@ class CAMEOScenarioGenerator:
     # count). Kinds: 'dyadic' scores on the acting pair, 'front' on
     # the mobilizing country alone (any front), 'pop-country' /
     # 'country-pop' on the country of a domestic (group, country) /
-    # (country, group) event, 'solo' on the lone actor. Dumped as
-    # observable/3 + mutualEvent/1 facts; realism.lp turns them
-    # into the weight table. attack/strike/join-war/liberate all read
+    # (country, group) event, 'solo' on the lone actor. The root and
+    # kind go out as observable/3 facts; the mutual flag stays
+    # Python-side (backtest.py scores both orientations of a mutual
+    # pair). attack/strike/join-war/liberate all read
     # as root-19 war events; every sanction variant — the occupier's
     # squeeze included — is root 17.
     OBSERVABLE = {
@@ -146,12 +147,10 @@ class CAMEOScenarioGenerator:
         anchors the window) and compile the solver. Options in args:
         horizon (story length in beats — beats are weeks; default 5,
         practical ceiling ~13, one quarter), history_weeks (walk that
-        many past windows for the realism base rates — the per-level
-        root priors that condition the admissibility floor; default
-        26, 0 skips the walk and gates against the bare weekly
-        record), include_utilities (learn the rational-actor
-        weights from GDELT behavior and penalize self-harm; default
-        False), focal (the protagonist, ISO-3 code or full name:
+        many past windows for the data-derived rates — the per-root
+        rarity weights and the ladder drift gate; default 26, 0
+        skips the walk and prices rarity from the instance week
+        alone), focal (the protagonist, ISO-3 code or full name:
         dumped as the focalCountry/1 fact focal.lp reads — the story
         maximizes how many counterparts the focal's standing moves
         with, and the report names whose week it was; None asks no
@@ -173,7 +172,6 @@ class CAMEOScenarioGenerator:
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(
             self.DOMAINFILE,
-            include_utilities=args.get('include_utilities', False),
             history_weeks=args.get('history_weeks', 26))
         self._compile(task, args.get('horizon', 5))
 
@@ -254,30 +252,20 @@ class CAMEOScenarioGenerator:
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
-        go out in their own spelling wrapped in @q (soundness.lp),
+        go out in their own spelling wrapped in @q (generate.lp),
         which respells them to the encoding's underscores at
-        grounding; the encodings derive the realism envelope
-        themselves: the news-feed table (OBSERVABLE)
-        as observable/3 + mutualEvent/1 and task.event_record as
-        observed/4 for realism.lp; task.prior_record (the historical
-        base rates) as dense rootPrior/4, the priors realism.lp
-        blends the week's record toward — the conditional
-        admissibility floor — plus dense pairPrior/4 + pairVolume/3,
-        each directed pair's own class record for the pair-history
-        gate; task.utility_record as defaultWeight/2 +
-        countryWeight/3 for utility.lp. (The opening state itself
-        needs no facts anymore: the grounder infers it and writes it
-        into the task init before compilation.) Plus the option
-        facts: task.report_changes asks for the net-relation-change
-        report alone (constraint-free, e.g. for scoring an
-        open-ended story); allowLulls goes out on long horizons (or
-        task.allow_lulls); beatDays/1 states the beat stride."""
+        grounding; the encodings read them as data: the news-feed
+        table (OBSERVABLE) as observable/3 and task.event_record as
+        observed/4 (the frequency and motive families), the ladder
+        and severity tables as lvlf/2 + sev/2, task.freq_record as
+        rootRate/2, task.transition_record's net ladder drift as
+        driftRate/2, task.motive_record as motive/3, and the focal
+        and antagonist questions as one fact each. (The opening
+        state itself needs no facts anymore: the grounder infers it
+        and writes it into the task init before compilation.)"""
         task = self.task
         lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
                  for base, (root, kind, _) in sorted(self.OBSERVABLE.items())]
-        lines += [f'mutualEvent(@q("{base}")).'
-                  for base, (_, _, mutual) in sorted(self.OBSERVABLE.items())
-                  if mutual]
 
         # the ladder-level and severity tables, as facts (the
         # encoding's ladder machinery and frequency family read them
@@ -317,13 +305,6 @@ class CAMEOScenarioGenerator:
                   for (a, b, root), n in sorted((getattr(task, 'event_record', None) or {}).items())
                   if a in name_of and b in name_of]
 
-        # the historical base rates (task.prior_record), emitted DENSE:
-        # one row per scored root and ladder level (plus the domestic
-        # pool "any"), K=0 rows included, M the level's all-root
-        # volume — realism.lp's blend needs the full conditional
-        # (a missing row would leave a beat ungated, which its guard
-        # turns into UNSAT rather than a free beat)
-        prior = getattr(task, 'prior_record', None) or {}
         roots = sorted({r for r, _, _ in self.OBSERVABLE.values()})
 
         # the frequency family's data-derived base rates: per-root
@@ -355,59 +336,18 @@ class CAMEOScenarioGenerator:
                     elif order.index(to) > order.index(frm):
                         up += n
             lines.append(f'driftRate({abs(down - up)}, {m}).')
-        if prior:
-            k_of, m_of = prior.get('roots', {}), prior.get('levels', {})
-            lines += [f'rootPrior("{root}", @q("{level}"), '
-                      f'{k_of.get((root, level), 0)}, {m_of.get(level, 0)}).'
-                      for root in roots
-                      for level in ('neutral', 'tense', 'hostile',
-                                    'in-conflict', 'any')]
-            # the pair's own class record, emitted DENSE over the
-            # world's ordered pairs ((c, c) = the domestic pool):
-            # the pair-history gate reads ABSENCE, so the zero rows
-            # are the signal, not padding
-            pair_k = prior.get('pair_roots', {})
-            pair_m = prior.get('pair_volume', {})
-            if pair_k or pair_m:
-                codes = sorted(name_of)
-                lines += [f'pairPrior(constant(@q("{name_of[a]}")), '
-                          f'constant(@q("{name_of[b]}")), "{root}", '
-                          f'{pair_k.get((a, b, root), 0)}).'
-                          for a in codes for b in codes for root in roots]
-                lines += [f'pairVolume(constant(@q("{name_of[a]}")), '
-                          f'constant(@q("{name_of[b]}")), '
-                          f'{pair_m.get((a, b), 0)}).'
-                          for a in codes for b in codes]
 
-        # the motive table: directed end-state stakes utility.lp prices
-        # at the window's close — the variable term is emitted whole,
-        # so any fluent arity joins the compiled vocabulary directly
+        # the motive table: directed end-state stakes the motive family
+        # prices at the window's close — the variable term is emitted
+        # whole, so any fluent arity joins the compiled vocabulary
+        # directly
         for c, fluent, args, w in (getattr(task, 'motive_record', None) or []):
             var = ', '.join(f'constant(@q("{a}"))' for a in args)
             lines.append(f'motive(constant(@q("{c}")), '
                          f'variable((@q("{fluent}"), {var})), {int(w)}).')
 
-        for c, weights in sorted((getattr(task, 'utility_record', None) or {}).items()):
-            lines += [f'defaultWeight("{f}", {int(w)}).' if c == 'default' else
-                      f'countryWeight(constant(@q("{c}")), "{f}", {int(w)}).'
-                      for f, w in sorted(weights.items())]
-
-        if getattr(task, 'report_changes', False):
-            lines.append('reportChanges.')
-
-        # long windows pace differently: a quiet beat mid-story is a
-        # legal pause instead of the story's end (pacing.lp).
-        # task.allow_lulls forces the relaxation on for short-horizon
-        # experiments
-        if getattr(task, 'allow_lulls', False) or self.horizon > 6:
-            lines.append('allowLulls.')
-
-        # the beat stride, for self-describing dumps and reports
-        lines.append(f'beatDays({int(self.gdelt_grounder.days)}).')
-
         # raw fact strings riding on the task verbatim — how tests
-        # (which strip defaults.lp) set standing-question facts like
-        # electFocal or maximizeLadderShifts per run
+        # set per-run standing-question facts the encodings read
         lines += [str(f) for f in (getattr(task, 'extra_facts', None) or [])]
         return '\n'.join(lines)
 
