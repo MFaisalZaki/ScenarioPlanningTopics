@@ -68,17 +68,10 @@ advStake(S,T) :- motive(S, variable((_, T)), W), W > 0, country(T).
 % the relation ladder's rungs, for drift tracking
 lrank("neutral",0). lrank("tense",1). lrank("hostile",2). lrank("in_conflict",3).
 
-% escalation-ladder level (unlisted = 0)
-lvlf("attack",4).  lvlf("strike",4).   lvlf("offensive",4).  lvlf("occupy",4).
-lvlf("join_war",4). lvlf("liberate",4). lvlf("crush_uprising",4).
-lvlf("skirmish",3).
-lvlf("impose_sanctions",2). lvlf("sanction_dependent",2). lvlf("sanction_supplier",2).
-lvlf("threaten",2). lvlf("demand",2).  lvlf("press_demands",2).
-lvlf("mobilize",2). lvlf("arm_ally",2).
-lvlf("cut_aid",2).  lvlf("expel_diplomats",2). lvlf("crackdown",2).
-lvlf("exploit_occupation",2).
-lvlf("reject_mediation",1). lvlf("renounce_alliance",1). lvlf("backslide",1).
-lvlf("defect_to",1). lvlf("divert",1).
+% escalation-ladder level per event class (unlisted = 0) — driver
+% facts, from the LADDER_LEVEL table (cameo_scenario_generator.py),
+% like observable/3
+#defined lvlf/2.
 
 % frequency cost = base-rate rarity of the event class, derived from
 % the record itself: the driver counts each CAMEO root's observed
@@ -91,14 +84,7 @@ lvlf("defect_to",1). lvlf("divert",1).
 % price every beat at the flat unlisted default instead.
 #defined rootRate/2.
 #defined observable/3.
-sev("government_falls",6). sev("rise_up",2).
-sev("join_war",4). sev("surrender",5). sev("occupy",3). sev("strike",3).
-sev("attack",2). sev("liberate",2). sev("offensive",1).
-sev("defect_to",4). sev("renounce_alliance",2).
-sev("crush_uprising",3). sev("backslide",1). sev("exploit_occupation",1).
-sev("concede_demand",4). sev("yield_to_pressure",2).
-sev("form_alliance",2). sev("ceasefire",1). sev("lift_sanctions",1).
-sev("reward_reform",1). sev("provide_aid",1). sev("sustain_ally",1).
+#defined sev/2.          % driver facts, from the SEVERITY table
 fwf(N, W+D) :- observable(N, R, _), rootRate(R, W), sev(N, D).
 fwf(N, W)   :- observable(N, R, _), rootRate(R, W), not sev(N, _).
 
@@ -170,6 +156,16 @@ upshift(S,T,t)   :- levelAt(S,T,L1,t-1), levelAt(S,T,L2,t),
 acted(t)   :- occurs(_, t).
 stopped(t) :- not acted(t).
 
+% no vacuous steps: a beat must move the world — some fluent flips or
+% a number moves. v1 soundness.lp's check, which the domain's own
+% guards are calibrated against ("the no-vacuous-steps check forbids
+% re-summiting/re-forging/re-pressing"); without it a beat can retell
+% a standing fact as news
+beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
+beatMoved(t) :- occurs(A,t), numEffect(A,_,D), D != 0.
+beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
+:- acted(t), not beatMoved(t).
+
 % story shape: silence is absorbing
 :- acted(t), stopped(t-1), t > 1.
 
@@ -238,6 +234,16 @@ implaus(rational, upstream_aid(S,T), t, 7) :-
 % against a country whose good relations are your own stated stake
 implaus(rational, coerce_stake(S,T), t, 5) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, stakeWith(S,T), not pressed(S,T,t).
+
+% surrendering leverage: S lifts its own package on T while the stake
+% the package was pressing for — S's own solo-fluent motive about T —
+% is still unmet. Relief FOR reform (reward_reform) never fires this:
+% it requires the stake already served
+reliefBeat(S,T,t) :- occ3("deescalate_relief",S,T,P,t).
+reliefBeat(S,T,t) :- occ3("lift_sanctions",S,T,P,t).
+implaus(rational, leverage_for_nothing(S,T), t, 5) :-
+    reliefBeat(S,T,t), motive(S, variable((F,T)), W), W > 0,
+    not holds(variable((F,T)), value(variable((F,T)),true), t).
 
 % an own goal: one action per beat means the beat's actor owns every
 % state change of the beat — charge whoever moves the world against
@@ -328,11 +334,16 @@ implaus(doctrine, gunboat(N,S,T), t, 4) :-
 :- query(t), not acted(min_len).
 
 % dynam: escalation that dangles — a coercive move the target never
-% answers within the telling reads staged. The last two beats get
-% grace: their answer may fall past the horizon.
+% answers within the telling reads staged. The last two beats get a
+% REDUCED rate, not a free pass: their answer may fall past the
+% horizon, but the optimizer had learned to park its provocations
+% there
 implaus(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
+implaus(dynam, dangling(N,S,T), TT, 2) :-
+    query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
+    not answered(S,T,TT), TT > t-2.
 
 % coher: a story is one telling, not an anthology — every beat either
 % follows from an earlier beat's consequences (grounded: it reads a

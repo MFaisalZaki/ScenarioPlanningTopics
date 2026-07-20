@@ -110,6 +110,34 @@ class CAMEOScenarioGenerator:
         'withdraw':          ('08', 'dyadic',      False),
     }
 
+    # the escalation-ladder level per event class (unlisted = 0) and
+    # the within-root severity offsets the root data cannot see (a
+    # coup and a street protest are both root 14) — dumped as lvlf/2
+    # and sev/2 facts; the encoding's ladder machinery (bolts,
+    # dangling escalation, campaigns) and frequency family read them
+    # as data, like observable/3
+    LADDER_LEVEL = {
+        'attack': 4, 'strike': 4, 'offensive': 4, 'occupy': 4,
+        'join-war': 4, 'liberate': 4, 'crush-uprising': 4,
+        'skirmish': 3,
+        'impose-sanctions': 2, 'sanction-dependent': 2,
+        'sanction-supplier': 2, 'threaten': 2, 'demand': 2,
+        'press-demands': 2, 'mobilize': 2, 'arm-ally': 2, 'cut-aid': 2,
+        'expel-diplomats': 2, 'crackdown': 2, 'exploit-occupation': 2,
+        'reject-mediation': 1, 'renounce-alliance': 1, 'backslide': 1,
+        'defect-to': 1, 'divert': 1,
+    }
+    SEVERITY = {
+        'government-falls': 6, 'rise-up': 2,
+        'join-war': 4, 'surrender': 5, 'occupy': 3, 'strike': 3,
+        'attack': 2, 'liberate': 2, 'offensive': 1,
+        'defect-to': 4, 'renounce-alliance': 2,
+        'crush-uprising': 3, 'backslide': 1, 'exploit-occupation': 1,
+        'concede-demand': 4, 'yield-to-pressure': 2,
+        'form-alliance': 2, 'ceasefire': 1, 'lift-sanctions': 1,
+        'reward-reform': 1, 'provide-aid': 1, 'sustain-ally': 1,
+    }
+
     def __init__(self, countries: list, as_of: str, **args):
         """The product route: ground the live model (DOMAINFILE) from
         GDELT for these countries (ISO-3 codes or full names; as_of
@@ -224,6 +252,14 @@ class CAMEOScenarioGenerator:
         lines += [f'mutualEvent(@q("{base}")).'
                   for base, (_, _, mutual) in sorted(self.OBSERVABLE.items())
                   if mutual]
+
+        # the ladder-level and severity tables, as facts (the
+        # encoding's ladder machinery and frequency family read them
+        # like observable/3)
+        lines += [f'lvlf(@q("{n}"), {l}).'
+                  for n, l in sorted(self.LADDER_LEVEL.items())]
+        lines += [f'sev(@q("{n}"), {d}).'
+                  for n, d in sorted(self.SEVERITY.items())]
 
         countries = [str(o.name) for o in task.objects(task.user_type('country'))]
         name_of = {self.gdelt_grounder.to_code(c): c for c in countries}
