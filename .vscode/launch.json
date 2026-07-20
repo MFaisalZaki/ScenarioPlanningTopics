@@ -14,7 +14,8 @@
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
                 "--horizon", "10",
                 "--utilities", 
-                "--budget", "600"
+                "--budget", "600",
+                "--focal", "USA"
             ]
         }
     ]

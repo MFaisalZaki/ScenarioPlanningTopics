@@ -23,6 +23,7 @@ class Scenario:
         'condemn-aggression': "{0} condemns {1}'s war on {2}, and relations with {1} sour",
         'threaten':         "{0} issues open threats against {1} — relations turn hostile and channels close",
         'impose-sanctions': "{0} imposes sanctions on {1}, biting into its economy and stoking popular discontent",
+        'counter-sanctions': "{0} answers with counter-sanctions on {1} — reciprocity on the record, little material bite",
         'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose",
         'sanction-supplier': "{0} sanctions {1}, its own economic lifeline, paying a premium to cut a tie it depends on",
         'mobilize':         "{0} masses forces against {1}",

@@ -322,12 +322,25 @@
                        (or (not (partners ?s ?t))
                            (and (not (dependent ?s ?t))
                                 (not (dependent ?t ?s))))
-                       (or (> (+ (economy ?s) 2) (economy ?t))
-                           (sanctions ?t ?s)))
+                       (> (+ (economy ?s) 2) (economy ?t)))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
                  (decrease (economy ?t) 1)
                  (decrease (economy ?s) 1)))
+
+  ;; CAMEO 17: Counter-sanctions — the sanctioned answers in kind,
+  ;; whatever its weight: reciprocity, not leverage. The marker goes on
+  ;; the record and nothing material moves — no economy dented, no
+  ;; street stoked, no trade tie severed (v16 split, the action-split
+  ;; idiom: impose-sanctions' old (sanctions ?t ?s) branch let Iran's
+  ;; answer to Washington dent the American economy and radicalize its
+  ;; street; the minnow's package is real diplomacy, so it stays, at
+  ;; its true weight)
+  (:action counter-sanctions
+    :parameters (?s ?t - country)
+    :precondition (and (hostile ?s ?t) (sanctions ?t ?s)
+                       (not (sanctions ?s ?t)) (not (= ?s ?t)))
+    :effect (and (sanctions ?s ?t)))
 
   ;; CAMEO 17: Coerce — cut off a partner that depends on you: leverage.
   ;; The severing premium falls on the dependent side (-2 vs the imposer's

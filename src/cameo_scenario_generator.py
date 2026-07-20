@@ -62,6 +62,7 @@ class CAMEOScenarioGenerator:
                                                   # longer license story
                                                   # threats
         'impose-sanctions':  ('17', 'dyadic',      False),
+        'counter-sanctions': ('17', 'dyadic',      False),
         'sanction-dependent': ('17', 'dyadic',     False),
         'sanction-supplier': ('17', 'dyadic',      False),
         'mobilize':          ('15', 'front',       False),
@@ -120,7 +121,8 @@ class CAMEOScenarioGenerator:
         'attack': 4, 'strike': 4, 'offensive': 4, 'occupy': 4,
         'join-war': 4, 'liberate': 4, 'crush-uprising': 4,
         'skirmish': 3,
-        'impose-sanctions': 2, 'sanction-dependent': 2,
+        'impose-sanctions': 2, 'counter-sanctions': 2,
+        'sanction-dependent': 2,
         'sanction-supplier': 2, 'threaten': 2, 'demand': 2,
         'press-demands': 2, 'mobilize': 2, 'arm-ally': 2, 'cut-aid': 2,
         'expel-diplomats': 2, 'crackdown': 2, 'exploit-occupation': 2,
@@ -147,9 +149,21 @@ class CAMEOScenarioGenerator:
         many past windows for the realism base rates — the per-level
         root priors that condition the admissibility floor; default
         26, 0 skips the walk and gates against the bare weekly
-        record) and include_utilities (learn the rational-actor
+        record), include_utilities (learn the rational-actor
         weights from GDELT behavior and penalize self-harm; default
-        False)."""
+        False), focal (the protagonist, ISO-3 code or full name:
+        dumped as the focalCountry/1 fact focal.lp reads — the story
+        maximizes how many counterparts the focal's standing moves
+        with, and the report names whose week it was; None asks no
+        focal question) and antagonist (the opposing force — one
+        name or a list of them, same spelling: each needs the focal,
+        each must clash with it at least once, and the focal-
+        antagonist dyads carry as much of the telling as the
+        families admit — antagonist.lp)."""
+        self.focal = args.get('focal')
+        antagonist = args.get('antagonist')
+        self.antagonists = ([antagonist] if isinstance(antagonist, str)
+                            else list(antagonist or []))
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(
             self.DOMAINFILE,
@@ -263,6 +277,29 @@ class CAMEOScenarioGenerator:
 
         countries = [str(o.name) for o in task.objects(task.user_type('country'))]
         name_of = {self.gdelt_grounder.to_code(c): c for c in countries}
+
+        # the focal and antagonist questions (the driver's `focal` /
+        # `antagonist` args, code or full name): one fact each, and
+        # focal.lp / antagonist.lp ask them — a role outside the cast,
+        # an antagonist without a focal, or the two coinciding fails
+        # here rather than silently asking nothing
+        def role_name(role, value):
+            code = self.gdelt_grounder.to_code(value)
+            if code not in name_of:
+                raise ValueError(f'{role} {value!r} is not in the '
+                                 f'grounded cast {sorted(name_of.values())}')
+            return name_of[code]
+        if self.antagonists and not self.focal:
+            raise ValueError('an antagonist needs a focal to oppose '
+                             '(pass focal= as well)')
+        if self.focal:
+            lines += [f'focalCountry(constant(@q("{role_name("focal", self.focal)}"))).']
+        for a in self.antagonists:
+            antagonist = role_name('antagonist', a)
+            if antagonist == role_name('focal', self.focal):
+                raise ValueError('focal and antagonist must differ')
+            lines += [f'antagonistCountry(constant(@q("{antagonist}"))).']
+
         lines += [f'observed(constant(@q("{name_of[a]}")), '
                   f'constant(@q("{name_of[b]}")), "{root}", {n}).'
                   for (a, b, root), n in sorted((getattr(task, 'event_record', None) or {}).items())
