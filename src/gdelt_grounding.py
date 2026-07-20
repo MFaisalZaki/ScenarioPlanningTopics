@@ -13,17 +13,13 @@ Usage, from code:
 
 ground() also attaches task.event_record (the observed event counts
 the frequency and motive families read); with
-history_weeks=N it walks N past windows and attaches
-task.prior_record + task.transition_record — HistoryEstimator
-(below) counts the archive's per-level root base rates, quiet share
-and week-over-week ladder/tie transitions (freq_weights prices
-per-root rarity from the priors and the driver dumps the ladder
-transitions' net drift as driftRate/2; the rest rides along unread
-since the engine stopped pricing probability, kept for analysis);
+history_weeks=N it walks N past windows (HistoryEstimator, below):
+freq_weights prices per-root rarity from the archive's own event
+volume and task.transition_record carries the week-over-week ladder
+moves the driver dumps as net drift (driftRate/2);
 everything feeds the solver directly, no file in between. A per-day
 aggregates cache (agg*.json beside the zips) means each daily export
-is parsed once ever — the walks and the backtest are I/O-free once
-warm.
+is parsed once ever — the walks are I/O-free once warm.
 
 The classification judgment lives in the class itself — pure
 integer-comparison rules over the window's raw aggregates
@@ -34,8 +30,8 @@ written STRAIGHT into the task's initial state, so the solver
 starts from a finished board and validation and narration see the
 same world by construction. All thresholds, and the week they were
 calibrated on, are documented at the classifier. One classification
-path serves everything: ground(), window_relations (the estimates)
-and the backtest judge a window with the same rules.
+path serves everything: ground() and window_relations (the
+estimates) judge a window with the same rules.
 Relations are set symmetrically (both directions get the same status),
 matching the behaviour space's symmetric-dyad assumption. A 'cooperative'
 verdict folds to neutral on the security ladder and joins the
@@ -360,9 +356,8 @@ class GdeltGrounder:
     # panel, bucketed by EVENT date (daily files carry re-mentions of
     # older events, and different consumers cut the tail differently),
     # persisted as a small JSON beside the zips. Any window of any
-    # width is then a sum over buckets — ground(), the history
-    # estimator and the backtest all read the same numbers by
-    # construction.
+    # width is then a sum over buckets — ground() and the history
+    # estimator read the same numbers by construction.
     AGG_CACHE_VERSION = 2   # v2: + 'codes' (full CAMEO code, article
                             # salience) — the motive layer's raw material
 
@@ -499,10 +494,9 @@ class GdeltGrounder:
     # (Israel threatening China). Threats of force (CAMEO 138x/139)
     # score as their own class '13f' — the class the domain's
     # `threaten` action reads in the news feed (OBSERVABLE) — and
-    # everything downstream (the realism envelope, the priors walk,
-    # the pair-history gate, the estimator's menus, the backtest)
-    # speaks the split vocabulary by construction, because they all
-    # read these frequencies
+    # everything downstream (the frequency family's rarity weights,
+    # the priors walk) speaks the split vocabulary by construction,
+    # because they all read these frequencies
     @staticmethod
     def _root_of(code):
         return '13f' if code.startswith(('138', '139')) else code[:2]
@@ -654,24 +648,20 @@ class GdeltGrounder:
         return self._aggregated[days]
 
     def event_frequencies(self):
-        """window_frequencies for the instance window — the realism
-        envelope's raw material (realism.lp's observed/4 record)."""
+        """window_frequencies for the instance window — the observed/4
+        record the frequency and motive families read."""
         return self.window_frequencies(self.as_of or date.today(), self.days)
 
-    def freq_weights(self, prior=None):
-        """Per-root rarity weights for the plausibility encoding's
-        frequency family, {root: weight}: the commonest root in the
-        record costs 1 and every halving of a root's observed volume
-        costs one more, capped at 8. Counted from the walked history
-        (prior_record) when one was estimated, else from the instance
-        week alone. Roots the record never shows are absent — the
-        driver completes the table over the domain's own vocabulary
-        at the cap."""
-        counts = defaultdict(int)
-        if prior:
-            for (root, _level), k in prior['roots'].items():
-                counts[root] += k
-        else:
+    def freq_weights(self, counts=None):
+        """Per-root rarity weights for the frequency family,
+        {root: weight}: the commonest root in the record costs 1 and
+        every halving of a root's observed volume costs one more,
+        capped at 8. Priced from the walked history's counts when a
+        walk ran, else from the instance week alone. Roots the
+        record never shows are absent — the driver completes the
+        table over the domain's own vocabulary at the cap."""
+        if counts is None:
+            counts = defaultdict(int)
             for (_a, _b, root), n in self.event_frequencies().items():
                 counts[root] += n
         top = max(counts.values(), default=0)
@@ -716,8 +706,8 @@ class GdeltGrounder:
         (ladder levels per pair, talks pairs, partners pairs),
         ISO-keyed on canonical sorted pairs, levels dash-spelled,
         the curated trade table merged into the partners side. The
-        single classification path — grounded tasks, the estimates
-        and the backtest all judge a window with these rules. A pair
+        single classification path — grounded tasks and the
+        estimates judge a window with these rules. A pair
         thin in the short window classifies off the long re-read
         where the driver fetched one; thin in both reads neutral
         (the thin-dyad re-read itself stays in ground()/
@@ -808,14 +798,6 @@ class GdeltGrounder:
                 anchor, days * self.THIN_LOOKBACK_FACTOR)
         return self._relations_for(dyads, long_dyads)
 
-    def dyad_relations(self):
-        """window_relations for the instance window: (ladder levels
-        per pair, talks pairs, partners pairs) — the same verdict
-        rules (_relations_for) that set a grounded task's opening
-        state, so estimates and grounded tasks agree by
-        construction."""
-        return self.window_relations(None)
-
     # --- task assembly ----------------------------------------------------
 
     def ground(self, domain, history_weeks=0):
@@ -825,19 +807,19 @@ class GdeltGrounder:
         populations — what the event stream cannot see) and the
         DYNAMIC relations the class infers itself from the window's
         aggregates (_relations_for / _discontent_for — the same
-        rules window_relations serves the estimates and the backtest
-        with): ladder levels, channels, earned partnerships,
+        rules window_relations serves the estimates with): ladder
+        levels, channels, earned partnerships,
         discontent, war footings and the aggressor of record. The
         solver starts from a finished board; nothing is derived
         in-program. Also attaches task.event_record (observed event
         counts, from event_frequencies() — the frequency and motive
         families' raw material). history_weeks: walk
-        that many past windows (HistoryEstimator) and attach
-        task.prior_record (per-level root base rates — freq_weights
-        prices per-root rarity from them) and task.transition_record
-        (pooled week-over-week ladder/tie transition counts — the
-        driver dumps the ladder net drift as driftRate/2); 0 skips
-        the walk. Returns the task."""
+        that many past windows (HistoryEstimator) — freq_weights
+        prices per-root rarity from the walked event volume and
+        task.transition_record carries the week-over-week ladder
+        moves the driver dumps as net drift (driftRate/2); 0 skips
+        the walk and prices rarity from the instance week alone.
+        Returns the task."""
         countries = self.countries
         dyads, protests, actor_events = self._aggregate()
 
@@ -893,8 +875,8 @@ class GdeltGrounder:
             task.set_initial_value(
                 task.fluent("population-of")(pops[c], objs[c]), True)
         # --- the DYNAMIC opening state, inferred right here ---------------
-        # the same verdict rules the estimates and the backtest use
-        # (window_relations), applied straight to the task init
+        # the same verdict rules the estimates use (window_relations),
+        # applied straight to the task init
         ladder, talks, partners = self._relations_for(dyads, long_dyads)
         for (a, b), level in sorted(ladder.items()):
             hold(level, a, b)
@@ -940,56 +922,34 @@ class GdeltGrounder:
             (self.pddl_name(c), fluent,
              tuple(self.pddl_name(a) for a in args), w)
             for c, fluent, args, w in self._motives(ladder)]
+        root_counts = None
         if history_weeks:
             estimator = HistoryEstimator(self, history_weeks)
-            task.prior_record, task.transition_record = estimator.estimate()
+            root_counts, task.transition_record = estimator.estimate()
         # per-root rarity of the record — the driver dumps it as
         # rootRate/2, the frequency family's data-derived base rates
-        task.freq_record = self.freq_weights(
-            getattr(task, 'prior_record', None))
+        task.freq_record = self.freq_weights(root_counts)
         return task
 
 
 class HistoryEstimator:
-    """The archive as raw counts: base rates for the realism pricing,
-    estimated from the panel's own history — everything downstream of
-    these counts (smoothing, blending, the surprise weights) is the
-    encodings' business, so this class only walks, classifies and
-    counts.
+    """The archive as raw counts: the data-derived rates, estimated
+    from the panel's own history — everything downstream of these
+    counts (rarity pricing, the drift gate) is the encodings'
+    business, so this class only walks, classifies and counts.
 
     Walks N consecutive beat-windows (the grounder's `days` wide)
     ending at the grounding anchor, classifies each with the same
     verdict rules that set a task's opening state
-    (window_relations — one classification path by construction), and
-    counts each window FORWARD-conditionally against the next:
-
-    - root base rates, {(root, level): k} with per-level totals
-      {level: m}: on dyads standing at `level`, how often each CAMEO
-      root was reported the FOLLOWING window — P(root next window |
-      ladder level now), the prior realism.lp blends this week's
-      record toward: the conditional admissibility floor.
-      Domestic/solo events (which carry no dyad level) pool under
-      the distinguished level 'any'.
-    - the pair's own class record, {(a, b, root): k} DIRECTED with
-      per-pair totals {(a, b): m} ((c, c) rows are the domestic
-      pool), pooled across the walk WITH the anchor window included:
-      how often this pair has ever been reported doing this kind of
-      thing — realism.lp's pair-history gate, which prunes classes a
-      well-reported pair's own record argues against (a directional
-      realism the level rows cannot see).
-    - the quiet share (q, w): of w dyad-windows, q saw no reported
-      event the following window.
-    - transition counts (task.transition_record's exact shape): each
-      dyad's week-over-week ladder move, persistence included, pooled
-      across dyads per from-level, plus the kept/lost/gained/none
-      outcome of the verdict-visible symmetric ties (talks, partners).
-      The quiet share and the transitions ride the task unread since
-      the engine stopped pricing probability — kept for analysis.
+    (window_relations — one classification path by construction),
+    and counts two things: the archive's per-root event volume
+    (freq_weights prices per-root rarity from it — the rootRate/2
+    facts) and each dyad's week-over-week ladder move, persistence
+    included, pooled per from-level (the driver dumps the net drift
+    as driftRate/2).
 
     First walk fetches the archive into the day cache (network); the
     per-day aggregate cache makes every later walk instant."""
-
-    TIES = ('talks', 'partners')
 
     def __init__(self, grounder, weeks=26):
         self.grounder = grounder
@@ -1009,72 +969,26 @@ class HistoryEstimator:
         return out
 
     def estimate(self):
-        """(prior_record, transition_record) for the walk — raw
-        integer counts; freq_weights prices per-root rarity from the
-        prior_record roots and the driver dumps the ladder
-        transitions' net drift as driftRate/2 (the rest rides
-        unread)."""
+        """(root event counts, ladder transitions) for the walk — raw
+        integers: {root: n}, the archive's per-root event volume, and
+        {from-level: {to-level: n}}, each dyad's week-over-week
+        ladder move (persistence included), pooled per from-level."""
         g = self.grounder
-        print(f'  estimating base rates from {self.weeks} windows '
+        print(f'  estimating rarity and drift from {self.weeks} windows '
               f'of {g.days} days...', file=sys.stderr)
         pairs = [tuple(sorted((a, b))) for i, a in enumerate(g.countries)
                  for b in g.countries[i + 1:]]
         windows = self.windows()
 
-        roots = defaultdict(int)          # (root, level) -> k
-        levels = defaultdict(int)         # level -> m (all-root volume)
-        pair_roots = defaultdict(int)     # (a, b, root) -> k, DIRECTED —
-        pair_vol = defaultdict(int)       # (a, b) -> m    the pair's own
-                                          # class record ((c, c) rows are
-                                          # the domestic pool)
+        counts = defaultdict(int)                        # root -> n
         ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
-        ties = {rel: {'kept': 0, 'lost': 0, 'gained': 0, 'none': 0}
-                for rel in self.TIES}
-        quiet, total = 0, 0
-
         for later, earlier in zip(windows, windows[1:]):
-            (ladder_l, talks_l, partners_l), freq = later
-            ladder_e, talks_e, partners_e = earlier[0]
-            tie_now = {'talks': set(map(tuple, talks_e)),
-                       'partners': set(map(tuple, partners_e))}
-            tie_next = {'talks': set(map(tuple, talks_l)),
-                        'partners': set(map(tuple, partners_l))}
-            by_pair = defaultdict(dict)
-            domestic = defaultdict(dict)
-            for (a, b, root), n in freq.items():
-                pair_roots[(a, b, root)] += n     # directed, current
-                pair_vol[(a, b)] += n             # window included
-                if a == b:
-                    domestic[a][root] = domestic[a].get(root, 0) + n
-                else:
-                    p = tuple(sorted((a, b)))
-                    by_pair[p][root] = by_pair[p].get(root, 0) + n
-
+            (ladder_l, _, _), freq = later
+            ladder_e = earlier[0][0]
+            for (_a, _b, root), n in freq.items():
+                counts[root] += n
             for p in pairs:
-                level = ladder_e.get(p, 'neutral')
-                reported = by_pair.get(p, {})
-                for root, n in reported.items():
-                    roots[(root, level)] += n
-                    levels[level] += n
-                total += 1
-                if not reported:
-                    quiet += 1
-                ladder[level][ladder_l.get(p, 'neutral')] += 1
-                for rel in self.TIES:
-                    now, nxt = p in tie_now[rel], p in tie_next[rel]
-                    outcome = ('kept' if now and nxt else 'lost' if now
-                               else 'gained' if nxt else 'none')
-                    ties[rel][outcome] += 1
-            for c in g.countries:
-                for root, n in domestic.get(c, {}).items():
-                    roots[(root, 'any')] += n
-                    levels['any'] += n
-
-        prior_record = {'roots': dict(roots), 'levels': dict(levels),
-                        'pair_roots': dict(pair_roots),
-                        'pair_volume': dict(pair_vol),
-                        'quiet': (quiet, total)}
-        transition_record = {
-            'ladder': {frm: dict(row) for frm, row in sorted(ladder.items())},
-            'ties': ties}
-        return prior_record, transition_record
+                ladder[ladder_e.get(p, 'neutral')][
+                    ladder_l.get(p, 'neutral')] += 1
+        return (dict(counts),
+                {frm: dict(row) for frm, row in sorted(ladder.items())})

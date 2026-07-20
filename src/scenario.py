@@ -156,39 +156,6 @@ class Scenario:
         'occupies':  '{0} occupies {1}',
     }
 
-    # how a net relation change reads in the end-of-story report
-    # ({0}/{1} prettified; symmetric pairs join with '/', directed '->')
-    CHANGE_PHRASES = {
-        ('gained', 'partners'):  '{0} / {1}: trade ties forged',
-        ('lost', 'partners'):    '{0} / {1}: trade ties severed',
-        ('gained', 'talks'):     '{0} / {1}: channels opened',
-        ('lost', 'talks'):       '{0} / {1}: channels cut',
-        ('gained', 'sanctions'): '{0} -> {1}: sanctions imposed',
-        ('lost', 'sanctions'):   '{0} -> {1}: sanctions lifted',
-        ('gained', 'aid'):       '{0} -> {1}: aid begins to flow',
-        ('lost', 'aid'):         '{0} -> {1}: aid cut off',
-        ('gained', 'mobilized'): '{0} -> {1}: forces massed',
-        ('lost', 'mobilized'):   '{0} -> {1}: forces stood down',
-        ('gained', 'allied'):    '{0} / {1}: alliance formed',
-        ('lost', 'allied'):      '{0} / {1}: alliance broken',
-        ('gained', 'occupies'):  '{0} -> {1}: territory occupied',
-        ('lost', 'occupies'):    '{0} -> {1}: the occupation ends',
-    }
-
-    # how a net domestic change reads in the report ({0} is the country)
-    DOMESTIC_PHRASES = {
-        ('dom-gained', 'discontent'): 'popular discontent rises in {0}',
-        ('dom-lost', 'discontent'):   'the public mood in {0} settles',
-        ('dom-gained', 'protesting'): 'protests grip {0}',
-        ('dom-lost', 'protesting'):   'the protests in {0} subside',
-        ('dom-gained', 'repressed'):  '{0} turns to repression',
-        ('dom-lost', 'repressed'):    'the repression in {0} is lifted',
-        ('dom-gained', 'uprising'):   'open uprising in {0}',
-        ('dom-lost', 'uprising'):     'the uprising in {0} is over',
-        ('dom-gained', 'reformed'):   '{0} enacts reforms',
-        ('dom-lost', 'reformed'):     "{0}'s reforms are rolled back",
-    }
-
     # full country names that take the definite article in prose
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
@@ -204,19 +171,6 @@ class Scenario:
         self.horizon = horizon      # the window length in beats (beats are
                                     # weeks), for the narration's span word
         shown = list(shown or [])
-
-        # the acted beat numbers, in plan order — contiguous now that
-        # the lull relaxation is retired
-        self.beats = sorted(s.arguments[1].number for s in shown
-                            if s.match('occurs', 2))
-
-        # net relation changes over the story (report runs only):
-        # ('shift', a, b, from, to) / ('gained'|'lost', rel, a, b) /
-        # ('dom-gained'|'dom-lost', state, g)
-        self.changes = sorted(
-            (tuple(a.string for a in s.arguments)
-             for s in shown if s.name == 'change'),
-            key=lambda c: (c[0] != 'shift', c))
 
         # the roles: the named protagonist and the opposition cast
         # against it
@@ -298,17 +252,8 @@ class Scenario:
         lines.append('The world today:')
         lines += [f'  - {p}' for p in self._setting()]
         lines.append('The story:')
-        beats = (self.beats if len(self.beats) == len(self.plan.actions)
-                 else range(1, len(self.plan.actions) + 1))
-        last_beat = 0
         prev_reason = None
-        for t, (beat, ai) in enumerate(zip(beats, self.plan.actions), 1):
-            gap = beat - last_beat - 1
-            if gap > 0:      # defensive: the encoding no longer
-                             # admits interior lulls
-                lines.append('      — a quiet week passes' if gap == 1
-                             else f'      — {gap} quiet weeks pass')
-            last_beat = beat
+        for beat, ai in enumerate(self.plan.actions, 1):
             params = [self.pretty(p) for p in ai.actual_parameters]
             base = self._base(ai.action.name)
             text = (self.TEMPLATES.get((base, len(params)))
@@ -326,7 +271,7 @@ class Scenario:
             if reason and reason != prev_reason:
                 text = f'{reason}, {text}'
             prev_reason = reason
-            lines.append(f'  {t:>2}. ' + self._sentence(text))
+            lines.append(f'  {beat:>2}. ' + self._sentence(text))
         if self.focal:
             line = (f'The {self.span()} belongs to '
                     f'{self.pretty(self.focal)}.')
@@ -335,9 +280,6 @@ class Scenario:
                          + ', '.join(self.pretty(a)
                                      for a in self.antagonists) + '.')
             lines.append(line)
-        if self.changes:
-            lines.append('What changed:')
-            lines += ['  - ' + self._change_phrase(c) for c in self.changes]
         return '\n'.join(lines)
 
     def _reason_clause(self, beat):
@@ -355,20 +297,6 @@ class Scenario:
             return None
         _, kind, args = best
         return self.REASON_PHRASES[kind].format(*map(self.pretty, args))
-
-    def _change_phrase(self, change):
-        """One net relation change as a report line."""
-        if change[0] == 'shift':
-            _, a, b, frm, to = change
-            line = (f'{self.pretty(a)} / {self.pretty(b)}: '
-                    f'{frm.replace("-", " ")} -> {to.replace("-", " ")}')
-            return line + (' (war)' if to == 'in-conflict' else '')
-        if change[0] in ('dom-gained', 'dom-lost'):
-            kind, state, g = change
-            return self.DOMESTIC_PHRASES[(kind, state)].format(self.pretty(g))
-        kind, rel, a, b = change
-        return self.CHANGE_PHRASES[(kind, rel)].format(
-            self.pretty(a), self.pretty(b))
 
     def _setting(self):
         """Plain phrases for the dynamic opening state. Static traits

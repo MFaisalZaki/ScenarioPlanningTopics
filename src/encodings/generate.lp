@@ -2,7 +2,7 @@
 %% and the standing objectives. Minimal PLAUSIBLE single-scenario
 %% generation for a plasp-style task:
 %%
-%%   clingo encodings-v4/*.lp TASK.lp        (clingo binary with python)
+%%   clingo src/encodings/*.lp TASK.lp       (clingo binary with python)
 %%
 %% Plausibility lives in the FAMILY files, one family per file: each
 %% reifies its verdicts as implaus(Fam,Why,T,W) and caps them with a
@@ -218,9 +218,23 @@ def q(name):
 def pddl(term):
     """constant("united_states") or "in_conflict" back to the task
     vocabulary: united-states, in-conflict. The shown report atoms
-    (change/focalCountry/utilityShift) go out through @pddl, so the
+    (focalCountry/antagonistCountry) go out through @pddl, so the
     driver reads them verbatim."""
     s = (term.string if term.type == SymbolType.String
          else term.arguments[0].string)
     return String(s.replace('_', '-'))
+
+def main(prg):
+    """CLI entry, so a dumped program is directly runnable (`clingo
+    sandbox/<date>.lp`): reproduce the driver's multi-shot protocol —
+    ground base + step(1..horizon) + check(horizon), horizon being
+    the dump's #const, raise the query external, solve. The driver
+    itself never calls this (the clingo API only runs main under the
+    clingo application)."""
+    from clingo import Function, Number
+    h = prg.get_const('horizon').number
+    prg.ground([('base', []), ('check', [Number(h)])]
+               + [('step', [Number(t)]) for t in range(1, h + 1)])
+    prg.assign_external(Function('query', [Number(h)]), True)
+    prg.solve()
 #end.

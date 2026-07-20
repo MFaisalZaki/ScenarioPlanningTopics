@@ -2,8 +2,8 @@
 
 One control, one solve: compile the task with ASPPlanner, dump the
 observed records as raw count facts, load the encodings (one file per
-rule group — each file's header explains it and src/encodings/readme.md
-maps the set; the encodings derive the realism envelope themselves) —
+rule group — each file's header explains it; the encodings derive
+the realism envelope themselves) —
 and return the optimal model as a Scenario: a sound story every beat
 of which the news record admits, the widest one the standing breadth
 objective can find. The engine deliberately attaches no probability
@@ -20,10 +20,9 @@ from aspplanner.asp_planner import ASPPlanner, CompilationKind
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
 
-# soundness.lp (@base, and the @q/@pddl spelling boundary the driver
-# facts and shown report ride on) and realism.lp (@surprise/@blend)
-# embed #script (python) blocks; the pip clingo wheel gates those
-# behind this
+# generate.lp embeds a #script (python) block — @base/@q/@pddl, the
+# spelling boundary the driver facts and shown report ride on, plus
+# the standalone-dump main; the pip clingo wheel gates it behind this
 clingo.script.enable_python()
 
 
@@ -33,83 +32,80 @@ class CAMEOScenarioGenerator:
     DOMAINFILE = os.path.join(HERE, 'cameo', 'domain.pddl')  # the live model
 
     # the encoding: every .lp in src/encodings/, always loaded together
-    # (each file's header explains it; src/encodings/readme.md maps the
-    # whole set — load order does not matter to ASP)
+    # (each file's header explains it — load order does not matter
+    # to ASP)
     ENCODINGS_DIR = os.path.join(HERE, 'encodings')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # how each action reads in the news feed: (CAMEO top-level root,
-    # how the feed scores it, whether the event is mutual — mutual
-    # events carry no direction, so both orientations of the pair
-    # count). Kinds: 'dyadic' scores on the acting pair, 'front' on
-    # the mobilizing country alone (any front), 'pop-country' /
-    # 'country-pop' on the country of a domestic (group, country) /
-    # (country, group) event, 'solo' on the lone actor. The root and
-    # kind go out as observable/3 facts; the mutual flag stays
-    # Python-side (backtest.py scores both orientations of a mutual
-    # pair). attack/strike/join-war/liberate all read
-    # as root-19 war events; every sanction variant — the occupier's
-    # squeeze included — is root 17.
+    # how the feed scores it). Kinds: 'dyadic' scores on the acting
+    # pair, 'front' on the mobilizing country alone (any front),
+    # 'pop-country' / 'country-pop' on the country of a domestic
+    # (group, country) / (country, group) event, 'solo' on the lone
+    # actor. Dumped as observable/3 facts.
+    # attack/strike/join-war/liberate all read as root-19 war events;
+    # every sanction variant — the occupier's squeeze included — is
+    # root 17.
     OBSERVABLE = {
-        'demand':            ('10', 'dyadic',      False),
-        'press-demands':     ('10', 'dyadic',      False),
-        'divert':            ('10', 'dyadic',      False),
-        'condemn':           ('11', 'dyadic',      False),
-        'condemn-aggression': ('11', 'dyadic',     False),
-        'threaten':          ('13f', 'dyadic',     False),  # threats of
-                                                  # FORCE only (138x/139)
-                                                  # — diplomatic warnings
-                                                  # stay root 13 and no
-                                                  # longer license story
-                                                  # threats
-        'impose-sanctions':  ('17', 'dyadic',      False),
-        'counter-sanctions': ('17', 'dyadic',      False),
-        'sanction-dependent': ('17', 'dyadic',     False),
-        'sanction-supplier': ('17', 'dyadic',      False),
-        'mobilize':          ('15', 'front',       False),
-        'back-ally':         ('15', 'dyadic',      False),
-        'attack':            ('19', 'dyadic',      False),
-        'strike':            ('19', 'dyadic',      False),
-        'join-war':          ('19', 'dyadic',      False),
-        'offensive':         ('19', 'dyadic',      False),
-        'occupy':            ('19', 'dyadic',      False),
-        'liberate':          ('19', 'dyadic',      False),
-        'exploit-occupation': ('17', 'dyadic',     False),
-        'skirmish':          ('19', 'dyadic',      True),   # clashes read both ways
-        'expel-diplomats':   ('16', 'dyadic',      False),
-        'cut-aid':           ('16', 'dyadic',      False),
-        'reject-mediation':  ('12', 'dyadic',      False),
-        'arm-ally':          ('07', 'dyadic',      False),
-        'summit':            ('03', 'dyadic',      True),
-        'consult':           ('04', 'dyadic',      True),
-        'mediate':           ('04', 'dyadic',      True),
-        'mediate-conflict':  ('04', 'dyadic',      True),
-        'ceasefire':         ('08', 'dyadic',      True),
-        'surrender':         ('08', 'dyadic',      True),
-        'deescalate':        ('08', 'dyadic',      True),
-        'deescalate-relief': ('08', 'dyadic',      False),
-        'concede-demand':    ('08', 'dyadic',      False),
-        'negotiate':         ('05', 'dyadic',      True),
-        'provide-aid':       ('07', 'dyadic',      False),
-        'sustain-ally':      ('07', 'dyadic',      False),
-        'forge-ties':        ('06', 'dyadic',      True),
-        'form-alliance':     ('05', 'dyadic',      True),
-        'defect-to':         ('16', 'dyadic',      False),
-        'renounce-alliance': ('16', 'dyadic',      False),
-        'protest':           ('14', 'pop-country', False),
-        'rise-up':           ('14', 'pop-country', False),
-        'yield-to-pressure': ('08', 'dyadic',      True),
-        'crackdown':         ('17', 'country-pop', False),
-        'crush-uprising':    ('17', 'country-pop', False),
-        'backslide':         ('17', 'country-pop', False),
-        'concede':           ('08', 'country-pop', False),
-        'ease-repression':   ('08', 'country-pop', False),
-        'government-falls':  ('14', 'country-pop', False),
-        'demobilize':        ('08', 'front',       False),
-        'recover':           ('06', 'solo',        False),
-        'lift-sanctions':    ('08', 'dyadic',      False),
-        'reward-reform':     ('08', 'dyadic',      False),
-        'withdraw':          ('08', 'dyadic',      False),
+        'demand':            ('10', 'dyadic'),
+        'press-demands':     ('10', 'dyadic'),
+        'divert':            ('10', 'dyadic'),
+        'condemn':           ('11', 'dyadic'),
+        'condemn-aggression': ('11', 'dyadic'),
+        'threaten':          ('13f', 'dyadic'),  # threats of FORCE
+                                                 # only (138x/139) —
+                                                 # diplomatic warnings
+                                                 # stay root 13 and no
+                                                 # longer license
+                                                 # story threats
+        'impose-sanctions':  ('17', 'dyadic'),
+        'counter-sanctions': ('17', 'dyadic'),
+        'sanction-dependent': ('17', 'dyadic'),
+        'sanction-supplier': ('17', 'dyadic'),
+        'mobilize':          ('15', 'front'),
+        'back-ally':         ('15', 'dyadic'),
+        'attack':            ('19', 'dyadic'),
+        'strike':            ('19', 'dyadic'),
+        'join-war':          ('19', 'dyadic'),
+        'offensive':         ('19', 'dyadic'),
+        'occupy':            ('19', 'dyadic'),
+        'liberate':          ('19', 'dyadic'),
+        'exploit-occupation': ('17', 'dyadic'),
+        'skirmish':          ('19', 'dyadic'),
+        'expel-diplomats':   ('16', 'dyadic'),
+        'cut-aid':           ('16', 'dyadic'),
+        'reject-mediation':  ('12', 'dyadic'),
+        'arm-ally':          ('07', 'dyadic'),
+        'summit':            ('03', 'dyadic'),
+        'consult':           ('04', 'dyadic'),
+        'mediate':           ('04', 'dyadic'),
+        'mediate-conflict':  ('04', 'dyadic'),
+        'ceasefire':         ('08', 'dyadic'),
+        'surrender':         ('08', 'dyadic'),
+        'deescalate':        ('08', 'dyadic'),
+        'deescalate-relief': ('08', 'dyadic'),
+        'concede-demand':    ('08', 'dyadic'),
+        'negotiate':         ('05', 'dyadic'),
+        'provide-aid':       ('07', 'dyadic'),
+        'sustain-ally':      ('07', 'dyadic'),
+        'forge-ties':        ('06', 'dyadic'),
+        'form-alliance':     ('05', 'dyadic'),
+        'defect-to':         ('16', 'dyadic'),
+        'renounce-alliance': ('16', 'dyadic'),
+        'protest':           ('14', 'pop-country'),
+        'rise-up':           ('14', 'pop-country'),
+        'yield-to-pressure': ('08', 'dyadic'),
+        'crackdown':         ('17', 'country-pop'),
+        'crush-uprising':    ('17', 'country-pop'),
+        'backslide':         ('17', 'country-pop'),
+        'concede':           ('08', 'country-pop'),
+        'ease-repression':   ('08', 'country-pop'),
+        'government-falls':  ('14', 'country-pop'),
+        'demobilize':        ('08', 'front'),
+        'recover':           ('06', 'solo'),
+        'lift-sanctions':    ('08', 'dyadic'),
+        'reward-reform':     ('08', 'dyadic'),
+        'withdraw':          ('08', 'dyadic'),
     }
 
     # the escalation-ladder level per event class (unlisted = 0) and
@@ -189,7 +185,7 @@ class CAMEOScenarioGenerator:
 
         self.planner = ASPPlanner(self.task, 'seq', compilationlist)
 
-        # the encoding's pacing section replaces the base encoding's
+        # the encoding's generate section replaces the base encoding's
         # exactly-one-action rule (`1 {occurs(A, t) : action(A)} 1.`)
         # with an at-most-one choice plus stop mechanics
         terms = [t for t in self.planner.encoding_terms()
@@ -209,7 +205,7 @@ class CAMEOScenarioGenerator:
             f'(horizon {self.horizon}).',
             '%% Directly runnable — `clingo <this file>` (a python-enabled '
             'clingo build):',
-            '%% the #script main in the soundness section grounds base, '
+            '%% the #script main in the generate section grounds base, '
             'step(1..horizon),',
             '%% check(horizon), raises the query(horizon) external and '
             'solves — the same',
@@ -265,7 +261,7 @@ class CAMEOScenarioGenerator:
         and writes it into the task init before compilation.)"""
         task = self.task
         lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
-                 for base, (root, kind, _) in sorted(self.OBSERVABLE.items())]
+                 for base, (root, kind) in sorted(self.OBSERVABLE.items())]
 
         # the ladder-level and severity tables, as facts (the
         # encoding's ladder machinery and frequency family read them
@@ -305,7 +301,7 @@ class CAMEOScenarioGenerator:
                   for (a, b, root), n in sorted((getattr(task, 'event_record', None) or {}).items())
                   if a in name_of and b in name_of]
 
-        roots = sorted({r for r, _, _ in self.OBSERVABLE.values()})
+        roots = sorted({r for r, _ in self.OBSERVABLE.values()})
 
         # the frequency family's data-derived base rates: per-root
         # rarity of the record (task.freq_record), completed over the
@@ -322,8 +318,7 @@ class CAMEOScenarioGenerator:
         # this rate — dumped as |down - up| over all counted
         # pair-week transitions
         order = ('neutral', 'tense', 'hostile', 'in-conflict')
-        ladder_rows = (getattr(task, 'transition_record', None)
-                       or {}).get('ladder') or {}
+        ladder_rows = getattr(task, 'transition_record', None) or {}
         if ladder_rows:
             down = up = m = 0
             for frm, row in ladder_rows.items():
@@ -353,7 +348,7 @@ class CAMEOScenarioGenerator:
 
     def outcome(self, budget=None, validate=True):
         """A realistic sound story of the window — under the standing
-        breadth objective (defaults.lp) the widest one, and with no
+        objectives (generate.lp) the widest one, and with no
         objective set the first sound story stands: admissibility is
         the whole verdict and one admissible story is as good as
         another. Anytime when budgeted: the best story found within
