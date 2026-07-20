@@ -51,6 +51,21 @@ deesc(S,T,t) :- occ3("lift_sanctions",S,T,P,t).
 implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
 
+% the CLASS-BLIND wiggle: the ladder itself stepped down and back up
+% on the same dyad within three beats — settle-then-re-sour reads as
+% bad faith whatever action names did it. The rules above key on
+% ladder levels of the ACTING class, so level-0 relation movers
+% (condemnations, a concession's own restoration) slipped through:
+% the optimizer settled a dyad precisely to re-sour it cheaply for
+% breadth. Loud re-escalations (level 2+ acts) are exempt here —
+% flip_flop and truce_broken already price those; this rule prices
+% only the quiet ones they cannot see
+loud(S,T,t) :- dyad(N,S,T,t), lvlf(N,L), L >= 2.
+loud(S,T,t) :- dyad(N,T,S,t), lvlf(N,L), L >= 2.
+implaus(dynam, bad_faith(S,T), t, 5) :-
+    upshift(S,T,t), downshift(S,T,TT), TT >= t-3, TT < t, S < T,
+    not loud(S,T,t).
+
 cease_between(S,T,t) :- occ2("ceasefire",S,T,t).
 cease_between(S,T,t) :- occ2("ceasefire",T,S,t).
 implaus(dynam, truce_broken(S,T), t, 6) :-

@@ -47,6 +47,20 @@
 %%                   the counterpart
 %%   reform          the counterpart has reformed: engagement rewards
 %%                   it (reward-reform's reading, generalized)
+%%   mutual_friend   structural balance under a hub: both sides tied
+%%                   to the same MAJOR power (the accords pattern;
+%%                   minor-tie transitivity licenses too much)
+%%   encircled       three-plus standing foes: extreme isolation ends
+%%                   in accommodation
+%%   mutual_hurt / told_losses
+%%                   ripeness proper: the two-sided hurting stalemate,
+%%                   or the mover's economy fallen since the window
+%%                   opened — settling after paying is priced
+%%                   experience
+%%   new_leadership  a told change of government on either side
+%%                   resets what the old one froze
+%%   reciprocity     GRIT proper: the counterpart's own driven hand,
+%%                   held out earlier in the telling, answered in kind
 %%   record_momentum this window's news already shows the channel
 %%                   warming -- the pair's pooled reporting is
 %%                   substantial (>= 40 events) and leans cooperative
@@ -148,13 +162,52 @@ drv(S,T,gunpoint(T,S),t)        :- thawBeat(S,T,t),
 drv(S,T,stake(S,T),t) :- thawBeat(S,T,t), stakeWith(S,T).
 drv(S,T,stake(T,S),t) :- thawBeat(S,T,t), stakeWith(T,S).
 
-% alignment against a shared threat — hostility, war, or forces
-% massed against you (form-alliance's own "both menaced by" reading)
+% alignment against a shared threat — hostility, war, forces massed
+% against you, or an occupier's boot (form-alliance's own "both
+% menaced by" reading)
 foe(S,U,t) :- h2("hostile",S,U,t-1), country(S).
 foe(S,U,t) :- h2("in_conflict",S,U,t-1), country(S).
 foe(S,U,t) :- h2("mobilized",U,S,t-1), country(S).
+foe(S,U,t) :- h2("occupies",U,S,t-1), country(S).
 drv(S,T,common_foe(U),t) :- thawBeat(S,T,t), foe(S,U,t), foe(T,U,t),
                             U != S, U != T.
+
+% ...and its positive mirror, structural balance: both sides in a
+% GREAT POWER's orbit (standing tie to the same major power) settle
+% under the hub's gravity — the accords pattern. Restricted to major
+% hubs deliberately: friend-of-a-friend transitivity through minor
+% ties licenses too much
+drv(S,T,mutual_friend(U),t) :- thawBeat(S,T,t), tie2(S,U,t),
+                               tie2(T,U,t), h1("major_power",U,t-1),
+                               U != S, U != T.
+
+% hemmed in on every side: three or more standing foes drive the
+% search for any off-ramp (extreme isolation ends in accommodation)
+drv(S,T,encircled(S),t) :- thawBeat(S,T,t),
+                           3 <= #count{ U : foe(S,U,t) }.
+
+% both hurting and neither winning: the two-sided hurting stalemate,
+% ripeness proper (strain below is the mover's side alone)
+drv(S,T,mutual_hurt(S,T),t) :- thawBeat(S,T,t), econ(S,X,t-1), X <= 3,
+                               econ(T,Y,t-1), Y <= 3.
+
+% the mover has paid on stage: its economy has fallen since the
+% window opened — settling after told losses is priced experience
+drv(S,T,told_losses(S),t) :- thawBeat(S,T,t), econ(S,X0,0),
+                             econ(S,X1,t-1), X1 < X0.
+
+% a new broom on either side: a told change of government resets
+% relations the old one had frozen
+drv(S,T,new_leadership(S),t) :- thawBeat(S,T,t),
+                                occ2("government_falls",S,P,TT), TT < t.
+drv(S,T,new_leadership(T),t) :- thawBeat(S,T,t),
+                                occ2("government_falls",T,P,TT), TT < t.
+
+% GRIT proper: the counterpart itself held out a driven hand earlier
+% in the telling — reciprocation answers it in kind (thread covers
+% the rest of the told fabric; this one earns its own name)
+drv(S,T,reciprocity(T),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
+                             thawc(N), TT < t, mDriven(TT).
 
 % the mover is bleeding on another front: an active war elsewhere
 % drives calm on this dyad (two-front avoidance)
@@ -275,6 +328,31 @@ drivenBy(t,ally_solidarity(U))   :- escBeat(S,T,t), tie2(S,U,t),
                                     foe(U,T,t), U != T.
 drivenBy(t,arming_enemy(T,U))    :- escBeat(S,T,t), h2("aid",T,U,t-1),
                                     foe(S,U,t).
+% the concession register speaks too: coher's capitulation gate
+% remains the judge, but a told concession's pressure sources ride
+% the ledger so the fold can say what folded it
+concilBeat(S,T,t) :- occ2("concede_demand",S,T,t), country(S),
+                     country(T).
+concilBeat(S,T,t) :- occ2("yield_to_pressure",S,T,t), country(S),
+                     country(T).
+concilBeat(S,T,t) :- occ2("surrender",S,T,t), country(S), country(T).
+drivenBy(t,told_pressure(T,S))   :- concilBeat(S,T,t), dyad(N,T,S,TT),
+                                    lvlf(N,L), L >= 2, TT < t.
+drivenBy(t,under_sanctions(T,S)) :- concilBeat(S,T,t),
+                                    h2("sanctions",T,S,t-1).
+drivenBy(t,gunpoint(T,S))        :- concilBeat(S,T,t),
+                                    h2("mobilized",T,S,t-1).
+drivenBy(t,standing_claim(T,S))  :- concilBeat(S,T,t),
+                                    h2("demanded",T,S,t-1).
+
+% ...opportunism against a reeling counterpart, and answered betrayal
+drivenBy(t,opportunism(S,T))     :- escBeat(S,T,t), econ(T,X,t-1),
+                                    X <= 1.
+drivenBy(t,betrayal(T))          :- escBeat(S,T,t),
+                                    occ2("renounce_alliance",T,S,TT),
+                                    TT < t.
+drivenBy(t,betrayal(T))          :- escBeat(S,T,t),
+                                    occ3("defect_to",T,S,U,TT), TT < t.
 
 % --- the price ----------------------------------------------------------
 

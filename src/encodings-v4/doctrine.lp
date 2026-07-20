@@ -22,8 +22,15 @@ implaus(doctrine, unripe_peace(S,T), t, 3) :-
 climb(S,T,t) :- occ2("concede_demand",S,T,t).
 climb(S,T,t) :- occ2("deescalate",S,T,t).
 hurt(S,TT,t) :- econ(S,X1,TT), econ(S,X2,t-1), X2 < X1.
+% the climbed-down-from move is any public escalatory word — a
+% threat, a demand, an ultimatum: Fearon's audience holds leaders to
+% all of them (demand-then-fold two beats later, unhurt and
+% uninformed, priced like the threat case it always was)
+loudTalk(S,T,TT) :- occ2("threaten",S,T,TT).
+loudTalk(S,T,TT) :- occ2("demand",S,T,TT).
+loudTalk(S,T,TT) :- occ2("press_demands",S,T,TT).
 implaus(doctrine, audience_cost(S,T), t, 5) :-
-    climb(S,T,t), occ2("threaten",S,T,TT), TT >= t-3, TT < t, not hurt(S,TT,t).
+    climb(S,T,t), loudTalk(S,T,TT), TT >= t-3, TT < t, not hurt(S,TT,t).
 
 implaus(doctrine, abandonment(A,B), t, 4) :-
     occ2("renounce_alliance",A,B,t), h2("in_conflict",B,C,t-1).

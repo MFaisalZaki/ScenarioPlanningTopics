@@ -405,6 +405,13 @@ implaus(dynam, ladder_jump(N,S,T), t, 5) :-
 implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
 
+% the class-blind wiggle: the LADDER stepped down and back up on the
+% same dyad within three beats, by quiet moves the level-keyed rules
+% cannot see (loud re-escalations stay flip_flop/truce_broken's)
+implaus(dynam, bad_faith(S,T), t, 5) :-
+    upshift(S,T,t), downshift(S,T,TT), TT >= t-3, TT < t, S < T,
+    not loud(S,T,t).
+
 % breaking a truce agreed within the last three beats
 implaus(dynam, truce_broken(S,T), t, 6) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 3,
@@ -473,10 +480,11 @@ implaus(doctrine, unripe_peace(S,T), t, 3) :-
     occ2("ceasefire",S,T,t),
     econ(S,XS,t-1), econ(T,XT,t-1), XS >= 4, XT >= 4.
 
-% Fearon: threaten, then climb down unscathed within three beats
+% Fearon: any public escalatory word -- a threat, a demand, an
+% ultimatum -- then a climb-down unscathed within three beats
 hurt(S,TT,t) :- econ(S,X1,TT), econ(S,X2,t-1), X2 < X1.
 implaus(doctrine, audience_cost(S,T), t, 5) :-
-    climb(S,T,t), occ2("threaten",S,T,TT),
+    climb(S,T,t), loudTalk(S,T,TT),
     TT >= t-3, TT < t, not hurt(S,TT,t).
 
 % Leeds et al.: walking out on an ally currently at war
@@ -531,7 +539,11 @@ stake on either side, a shared menace (hostility, war, or massed forces),
 an active war of the mover's elsewhere (two-front avoidance), a standing
 tie on the pair itself (partnership, alliance, dependency, or flowing
 aid---commercial peace), an occupation on the pair, an ally's own prior
-settlement with the counterpart (cascading d\'etente), the counterpart's
+settlement with the counterpart (cascading d\'etente), both sides in one
+great power's orbit (structural balance under a hub), reciprocation of
+the counterpart's own driven overture, encirclement (three-plus standing
+foes), ripeness proper (a two-sided hurting stalemate, or the mover's
+economy fallen on stage), a told change of government, the counterpart's
 reforms, record momentum (the pair's pooled reporting is substantial and
 leans cooperative), domestic strain (a restive street, or one held down
 by force), or a live thread---%
