@@ -5,8 +5,9 @@
 %% capitulated, recovering an economy mid-war, aid flowing up the
 %% economy gradient, coercing the relationship your own stakes play
 %% for, surrendering leverage while the stake it pressed for stands
-%% unmet, moving the world against your own stake -- each is priced
-%% as the act of an actor who has forgotten what it wants.
+%% unmet, moving the world against your own stake, funding the war
+%% on your own friend -- each is priced as the act of an actor who
+%% has forgotten what it wants.
 
 #const b_rational = 6.
 
@@ -36,7 +37,31 @@ implaus(rational, upstream_aid(S,T), t, 7) :-
 implaus(rational, upstream_aid(S,T), t, 7) :-
     occ3("sustain_ally",S,T,P,t), econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
 implaus(rational, upstream_aid(S,T), t, 7) :-
-    occ2("arm_ally",S,T,t),       econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+    occ3("arm_ally",S,T,P,t),     econ(S,XS,t-1), econ(T,XT,t-1), XS+3 <= XT.
+
+% funding the war on your own friend: third-party war support, read
+% against the SUPPORTER'S own book on the adversary -- the condemner-
+% victim guard's species, on the funder-enemy axis. The domain guards
+% the supporter-beneficiary side (partnership, the gradient); nothing
+% reads what the supporter holds with the country the front points
+% AT: a declared stake, the record's warm channel, a standing
+% partnership or alliance, aid already flowing. Each told alignment
+% prices separately -- one thin tie is an eccentricity the analyst
+% may tell (5 <= 6), a stake AND a warm record are a pattern (10 > 6:
+% China does not bankroll the war on Iran). Standing enmity with the
+% adversary silences the charge: a foe's foe is fair to fund against
+warSupport(S,U,t) :- occ3("sustain_ally",S,T,U,t).
+warSupport(S,U,t) :- occ3("arm_ally",S,T,U,t).
+warSupport(S,U,t) :- occ3("back_ally",S,U,T,t).
+warSupport(S,U,t) :- occ4("join_war",S,U,T,P,t).
+crossAligned(S,U,stake,t)  :- warSupport(S,U,t), stakeWith(S,U).
+crossAligned(S,U,warmth,t) :- warSupport(S,U,t), momentum(S,U).
+crossAligned(S,U,tie,t)    :- warSupport(S,U,t), h2("partners",S,U,t-1).
+crossAligned(S,U,tie,t)    :- warSupport(S,U,t), h2("allied",S,U,t-1).
+crossAligned(S,U,patron,t) :- warSupport(S,U,t), h2("aid",S,U,t-1).
+crossAligned(S,U,patron,t) :- warSupport(S,U,t), h2("aid",U,S,t-1).
+implaus(rational, cross_purposes(S,U,K), t, 5) :-
+    crossAligned(S,U,K,t), not foe(S,U,t).
 
 % coercing the relationship you play for: an unprovoked serious move
 % against a country whose good relations are your own stated stake

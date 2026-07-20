@@ -178,9 +178,13 @@ shifted(R,S,T) :- query(t), h2(R,S,T,0), not h2(R,S,T,t).
 % Bid at the MOTIVE tier, worth a bit less than the smallest stake:
 % below @2 the cast could never outbid a single stake point, and the
 % motive-optimal telling for a quiet board is a three-hander forever.
+% PARTICIPATION, not presence: the bid pays only for acting WITH a
+% counterpart (a dyadic beat) — presence paid recover-and-crackdown
+% cameos, the cheapest connected acts, and every eval found a cast
+% member whose whole part was tending its own garden on stage
 inPlot(TT)    :- query(t), grounded(TT).
 inPlot(TT)    :- query(t), supports(TT,_).
-castMember(C) :- query(t), actor(C,TT), inPlot(TT), country(C).
+castMember(C) :- query(t), dyad(_,C,_,TT), inPlot(TT).
 #maximize { 8@2,C : castMember(C) }.
 
 % ...and the ORDINARINESS TIEBREAK, at the very bottom of the stack:

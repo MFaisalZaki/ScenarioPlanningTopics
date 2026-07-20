@@ -159,7 +159,13 @@ class CAMEOScenarioGenerator:
         name or a list of them, same spelling: each needs the focal,
         each must clash with it at least once, and the focal-
         antagonist dyads carry as much of the telling as the
-        families admit — antagonist.lp)."""
+        families admit — antagonist.lp). assume (default False)
+        licenses ONE stated premise the record cannot show
+        (assume.lp): outcome() then solves twice — premise-free
+        control, then premised — and the premised story stands only
+        if it strictly beats the control above the ordinariness
+        tier."""
+        self.assume = bool(args.get('assume', False))
         self.focal = args.get('focal')
         antagonist = args.get('antagonist')
         self.antagonists = ([antagonist] if isinstance(antagonist, str)
@@ -242,6 +248,9 @@ class CAMEOScenarioGenerator:
         parts += [('step', [clingo.Number(t)]) for t in range(1, self.horizon + 1)]
         self.ctl.ground(parts)
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
+        # the assumption license (assume.lp) stays dark unless the
+        # two-shot protocol in outcome() lights it
+        self.ctl.assign_external(clingo.Function('assumeMode'), False)
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
@@ -409,8 +418,41 @@ class CAMEOScenarioGenerator:
         the whole verdict and one admissible story is as good as
         another. Anytime when budgeted: the best story found within
         `budget` seconds stands in for the optimum. None if the task
-        admits no sound story."""
-        best = None
+        admits no sound story.
+
+        With assume=True this is two-shot abduction (assume.lp): the
+        premise-free control solves first on half the budget, then the
+        license lights and the premised search takes the rest. The
+        premised story is admitted only if the control failed outright
+        or it strictly beats the control's cost above the ordinariness
+        tier — a premise may buy story (breadth, spine, stakes),
+        never polish."""
+        if not self.assume:
+            best, _ = self._solve(budget)
+        else:
+            start = time.monotonic()
+            control, ccost = self._solve(
+                None if budget is None else budget / 2)
+            self.ctl.assign_external(clingo.Function('assumeMode'), True)
+            left = (None if budget is None
+                    else max(budget - (time.monotonic() - start), 0.0))
+            premised, pcost = self._solve(left)
+            best = control
+            # the story tiers only: the last two cost entries are the
+            # ordinariness tiebreak (@0) and premise parsimony (@-1)
+            if premised is not None and (
+                    control is None or pcost[:-2] < ccost[:-2]):
+                best = premised
+        if best is not None and validate:
+            ok, reason = self.planner.validate(best.plan)
+            assert ok, f'ASP model failed UP validation: {reason}'
+        return best
+
+    def _solve(self, budget):
+        """One anytime solve under the current externals: the best
+        scenario found within `budget` seconds and its cost vector
+        (priority-ordered, smaller is better), or (None, None)."""
+        best, cost = None, None
         deadline = time.monotonic() + budget if budget is not None else None
         with self.ctl.solve(yield_=True, async_=True) as handle:
             while True:
@@ -428,11 +470,9 @@ class CAMEOScenarioGenerator:
                     {s for s in shown if s.match('occurs', 2)})
                 best = Scenario(self.task, plan, shown,
                                 horizon=self.horizon)
+                cost = list(model.cost)
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound story IS the answer
                 if not model.cost or model.optimality_proven:
                     break
-        if best is not None and validate:
-            ok, reason = self.planner.validate(best.plan)
-            assert ok, f'ASP model failed UP validation: {reason}'
-        return best
+        return best, cost

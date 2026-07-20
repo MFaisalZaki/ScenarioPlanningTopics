@@ -351,7 +351,7 @@ drivenBy(t,arming_enemy(T,U))    :- escBeat(S,T,t), h2("aid",T,U,t-1),
 % the ledger so the fold can say what folded it
 concilBeat(S,T,t) :- occ2("concede_demand",S,T,t), country(S),
                      country(T).
-concilBeat(S,T,t) :- occ2("yield_to_pressure",S,T,t), country(S),
+concilBeat(S,T,t) :- occ3("yield_to_pressure",S,T,P,t), country(S),
                      country(T).
 concilBeat(S,T,t) :- occ2("surrender",S,T,t), country(S), country(T).
 drivenBy(t,told_pressure(T,S))   :- concilBeat(S,T,t), dyad(N,T,S,TT),
@@ -362,6 +362,26 @@ drivenBy(t,gunpoint(T,S))        :- concilBeat(S,T,t),
                                     h2("mobilized",T,S,t-1).
 drivenBy(t,standing_claim(T,S))  :- concilBeat(S,T,t),
                                     h2("demanded",T,S,t-1).
+
+% ...and the patronage register: a third-party front funded names
+% its reason -- the alliance or partnership served, the war raging
+% on the client, the shared threat, the quarrel pressed by proxy.
+% (Whether the funding CUTS AGAINST the funder's own book on the
+% adversary is rational.lp's cross_purposes charge; here the beat
+% only says why it happened -- these were the last bare sentences
+% in the telling)
+patronBeat(S,T,U,t) :- occ3("sustain_ally",S,T,U,t).
+patronBeat(S,T,U,t) :- occ3("arm_ally",S,T,U,t).
+patronBeat(S,T,U,t) :- occ3("back_ally",S,U,T,t).
+patronBeat(S,T,U,t) :- occ4("join_war",S,U,T,P,t).
+drivenBy(t,treaty_tie(S,T))    :- patronBeat(S,T,U,t), h2("allied",S,T,t-1).
+drivenBy(t,trade_tie(S,T))     :- patronBeat(S,T,U,t), h2("partners",S,T,t-1).
+drivenBy(t,aid_tie(S,T))       :- patronBeat(S,T,U,t), h2("aid",S,T,t-1).
+drivenBy(t,common_foe(U))      :- patronBeat(S,T,U,t), foe(S,U,t).
+drivenBy(t,against_stake(S,U)) :- patronBeat(S,T,U,t), advStake(S,U).
+drivenBy(t,embattled(T,U))     :- patronBeat(S,T,U,t),
+                                  h2("in_conflict",T,U,t-1),
+                                  not h2("initiated",T,U,t-1).
 
 % ...opportunism against a reeling counterpart, and answered betrayal
 drivenBy(t,opportunism(S,T))     :- escBeat(S,T,t), econ(T,X,t-1),

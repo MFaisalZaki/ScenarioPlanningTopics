@@ -315,10 +315,15 @@
   ;; dyads, and entangled peers (no dependence entry by curation).
   ;; Capacity gate: initiating needs the weight to squeeze (economy within
   ;; 2 below the target's, or better); answering a standing package from
-  ;; the target is free — counter-sanctions, not initiation
+  ;; the target is free — counter-sanctions, not initiation. A package
+  ;; already on the books cannot be imposed again as news: the numeric
+  ;; bite would slip re-imposition past the no-vacuous-steps check, and
+  ;; the optimizer pumped exactly that (impose to answer the spine, lift
+  ;; a week later for the report). Tightening is not this action.
   (:action impose-sanctions
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (not (sanctions ?s ?t))
                        (or (not (partners ?s ?t))
                            (and (not (dependent ?s ?t))
                                 (not (dependent ?t ?s))))
@@ -345,11 +350,12 @@
   ;; CAMEO 17: Coerce — cut off a partner that depends on you: leverage.
   ;; The severing premium falls on the dependent side (-2 vs the imposer's
   ;; -1), so a dominant partner can strangle a dependent minnow below the
-  ;; war floors alone — no coalition needed. Requires the standing tie:
-  ;; the premium prices the cutoff, follow-up packages are plain
+  ;; war floors alone — no coalition needed. Requires the standing tie,
+  ;; and shares the imposing family's no-re-imposition guard
   (:action sanction-dependent
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (not (sanctions ?s ?t))
                        (partners ?s ?t) (dependent ?t ?s))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
@@ -362,6 +368,7 @@
   (:action sanction-supplier
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (population-of ?p ?t)
+                       (not (sanctions ?s ?t))
                        (partners ?s ?t) (dependent ?s ?t))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))

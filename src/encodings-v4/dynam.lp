@@ -48,8 +48,23 @@ deesc(S,T,t) :- occ2("ceasefire",S,T,t).
 deesc(S,T,t) :- occ2("demobilize",S,T,t).
 deesc(S,T,t) :- occ3("deescalate_relief",S,T,P,t).
 deesc(S,T,t) :- occ3("lift_sanctions",S,T,P,t).
+% capitulation is a de-escalation too: the fold that ends a campaign.
+% Without these, a role's obligatory clash scheduled itself AFTER the
+% surrender (counter-sanctions two beats past the white flag, lvl 2 --
+% under truce_broken's floor, invisible to flip_flop): the capitulator's
+% prompt re-escalation now pays, and the ordinariness tiebreak moves
+% the clash to where the sane arc puts it -- resist first, then fold
+deesc(S,T,t) :- occ2("surrender",S,T,t).
+deesc(S,T,t) :- occ2("concede_demand",S,T,t).
+deesc(S,T,t) :- occ3("yield_to_pressure",S,T,P,t).
 implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
+% ...and DIRECTION-BLIND, like bad_faith: the counterpart's prompt
+% re-escalation after receiving the olive branch is the same wiggle
+% (relief at 4, threats at 5 -- the beneficiary re-souring buys the
+% same breadth the mover's own reversal would)
+implaus(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(T,S,TT), TT >= t-2, TT < t.
 
 % the CLASS-BLIND wiggle: the ladder itself stepped down and back up
 % on the same dyad within three beats — settle-then-re-sour reads as

@@ -81,8 +81,15 @@ class Scenario:
     # reason's prettified arguments. Ordered: when a beat carries
     # several reasons, the earliest kind below leads the sentence
     # (one clause only — the strongest reason, not the whole docket)
+    # templates that carry their own reason in the sentence — the
+    # drivenBy lead is suppressed rather than stacked on top of it
+    # ("answering the pressure..., its war chest empty, ..." read as
+    # two reasons fighting for one comma)
+    EMBEDDED_REASON = {'surrender', 'divert', 'yield-to-pressure',
+                       'form-alliance'}
+
     REASON_PHRASES = {
-        'told-pressure':   "answering the pressure already on the record",
+        'told-pressure':   "answering {0}'s pressure on the record",
         'under-sanctions': "with {0}'s sanctions biting",
         'gunpoint':        "with {0}'s forces massed",
         'standing-claim':  "with {0}'s demands standing on the record",
@@ -119,8 +126,20 @@ class Scenario:
         'broker-crisis':   "stepping into the crisis on stage",
         'record-momentum': "the week's record already warming between them",
         'thread':          "on the strength of what the story has opened",
+        # posited premises (assume.lp, --assume runs): last in
+        # precedence — a recorded reason always outranks an assumed one
+        'quiet-understanding': "under their assumed understanding",
+        'domestic-turn':   "true to its assumed new course",
     }
     REASON_ORDER = list(REASON_PHRASES)
+
+    # the stated premise, confessed before the telling (--assume runs)
+    ASSUMPTION_PHRASES = {
+        'quiet-understanding':
+            "a quiet understanding stands between {0} and {1}",
+        'domestic-turn':
+            "{0}'s government has quietly turned toward calm abroad",
+    }
 
     # opening-state phrasings for the dynamic relations
     SYMMETRIC_PHRASES = {
@@ -206,6 +225,18 @@ class Scenario:
         self.antagonists = sorted(s.arguments[0].string for s in shown
                                   if s.match('antagonistCountry', 1))
 
+        # the stated premises (assume.lp, --assume runs): at most one
+        # by construction, confessed before the telling
+        self.assumptions = []
+        for s in shown:
+            if not s.match('assumption', 1):
+                continue
+            term = s.arguments[0]
+            args = [(a.arguments[0].string if a.name == 'constant'
+                     else str(a)).replace('_', '-')
+                    for a in term.arguments]
+            self.assumptions.append((term.name.replace('_', '-'), *args))
+
         # the utility ledger (utility runs only): (country, net
         # delta), winners first
         self.utilities = sorted(
@@ -264,12 +295,20 @@ class Scenario:
         """The scenario as text: the opening state of the world, one
         sentence per event, and — on focal runs — where the relations
         stand at the end against the opening."""
-        lines = ['The world today:']
+        lines = []
+        for kind, *args in self.assumptions:
+            phrase = self.ASSUMPTION_PHRASES.get(kind)
+            if phrase:
+                lines.append('This scenario rests on one assumption: '
+                             + phrase.format(*map(self.pretty, args))
+                             + '.')
+        lines.append('The world today:')
         lines += [f'  - {p}' for p in self._setting()]
         lines.append('The story:')
         beats = (self.beats if len(self.beats) == len(self.plan.actions)
                  else range(1, len(self.plan.actions) + 1))
         last_beat = 0
+        prev_reason = None
         for t, (beat, ai) in enumerate(zip(beats, self.plan.actions), 1):
             gap = beat - last_beat - 1
             if gap > 0:      # an interior lull (allowLulls runs only)
@@ -285,9 +324,14 @@ class Scenario:
                 text = ("{0} steps back from confrontation with {1} "
                         "and lifts its sanctions")
             text = text.format(*params)
-            reason = self._reason_clause(beat)
-            if reason:
+            # one clause per beat, and never the SAME clause twice
+            # running: a campaign speaks its reason once, then holds
+            # its tongue until the reason changes
+            reason = (None if base in self.EMBEDDED_REASON
+                      else self._reason_clause(beat))
+            if reason and reason != prev_reason:
                 text = f'{reason}, {text}'
+            prev_reason = reason
             lines.append(f'  {t:>2}. ' + self._sentence(text))
         if self.focal:
             line = (f'The {self.span()} belongs to '

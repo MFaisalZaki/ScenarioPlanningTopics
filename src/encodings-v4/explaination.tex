@@ -329,7 +329,7 @@ implaus(rational, wartime_recovery(C), t, 2) :-
     occ1("recover",C,t), h2("in_conflict",C,B,t-1).
 \end{lstlisting}
 
-Four further members read the grounder's declared-stakes vocabulary
+Five further members read the grounder's declared-stakes vocabulary
 (\pred{motive/3}: directed end-state stakes dumped from standing wars and
 sanctions on the board, the window's GKG themes, and a curated table).
 \emph{Upstream aid}: patronage from a plainly weaker economy to a plainly
@@ -339,7 +339,15 @@ actor's own declared stake. \emph{Leverage for nothing}: lifting one's own
 sanctions while the stake the package was pressing for stands unmet.
 \emph{Own goals}: since one action moves the world per beat, the beat's
 actor owns every state change---moving the world against one's own stake
-is charged in proportion to the stake.
+is charged in proportion to the stake. \emph{Cross purposes}: third-party
+war support (sustaining, arming, backing, joining) read against the
+supporter's own book on the \emph{adversary} the front points at---the
+condemner--victim guard's species on the funder--enemy axis. Each told
+alignment (a declared stake, the record's warm channel, a standing
+partnership or alliance, flowing aid) prices $5$ separately, so one thin
+tie is a tellable eccentricity while a stake plus a warm record
+($10 > b_{\mathrm{rational}}$) is banned: China does not bankroll the war
+on Iran. Standing enmity with the adversary silences the charge.
 
 \begin{lstlisting}
 implaus(rational, upstream_aid(S,T), t, 7) :-
@@ -410,9 +418,18 @@ implaus(dynam, ladder_jump(N,S,T), t, 5) :-
     dyad(N,S,T,t), lvlf(N,4),
     not h2("in_conflict",S,T,t-1), not prelude(S,T,t).
 
-% de-escalate then re-escalate the same dyad within two beats
+% de-escalate then re-escalate the same dyad within two beats --
+% DIRECTION-BLIND (either side's olive branch makes either side's
+% prompt re-escalation a wiggle), and the deesc class includes the
+% capitulations (surrender, concede, yield): the fold that ends a
+% campaign is a de-escalation, so the capitulator's prompt counter-
+% punch pays -- combined with its own dangling it exceeds the budget,
+% which retired the post-surrender clash that once satisfied a
+% role's demand on the cheap
 implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
+implaus(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(T,S,TT), TT >= t-2, TT < t.
 
 % the class-blind wiggle: the LADDER stepped down and back up on the
 % same dyad within three beats, by quiet moves the level-keyed rules
@@ -649,13 +666,16 @@ counterparts its standing has net-moved with by the close\\
 focal--antagonist dyads: a spine beat scores only if the dyad also
 carries a beat the other way\\
 @2 & stakes and cast & serve the declared stakes (\pred{motive/3}) the
-window's close can realize; each country acting in a causally connected
-beat bids a fixed cast weight\\
+window's close can realize; each country acting \emph{with a counterpart}
+in a causally connected beat bids a fixed cast weight (participation, not
+presence: a solo recover cameo earns nothing)\\
 @1 & world breadth & among equals, prefer the telling that leaves the
 most standing relations net-changed\\
 @0 & ordinariness & among tied tellings, the one that spends the least
 implausibility (Sec.~\ref{sec:position}: a tiebreak, never a trade
 against coverage)\\
+@$-1$ & premise parsimony & fewest stated premises
+(\texttt{--assume} runs only; Sec.~\ref{sec:assume})\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -680,6 +700,57 @@ driver hands it to the renderer, which leads each beat's sentence with
 its strongest reason---``answering the pressure already on the record,
 \ldots''---so the scenario carries its causal reading on its face rather
 than in an appendix.
+
+\section{The assumption license: stated premises}
+\label{sec:assume}
+
+The \famn{motive} family reads the record and only the record---but
+motive is precisely what event data cannot observe, and the closed-world
+assumption is weakest exactly there: a silent record is not an absent
+reason. \texttt{assume.lp} therefore grants a scoped abduction
+license (off by default; \texttt{--assume}): the solver may state at
+most \emph{one} premise from a menu of unobservables---a back-channel
+accord on a pair (\pred{quiet\_understanding/2}), a government's
+unannounced pivot toward calm abroad (\pred{domestic\_turn/1})---and
+the premise then drives beats like any recorded driver: it satisfies
+the no-thaw-from-nowhere gate, rides the \pred{drivenBy} ledger, feeds
+\pred{thread} like any driven beat, and is \emph{confessed} as the
+report's opening line (``This scenario rests on one assumption:
+\ldots''). The menu deliberately excludes the recorded taxonomy:
+sanctions either stand or they do not, and assuming observables would
+contradict the record rather than complete it.
+
+No budget prices the license. Its discipline is borrowed whole from
+the abduction literature, three clauses deep:
+
+\begin{itemize}
+\item \emph{Necessity} (abductive logic programming: Kakas, Kowalski
+\& Toni 1992; Poole's \emph{Theorist} 1988). The driver solves twice:
+a premise-free control on half the budget, then the licensed search.
+The premised story stands only if it strictly beats the control
+\emph{above} the ordinariness tier---a premise may buy story (breadth,
+spine, stakes), never polish. Farming is not priced out; it is
+impossible by construction.
+\item \emph{Rebuttal} (Reiter's default logic, 1980). A premise the
+telling itself contradicts is refused as an integrity constraint: the
+assumed dove does not swing, the quiet partners trade no blows. The
+\emph{record} never rebuts---a back channel amid open war is Oslo,
+not a contradiction; only the story can.
+\item \emph{Coverage} (inference to the best explanation; Peirce's
+abduction, the ad-hocness bar). The premise must show in the telling
+at least twice. Counted at the source and deliberately gross of the
+record: a premise's first driven beat feeds \pred{thread}, and thread
+then wears the record's coat on every beat downstream---netting out
+``already-driven'' beats would let a working premise launder its own
+credit away, and no arc-organizing premise could ever pass.
+\end{itemize}
+
+Parsimony---ALP's minimal $\Delta$---sits at tier $@{-1}$, beneath
+even ordinariness: an idle premise is never stated, and no story
+objective ever bends to avoid one. The weighted-cost alternative
+(weighted abduction, Hobbs et al.\ 1993) was considered and rejected:
+a price on premises reopens exactly the trade the family budgets
+exist to forbid.
 
 \section{Epistemic status and provenance}
 \label{sec:provenance}
