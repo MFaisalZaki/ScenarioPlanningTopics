@@ -26,9 +26,20 @@
 %%   stake           either side is playing for the relationship
 %%                   (stakeWith -- the window's GKG/curated motives):
 %%                   the thaw serves a told interest
-%%   common_foe      both sides stand hostile-or-worse toward the
-%%                   same third power: alignment against a shared
-%%                   threat, the classic detente driver
+%%   common_foe      both sides stand menaced by the same third power
+%%                   (hostility, war, or forces massed against them):
+%%                   alignment against a shared threat, the classic
+%%                   detente driver
+%%   second_front    the mover is bleeding in an active war elsewhere:
+%%                   two-front avoidance drives calm on this dyad
+%%   trade_tie / treaty_tie / lifeline
+%%                   the tie itself: a standing partnership, alliance,
+%%                   or dependency is a reason to settle what strains
+%%                   it (commercial peace, alliance management)
+%%   standing_claim  the counterpart's documented demand stands on the
+%%                   mover: pressure, even lodged before the telling
+%%   reform          the counterpart has reformed: engagement rewards
+%%                   it (reward-reform's reading, generalized)
 %%   record_momentum this window's news already shows the channel
 %%                   warming -- the pair's pooled reporting is
 %%                   substantial (>= 40 events) and leans cooperative
@@ -46,8 +57,10 @@
 %% Mediation answers a narrower question -- not "why would they talk"
 %% but "why would THIS broker spend capital": a stake in either
 %% disputant (playing for a relationship, or against some state
-%% touching one), a standing tie to a side, or a told crisis it steps
-%% into. Statesmanship from nowhere pays like the rest.
+%% touching one), a standing tie to a side, a told crisis it steps
+%% into, the war on its doorstep (adjacency), or its own economic
+%% lifeline running through the conflict (dependency).
+%% Statesmanship from nowhere pays like the rest.
 %%
 %% Ceasefire is deliberately exempt: war IS its driver (the doctrine
 %% family's unripe_peace already prices peace between healthy
@@ -128,11 +141,35 @@ drv(S,T,gunpoint(T,S),t)        :- thawBeat(S,T,t),
 drv(S,T,stake(S,T),t) :- thawBeat(S,T,t), stakeWith(S,T).
 drv(S,T,stake(T,S),t) :- thawBeat(S,T,t), stakeWith(T,S).
 
-% alignment against a shared threat
+% alignment against a shared threat — hostility, war, or forces
+% massed against you (form-alliance's own "both menaced by" reading)
 foe(S,U,t) :- h2("hostile",S,U,t-1), country(S).
 foe(S,U,t) :- h2("in_conflict",S,U,t-1), country(S).
+foe(S,U,t) :- h2("mobilized",U,S,t-1), country(S).
 drv(S,T,common_foe(U),t) :- thawBeat(S,T,t), foe(S,U,t), foe(T,U,t),
                             U != S, U != T.
+
+% the mover is bleeding on another front: an active war elsewhere
+% drives calm on this dyad (two-front avoidance)
+drv(S,T,second_front(S,U),t) :- thawBeat(S,T,t),
+                                h2("in_conflict",S,U,t-1), U != T.
+
+% the tie itself: standing trade or treaty bonds on the pair are a
+% reason to settle what strains them (commercial peace; alliance
+% management), and a dependency in either direction doubly so
+drv(S,T,trade_tie(S,T),t)  :- thawBeat(S,T,t), h2("partners",S,T,t-1).
+drv(S,T,treaty_tie(S,T),t) :- thawBeat(S,T,t), h2("allied",S,T,t-1).
+drv(S,T,lifeline(S,T),t)   :- thawBeat(S,T,t), h2("dependent",S,T,t-1).
+drv(S,T,lifeline(T,S),t)   :- thawBeat(S,T,t), h2("dependent",T,S,t-1).
+
+% a standing claim on the mover: the documented demand is pressure
+% even when its lodging predates the telling
+drv(S,T,standing_claim(T,S),t) :- thawBeat(S,T,t),
+                                  h2("demanded",T,S,t-1).
+
+% engagement rewards reform: a counterpart that has reformed invites
+% the thaw (reward-reform's reading, generalized to the register)
+drv(S,T,reform(T),t) :- thawBeat(S,T,t), h1("reformed",T,t-1).
 
 % the record already shows the channel warming
 drv(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
@@ -173,6 +210,12 @@ bdrv(M,broker_tie(M,X),t)    :- brokerBeat(M,S,T,t), tiec(F),
                                 h2(F,M,X,t-1), dispt(X,S,T).
 bdrv(M,broker_crisis(S,T),t) :- brokerBeat(M,S,T,t), touch(S,T,TT),
                                 TT < t, mDriven(TT).
+% ...the war on its doorstep (spillover), or its own lifeline
+% running through the conflict
+bdrv(M,broker_neighbor(M,X),t) :- brokerBeat(M,S,T,t),
+                                  h2("adjacent",M,X,t-1), dispt(X,S,T).
+bdrv(M,broker_lifeline(M,X),t) :- brokerBeat(M,S,T,t),
+                                  h2("dependent",M,X,t-1), dispt(X,S,T).
 bdriven(M,t) :- bdrv(M,_,t).
 drivenBy(t,R) :- bdrv(_,R,t).
 
@@ -192,6 +235,7 @@ drivenBy(t,told_pressure(X,Y))   :- escBeat(S,T,t), dyad(N,X,Y,TT),
                                     sympr(X,Y,S,T).
 drivenBy(t,diversion(S))         :- escBeat(S,T,t), unquiet(U),
                                     h2(U,P,S,t-1).
+drivenBy(t,standing_claim(S,T))  :- escBeat(S,T,t), h2("demanded",S,T,t-1).
 
 % --- the price ----------------------------------------------------------
 
