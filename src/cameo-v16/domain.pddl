@@ -815,12 +815,18 @@
   ;; not be the aggressor's own ALLY (alliance friction): a treaty
   ;; ally that wants to break with the war renounces the alliance
   ;; first — no arming a war at one beat and formally condemning it
-  ;; at the next
+  ;; at the next. And the condemner may not be the VICTIM's own enemy
+  ;; (v16): outrage is alignment — a power hostile to or at war with
+  ;; the invaded party does not take to the rostrum for it (the
+  ;; objective stack had found Israel condemning a war on Iran to be
+  ;; the cheapest grounded relation-mover on the board)
   (:action condemn-aggression
     :parameters (?x ?s ?t - country)
     :precondition (and (in-conflict ?s ?t) (neutral ?x ?s)
                        (not (allied ?x ?s))
-                       (not (initiated ?t ?s)))
+                       (not (initiated ?t ?s))
+                       (not (hostile ?x ?t))
+                       (not (in-conflict ?x ?t)))
     :effect (and (tense ?x ?s) (tense ?s ?x)
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))))
 
