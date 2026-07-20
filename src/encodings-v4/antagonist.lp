@@ -63,10 +63,19 @@ antagClash(A,t) :- dyad(N,A,F,t), antag(A), focal(F), lvlf(N,L), L >= 2.
 hasClash(A) :- antagClash(A,_).
 :- query(t), antag(A), not hasClash(A).
 
-% the dynamics: among admissible stories, the ones whose spine
-% carries more of the telling win -- below the protagonist question,
-% above the stakes
-#maximize { 1@3,T : spineBeat(T) }.
+% the dynamics: an EXCHANGE, not a monologue — a spine beat scores
+% only when the dyad also carries a beat the other way, so an
+% unanswered provocation earns the role nothing and the solver is
+% pulled toward clash-and-response pairs (a closing cliffhanger
+% stays legal — dangling merely prices it — it just stops being the
+% objective's favorite shape). Below the protagonist question, above
+% the stakes
+spineDir(A,B,T) :- dyad(_,A,B,T), focal(A), antag(B).
+spineDir(A,B,T) :- dyad(_,A,B,T), antag(A), focal(B).
+answeredSpine(T) :- spineDir(A,B,T), spineDir(B,A,T2).
+#maximize { 1@3,T : answeredSpine(T) }.
 
-% ...shown, so the report can point at the contest
+% ...shown, so the report can point at the contest and its unanswered
+% remainder
 #show spineBeat/1.
+#show answeredSpine/1.

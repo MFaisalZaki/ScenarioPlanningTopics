@@ -176,6 +176,23 @@ bdrv(M,broker_crisis(S,T),t) :- brokerBeat(M,S,T,t), touch(S,T,TT),
 bdriven(M,t) :- bdrv(M,_,t).
 drivenBy(t,R) :- bdrv(_,R,t).
 
+% --- the coercive register's reasons (shown, never gated) ---------------
+
+% escalation answers to the coher family, not this one — but its WHY
+% rides the same drivenBy ledger, so the renderer can speak both
+% registers: a declared quarrel pressed, retaliation for standing
+% pressure, a told provocation answered, or an embattled government
+% pointing its street outward
+escBeat(S,T,t) :- dyad(N,S,T,t), lvlf(N,L), L >= 2.
+drivenBy(t,against_stake(S,T))   :- escBeat(S,T,t), advStake(S,T).
+drivenBy(t,under_sanctions(T,S)) :- escBeat(S,T,t), h2("sanctions",T,S,t-1).
+drivenBy(t,gunpoint(T,S))        :- escBeat(S,T,t), h2("mobilized",T,S,t-1).
+drivenBy(t,told_pressure(X,Y))   :- escBeat(S,T,t), dyad(N,X,Y,TT),
+                                    lvlf(N,L), L >= 2, TT < t,
+                                    sympr(X,Y,S,T).
+drivenBy(t,diversion(S))         :- escBeat(S,T,t), unquiet(U),
+                                    h2(U,P,S,t-1).
+
 % --- the price ----------------------------------------------------------
 
 implaus(motive, thaw_from_nowhere(N,S,T), t, 5) :-

@@ -73,6 +73,28 @@ class Scenario:
         'reward-reform':    "{0} lifts its sanctions on {1}, rewarding the reforms",
     }
 
+    # why a beat happens, as a leading clause — the drivenBy ledger
+    # (motive.lp) spoken. Keyed by reason kind; {0}, {1} are the
+    # reason's prettified arguments. Ordered: when a beat carries
+    # several reasons, the earliest kind below leads the sentence
+    # (one clause only — the strongest reason, not the whole docket)
+    REASON_PHRASES = {
+        'told-pressure':   "answering the pressure already on the record",
+        'under-sanctions': "with {0}'s sanctions biting",
+        'gunpoint':        "with {0}'s forces massed",
+        'against-stake':   "pressing its declared quarrel with {1}",
+        'diversion':       "its own street restive",
+        'common-foe':      "with {0} a threat to both",
+        'strain':          "hurting at home",
+        'stake':           "with the relationship a declared stake",
+        'broker-stake':    "holding stakes of its own in {1}",
+        'broker-tie':      "trading on its standing tie to {1}",
+        'broker-crisis':   "stepping into the crisis on stage",
+        'record-momentum': "the week's record already warming between them",
+        'thread':          "on the strength of what the story has opened",
+    }
+    REASON_ORDER = list(REASON_PHRASES)
+
     # opening-state phrasings for the dynamic relations
     SYMMETRIC_PHRASES = {
         'tense':       'relations between {0} and {1} are tense',
@@ -126,7 +148,11 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, changes=None,
-                 focal=None, utilities=None, beats=None, horizon=None):
+                 focal=None, utilities=None, beats=None, horizon=None,
+                 reasons=None):
+        self.reasons = reasons or {}   # beat -> [(kind, args...), ...]:
+                                       # the drivenBy ledger, spoken as
+                                       # leading clauses in the telling
         self.focal = focal          # the solver-elected protagonist (elect
                                     # runs — the standing default: the country
                                     # whose standing the window moves most)
@@ -193,7 +219,11 @@ class Scenario:
             text = (self.TEMPLATES.get((base, len(params)))
                     or self.TEMPLATES.get(
                         base, base + ' (' + ', '.join(params) + ')'))
-            lines.append(f'  {t:>2}. ' + self._sentence(text.format(*params)))
+            text = text.format(*params)
+            reason = self._reason_clause(beat)
+            if reason:
+                text = f'{reason}, {text}'
+            lines.append(f'  {t:>2}. ' + self._sentence(text))
         if self.focal:
             lines.append(f'The {self.span()} belongs to '
                          f'{self.pretty(self.focal)}.')
@@ -205,6 +235,22 @@ class Scenario:
             lines += [f'  - {self.pretty(c)}: {d:+d}'
                       for c, d in self.utilities]
         return '\n'.join(lines)
+
+    def _reason_clause(self, beat):
+        """The strongest drivenBy reason of a beat as a leading
+        clause, or None — one clause, not the docket."""
+        best = None
+        for kind, *args in self.reasons.get(beat, []):
+            kind = kind.replace('_', '-')
+            if kind not in self.REASON_PHRASES:
+                continue
+            rank = self.REASON_ORDER.index(kind)
+            if best is None or rank < best[0]:
+                best = (rank, kind, args)
+        if best is None:
+            return None
+        _, kind, args = best
+        return self.REASON_PHRASES[kind].format(*map(self.pretty, args))
 
     def _change_phrase(self, change):
         """One net relation change as a report line."""
