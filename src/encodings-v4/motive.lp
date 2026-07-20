@@ -1,0 +1,191 @@
+%% motive.lp -- conciliation needs a driver (the sixth family: motive).
+%%
+%% generate.lp's coherence family guards one direction only: bolts,
+%% campaigns and capitulations are all ESCALATORY mysteries. The
+%% conciliatory register -- negotiate, deescalate, lift sanctions,
+%% forge ties, mediate -- pays nothing, and the cast and breadth
+%% objectives farm exactly those beats: a story of relation flips no
+%% reader can answer "why now?" for. This family is the cooperative
+%% mirror of the bolt rule: NO THAW FROM NOWHERE. A conciliatory beat
+%% must have a DRIVER the reader could point to, or it pays.
+%%
+%% What counts as a driver (any one suffices; all are #shown as
+%% drivenBy/2, so the renderer can finally SAY why a beat happens).
+%% Deliberately NOT a driver: the beat's own precondition. Standing
+%% hostility is what a deescalation CHANGES, a standing package is
+%% what a lift LIFTS -- "they were hostile" answers "could they?",
+%% never "why now?". The drivers below are all facts BEYOND the
+%% fluents the action consumes:
+%%   told_pressure   the dispute escalated ON STAGE -- a told
+%%                   coercive beat (ladder level 2+) on the pair, in
+%%                   either direction: settling answers it
+%%   under_sanctions / gunpoint
+%%                   the counterpart's material pressure stands on
+%%                   the MOVER -- its sanctions, its forces massed:
+%%                   the mover settles because holding out costs
+%%   stake           either side is playing for the relationship
+%%                   (stakeWith -- the window's GKG/curated motives):
+%%                   the thaw serves a told interest
+%%   common_foe      both sides stand hostile-or-worse toward the
+%%                   same third power: alignment against a shared
+%%                   threat, the classic detente driver
+%%   record_momentum this window's news already shows the channel
+%%                   warming -- the pair's pooled reporting is
+%%                   substantial (>= 40 events) and leans cooperative
+%%                   (CAMEO roots 01-08, two-thirds or more): the
+%%                   story continues a thaw the record has begun,
+%%                   and can cite it
+%%   strain          the mover is hurting at home -- a depressed
+%%                   economy or an unquiet street: ripeness, the
+%%                   embattled government that needs calm abroad
+%%   thread          the pair was already on stage together in an
+%%                   earlier beat that was ITSELF driven: a live
+%%                   thread, not a new mystery -- and not a launder
+%%                   (an undriven probe drives nothing downstream)
+%%
+%% Mediation answers a narrower question -- not "why would they talk"
+%% but "why would THIS broker spend capital": a stake in either
+%% disputant (playing for a relationship, or against some state
+%% touching one), a standing tie to a side, or a told crisis it steps
+%% into. Statesmanship from nowhere pays like the rest.
+%%
+%% Ceasefire is deliberately exempt: war IS its driver (the doctrine
+%% family's unripe_peace already prices peace between healthy
+%% economies). Domestic conciliation (concede, ease-repression) is
+%% the capitulation gate's business, not this file's.
+%%
+%% Budget: one undriven olive branch may be a probe -- like the one
+%% unprovoked serious move coher allows as posturing -- two is a
+%% pattern the story never earned. Families never trade off.
+
+#const b_motive = 6.
+
+%% ========================================================================
+#program base.
+
+#defined observed/4.
+
+% the conciliatory register, by how the dyad projects: the settling
+% and tie-building classes pay full freight, mere talk is cheaper
+thawc("negotiate").         thawc("deescalate").
+thawc("deescalate_relief"). thawc("lift_sanctions").
+thawc("forge_ties").        thawc("provide_aid").
+thawc("form_alliance").
+talkc("consult"). talkc("summit").
+
+% record momentum, from the window's raw pair counts (observed/4 --
+% dumped for every grounding, unused by generate.lp): the pair's
+% pooled reporting is substantial and leans cooperative. Roots 01-08
+% are the CAMEO cooperation half; the volume floor keeps thin pairs
+% from testifying (China-Israel's 22 reports say nothing), and the
+% two-thirds lean separates a warming channel (China-Iran, 78% of
+% 227) from an ordinary contested one (US-Iran, 49% of 7000)
+coopRoot("01"). coopRoot("02"). coopRoot("03"). coopRoot("04").
+coopRoot("05"). coopRoot("06"). coopRoot("07"). coopRoot("08").
+obsCoop(A,B,N) :- country(A), country(B), A != B,
+                  N = #sum{ K,R : observed(A,B,R,K), coopRoot(R) }.
+obsTot(A,B,N)  :- country(A), country(B), A != B,
+                  N = #sum{ K,R : observed(A,B,R,K) }.
+momentum(A,B) :- obsCoop(A,B,C1), obsCoop(B,A,C2),
+                 obsTot(A,B,T1),  obsTot(B,A,T2),
+                 T1 + T2 >= 40, 3*(C1 + C2) >= 2*(T1 + T2).
+
+#show drivenBy/2.
+
+%% ========================================================================
+#program step(t).
+
+% the gated beats: a conciliatory dyad beat (dyad/4 already projects
+% occ2/occ3 actor-first), and a mediation with its broker
+thawBeat(S,T,t)     :- dyad(N,S,T,t), thawc(N).
+thawBeat(S,T,t)     :- dyad(N,S,T,t), talkc(N).
+brokerBeat(M,S,T,t) :- occ3("mediate",M,S,T,t).
+brokerBeat(M,S,T,t) :- occ3("mediate_conflict",M,S,T,t).
+
+% --- the drivers --------------------------------------------------------
+
+% the dispute escalated on stage: a told coercive beat on the pair,
+% either direction (the capitulation gate's pressed/3 is deliberately
+% NOT reused here -- it counts standing hostility and sanctions,
+% which for a thaw are the beat's own precondition, and a gate the
+% precondition satisfies is no gate)
+drv(S,T,told_pressure(X,Y),t) :- thawBeat(S,T,t), dyad(N,X,Y,TT),
+                                 lvlf(N,L), L >= 2, TT < t,
+                                 sympr(X,Y,S,T).
+sympr(S,T,S,T) :- country(S), country(T), S != T.
+sympr(T,S,S,T) :- country(S), country(T), S != T.
+
+% ...or the counterpart's material pressure stands on the MOVER --
+% its sanctions, its forces massed: holding out costs. (The mover's
+% OWN package and posture buy leverage, they explain nothing; and
+% the ladder fluent itself is the thaw's precondition, not its why)
+drv(S,T,under_sanctions(T,S),t) :- thawBeat(S,T,t),
+                                   h2("sanctions",T,S,t-1).
+drv(S,T,gunpoint(T,S),t)        :- thawBeat(S,T,t),
+                                   h2("mobilized",T,S,t-1).
+
+% the thaw serves a told stake: either side plays for the relationship
+drv(S,T,stake(S,T),t) :- thawBeat(S,T,t), stakeWith(S,T).
+drv(S,T,stake(T,S),t) :- thawBeat(S,T,t), stakeWith(T,S).
+
+% alignment against a shared threat
+foe(S,U,t) :- h2("hostile",S,U,t-1), country(S).
+foe(S,U,t) :- h2("in_conflict",S,U,t-1), country(S).
+drv(S,T,common_foe(U),t) :- thawBeat(S,T,t), foe(S,U,t), foe(T,U,t),
+                            U != S, U != T.
+
+% the record already shows the channel warming
+drv(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
+
+% the mover is hurting at home: ripeness
+drv(S,T,strain(S),t) :- thawBeat(S,T,t), econ(S,X,t-1), X <= 1.
+unquiet("discontent"). unquiet("protesting"). unquiet("uprising").
+drv(S,T,strain(S),t) :- thawBeat(S,T,t), unquiet(U), h2(U,P,S,t-1).
+
+% a live thread: the pair was on stage together earlier -- but only
+% a DRIVEN thread carries; an undriven probe must not launder every
+% beat downstream of it (one cheap consult would otherwise buy the
+% whole arc). Motivation propagates along the chain: it enters the
+% story once, through a real driver, and flows -- it does not appear
+% by touching. (mDriven looks strictly backwards, so the recursion
+% through negation is stratified by time)
+drv(S,T,thread(S,T),t) :- thawBeat(S,T,t), touch(S,T,TT), TT < t,
+                          mDriven(TT).
+
+driven(S,T,t) :- drv(S,T,_,t).
+drivenBy(t,R) :- drv(_,_,R,t).
+
+% a beat this family did not price: escalation (the coher family's
+% business), or conciliation with a driver
+mDriven(t) :- acted(t), not mPriced(t).
+mPriced(t) :- implaus(motive,R,t,W).
+
+% --- the broker's reasons ----------------------------------------------
+
+bdrv(M,broker_stake(M,X),t)  :- brokerBeat(M,S,T,t), stakeWith(M,X),
+                                dispt(X,S,T).
+bdrv(M,broker_stake(M,X),t)  :- brokerBeat(M,S,T,t), advStake(M,X),
+                                dispt(X,S,T).
+dispt(S,S,T) :- country(S), country(T), S != T.
+dispt(T,S,T) :- country(S), country(T), S != T.
+tiec("partners"). tiec("allied"). tiec("aid").
+bdrv(M,broker_tie(M,X),t)    :- brokerBeat(M,S,T,t), tiec(F),
+                                h2(F,M,X,t-1), dispt(X,S,T).
+bdrv(M,broker_crisis(S,T),t) :- brokerBeat(M,S,T,t), touch(S,T,TT),
+                                TT < t, mDriven(TT).
+bdriven(M,t) :- bdrv(M,_,t).
+drivenBy(t,R) :- bdrv(_,R,t).
+
+% --- the price ----------------------------------------------------------
+
+implaus(motive, thaw_from_nowhere(N,S,T), t, 5) :-
+    dyad(N,S,T,t), thawc(N), not driven(S,T,t).
+implaus(motive, talks_from_nowhere(S,T), t, 3) :-
+    dyad("consult",S,T,t), not driven(S,T,t).
+implaus(motive, statesmanship_from_nowhere(M,S,T), t, 4) :-
+    brokerBeat(M,S,T,t), not bdriven(M,t).
+
+%% ========================================================================
+#program check(t).
+
+:- query(t), #sum{ W,R,TT : implaus(motive,R,TT,W) } > b_motive.
