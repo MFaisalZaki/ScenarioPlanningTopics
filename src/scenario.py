@@ -125,11 +125,14 @@ class Scenario:
         'broker-lifeline': "its own lifeline running through the conflict",
         'broker-crisis':   "stepping into the crisis on stage",
         'record-momentum': "the week's record already warming between them",
+        'brokered-channel': "through the channel {0} reopened",
         'thread':          "on the strength of what the story has opened",
         # posited premises (assume.lp): last in precedence — a
         # recorded reason always outranks an assumed one
         'quiet-understanding': "under their assumed understanding",
         'domestic-turn':   "true to its assumed new course",
+        'hidden-grievance': "pressing its unstated quarrel",
+        'domestic-hardening': "true to its assumed hardened course",
     }
     REASON_ORDER = list(REASON_PHRASES)
 
@@ -139,6 +142,10 @@ class Scenario:
             "a quiet understanding stands between {0} and {1}",
         'domestic-turn':
             "{0}'s government has quietly turned toward calm abroad",
+        'hidden-grievance':
+            "{0} nurses an unstated quarrel with {1}",
+        'domestic-hardening':
+            "{0}'s government has quietly hardened toward confrontation abroad",
     }
 
     # compact standings for the opening-state tables — the sharpest

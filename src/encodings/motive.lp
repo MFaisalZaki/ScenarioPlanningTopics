@@ -40,6 +40,9 @@
 %%   record_momentum   the news record already shows the channel
 %%                     warming (>= 40 reports, two-thirds
 %%                     cooperative)
+%%   brokered_channel  a broker has already mediated the pair on
+%%                     stage: the reopened channel is why the talks
+%%                     happen NOW
 %%   strain            the mover is hurting at home: a depressed
 %%                     economy or an unquiet street
 %%   thread            the pair was already on stage in an earlier
@@ -234,6 +237,16 @@ thawDriver(S,T,reform(T),t) :- thawBeat(S,T,t), holds1("reformed",T,t-1).
 
 % the record already shows the channel warming
 thawDriver(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
+
+% a broker already reopened the pair's channel on stage: the
+% mediation is why the talks happen NOW (a brokerBeat leaves no
+% interacted mark on the mediated pair, so without this the broker's
+% work licensed nothing downstream — the one gap the telling kept
+% tripping on)
+thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t),
+                                  brokerBeat(M,S,T,TT), TT < t.
+thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t),
+                                  brokerBeat(M,T,S,TT), TT < t.
 
 % the mover is hurting at home: ripeness
 thawDriver(S,T,strain(S),t) :- thawBeat(S,T,t), economy(S,X,t-1), X <= 1.

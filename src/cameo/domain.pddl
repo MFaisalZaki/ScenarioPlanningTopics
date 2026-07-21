@@ -246,7 +246,25 @@
     (reformed    ?g - country))
 
   (:functions
-    (economy ?c - country))                  ; national capacity pool
+    (economy ?c - country)                   ; national capacity pool
+
+    ;; the doctrine constants -- every numeric threshold and toll the
+    ;; preconditions and effects read, named here and set once by the
+    ;; driver's grounding (static: no action moves them)
+    (sanctions-reach)     ; a sanctioner may stand at most this far below its target
+    (mobilization-floor)  ; the chest a war footing needs
+    (war-chest)           ; the chest an invasion or a war entry needs
+    (strike-chest)        ; the deeper chest long-range strikes need
+    (campaign-chest)      ; the chest a sustained offensive needs
+    (deterrence-margin)   ; the economic edge that overrides a mobilized defender
+    (spare-point)         ; patronage and concession need a point to give
+    (capacity-ceiling)    ; recovery stops here: the pool's practical top
+    (exhaustion)          ; the empty chest: surrender, occupation, liberation read it
+    (heavy-toll)          ; what war and weaponized dependency cost a side
+    (light-toll)          ; what ordinary coercion and upkeep cost
+    (tribute)             ; the point that changes hands: aid, concession, occupation's squeeze
+    (recovery-rate)       ; what a week of rebuilding buys
+  )
 
 
   ;; CAMEO 10: Demand — a revisionist power picks a dispute
@@ -327,11 +345,11 @@
                        (or (not (partners ?s ?t))
                            (and (not (dependent ?s ?t))
                                 (not (dependent ?t ?s))))
-                       (> (+ (economy ?s) 2) (economy ?t)))
+                       (> (+ (economy ?s) (sanctions-reach)) (economy ?t)))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
-                 (decrease (economy ?t) 1)
-                 (decrease (economy ?s) 1)))
+                 (decrease (economy ?t) (light-toll))
+                 (decrease (economy ?s) (light-toll))))
 
   ;; CAMEO 17: Counter-sanctions — the sanctioned answers in kind,
   ;; whatever its weight: reciprocity, not leverage. The marker goes on
@@ -359,8 +377,8 @@
                        (partners ?s ?t) (dependent ?t ?s))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
-                 (decrease (economy ?t) 2)
-                 (decrease (economy ?s) 1)))
+                 (decrease (economy ?t) (heavy-toll))
+                 (decrease (economy ?s) (light-toll))))
 
   ;; CAMEO 17: Coerce — sanction the partner YOU depend on: self-harm at
   ;; a premium. The imposer pays -2 to the target's -1: cutting off your
@@ -372,8 +390,8 @@
                        (partners ?s ?t) (dependent ?s ?t))
     :effect (and (sanctions ?s ?t) (discontent ?p ?t)
                  (not (partners ?s ?t)) (not (partners ?t ?s))
-                 (decrease (economy ?s) 2)
-                 (decrease (economy ?t) 1)))
+                 (decrease (economy ?s) (heavy-toll))
+                 (decrease (economy ?t) (light-toll))))
 
   ;; CAMEO 15: Exhibit force posture — guns vs butter, per front. ?t is
   ;; the AIMING: forces are massed against ?t specifically, and only
@@ -385,9 +403,9 @@
   (:action mobilize
     :parameters (?a ?t - country)
     :precondition (and (hostile ?a ?t) (not (mobilized ?a ?t))
-                       (>= (economy ?a) 2) (not (= ?a ?t)))
+                       (>= (economy ?a) (mobilization-floor)) (not (= ?a ?t)))
     :effect (and (mobilized ?a ?t)
-                 (decrease (economy ?a) 1)))
+                 (decrease (economy ?a) (light-toll))))
 
   ;; CAMEO 15: Back an ally — the POLITICAL move: side with a warring
   ;; ally by jumping the ladder straight to hostility with the aggressor
@@ -415,9 +433,9 @@
     :precondition (and (in-conflict ?s ?t) (allied ?x ?t)
                        (hostile ?x ?s) (mobilized ?x ?s)
                        (population-of ?p ?s) (not (= ?x ?s))
-                       (>= (economy ?x) 3)
+                       (>= (economy ?x) (war-chest))
                        (or (not (mobilized ?s ?x))
-                           (> (economy ?x) (+ (economy ?s) 1))))
+                           (> (economy ?x) (+ (economy ?s) (deterrence-margin)))))
     :effect (and (in-conflict ?x ?s) (in-conflict ?s ?x)
                  (initiated ?x ?s)
                  (not (hostile ?x ?s)) (not (hostile ?s ?x))
@@ -425,8 +443,8 @@
                  (not (partners ?x ?s)) (not (partners ?s ?x))
                  (not (allied ?x ?s)) (not (allied ?s ?x))
                  (discontent ?p ?s)
-                 (decrease (economy ?x) 2)
-                 (decrease (economy ?s) 2)))
+                 (decrease (economy ?x) (heavy-toll))
+                 (decrease (economy ?s) (heavy-toll))))
 
   ;; CAMEO 19: Fight — ground assault, needs a shared border, a funded war
   ;; chest, and either an unmobilized target or a clear economic margin
@@ -437,9 +455,9 @@
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (adjacent ?s ?t)
                        (population-of ?p ?t)
-                       (>= (economy ?s) 3)
+                       (>= (economy ?s) (war-chest))
                        (or (not (mobilized ?t ?s))
-                           (> (economy ?s) (+ (economy ?t) 1))))
+                           (> (economy ?s) (+ (economy ?t) (deterrence-margin)))))
     :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
                  (initiated ?s ?t)
                  (not (hostile ?s ?t)) (not (hostile ?t ?s))
@@ -447,8 +465,8 @@
                  (not (partners ?s ?t)) (not (partners ?t ?s))
                  (not (allied ?s ?t)) (not (allied ?t ?s))
                  (discontent ?p ?t)
-                 (decrease (economy ?s) 2)
-                 (decrease (economy ?t) 2)))
+                 (decrease (economy ?s) (heavy-toll))
+                 (decrease (economy ?t) (heavy-toll))))
 
   ;; CAMEO 19: Fight — long-range strike, major powers only (no border
   ;; needed, higher price tag); same consequences, deterrence gate and
@@ -457,9 +475,9 @@
     :parameters (?s ?t - country ?p - group)
     :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (major-power ?s)
                        (population-of ?p ?t) (not (= ?s ?t))
-                       (>= (economy ?s) 4)
+                       (>= (economy ?s) (strike-chest))
                        (or (not (mobilized ?t ?s))
-                           (> (economy ?s) (+ (economy ?t) 1))))
+                           (> (economy ?s) (+ (economy ?t) (deterrence-margin)))))
     :effect (and (in-conflict ?s ?t) (in-conflict ?t ?s)
                  (initiated ?s ?t)
                  (not (hostile ?s ?t)) (not (hostile ?t ?s))
@@ -467,8 +485,8 @@
                  (not (partners ?s ?t)) (not (partners ?t ?s))
                  (not (allied ?s ?t)) (not (allied ?t ?s))
                  (discontent ?p ?t)
-                 (decrease (economy ?s) 2)
-                 (decrease (economy ?t) 2)))
+                 (decrease (economy ?s) (heavy-toll))
+                 (decrease (economy ?t) (heavy-toll))))
 
   ;; CAMEO 19: Sustained offensive — grinding an ongoing war: cheaper for
   ;; the attacker than for the target, sows war-weariness; unaffordable
@@ -477,10 +495,10 @@
     :parameters (?s ?t - country ?p - group)
     :precondition (and (in-conflict ?s ?t) (mobilized ?s ?t)
                        (population-of ?p ?t)
-                       (>= (economy ?s) 2))
+                       (>= (economy ?s) (campaign-chest)))
     :effect (and (discontent ?p ?t)
-                 (decrease (economy ?s) 1)
-                 (decrease (economy ?t) 2)))
+                 (decrease (economy ?s) (light-toll))
+                 (decrease (economy ?t) (heavy-toll))))
 
   ;; CAMEO 04: Consult — open talks
   (:action consult
@@ -573,11 +591,11 @@
     :parameters (?s ?t - country)
     :precondition (and (neutral ?s ?t) (not (partners ?s ?t))
                        (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
-                       (>= (economy ?s) 1) (not (= ?s ?t)))
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
     :effect (and (aid ?s ?t)
                  (partners ?s ?t) (partners ?t ?s)
-                 (decrease (economy ?s) 1)
-                 (increase (economy ?t) 1)))
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
 
   ;; CAMEO 07: Sustain an ally — wartime patronage: the tap stays open
   ;; only while the receiver has forces massed on some front (?adv is
@@ -590,11 +608,11 @@
     :parameters (?s ?t ?adv - country)
     :precondition (and (partners ?s ?t) (mobilized ?t ?adv)
                        (> (economy ?s) (economy ?t))
-                       (>= (economy ?s) 1) (not (= ?s ?t))
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t))
                        (not (= ?s ?adv)) (not (= ?t ?adv)))
     :effect (and (aid ?s ?t)
-                 (decrease (economy ?s) 1)
-                 (increase (economy ?t) 1)))
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
 
   ;; CAMEO 06: Engage in material cooperation — two countries at
   ;; security-neutral partner up mutually, no patronage gradient; gives
@@ -633,8 +651,8 @@
   ;; and the narrative repetition cap bounds recover spam.
   (:action recover
     :parameters (?c - country)
-    :precondition (and (<= (economy ?c) 9))
-    :effect (and (increase (economy ?c) 1)))
+    :precondition (and (<= (economy ?c) (capacity-ceiling)))
+    :effect (and (increase (economy ?c) (recovery-rate))))
 
   ;; CAMEO 0841: Ease sanctions — explicit relief by the imposer, once
   ;; the dyad has cooled below hostility. The landmark event resolution
@@ -665,7 +683,7 @@
     :precondition (and (hostile ?s ?t) (adjacent ?s ?t)
                        (population-of ?p ?t) (not (= ?s ?t)))
     :effect (and (discontent ?p ?t)
-                 (decrease (economy ?t) 1)))
+                 (decrease (economy ?t) (light-toll))))
 
   ;; CAMEO 16: Reduce relations — expel diplomats: cut the channels
   ;; without climbing the ladder (threaten escalates AND cuts talks;
@@ -691,10 +709,10 @@
     :precondition (and (allied ?s ?t) (not (mobilized ?t ?adv))
                        (or (hostile ?t ?adv) (in-conflict ?t ?adv))
                        (> (economy ?s) (economy ?t))
-                       (>= (economy ?s) 1)
+                       (>= (economy ?s) (spare-point))
                        (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
     :effect (and (mobilized ?t ?adv)
-                 (decrease (economy ?s) 1)))
+                 (decrease (economy ?s) (tribute))))
 
   ;; CAMEO 057: Form an alliance — BALANCING: two countries on
   ;; workable terms align against a shared threat. The threat
@@ -807,7 +825,7 @@
                  (not (uprising ?p ?g))
                  (not (discontent ?p ?g))
                  (not (repressed ?p ?g))
-                 (decrease (economy ?g) 1)))
+                 (decrease (economy ?g) (light-toll))))
 
   ;; CAMEO 11: Disapprove — bystander response to war: a third country
   ;; on neutral terms with a warring party turns against it. No
@@ -847,7 +865,7 @@
   ;; the war (v15)
   (:action surrender
     :parameters (?s ?t - country)
-    :precondition (and (in-conflict ?s ?t) (<= (economy ?s) 0)
+    :precondition (and (in-conflict ?s ?t) (<= (economy ?s) (exhaustion))
                        (not (= ?s ?t)))
     :effect (and (hostile ?s ?t) (hostile ?t ?s)
                  (not (in-conflict ?s ?t)) (not (in-conflict ?t ?s))
@@ -874,7 +892,7 @@
     :precondition (and (population-of ?p ?g) (uprising ?p ?g))
     :effect (and (repressed ?p ?g)
                  (not (uprising ?p ?g))
-                 (decrease (economy ?g) 1)))
+                 (decrease (economy ?g) (light-toll))))
 
   ;; CAMEO 081: Ease repression — explicit relief on the domestic
   ;; ratchet (the domestic lift-sanctions): a government not currently
@@ -926,7 +944,7 @@
     :precondition (and (in-conflict ?s ?t) (mobilized ?s ?t)
                        (adjacent ?s ?t) (population-of ?p ?t)
                        (not (occupies ?s ?t))
-                       (<= (economy ?t) 0))
+                       (<= (economy ?t) (exhaustion)))
     :effect (and (occupies ?s ?t)
                  (discontent ?p ?t)))
 
@@ -965,7 +983,7 @@
   (:action liberate
     :parameters (?s ?t - country)
     :precondition (and (occupies ?t ?s) (in-conflict ?s ?t)
-                       (mobilized ?s ?t) (<= (economy ?t) 0)
+                       (mobilized ?s ?t) (<= (economy ?t) (exhaustion))
                        (not (= ?s ?t)))
     :effect (not (occupies ?t ?s)))
 
@@ -983,8 +1001,8 @@
     :precondition (and (occupies ?s ?t) (population-of ?p ?t)
                        (not (= ?s ?t)))
     :effect (and (discontent ?p ?t)
-                 (decrease (economy ?t) 1)
-                 (increase (economy ?s) 1)))
+                 (decrease (economy ?t) (tribute))
+                 (increase (economy ?s) (tribute))))
 
   ;; CAMEO 08: Concede to a demand — coercion's payoff (v15): the
   ;; target buys peace below the war threshold. Unlike negotiate
@@ -1001,12 +1019,12 @@
   (:action concede-demand
     :parameters (?s ?t - country)
     :precondition (and (tense ?s ?t) (demanded ?t ?s)
-                       (>= (economy ?s) 1) (not (= ?s ?t)))
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
     :effect (and (neutral ?s ?t) (neutral ?t ?s)
                  (not (tense ?s ?t)) (not (tense ?t ?s))
                  (not (demanded ?t ?s))
-                 (decrease (economy ?s) 1)
-                 (increase (economy ?t) 1)))
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
 
   ;; CAMEO 03: Summit — calm weeks get a voice (v15): friendly
   ;; diplomacy at security-neutral opens channels. talks-at-neutral

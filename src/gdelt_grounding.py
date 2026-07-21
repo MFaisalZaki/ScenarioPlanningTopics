@@ -65,6 +65,7 @@ import csv
 import io
 import json
 import math
+import re
 import sys
 import urllib.request
 import zipfile
@@ -93,6 +94,41 @@ class GdeltGrounder:
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     GKG_URL = "http://data.gdeltproject.org/gkg/{day}.gkg.csv.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
+
+    # the doctrine constants: every numeric threshold and toll the
+    # domain's preconditions and effects read BY NAME (domain.pddl
+    # declares them in its :functions block — the names are the
+    # domain's; only their values live here). aspplanner cannot mix
+    # two fluents on one numeric side, so _inline_doctrine substitutes
+    # the values textually before compilation: the declarations are
+    # dropped and every use becomes its number — the compiled task is
+    # byte-identical to one written with bare literals
+    DOCTRINE = {
+        'sanctions-reach':    2,  # a sanctioner may stand at most this far below its target
+        'mobilization-floor': 2,  # the chest a war footing needs
+        'war-chest':          3,  # the chest an invasion or a war entry needs
+        'strike-chest':       4,  # the deeper chest long-range strikes need
+        'campaign-chest':     2,  # the chest a sustained offensive needs
+        'deterrence-margin':  1,  # the edge that overrides a mobilized defender
+        'spare-point':        1,  # patronage and concession need a point to give
+        'capacity-ceiling':   9,  # recovery stops here
+        'exhaustion':         0,  # the empty chest: surrender, occupation, liberation
+        'heavy-toll':         2,  # what war and weaponized dependency cost a side
+        'light-toll':         1,  # what ordinary coercion and upkeep cost
+        'tribute':            1,  # the point that changes hands
+        'recovery-rate':      1,  # what a week of rebuilding buys
+    }
+
+    @classmethod
+    def _inline_doctrine(cls, text):
+        """domain.pddl with its named doctrine constants inlined:
+        declaration lines dropped, every use replaced by its value."""
+        for name, v in cls.DOCTRINE.items():
+            decl = re.compile(r'^\s*\(%s\)\s*(?:;.*)?\n' % re.escape(name),
+                              re.M)
+            text = decl.sub('', text)
+            text = text.replace(f'({name})', str(v))
+        return text
 
     MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window (the
                              # fetch trigger and the classification gate
@@ -846,7 +882,8 @@ class GdeltGrounder:
         deps = sorted((a, b) for a, b in self.DEPENDENT
                       if a in cset and b in cset)
 
-        task = PDDLReader().parse_problem_string(open(domain, 'r').read(), None)
+        task = PDDLReader().parse_problem_string(
+            self._inline_doctrine(open(domain, 'r').read()), None)
         task.name = f'cameo-{(self.as_of or date.today()).isoformat()}'
         country_t, group_t = task.user_type("country"), task.user_type("group")
         objs = {c: Object(self.pddl_name(c), country_t) for c in countries}

@@ -20,6 +20,7 @@
 
 
 #defined escalationLevel/2.
+#defined premiseCampaign/2.
 
 %% ========================================================================
 #program step(t).
@@ -53,8 +54,12 @@ implausibility(coher, capitulation(S,T), t, 8) :-
 % with no adversarial stake behind it and no provocation is theater
 campaign(S,T,t) :- dyad(N2,S,T,t), escalationLevel(N2,L2), L2 >= 2,
                    dyad(N1,S,T,TT), TT < t, escalationLevel(N1,L1), L1 >= 2.
+% ...unless a stated premise supplies the stake the record cannot
+% see (assume.lp's hidden_grievance / domestic_hardening): the
+% campaign then reads as the premise's arc, confessed up front
 implausibility(coher, groundless_campaign(S,T), t, 7) :-
-    campaign(S,T,t), not adversarialStake(S,T), not pressed(S,T,t).
+    campaign(S,T,t), not adversarialStake(S,T), not pressed(S,T,t),
+    not premiseCampaign(S,T).
 
 %% ========================================================================
 #program check(t).
