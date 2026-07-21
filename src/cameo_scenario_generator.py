@@ -149,12 +149,14 @@ class CAMEOScenarioGenerator:
         alone), focal (the protagonist, ISO-3 code or full name:
         dumped as the focalCountry/1 fact protagonist.lp reads — the story
         maximizes how many counterparts the focal's standing moves
-        with, and the report names whose week it was; None asks no
-        focal question) and antagonist (the opposing force — one
+        with, and the report names whose week it was; None lets the
+        solver elect one, record-gated to the week's heaviest-covered
+        countries) and antagonist (the opposing force — one
         name or a list of them, same spelling: each needs the focal,
         each must clash with it at least once, and the focal-
         antagonist dyads carry as much of the telling as the
-        families admit — antagonist.lp). The assumption license
+        families admit — antagonist.lp; None lets the solver cast
+        one or more from the record's contested dyads). The assumption license
         (assume.lp, loaded with the rest of encodings/) stands by
         default: the solve searches premised and premise-free
         stories together, and a premise is stated only if no

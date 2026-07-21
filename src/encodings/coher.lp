@@ -39,12 +39,20 @@ implausibility(coher, bolt(N,S,T), t, 8) :-
     not hadRelationEitherWay(S,T,t), not recentlyInteracted(S,T,t).
 
 % conciliation needs a source of pressure: conceding to a country that
-% never demanded, threatened, or squeezed is a bolt from the blue too
+% never demanded, threatened, or squeezed is a bolt from the blue too.
+% The symmetric ladder states (hostile, in_conflict) count ONLY as
+% they stood at the window's open: the domain writes them both ways,
+% so a mover's own threat would otherwise manufacture the "pressure"
+% that licenses its own campaign -- one bare threat at beat 1 and
+% the rest of the blitz reads as provoked. Pressure made on stage
+% must come from the counterpart's own beats (the told clause) or
+% the directional fluents it alone controls (its sanctions, its
+% massed forces)
 concessionClass("concede_demand"). concessionClass("yield_to_pressure").
 pressed(S,T,t) :- dyad(N,T,S,TT), escalationLevel(N,L), L >= 2, TT < t.
 pressed(S,T,t) :- holds2("sanctions",T,S,t-1).
-pressed(S,T,t) :- holds2("hostile",T,S,t-1).
-pressed(S,T,t) :- holds2("in_conflict",T,S,t-1).
+pressed(S,T,t) :- holds2("hostile",T,S,0).
+pressed(S,T,t) :- holds2("in_conflict",T,S,0).
 pressed(S,T,t) :- holds2("mobilized",T,S,t-1).
 implausibility(coher, capitulation(S,T), t, 8) :-
     event2(N,S,T,t), concessionClass(N), country(S), country(T), not pressed(S,T,t).

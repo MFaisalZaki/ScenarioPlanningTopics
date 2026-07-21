@@ -5,18 +5,23 @@
 %% the number of distinct counterparts whose standing with the
 %% protagonist
 %% ends the story net-changed (relationShifted, any standing
-%% relation, either direction). Without a focalCountry fact this
-%% file is inert.
+%% relation, either direction). Without a focalCountry fact the
+%% record-gated election below crowns one instead: every story has
+%% exactly one protagonist.
 %%
 %% Objective-only by design: no constraint ties beats to the
 %% protagonist.
 %% The realism families still govern what may be told -- the
 %% protagonist shapes the telling, it does not censor the world.
 %%
-%% Solver ELECTION of the protagonist
-%% (1 { protagonist(C) : country(C) } 1) was
-%% tried and parked: breadth elects the most MOVABLE country, not
-%% the one the week's news is about.
+%% Solver ELECTION of the protagonist: free election
+%% (1 { protagonist(C) : country(C) } 1) was tried and parked --
+%% breadth elects the most MOVABLE country, not the one the week's
+%% news is about. It returns here RECORD-GATED: with no analyst-named
+%% focal, only countries carrying at least half the heaviest
+%% country's reporting weight (observed/4, both directions) may
+%% stand, and the objectives pick among those. Newsworthiness gates,
+%% story quality elects; a named --focal still overrides.
 %%
 %% Priorities: protagonist breadth @4 > antagonist spine @3 >
 %% stakes and
@@ -25,8 +30,27 @@
 #program base.
 
 #defined focalCountry/1.
+#defined observed/4.
 
 protagonist(C) :- focalCountry(C).
+
+% ELECTION, record-gated: with no analyst-named focal, the week's
+% reporting weight nominates -- a candidate must carry at least half
+% the heaviest country's coverage -- and the objectives pick ONE
+% among the nominees. Eligibility is newsworthiness, never
+% movability: the gate is data, only the choice is story
+newsWeight(C,N) :- country(C),
+    N = #sum{ K,B,R,out : observed(C,B,R,K) ;
+              K,B,R,in  : observed(B,C,R,K) }.
+topNewsWeight(M) :- M = #max{ N : newsWeight(_,N) }.
+focalNominee(C) :- newsWeight(C,N), topNewsWeight(M), 2*N >= M.
+namedFocal :- focalCountry(_).
+someFocalNominee :- focalNominee(_).
+% (a record-less task -- the toy worlds -- has no nominees: it asks
+% no focal question, as before, rather than admitting no story)
+1 { electedFocal(C) : focalNominee(C) } 1 :- not namedFocal,
+                                             someFocalNominee.
+protagonist(C) :- electedFocal(C).
 
 % a protagonist naming a non-country admits no story at all,
 % rather than

@@ -265,7 +265,13 @@ bolt from the blue too---the bargaining-model mirror of the rule above
 serious move may be posturing, but a second against the same country is a
 campaign, and a campaign with neither provocation nor a declared
 adversarial stake (\pred{advStake}, from the grounder's \pred{motive/3}
-facts) is theater. \emph{One telling, not an anthology}: every beat after
+facts) is theater. Pressure cannot be self-manufactured: the domain
+writes the ladder states both ways, so \pred{pressed} counts
+\pred{hostile} and \pred{in\_conflict} only as they stood at the
+window's open---on-stage pressure must come from the counterpart's own
+beats or the directional fluents it alone controls, else one bare
+threat at beat~1 licenses the mover's whole blitz as ``provoked.''
+\emph{One telling, not an anthology}: every beat after
 the first either follows from an earlier beat's consequences (it reads a
 mark an earlier beat left---\pred{grounded}) or pays to start a new
 thread, so by the budget a story carries at most one side plot.
@@ -461,7 +467,10 @@ implaus(dynam, retold(N,A,B), t, 4) :-
 % a coercive move the target never answers within the telling dangles;
 % the last two beats pay a reduced rate, not nothing (their answer may
 % fall past the horizon, but the optimizer had learned to park its
-% provocations there)
+% provocations there). The mover's own stand-down answers only its
+% sub-war coercion: an opened war the target never acknowledged
+% cannot be laundered by the aggressor demobilizing -- war-level
+% moves dangle until the target responds or a ceasefire ends the war
 implaus(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
@@ -694,7 +703,8 @@ against coverage)\\
 \end{tabular}
 \end{center}
 
-The roles are deliberately \emph{input-driven} and \emph{relational}: an
+The roles are \emph{relational} and, when the analyst names them,
+\emph{input-driven}: an
 antagonist requires a focal, must belong to the cast, differ from the
 focal, and---the role's one hard demand---move seriously against it at
 least once, per antagonist (a bystander is not a role; an encircling cast
@@ -709,9 +719,22 @@ antagonist's provocation is pulled toward an answer because unanswered
 coercion dangles (\famn{dynam}), and a truce on the spine still needs a
 driver (\famn{motive}). Exchange-counting exists because beat-counting
 was farmed: the minimum-compliance story told each required clash once,
-unanswered, and spent the rest of the window on breadth. Election of the
-focal by the solver is parked by design: breadth-of-movement elects the
-most \emph{movable} country, not the one the week's news is about.
+unanswered, and spent the rest of the window on breadth. \emph{Free}
+election of the roles by the solver is parked by design:
+breadth-of-movement elects the most \emph{movable} country, not the one
+the week's news is about, and freely elected antagonists cast token
+contests. What stands instead is \emph{record-gated} election, the
+default when no role is named: a focal nominee must carry at least half
+the heaviest country's reporting weight (\pred{observed/4}, both
+directions), an antagonist nominee's dyad with the protagonist must
+read \emph{contested} (momentum's volume floor with at least a third of
+the pooled coverage conflictual---the inversion of \famn{motive}'s
+two-thirds-cooperative momentum), and the objectives then elect exactly
+one protagonist and cast one or more antagonists among the nominees.
+Newsworthiness gates, story quality elects; the ticket, buy-off, and
+exchange disciplines apply to elected and named roles alike, which is
+what keeps an elected contest from being token. A record-less task (the
+toy worlds) has no nominees and asks no role questions, as before.
 
 Finally, the \pred{drivenBy} ledger crosses the model boundary: the
 driver hands it to the renderer, which leads each beat's sentence with

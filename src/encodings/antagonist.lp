@@ -4,9 +4,15 @@
 %% --antagonist; several allowed). Each named antagonist must be a
 %% cast country, distinct from the protagonist, and a protagonist
 %% must exist --
-%% otherwise no story is admitted. (Solver election of the role was
-%% tried and deleted: it cast token contests; the analyst names the
-%% opposition.)
+%% otherwise no story is admitted. (Free solver election of the role
+%% was tried and deleted: it cast token contests. It returns
+%% RECORD-GATED: with no analyst-named opposition, only countries
+%% whose dyad with the protagonist reads CONTESTED in the week's
+%% reporting -- momentum's volume floor, with at least a third of
+%% the pooled coverage conflictual -- may stand, and the objectives
+%% cast one or more of them. The ticket, buy-off, and exchange
+%% disciplines below apply to elected and named antagonists alike,
+%% which is what keeps an elected contest from being token.)
 %%
 %% Two demands on EACH holder of the role:
 %%   * hard constraint: at least one serious coercive beat (ladder
@@ -31,6 +37,24 @@
 #defined escalationLevel/2.
 
 antagonist(C) :- antagonistCountry(C).
+
+% ELECTION, record-gated: with no analyst-named opposition, the
+% week's reporting nominates -- a candidate's dyad with the
+% protagonist must be CONTESTED (momentum's volume floor, at least
+% a third of the pooled coverage conflictual; the inversion of
+% motive.lp's two-thirds-cooperative momentum) -- and the
+% objectives cast one or more nominees. A week with no contested
+% dyad elects nobody and asks no antagonist question
+contested(A,B) :- observedCoop(A,B,C1), observedCoop(B,A,C2),
+                  observedTotal(A,B,T1), observedTotal(B,A,T2),
+                  T1 + T2 >= 40, 3*(C1 + C2) < 2*(T1 + T2).
+namedAntagonist :- antagonistCountry(_).
+antagonistNominee(A) :- protagonist(F), contested(A,F), country(A),
+                        A != F.
+someNominee :- antagonistNominee(_).
+1 { electedAntagonist(A) : antagonistNominee(A) } :- not namedAntagonist,
+                                                     someNominee.
+antagonist(C) :- electedAntagonist(C).
 
 % the role is relational: of the cast, opposing a named
 % protagonist, and never the protagonist itself

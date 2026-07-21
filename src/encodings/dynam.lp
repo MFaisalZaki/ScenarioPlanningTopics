@@ -143,9 +143,16 @@ implausibility(dynam, blitz_peace(S,T), t, 3) :-
 
 % a coercive move is answered once the target moves on the pair in a
 % later beat (counter, concession — any dyad beat back), or once the
-% pair stands down; the check program charges what still dangles
+% pair stands down; the check program charges what still dangles.
+% The mover's OWN stand-down answers only its sub-war coercion: a
+% wound-down campaign of threats is a story, but an opened war the
+% target never acknowledged cannot be laundered by the aggressor
+% demobilizing — war-level moves dangle until the target responds or
+% a ceasefire actually ends the war
 answered(S,T,TT) :- dyad(_,T,S,t), dyad(_,S,T,TT), TT < t.
-answered(S,T,TT) :- deescalationBeat(S,T,t),  dyad(_,S,T,TT), TT < t.
+answered(S,T,TT) :- deescalationBeat(S,T,t),  dyad(N,S,T,TT), TT < t,
+                    escalationLevel(N,L), L < 4.
+answered(S,T,TT) :- event2("ceasefire",S,T,t), dyad(_,S,T,TT), TT < t.
 answered(S,T,TT) :- deescalationBeat(T,S,t),  dyad(_,S,T,TT), TT < t.
 
 %% ========================================================================
