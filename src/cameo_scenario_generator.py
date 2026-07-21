@@ -15,7 +15,8 @@ import time
 import clingo
 import clingo.script
 
-from aspplanner.asp_planner import ASPPlanner, CompilationKind
+from unified_planning.shortcuts import CompilationKind
+from aspplanners.plasp.planner import PLASPPlanner
 
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
@@ -167,6 +168,9 @@ class CAMEOScenarioGenerator:
         antagonist = args.get('antagonist')
         self.antagonists = ([antagonist] if isinstance(antagonist, str)
                             else list(antagonist or []))
+        ally = args.get('ally')
+        self.allies = ([ally] if isinstance(ally, str)
+                       else list(ally or []))
         self.gdelt_grounder = GdeltGrounder(countries, as_of=as_of)
         task = self.gdelt_grounder.ground(
             self.DOMAINFILE,
@@ -175,7 +179,7 @@ class CAMEOScenarioGenerator:
 
     def _compile(self, task, horizon):
         """The shared tail of both constructors: compile the task with
-        ASPPlanner and build the clingo control. Keeps the exact
+        PLASPPlanner and build the clingo control. Keeps the exact
         program handed to clingo as self.lp_program — directly
         runnable standalone (see the dump header)."""
         self.task = task
@@ -185,7 +189,7 @@ class CAMEOScenarioGenerator:
         compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
         compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
-        self.planner = ASPPlanner(self.task, 'seq', compilationlist)
+        self.planner = PLASPPlanner(self.task, 'seq', compilationlist)
 
         # the encoding's generate section replaces the base encoding's
         # exactly-one-action rule (`1 {occurs(A, t) : action(A)} 1.`)
@@ -232,8 +236,13 @@ class CAMEOScenarioGenerator:
 
         # four solver threads: the v4 instances plateau early single-
         # threaded, and the portfolio reliably finds better incumbents
-        # inside the same budget
-        self.ctl = clingo.Control(['--models=0', '-t', '4'])
+        # inside the same budget. bb,lin optimization: the default
+        # hierarchical strategy grinds the top tier to proof and never
+        # descends, so free lower-tier gains (a supporter election, an
+        # extra exchange) went uncollected in every anytime incumbent
+        self.ctl = clingo.Control([#'--models=0', 
+                                   '-t', '4',
+                                   '--opt-strategy=bb,lin'])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], driver_facts)
         self.ctl.add('base', [], base_terms)
@@ -295,6 +304,14 @@ class CAMEOScenarioGenerator:
             if antagonist == role_name('focal', self.focal):
                 raise ValueError('focal and antagonist must differ')
             lines += [f'antagonistCountry(constant(@q("{antagonist}"))).']
+        if self.allies and not self.focal:
+            raise ValueError('an ally needs a focal to support '
+                             '(pass focal= as well)')
+        for a in self.allies:
+            ally = role_name('ally', a)
+            if ally == role_name('focal', self.focal):
+                raise ValueError('focal and ally must differ')
+            lines += [f'allyCountry(constant(@q("{ally}"))).']
 
         lines += [f'observed(constant(@q("{name_of[a]}")), '
                   f'constant(@q("{name_of[b]}")), "{root}", {n}).'

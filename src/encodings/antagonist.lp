@@ -24,7 +24,10 @@
 %%   * objective (@3): prefer stories where the protagonist-
 %%     antagonist
 %%     dyad carries beats in BOTH directions -- clash and response,
-%%     not monologue (answeredSpine)
+%%     not monologue (answeredSpine); and each antagonist so engaged
+%%     bids once (worth several exchanges), so a second contested
+%%     front outbids one front dug deeper -- when the story can
+%%     honestly answer it, never by decree
 %%
 %% Everything else stays the families' business: dangling prices a
 %% clash the protagonist never answers, motive still gates thaws
@@ -101,6 +104,20 @@ spineBeatFrom(A,B,T) :- dyad(_,A,B,T), protagonist(A), antagonist(B).
 spineBeatFrom(A,B,T) :- dyad(_,A,B,T), antagonist(A), protagonist(B).
 answeredSpine(T) :- spineBeatFrom(A,B,T), spineBeatFrom(B,A,T2).
 #maximize { 1@3,T : answeredSpine(T) }.
+
+% ...and the contest is widest when EVERY holder of the role is
+% engaged: an antagonist whose dyad with the protagonist carries
+% beats BOTH ways bids once at the spine tier, worth several
+% exchanges. The solver is thereby pulled to elect (and to weave) a
+% second antagonist whenever the record nominates one and the story
+% can genuinely answer it -- and never to parade one it cannot
+% engage: the bid is earned by the answer, not the election, so an
+% unengageable nominee is simply not cast. Named antagonists feel
+% the same pull: the bid rewards answering each of them, which is
+% what kept reading as the thin second front
+engagedAntagonist(A) :- antagonist(A), protagonist(F),
+                        spineBeatFrom(F,A,_), spineBeatFrom(A,F,_).
+#maximize { 4@3,A : engagedAntagonist(A) }.
 
 % ...shown, so the report can point at the contest and its unanswered
 % remainder

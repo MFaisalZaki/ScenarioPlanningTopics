@@ -15,7 +15,8 @@ def main(args):
                                        horizon=args.horizon,
                                        history_weeks=args.history_weeks,
                                        focal=args.focal,
-                                       antagonist=args.antagonist)
+                                       antagonist=args.antagonist,
+                                       ally=args.ally)
 
     # before solving, the complete clingo-ready program lands in
     # sandbox/, named for the window it tells — every solve is
@@ -50,5 +51,6 @@ if __name__ == '__main__':
     p.add_argument('--history-weeks', type=int, default=26, help='weeks of GDELT history behind the data-derived rates: per-root rarity and the net ladder drift gate (default 26; 0 disables the walk and prices rarity from the instance week alone)')
     p.add_argument('--focal', metavar='COUNTRY', help='the protagonist (ISO-3 code or full name, one of the --gdelt cast): the story maximizes how many counterparts the focal country\'s standing moves with, and the report names whose week it was (omit and the solver elects one, record-gated: only countries carrying at least half the heaviest country\'s reporting weight may stand)')
     p.add_argument('--antagonist', nargs='+', metavar='COUNTRY', help='the opposing force(s) (needs a focal, each must differ from it): the story must contain at least one serious move by EACH antagonist against the focal, and their dyads carry as much of the telling as the realism families admit (omit and the solver casts one or more from the countries whose dyad with the protagonist reads contested in the week\'s reporting)')
+    p.add_argument('--ally', nargs='+', metavar='COUNTRY', help='the supporting cast (needs a focal, each must differ from it): each named ally must help the focal at least once — patronage, an alliance, brokering its dispute, or pressuring its antagonist (omit and the solver casts supporters from the countries whose dyad with the protagonist carries cooperative momentum in the week\'s reporting — only ones whose help lands on the contest)')
     p.add_argument('--budget', type=float, default=300.0, help='seconds of solving; the best story found stands in if the breadth optimum is not proven in time (default 300)')
     main(p.parse_args())

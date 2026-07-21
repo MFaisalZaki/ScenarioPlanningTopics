@@ -180,12 +180,14 @@ class Scenario:
                                     # weeks), for the narration's span word
         shown = list(shown or [])
 
-        # the roles: the named protagonist and the opposition cast
-        # against it
+        # the roles: the protagonist, the opposition cast against it,
+        # and the supporting cast beside it
         self.focal = next((s.arguments[0].string for s in shown
                            if s.match('focalCountry', 1)), None)
         self.antagonists = sorted(s.arguments[0].string for s in shown
                                   if s.match('antagonistCountry', 1))
+        self.supporters = sorted(s.arguments[0].string for s in shown
+                                 if s.match('supporterCountry', 1))
 
         # the stated premises (assume.lp): at most one by
         # construction, confessed before the telling
@@ -308,6 +310,10 @@ class Scenario:
                 line += (' Opposite it: '
                          + ', '.join(self.pretty(a)
                                      for a in self.antagonists) + '.')
+            if self.supporters:
+                line += (' Beside it: '
+                         + ', '.join(self.pretty(a)
+                                     for a in self.supporters) + '.')
             lines.append(line)
         return '\n'.join(lines)
 

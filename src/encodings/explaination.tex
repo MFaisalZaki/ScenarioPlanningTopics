@@ -683,10 +683,12 @@ tier & objective & semantics\\
 @4 & focal breadth & with a named protagonist
 (\pred{focalCountry/1}, an input), maximize the number of distinct
 counterparts its standing has net-moved with by the close\\
-@3 & contest spine & with named antagonist(s)
-(\pred{antagonistCountry/1}, inputs), maximize \emph{exchanges} on the
-focal--antagonist dyads: a spine beat scores only if the dyad also
-carries a beat the other way\\
+@3 & contest spine & with antagonists (named or elected), maximize
+\emph{exchanges} on the focal--antagonist dyads: a spine beat scores
+only if the dyad also carries a beat the other way; and each
+antagonist whose dyad is answered bids once (worth several
+exchanges), so a second engaged front outbids one front dug
+deeper---when the story can honestly answer it, never by decree\\
 @2 & stakes and cast & serve the declared stakes (\pred{motive/3}) the
 window's close can realize; each country acting \emph{with a counterpart}
 in a causally connected beat bids a fixed cast weight (participation, not
@@ -735,6 +737,20 @@ Newsworthiness gates, story quality elects; the ticket, buy-off, and
 exchange disciplines apply to elected and named roles alike, which is
 what keeps an elected contest from being token. A record-less task (the
 toy worlds) has no nominees and asks no role questions, as before.
+
+The supporting cast (\texttt{supporter.lp}) completes the role system
+as the antagonist's mirror: supporters come named (\texttt{--ally}) or
+record-gated---a nominee's dyad with the protagonist must carry
+\pred{momentum}, \famn{motive}'s two-thirds-cooperative test and the
+exact inversion of \pred{contested}, so no country can be nominated
+for both sides of one protagonist. Every holder must \emph{help} at
+least once (patronage with the protagonist as beneficiary, an alliance
+sealed with it, brokering its dispute, or a serious move against its
+antagonist), an \emph{elected} supporter must moreover be engaged with
+the contest (help that lands on the spine) or it is not cast at all,
+and each engaged supporter bids once at the spine tier, worth two
+exchanges---half a second front. Zero supporters is always legal: no
+story is forced to have friends.
 
 Finally, the \pred{drivenBy} ledger crosses the model boundary: the
 driver hands it to the renderer, which leads each beat's sentence with

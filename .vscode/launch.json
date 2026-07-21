@@ -12,11 +12,11 @@
             "justMyCode": false,
             "args": [
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
-                "--horizon", "10",
-                "--budget", "600",
-                "--focal", "USA",
-                "--antagonist", "IRN", "RUS", 
-                "--assume", 
+                "--horizon", "5",
+                "--budget", "300",
+                // "--focal", "USA",
+                // "--antagonist", "IRN", "RUS", 
+                // "--assume", 
                 "--history-weeks", "26"
             ]
         }
