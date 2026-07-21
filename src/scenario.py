@@ -126,14 +126,14 @@ class Scenario:
         'broker-crisis':   "stepping into the crisis on stage",
         'record-momentum': "the week's record already warming between them",
         'thread':          "on the strength of what the story has opened",
-        # posited premises (assume.lp, --assume runs): last in
-        # precedence — a recorded reason always outranks an assumed one
+        # posited premises (assume.lp): last in precedence — a
+        # recorded reason always outranks an assumed one
         'quiet-understanding': "under their assumed understanding",
         'domestic-turn':   "true to its assumed new course",
     }
     REASON_ORDER = list(REASON_PHRASES)
 
-    # the stated premise, confessed before the telling (--assume runs)
+    # the stated premise, confessed before the telling (assume.lp)
     ASSUMPTION_PHRASES = {
         'quiet-understanding':
             "a quiet understanding stands between {0} and {1}",
@@ -154,6 +154,22 @@ class Scenario:
         'sanctions': '{0} has sanctions on {1}',
         'aid':       '{0} is providing aid to {1}',
         'occupies':  '{0} occupies {1}',
+    }
+
+    # compact standings for the opening-state tables — the sharpest
+    # first, so the eye meets war before it meets open channels
+    SYMMETRIC_STANDING = {
+        'in-conflict': 'at war',
+        'hostile':     'openly hostile',
+        'tense':       'tense',
+        'allied':      'allies',
+        'partners':    'trading partners',
+        'talks':       'open channels',
+    }
+    DIRECTED_STANDING = {
+        'sanctions': 'sanctions',
+        'aid':       'providing aid',
+        'occupies':  'occupation',
     }
 
     # full country names that take the definite article in prose
@@ -179,8 +195,8 @@ class Scenario:
         self.antagonists = sorted(s.arguments[0].string for s in shown
                                   if s.match('antagonistCountry', 1))
 
-        # the stated premises (assume.lp, --assume runs): at most one
-        # by construction, confessed before the telling
+        # the stated premises (assume.lp): at most one by
+        # construction, confessed before the telling
         self.assumptions = []
         for s in shown:
             if not s.match('assumption', 1):
@@ -236,6 +252,22 @@ class Scenario:
     def _sentence(self, text):
         return text[0].upper() + text[1:] + '.'
 
+    @staticmethod
+    def _table(headers, rows, indent='  '):
+        """A light monospace box table; no rows -> no table at all."""
+        if not rows:
+            return []
+        cols = list(zip(*([headers] + rows)))
+        widths = [max(len(str(c)) for c in col) for col in cols]
+        def row(cells):
+            return (indent + '│ ' + ' │ '.join(
+                str(c).ljust(w) for c, w in zip(cells, widths)) + ' │')
+        def rule(left, mid, right):
+            return indent + left + mid.join(
+                '─' * (w + 2) for w in widths) + right
+        return ([rule('┌', '┬', '┐'), row(headers), rule('├', '┼', '┤')]
+                + [row(r) for r in rows] + [rule('└', '┴', '┘')])
+
     # --- narration ----------------------------------------------------------
 
     def narrate(self):
@@ -250,7 +282,15 @@ class Scenario:
                              + phrase.format(*map(self.pretty, args))
                              + '.')
         lines.append('The world today:')
-        lines += [f'  - {p}' for p in self._setting()]
+        between, within = self._setting()
+        if between:
+            lines.append('  Between countries:')
+            lines += self._table(('Parties', 'Standing'), between)
+        if within:
+            lines.append('  Within countries:')
+            lines += self._table(('Country', 'Condition'), within)
+        if not (between or within):
+            lines.append('  (a quiet world — no standing relations of note)')
         lines.append('The story:')
         prev_reason = None
         for beat, ai in enumerate(self.plan.actions, 1):
@@ -299,9 +339,10 @@ class Scenario:
         return self.REASON_PHRASES[kind].format(*map(self.pretty, args))
 
     def _setting(self):
-        """Plain phrases for the dynamic opening state. Static traits
-        (adjacent, allied, dependent, ...) are scenario-invariant and
-        stay out of the telling."""
+        """The dynamic opening state as two lists of table rows —
+        relations BETWEEN countries and conditions WITHIN one. Static
+        traits (adjacent, allied, dependent, ...) are scenario-invariant
+        and stay out of the telling."""
         by_fluent, econ = defaultdict(list), {}
         for expr, val in self.task.explicit_initial_values.items():
             args = [str(a) for a in expr.args]
@@ -310,26 +351,27 @@ class Scenario:
             elif val.is_true():
                 by_fluent[expr.fluent().name].append(args)
 
-        phrases, seen = [], set()
-        for name, phrase in self.SYMMETRIC_PHRASES.items():
+        between, seen = [], set()
+        for name, standing in self.SYMMETRIC_STANDING.items():
             for args in by_fluent.get(name, []):
-                pair = tuple(sorted(args))   # one phrase per symmetric pair
+                pair = tuple(sorted(args))   # one row per symmetric pair
                 if (name, pair) in seen:
                     continue
                 seen.add((name, pair))
-                phrases.append(phrase.format(*map(self.pretty, pair)))
-        for name, phrase in self.DIRECTED_PHRASES.items():
+                between.append((f'{self.pretty(pair[0])} & '
+                                f'{self.pretty(pair[1])}', standing))
+        for name, standing in self.DIRECTED_STANDING.items():
             for args in by_fluent.get(name, []):
-                phrases.append(phrase.format(*map(self.pretty, args)))
+                between.append((f'{self.pretty(args[0])} → '
+                                f'{self.pretty(args[1])}', standing))
+
+        within = []
         for args in by_fluent.get('mobilized', []):
-            phrases.append(
-                f'{self.pretty(args[0])} has forces massed against '
-                f'{self.pretty(args[1])}' if len(args) == 2 else
-                f'{self.pretty(args[0])} is on a war footing')
+            within.append((self.pretty(args[0]),
+                           f'forces massed against {self.pretty(args[1])}'
+                           if len(args) == 2 else 'on a war footing'))
         for args in by_fluent.get('discontent', []):
-            phrases.append(
-                f'popular discontent simmers in {self.pretty(args[1])}')
-        if econ:
-            phrases.append('economies: ' + ', '.join(
-                f'{self.pretty(c)} {v}' for c, v in sorted(econ.items())))
-        return phrases
+            within.append((self.pretty(args[1]), 'popular discontent'))
+        for c, v in sorted(econ.items()):
+            within.append((self.pretty(c), f'economy {v}'))
+        return between, within

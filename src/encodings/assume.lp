@@ -1,4 +1,6 @@
-%% assume.lp -- one stated premise the record cannot show (--assume).
+%% assume.lp -- one stated premise the record cannot show. The
+%% license stands while this file is loaded; rename it out of
+%% encodings/ to withdraw it.
 %%
 %% Not a seventh family: a LICENSE. Motive is the one thing the news
 %% feed cannot see, so the analyst may posit ONE unobservable premise
@@ -34,13 +36,10 @@
 
 #program base.
 
-% the license: dark unless the driver runs --assume
-#external assumeMode.
-
 % the menu, and the one-premise cap
 candidatePremise(quiet_understanding(S,T)) :- country(S), country(T), S < T.
 candidatePremise(domestic_turn(S))         :- country(S).
-0 { posit(A) : candidatePremise(A) } 1 :- assumeMode.
+0 { posit(A) : candidatePremise(A) } 1.
 
 % parsimony doubling as the necessity gate: above the ordinariness
 % tiebreak, below the story tiers — an idle premise is never stated,

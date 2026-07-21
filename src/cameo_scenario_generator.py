@@ -154,13 +154,13 @@ class CAMEOScenarioGenerator:
         name or a list of them, same spelling: each needs the focal,
         each must clash with it at least once, and the focal-
         antagonist dyads carry as much of the telling as the
-        families admit — antagonist.lp). assume (default False)
-        licenses ONE stated premise the record cannot show
-        (assume.lp): the solve then searches premised and
-        premise-free stories together, and the premise stands only
-        if no premise-free story matches the story tiers — posits
-        are minimized above the ordinariness tiebreak."""
-        self.assume = bool(args.get('assume', False))
+        families admit — antagonist.lp). The assumption license
+        (assume.lp, loaded with the rest of encodings/) stands by
+        default: the solve searches premised and premise-free
+        stories together, and a premise is stated only if no
+        premise-free story matches the story tiers — posits are
+        minimized above the ordinariness tiebreak. Rename assume.lp
+        out of encodings/ to withdraw the license."""
         self.focal = args.get('focal')
         antagonist = args.get('antagonist')
         self.antagonists = ([antagonist] if isinstance(antagonist, str)
@@ -242,12 +242,6 @@ class CAMEOScenarioGenerator:
         parts += [('step', [clingo.Number(t)]) for t in range(1, self.horizon + 1)]
         self.ctl.ground(parts)
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
-        # the assumption license (assume.lp): lit on --assume runs,
-        # dark otherwise — necessity is the objective ladder's
-        # business (posits minimized above the ordinariness tiebreak),
-        # so one solve serves both modes
-        self.ctl.assign_external(clingo.Function('assumeMode'),
-                                 self.assume)
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
@@ -359,12 +353,12 @@ class CAMEOScenarioGenerator:
         `budget` seconds stands in for the optimum. None if the task
         admits no sound story.
 
-        With assume=True the license is lit (assume.lp) and the same
-        one solve searches premised and premise-free stories
-        together: posits are minimized between the story tiers and
-        the ordinariness tiebreak, so a premised story is admitted
-        only if no premise-free story matches it on the story tiers
-        — a premise may buy story (breadth, spine, stakes), never
+        Under the standing assumption license (assume.lp) the same
+        solve searches premised and premise-free stories together:
+        posits are minimized between the story tiers and the
+        ordinariness tiebreak, so a premised story is admitted only
+        if no premise-free story matches it on the story tiers — a
+        premise may buy story (breadth, spine, stakes), never
         polish."""
         best, _ = self._solve(budget)
         if best is not None and validate:
