@@ -12,7 +12,9 @@
 %%   * hard constraint: at least one serious coercive beat (ladder
 %%     level 2+) against the protagonist -- an opposing force that
 %%     never
-%%     opposes is a bystander, not a role
+%%     opposes is a bystander, not a role. A clash the protagonist
+%%     concedes to within two beats does not count: a demand
+%%     manufactured to be conceded to is scripted opposition
 %%   * objective (@3): prefer stories where the protagonist-
 %%     antagonist
 %%     dyad carries beats in BOTH directions -- clash and response,
@@ -54,8 +56,14 @@ antagonistClash(A,t) :- dyad(N,A,F,t), antagonist(A), protagonist(F), escalation
 
 % EVERY named antagonist must oppose: a bystander is not a role,
 % and with several antagonists the demand is per-country — an
-% encircling cast cannot ride on one member's aggression
-hasClash(A) :- antagonistClash(A,_).
+% encircling cast cannot ride on one member's aggression. A clash
+% the protagonist buys off within two beats punches no ticket: a
+% demand that exists only to be conceded to is scripted opposition,
+% not an opposing force (the fold is still legal, still scores the
+% exchange — it just cannot be the role's sole credential)
+boughtOff(A,TT) :- antagonistClash(A,TT), event2("concede_demand",F,A,T2),
+                   protagonist(F), T2 > TT, T2 <= TT+2.
+hasClash(A) :- antagonistClash(A,TT), not boughtOff(A,TT).
 :- query(t), antagonist(A), not hasClash(A).
 
 % the dynamics: an EXCHANGE, not a monologue — a spine beat scores

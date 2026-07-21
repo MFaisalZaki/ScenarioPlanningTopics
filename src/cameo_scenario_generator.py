@@ -384,10 +384,8 @@ class CAMEOScenarioGenerator:
                 if model is None:
                     break
                 shown = model.symbols(shown=True)
-                plan = self.planner._extract_plan(
-                    {s for s in shown if s.match('occurs', 2)})
-                best = Scenario(self.task, plan, shown,
-                                horizon=self.horizon)
+                plan = self.planner._extract_plan(shown)
+                best = Scenario(self.task, plan, shown, horizon=self.horizon)
                 cost = list(model.cost)
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound story IS the answer

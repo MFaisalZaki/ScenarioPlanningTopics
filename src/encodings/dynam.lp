@@ -4,7 +4,8 @@
 %%   ladder_jump    a war move with no conflict, prelude, or
 %%                  standing pressure behind it
 %%   flip_flop      re-escalating within two beats of a
-%%                  de-escalation (either direction on the pair)
+%%                  de-escalation (either direction on the pair) or
+%%                  of the pair's own mediation
 %%   bad_faith      the pair's relation stepped down and back up
 %%                  within three beats via quiet low-level moves
 %%   truce_broken   a war-level move within three beats of a
@@ -57,6 +58,13 @@ deescalationBeat(S,T,t) :- event2("ceasefire",S,T,t).
 deescalationBeat(S,T,t) :- event2("demobilize",S,T,t).
 deescalationBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
 deescalationBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
+% ...and the settle itself: negotiate was the one step-down class
+% missing here, and the optimizer threaded it exactly — a demand
+% three beats after the deescalate (outside this window) with the
+% unlisted normalize in between, loud enough for bad_faith's
+% exemption. A dispute settled to normal and re-soured within two
+% beats is the same wiggle whatever settled it
+deescalationBeat(S,T,t) :- event2("negotiate",S,T,t).
 % capitulation is a de-escalation too: the fold that ends a campaign.
 % Without these, a role's obligatory clash scheduled itself AFTER the
 % surrender (counter-sanctions two beats past the white flag, lvl 2 --
@@ -74,6 +82,21 @@ implausibility(dynam, flip_flop(S,T), t, 4) :-
 % same breadth the mover's own reversal would)
 implausibility(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), escalationLevel(N,L), L >= 2, deescalationBeat(T,S,TT), TT >= t-2, TT < t.
+
+% a mediation settles the MEDIATED pair -- for this window only. A
+% brokered pair re-escalating within two beats of the reopened
+% channel is the same wiggle (channels reopened; forces massed the
+% next week), and it was the cheapest unpriced move left once the
+% settle classes joined the list above. Deliberately NOT a
+% deescalationBeat: a mediation answers nothing (dangling stays the
+% pair's own business -- a rarity-1 broker beat must not launder an
+% unanswered provocation)
+brokeredPair(S,T,t) :- event3("mediate",M,S,T,t).
+brokeredPair(S,T,t) :- event3("mediate_conflict",M,S,T,t).
+implausibility(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, brokeredPair(S,T,TT), TT >= t-2, TT < t.
+implausibility(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, brokeredPair(T,S,TT), TT >= t-2, TT < t.
 
 % the CLASS-BLIND wiggle: the ladder itself stepped down and back up
 % on the same dyad within three beats — settle-then-re-sour reads as

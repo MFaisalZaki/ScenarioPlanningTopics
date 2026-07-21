@@ -141,21 +141,6 @@ class Scenario:
             "{0}'s government has quietly turned toward calm abroad",
     }
 
-    # opening-state phrasings for the dynamic relations
-    SYMMETRIC_PHRASES = {
-        'tense':       'relations between {0} and {1} are tense',
-        'hostile':     '{0} and {1} are openly hostile',
-        'in-conflict': '{0} and {1} are at war',
-        'partners':    '{0} and {1} are trading partners',
-        'talks':       '{0} and {1} have open channels',
-        'allied':      '{0} and {1} are allies',
-    }
-    DIRECTED_PHRASES = {
-        'sanctions': '{0} has sanctions on {1}',
-        'aid':       '{0} is providing aid to {1}',
-        'occupies':  '{0} occupies {1}',
-    }
-
     # compact standings for the opening-state tables — the sharpest
     # first, so the eye meets war before it meets open channels
     SYMMETRIC_STANDING = {
@@ -282,14 +267,11 @@ class Scenario:
                              + phrase.format(*map(self.pretty, args))
                              + '.')
         lines.append('The world today:')
-        between, within = self._setting()
-        if between:
-            lines.append('  Between countries:')
-            lines += self._table(('Parties', 'Standing'), between)
-        if within:
-            lines.append('  Within countries:')
-            lines += self._table(('Country', 'Condition'), within)
-        if not (between or within):
+        sections = self._setting()
+        for label, headers, rows in sections:
+            lines.append(f'  {label}:')
+            lines += self._table(headers, rows)
+        if not sections:
             lines.append('  (a quiet world — no standing relations of note)')
         lines.append('The story:')
         prev_reason = None
@@ -339,31 +321,20 @@ class Scenario:
         return self.REASON_PHRASES[kind].format(*map(self.pretty, args))
 
     def _setting(self):
-        """The dynamic opening state as two lists of table rows —
-        relations BETWEEN countries and conditions WITHIN one. Static
-        traits (adjacent, allied, dependent, ...) are scenario-invariant
-        and stay out of the telling."""
+        """The dynamic opening state as non-empty table sections, each
+        a (label, headers, rows) triple: relations BETWEEN countries and
+        conditions WITHIN one. Static traits (adjacent, allied,
+        dependent, ...) are scenario-invariant and stay out of the
+        telling."""
         by_fluent, econ = defaultdict(list), {}
         for expr, val in self.task.explicit_initial_values.items():
             args = [str(a) for a in expr.args]
             if expr.fluent().name == 'economy':
-                econ[args[0]] = val
+                econ[args[0]] = int(str(val))
             elif val.is_true():
                 by_fluent[expr.fluent().name].append(args)
 
-        between, seen = [], set()
-        for name, standing in self.SYMMETRIC_STANDING.items():
-            for args in by_fluent.get(name, []):
-                pair = tuple(sorted(args))   # one row per symmetric pair
-                if (name, pair) in seen:
-                    continue
-                seen.add((name, pair))
-                between.append((f'{self.pretty(pair[0])} & '
-                                f'{self.pretty(pair[1])}', standing))
-        for name, standing in self.DIRECTED_STANDING.items():
-            for args in by_fluent.get(name, []):
-                between.append((f'{self.pretty(args[0])} → '
-                                f'{self.pretty(args[1])}', standing))
+        matrix = self._relation_matrix(by_fluent)
 
         within = []
         for args in by_fluent.get('mobilized', []):
@@ -373,5 +344,55 @@ class Scenario:
         for args in by_fluent.get('discontent', []):
             within.append((self.pretty(args[1]), 'popular discontent'))
         for c, v in sorted(econ.items()):
-            within.append((self.pretty(c), f'economy {v}'))
-        return between, within
+            within.append((self.pretty(c),
+                           f'{self._economy_band(v)} economy ({v})'))
+
+        sections = []
+        if matrix:
+            sections.append(('Between countries (row → column)', *matrix))
+        if within:
+            sections.append(
+                ('Within countries', ('Country', 'Condition'), within))
+        return sections
+
+    def _relation_matrix(self, by_fluent):
+        """The between-country standings as a country×column matrix —
+        each cell is the row country's standing toward the column,
+        symmetric relations (at war, allies, ...) filling both sides of
+        the diagonal, directed ones (sanctions, aid, occupation) the
+        row→column side only. Returns (headers, rows), or None if no
+        relation stands. The diagonal is a bare dot."""
+        cells, countries, seen = defaultdict(list), set(), set()
+        for mapping, symmetric in ((self.SYMMETRIC_STANDING, True),
+                                   (self.DIRECTED_STANDING, False)):
+            for name, standing in mapping.items():
+                for a, b in by_fluent.get(name, []):
+                    countries.update((a, b))
+                    if not symmetric:
+                        cells[(a, b)].append(standing)
+                        continue
+                    pair = tuple(sorted((a, b)))   # one entry per pair
+                    if (name, pair) in seen:
+                        continue
+                    seen.add((name, pair))
+                    cells[(a, b)].append(standing)
+                    cells[(b, a)].append(standing)
+        if not cells:
+            return None
+        order = sorted(countries)
+        headers = ('',) + tuple(self.pretty(c) for c in order)
+        rows = [(self.pretty(r),) + tuple(
+                    '·' if r == c else ', '.join(cells.get((r, c), []))
+                    for c in order)
+                for r in order]
+        return headers, rows
+
+    @staticmethod
+    def _economy_band(x):
+        """A word for the economy index. The lower cuts are the gates
+        the encodings actually read (rational.lp <=0 exploitable,
+        motive.lp <=1 strain / <=3 weak, doctrine.lp >=4 sound enough to
+        hold a ceasefire); the steady/strong split at 6 is cosmetic —
+        no encoding looks above 4."""
+        return ('collapsed' if x <= 0 else 'reeling' if x <= 1 else
+                'strained' if x <= 3 else 'steady' if x <= 6 else 'strong')
