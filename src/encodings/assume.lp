@@ -10,11 +10,13 @@
 %%
 %% No budget; four disciplines instead (from abductive logic
 %% programming and default logic):
-%%   necessity  the driver solves twice -- once with assumeMode off
-%%              (the premise-free control), once on. The premised
-%%              story stands only if it strictly beats the control
-%%              above the ordinariness tier: a premise may buy
-%%              story, never polish.
+%%   necessity  enforced by the objective ladder itself: posits are
+%%              minimized at @0, below the story tiers and ABOVE the
+%%              ordinariness tiebreak (@-1, generate.lp). One solve
+%%              searches premised and premise-free stories together,
+%%              and the optimizer settles the story tiers first, so
+%%              a premise survives only where no premise-free story
+%%              matches them: a premise may buy story, never polish.
 %%   rebuttal   the story itself must not contradict the premise
 %%              (the assumed dove does not swing). The record never
 %%              rebuts -- a back channel amid open war is Oslo.
@@ -22,8 +24,9 @@
 %%              beat's excuse is ad hoc. Counted at the source, not
 %%              net of the record, so an arc-organizing premise can
 %%              pass even though thread carries its later beats.
-%%   parsimony  fewest premises, at the very bottom of the stack
-%%              (@-1): a posit that buys nothing is never stated.
+%%   parsimony  the same @0 minimize read from the other side:
+%%              among premised optima, fewest premises — a posit
+%%              that buys nothing is never stated.
 %%
 %% One premise per scenario: a story that needs two counterfactuals
 %% is two stories. The premise rides the drivenBy ledger and the
@@ -31,7 +34,7 @@
 
 #program base.
 
-% the two-shot gate: the driver solves the control with this dark
+% the license: dark unless the driver runs --assume
 #external assumeMode.
 
 % the menu, and the one-premise cap
@@ -39,8 +42,10 @@ candidatePremise(quiet_understanding(S,T)) :- country(S), country(T), S < T.
 candidatePremise(domestic_turn(S))         :- country(S).
 0 { posit(A) : candidatePremise(A) } 1 :- assumeMode.
 
-% parsimony, beneath everything: an idle premise is never stated
-#minimize { 1@-1,A : posit(A) }.
+% parsimony doubling as the necessity gate: above the ordinariness
+% tiebreak, below the story tiers — an idle premise is never stated,
+% and a premise-free story that matches the story tiers always wins
+#minimize { 1@0,A : posit(A) }.
 
 #show assumption(A) : posit(A).
 

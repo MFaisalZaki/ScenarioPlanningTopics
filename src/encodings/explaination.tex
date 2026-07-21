@@ -671,11 +671,12 @@ in a causally connected beat bids a fixed cast weight (participation, not
 presence: a solo recover cameo earns nothing)\\
 @1 & world breadth & among equals, prefer the telling that leaves the
 most standing relations net-changed\\
-@0 & ordinariness & among tied tellings, the one that spends the least
+@0 & premise parsimony & fewest stated premises---the necessity gate:
+sitting above ordinariness, it evicts any premise a premise-free story
+can match (\texttt{--assume} runs only; Sec.~\ref{sec:assume})\\
+@$-1$ & ordinariness & among tied tellings, the one that spends the least
 implausibility (Sec.~\ref{sec:position}: a tiebreak, never a trade
 against coverage)\\
-@$-1$ & premise parsimony & fewest stated premises
-(\texttt{--assume} runs only; Sec.~\ref{sec:assume})\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -725,12 +726,14 @@ the abduction literature, three clauses deep:
 
 \begin{itemize}
 \item \emph{Necessity} (abductive logic programming: Kakas, Kowalski
-\& Toni 1992; Poole's \emph{Theorist} 1988). The driver solves twice:
-a premise-free control on half the budget, then the licensed search.
-The premised story stands only if it strictly beats the control
-\emph{above} the ordinariness tier---a premise may buy story (breadth,
-spine, stakes), never polish. Farming is not priced out; it is
-impossible by construction.
+\& Toni 1992; Poole's \emph{Theorist} 1988). Enforced by the
+objective ladder itself: posits are minimized at tier $@0$, below
+the story tiers and \emph{above} the ordinariness tiebreak, and one
+solve searches premised and premise-free stories together. The
+optimizer settles the story tiers first, so a premise survives only
+where no premise-free story matches them---a premise may buy story
+(breadth, spine, stakes), never polish. Farming is not priced out;
+it is impossible by construction.
 \item \emph{Rebuttal} (Reiter's default logic, 1980). A premise the
 telling itself contradicts is refused as an integrity constraint: the
 assumed dove does not swing, the quiet partners trade no blows. The
@@ -745,9 +748,10 @@ then wears the record's coat on every beat downstream---netting out
 credit away, and no arc-organizing premise could ever pass.
 \end{itemize}
 
-Parsimony---ALP's minimal $\Delta$---sits at tier $@{-1}$, beneath
-even ordinariness: an idle premise is never stated, and no story
-objective ever bends to avoid one. The weighted-cost alternative
+Parsimony---ALP's minimal $\Delta$---is the same $@0$ minimize read
+from the other side: among premised optima, fewest premises---an idle
+premise is never stated, and no story objective ever bends to avoid
+one. The weighted-cost alternative
 (weighted abduction, Hobbs et al.\ 1993) was considered and rejected:
 a price on premises reopens exactly the trade the family budgets
 exist to forbid.

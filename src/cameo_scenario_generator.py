@@ -156,10 +156,10 @@ class CAMEOScenarioGenerator:
         antagonist dyads carry as much of the telling as the
         families admit — antagonist.lp). assume (default False)
         licenses ONE stated premise the record cannot show
-        (assume.lp): outcome() then solves twice — premise-free
-        control, then premised — and the premised story stands only
-        if it strictly beats the control above the ordinariness
-        tier."""
+        (assume.lp): the solve then searches premised and
+        premise-free stories together, and the premise stands only
+        if no premise-free story matches the story tiers — posits
+        are minimized above the ordinariness tiebreak."""
         self.assume = bool(args.get('assume', False))
         self.focal = args.get('focal')
         antagonist = args.get('antagonist')
@@ -242,9 +242,12 @@ class CAMEOScenarioGenerator:
         parts += [('step', [clingo.Number(t)]) for t in range(1, self.horizon + 1)]
         self.ctl.ground(parts)
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
-        # the assumption license (assume.lp) stays dark unless the
-        # two-shot protocol in outcome() lights it
-        self.ctl.assign_external(clingo.Function('assumeMode'), False)
+        # the assumption license (assume.lp): lit on --assume runs,
+        # dark otherwise — necessity is the objective ladder's
+        # business (posits minimized above the ordinariness tiebreak),
+        # so one solve serves both modes
+        self.ctl.assign_external(clingo.Function('assumeMode'),
+                                 self.assume)
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
@@ -356,29 +359,14 @@ class CAMEOScenarioGenerator:
         `budget` seconds stands in for the optimum. None if the task
         admits no sound story.
 
-        With assume=True this is two-shot abduction (assume.lp): the
-        premise-free control solves first on half the budget, then the
-        license lights and the premised search takes the rest. The
-        premised story is admitted only if the control failed outright
-        or it strictly beats the control's cost above the ordinariness
-        tier — a premise may buy story (breadth, spine, stakes),
-        never polish."""
-        if not self.assume:
-            best, _ = self._solve(budget)
-        else:
-            start = time.monotonic()
-            control, ccost = self._solve(
-                None if budget is None else budget / 2)
-            self.ctl.assign_external(clingo.Function('assumeMode'), True)
-            left = (None if budget is None
-                    else max(budget - (time.monotonic() - start), 0.0))
-            premised, pcost = self._solve(left)
-            best = control
-            # the story tiers only: the last two cost entries are the
-            # ordinariness tiebreak (@0) and premise parsimony (@-1)
-            if premised is not None and (
-                    control is None or pcost[:-2] < ccost[:-2]):
-                best = premised
+        With assume=True the license is lit (assume.lp) and the same
+        one solve searches premised and premise-free stories
+        together: posits are minimized between the story tiers and
+        the ordinariness tiebreak, so a premised story is admitted
+        only if no premise-free story matches it on the story tiers
+        — a premise may buy story (breadth, spine, stakes), never
+        polish."""
+        best, _ = self._solve(budget)
         if best is not None and validate:
             ok, reason = self.planner.validate(best.plan)
             assert ok, f'ASP model failed UP validation: {reason}'

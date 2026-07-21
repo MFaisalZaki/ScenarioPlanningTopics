@@ -18,7 +18,9 @@
 %%       affiliativeStake(S,T)   S wants good relations with T
 %%       adversarialStake(S,T)   S has a reason to pressure T
 %%   * the objectives: motives served and cast size at @2, world
-%%     breadth at @1, least total implausibility as the @0 tiebreak
+%%     breadth at @1, premise parsimony at @0 (assume.lp — doubling
+%%     as the necessity gate), least total implausibility as the
+%%     @-1 tiebreak
 %%
 %% Realism itself lives in the family files. Each one derives
 %% implausibility(Family, Reason, T, Weight) verdicts and caps their
@@ -198,16 +200,17 @@ inPlot(TT)    :- query(t), supports(TT,_).
 castMember(C) :- query(t), dyad(_,C,_,TT), inPlot(TT).
 #maximize { 8@2,C : castMember(C) }.
 
-% ...and the ORDINARINESS TIEBREAK, at the very bottom of the stack:
-% among stories the question tiers above have tied, prefer the one
-% that spends the least implausibility. The budgets stay the law and
-% this must never trade coverage for blandness (hence strictly below
-% breadth) — it exists because a budget alone leaves the solver
-% INDIFFERENT between an ordinary telling and a bizarre-but-
-% admissible one that reach the same objectives: a superpower's
-% concession and a consultation both opened the same channel, and
-% nothing preferred the cheaper story
-#minimize { W@0,F,R,TT : implausibility(F,R,TT,W) }.
+% ...and the ORDINARINESS TIEBREAK, at the very bottom of the stack
+% — below even assume.lp's premise parsimony at @0, so a premise can
+% never be stated just to buy polish: among stories the question
+% tiers above have tied, prefer the one that spends the least
+% implausibility. The budgets stay the law and this must never trade
+% coverage for blandness (hence strictly below breadth) — it exists
+% because a budget alone leaves the solver INDIFFERENT between an
+% ordinary telling and a bizarre-but-admissible one that reach the
+% same objectives: a superpower's concession and a consultation both
+% opened the same channel, and nothing preferred the cheaper story
+#minimize { W@-1,F,R,TT : implausibility(F,R,TT,W) }.
 
 %% ========================================================================
 #script (python)
