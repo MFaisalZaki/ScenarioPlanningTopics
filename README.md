@@ -150,9 +150,10 @@ their asking fact):
 | `doctrine.lp` | the IR-theory family: priors the record cannot see — ripeness, audience costs, abandonment, gunboat restraint |
 | `motive.lp` | the motive family: conciliation needs a driver, and beats speak their reasons (`drivenBy/2`, the narration's leading clauses) |
 | `rational.lp` | the actor-consistency family: no own goals — no kicking the fallen, no punishing fresh concessions, no coercing your own stakes |
-| `focal.lp` | the protagonist question: `--focal` names whose window it is (`focalCountry/1`) |
-| `antagonist.lp` | the opposing force: each `--antagonist` must clash with the focal, and their dyads carry the spine of the telling (`antagonistCountry/1`) |
-| `assume.lp` | the analyst's stated premise — a license, not a family: ONE unrecorded premise, admitted only if it strictly buys story (`--assume`, the `assumeMode` external) |
+| `protagonist.lp` | the protagonist question: `--focal` names whose window it is, or the solver elects one, record-gated to the week's heaviest-covered countries (`focalCountry/1`) |
+| `antagonist.lp` | the opposing force: named (`--antagonist`) or elected from the record's contested dyads; each must clash with the focal (a clash the focal buys off within two beats punches no ticket), and answered contests bid at the spine |
+| `supporter.lp` | the supporting cast: named (`--ally`) or elected from the record's momentum dyads; every holder must help, an elected one must matter to the contest |
+| `assume.lp` | the stated premise — a license, not a family: ONE unrecorded premise (a quiet understanding, a domestic turn, a hidden grievance, a domestic hardening), admitted only if no premise-free story matches the story tiers; rename the file out of `encodings/` to withdraw the license |
 
 ## Step 3 — the solve
 
@@ -160,12 +161,12 @@ The families gate; the objectives pick among the admissible:
 
 | Priority | Objective |
 |---|---|
-| @4 | the focal question (with `--focal`): the focal's standing ends moved with as many counterparts as the world admits |
-| @3 | the antagonist spine (with `--antagonist`): the focal–antagonist contest carries as much of the telling as the families allow |
+| @4 | the focal question: the focal's standing ends moved with as many counterparts as the world admits |
+| @3 | the contest spine: exchanges on the focal–antagonist dyads, each answered antagonist's bid, and each engaged supporter's — clash and response, on every front the story can honestly answer |
 | @2 | **stakes and cast**: motives realized at the window's close, weighted by worth, with the breadth of the acting cast riding the same tier |
 | @1 | **breadth**: as many net relation shifts as the world, the record and the families together admit |
-| @0 | ordinariness: among equally wide tellings, the least implausible one — the same family weights, as a tiebreak |
-| @-1 | premise parsimony (with `--assume`): a premise is spent only if it bought story |
+| @0 | premise parsimony, doubling as the necessity gate: a premise survives only where no premise-free story matches the tiers above |
+| @-1 | ordinariness: among equally wide tellings, the least implausible one — the same family weights, as a tiebreak |
 
 With no objectives grounded the solve is pure satisfaction and the
 first sound admissible story stands — one admissible story is as
@@ -230,9 +231,10 @@ most extensions touch one layer.
    the dump's `implaus/4` ledger prices the new action as intended.
 
 **A different standing question**: the standing objectives live in
-`generate.lp`'s objectives section; the focal, antagonist and
-premise questions are flags (`--focal`, `--antagonist`,
-`--assume`), one fact each.
+`generate.lp`'s objectives section; the role questions are asked by
+default (solver-elected, record-gated) and overridden by flags
+(`--focal`, `--antagonist`, `--ally`), one fact each; the premise
+license is the presence of `assume.lp` itself.
 
 **New countries or a variant world**: extend the grounder's tables
 (`COUNTRY_NAMES`, `ADJACENT`, `ALLIED`, GDP/milex, …) — or subclass
@@ -254,10 +256,15 @@ venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
 | `--as-of YYYY-MM-DD` | anchor the week historically — reproducible from the cache |
 | `--horizon N` | story length in beats — each beat is a week (a maximum, not a quota; default 5, ~13 = one quarter is the practical ceiling) |
 | `--history-weeks N` | weeks of archive behind the data-derived rates — per-root rarity and the ladder drift gate (default 26; 0 skips the walk; the first walk downloads, the aggregates cache makes reruns instant) |
-| `--focal C` | the protagonist: the story maximizes how much the window moves it, and the report names whose week it was |
-| `--antagonist C …` | the opposing force(s), each must clash with the focal (needs `--focal`) |
-| `--assume` | license ONE stated premise the record cannot show; kept only if it strictly beats the premise-free best |
+| `--focal C` | the protagonist: the story maximizes how much the window moves it, and the report names whose week it was (omit and the solver elects one, record-gated to the week's heaviest-covered countries) |
+| `--antagonist C …` | the opposing force(s), each must clash with the focal (omit and the solver casts one or more from the record's contested dyads) |
+| `--ally C …` | the supporting cast, each must help the focal (omit and the solver casts supporters from the record's momentum dyads — only ones whose help lands on the contest) |
 | `--budget S` | seconds of solving (default 300) |
+
+The assumption license needs no flag: `assume.lp` stands while it is
+loaded (rename it out of `encodings/` to withdraw it), and a premise
+is stated only when no premise-free story matches the story tiers —
+the report then opens by confessing it.
 
 The standing question needs no flags — the objectives ship in
 `generate.lp`. If no sound story appears, either the window admits
@@ -270,3 +277,52 @@ family budgets, the objective stack, and the academic references
 behind the model — see
 [`src/encodings/explaination.pdf`](src/encodings/explaination.pdf)
 (source: `explaination.tex`).
+
+## The road to maturity
+
+The architecture is complete; the evidence is one week deep. What
+remains, in the order it should happen:
+
+- [ ] **Check in the regression suite.** Every story the system was
+  ever wrong about, as executable probes: the banned tellings
+  (the unexplained blitz, the thaw–demand–concede whipsaw, the
+  mediate-then-mobilize) asserted UNSAT; the surviving tellings
+  (the counter-mobilization crisis arc) asserted SAT; the
+  premise-fire and forced-engagement probes asserted to produce
+  their atoms. One script, run in minutes, judging every future
+  encoding change against the full case law.
+- [ ] **Run the cross-week campaign.** The generator has lived a
+  single week (2026-07-21, six countries). Sweep `--as-of` across
+  10–20 archive weeks and 2–3 casts — including one without the
+  United States, so the elections meet a week with no obvious
+  hegemon. Keep every story with its ledger. Triage: new farms,
+  wrong-reading elections, storyless weeks, budgets that always or
+  never bind.
+- [ ] **Backtest as containment, not forecasting.** Generate for
+  week T from data through T only; then ask (a) was the realized
+  T+1..T+h admissible under the same family gates? (b) does its
+  implausibility ledger sit in the same range the generator's
+  stories do? Reality failing the gates indicts the families;
+  generated stories systematically tamer or wilder than realized
+  weeks indicts the budgets. Add one blind ablation study: full
+  system vs one-family-off, pairwise human preference — every
+  family earns its complexity or loses it.
+- [ ] **Diversity: from the best story to the space of stories.**
+  The analyst's question is a portfolio of k genuinely different
+  plausible futures, not the argmax. Enumerate near-optimal models
+  under pairwise difference constraints (different spines,
+  different premises, different endings) and measure the
+  difference where it matters.
+- [ ] **Calibrate from the archive, not by hand.** The bids (4 / 2 /
+  8), the family budgets, flip-flop's two-beat window, the
+  half-max coverage gate — all first guesses. The principled
+  version: real recorded weeks must score ordinary under the
+  families while shuffled weeks score badly, and the constants
+  that best separate them win. The cross-week campaign generates
+  exactly this data.
+- [ ] **Engineering hygiene.** Time-to-first-model at horizon 15 is
+  1–2 minutes (short budgets are a coin flip) — consider
+  incremental horizon deepening for anytime length as well as
+  anytime quality. Two seams to keep documented: doctrine constant
+  names live in the PDDL, values in `GdeltGrounder.DOCTRINE`; the
+  sandbox dump is overwritten per date.
