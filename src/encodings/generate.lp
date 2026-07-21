@@ -1,26 +1,36 @@
-%% generate.lp -- the engine: generation mechanics, shared vocabulary,
-%% and the standing objectives. Minimal PLAUSIBLE single-scenario
-%% generation for a plasp-style task:
+%% generate.lp -- core engine: event generation, shared vocabulary,
+%% and the optimization objectives.
 %%
-%%   clingo src/encodings/*.lp TASK.lp       (clingo binary with python)
+%% Run: clingo src/encodings/*.lp TASK.lp   (python-enabled clingo)
 %%
-%% Plausibility lives in the FAMILY files, one family per file: each
-%% reifies its verdicts as implaus(Fam,Why,T,W) and caps them with a
-%% hard per-family budget (defaults are tight; loosen with
-%% -c b_freq=30 etc.). Families never trade off against each other,
-%% and this file prices nothing: it supplies the choice rule and the
-%% pacing, the projections every family reads (occN, dyad, h1/h2,
-%% econ, touch, actor), the causal chain (grounded/supports), the
-%% stake vocabulary (stakeWith/advStake, from the driver's motive/3
-%% facts), and the objectives -- stakes first (@2, the cast riding
-%% the same tier), breadth after (@1).
-%%   freq      base-rate rarity of event classes
-%%   coher     no bolts from the blue (unmotivated hostility)
-%%   rational  actor consistency
-%%   dynam     escalation shape (no ladder jumps, flip-flops, broken truces)
-%%   doctrine  IR-theory priors (ripeness, audience costs, abandonment)
-%%   motive    conciliation needs a driver (no thaw from nowhere)
-%% Optional: --sign-def=rnd --seed=7 to vary which scenario you get.
+%% This file provides:
+%%   * generation: at most one action per step, no gaps once the
+%%     story stops, and every beat must actually change the world
+%%   * shared projections the family files read:
+%%       event1..event4          occurs/2 unpacked into name + args
+%%       eventName, involved, actor, dyad (actor->target beats)
+%%       holds1/holds2           true boolean fluents, by name
+%%       economy                 numeric economy level per country
+%%       interacted / recentlyInteracted   pair-contact memory
+%%   * the causal chain (written/standingWrite/supports/grounded):
+%%     which earlier beat each beat follows from
+%%   * stake vocabulary from the driver's motive/3 facts:
+%%       affiliativeStake(S,T)   S wants good relations with T
+%%       adversarialStake(S,T)   S has a reason to pressure T
+%%   * the objectives: motives served and cast size at @2, world
+%%     breadth at @1, least total implausibility as the @0 tiebreak
+%%
+%% Realism itself lives in the family files. Each one derives
+%% implausibility(Family, Reason, T, Weight) verdicts and caps their
+%% sum with its own hard budget (loosen with -c b_freq=30 etc.);
+%% families never trade off against each other:
+%%   freq      is this kind of event rare in the record?
+%%   coher     no unprovoked hostility
+%%   rational  actors act in their own interest
+%%   dynam     escalation moves like a ladder, not leaps
+%%   doctrine  IR-theory priors (ripeness, audience costs, ...)
+%%   motive    conciliation needs a reason
+%% Optional: --sign-def=rnd --seed=7 varies which scenario you get.
 
 #const min_len    = 3.
 
@@ -34,17 +44,17 @@ holds(V, value(V,false), 0) :-
 
 country(C) :- has(C, type("country")).
 
-h1(N,A,0)   :- holds(variable((N,A)),   value(variable((N,A)),true),   0).
-h2(N,A,B,0) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), 0).
-econ(C,X,0) :- numval(variable(("economy",C)), X, 0).
+holds1(N,A,0)   :- holds(variable((N,A)),   value(variable((N,A)),true),   0).
+holds2(N,A,B,0) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), 0).
+economy(C,X,0) :- numval(variable(("economy",C)), X, 0).
 
 % schemas whose first two arguments are not an (actor, target) country pair
-dyad_exempt("mediate"). dyad_exempt("mediate_conflict"). dyad_exempt("divert").
+dyadExempt("mediate"). dyadExempt("mediate_conflict"). dyadExempt("divert").
 
 % numeric reads, for the causal chain: which numeric variables an
 % action's guards lean on
-numReads(A,V) :- numPrecondition(A,_,expr(V,_),_), V != none.
-numReads(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
+readsNumeric(A,V) :- numPrecondition(A,_,expr(V,_),_), V != none.
+readsNumeric(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
 
 % the window's directed stakes (driver motive/3 facts): what each
 % country is playing for (W > 0) or against (W < 0), on compiled
@@ -55,69 +65,70 @@ numReads(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
 % affiliative stakes: a positive motive on these fluents reads
 % "S wants good relations with T" — coercing T attacks the very
 % relationship S is playing for
-stakeTie("partners"). stakeTie("allied").
-stakeWith(S,T) :- motive(S, variable((F, S, T)), W), stakeTie(F), W > 0.
-stakeWith(S,T) :- motive(S, variable((F, T, S)), W), stakeTie(F), W > 0.
+tieFluent("partners"). tieFluent("allied").
+affiliativeStake(S,T) :- motive(S, variable((F, S, T)), W), tieFluent(F), W > 0.
+affiliativeStake(S,T) :- motive(S, variable((F, T, S)), W), tieFluent(F), W > 0.
 
 % adversarial stakes: a reason S might coerce T — S plays against
 % some state touching T, or for a non-affiliative claim on T
-advStake(S,T) :- motive(S, variable((_, T, _)), W), W < 0, country(T).
-advStake(S,T) :- motive(S, variable((_, _, T)), W), W < 0, country(T).
-advStake(S,T) :- motive(S, variable((F, S, T)), W), W > 0, not stakeTie(F).
-advStake(S,T) :- motive(S, variable((_, T)), W), W > 0, country(T).
+adversarialStake(S,T) :- motive(S, variable((_, T, _)), W), W < 0, country(T).
+adversarialStake(S,T) :- motive(S, variable((_, _, T)), W), W < 0, country(T).
+adversarialStake(S,T) :- motive(S, variable((F, S, T)), W), W > 0, not tieFluent(F).
+adversarialStake(S,T) :- motive(S, variable((_, T)), W), W > 0, country(T).
 
 % escalation-ladder level per event class (unlisted = 0) — driver
 % facts, from the LADDER_LEVEL table (cameo_scenario_generator.py),
 % like observable/3
-#defined lvlf/2.
+#defined escalationLevel/2.
 
 #show occurs/2.
-#show implaus/4.
+#show implausibility/4.
 
 %% ========================================================================
 #program step(t).
 
-% baseical projections (@base strips compiled _N variant suffixes)
-occ1(@base(N),A,t)       :- occurs(action((N,A)), t).
-occ2(@base(N),A,B,t)     :- occurs(action((N,A,B)), t).
-occ3(@base(N),A,B,C,t)   :- occurs(action((N,A,B,C)), t).
-occ4(@base(N),A,B,C,D,t) :- occurs(action((N,A,B,C,D)), t).
+% occurs/2 unpacked by arity into name + args (@base strips the
+% compiled _N variant suffixes)
+event1(@base(N),A,t)       :- occurs(action((N,A)), t).
+event2(@base(N),A,B,t)     :- occurs(action((N,A,B)), t).
+event3(@base(N),A,B,C,t)   :- occurs(action((N,A,B,C)), t).
+event4(@base(N),A,B,C,D,t) :- occurs(action((N,A,B,C,D)), t).
 
-beatname(N,t) :- occ1(N,_,t).
-beatname(N,t) :- occ2(N,_,_,t).
-beatname(N,t) :- occ3(N,_,_,_,t).
-beatname(N,t) :- occ4(N,_,_,_,_,t).
+eventName(N,t) :- event1(N,_,t).
+eventName(N,t) :- event2(N,_,_,t).
+eventName(N,t) :- event3(N,_,_,_,t).
+eventName(N,t) :- event4(N,_,_,_,_,t).
 
-involved(A,t) :- occ1(_,A,t).
-involved(A,t) :- occ2(_,A,_,t).     involved(B,t) :- occ2(_,_,B,t).
-involved(A,t) :- occ3(_,A,_,_,t).   involved(B,t) :- occ3(_,_,B,_,t).
-involved(C,t) :- occ3(_,_,_,C,t).
-involved(A,t) :- occ4(_,A,_,_,_,t). involved(B,t) :- occ4(_,_,B,_,_,t).
-involved(C,t) :- occ4(_,_,_,C,_,t). involved(D,t) :- occ4(_,_,_,_,D,t).
+involved(A,t) :- event1(_,A,t).
+involved(A,t) :- event2(_,A,_,t).     involved(B,t) :- event2(_,_,B,t).
+involved(A,t) :- event3(_,A,_,_,t).   involved(B,t) :- event3(_,_,B,_,t).
+involved(C,t) :- event3(_,_,_,C,t).
+involved(A,t) :- event4(_,A,_,_,_,t). involved(B,t) :- event4(_,_,B,_,_,t).
+involved(C,t) :- event4(_,_,_,C,_,t). involved(D,t) :- event4(_,_,_,_,D,t).
 
-dyad(N,S,T,t) :- occ2(N,S,T,t), country(S), country(T), not dyad_exempt(N).
-dyad(N,S,T,t) :- occ3(N,S,T,X,t), country(S), country(T), not dyad_exempt(N).
-dyad("join_war",X,S,t) :- occ4("join_war",X,S,T,P,t).
+dyad(N,S,T,t) :- event2(N,S,T,t), country(S), country(T), not dyadExempt(N).
+dyad(N,S,T,t) :- event3(N,S,T,X,t), country(S), country(T), not dyadExempt(N).
+dyad("join_war",X,S,t) :- event4("join_war",X,S,T,P,t).
 
-h1(N,A,t)   :- holds(variable((N,A)),   value(variable((N,A)),true),   t).
-h2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
-econ(C,X,t) :- numval(variable(("economy",C)), X, t).
+holds1(N,A,t)   :- holds(variable((N,A)),   value(variable((N,A)),true),   t).
+holds2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
+economy(C,X,t) :- numval(variable(("economy",C)), X, t).
 
 % symmetric pair-interaction memory over a 3-beat window
-touch(S,T,t)   :- involved(S,t), involved(T,t), S != T, country(S), country(T).
-recentb(S,T,t) :- touch(S,T,TT), TT < t, TT >= t-3.
+interacted(S,T,t)   :- involved(S,t), involved(T,t), S != T, country(S), country(T).
+recentlyInteracted(S,T,t) :- interacted(S,T,TT), TT < t, TT >= t-3.
 
 % the causal chain (v1 focal.lp's supports in miniature): T1 wrote
 % (V, Val) and nothing has touched V since — as of t, T1's mark still
 % stands; the beat at t is grounded when it reads a standing mark or
 % leans on a resource an earlier beat moved
-causedAny(V,t)     :- caused(V,_,t), not numVariable(V).
-writer(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
-writer(V,Val,T1,t) :- writer(V,Val,T1,t-1), not causedAny(V,t).
-supports(T1,t) :- occurs(A,t), precondition(A,V,Val), writer(V,Val,T1,t-1).
-numWrote(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
-numWrote(V,t)  :- occurs(A,t), numAssign(A,V,_).
-supports(T1,t) :- occurs(A,t), numReads(A,V), numWrote(V,T1), T1 < t.
+written(V,t)     :- caused(V,_,t), not numVariable(V).
+standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
+standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
+supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
+wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
+wroteNumeric(V,t)  :- occurs(A,t), numAssign(A,V,_).
+supports(T1,t) :- occurs(A,t), readsNumeric(A,V), wroteNumeric(V,T1), T1 < t.
 grounded(t)    :- supports(_,t).
 
 % one beat per step at most; the driver strips the base encoding's
@@ -143,17 +154,17 @@ beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 % news scoring shares (population groups initiate protests): the
 % rational family's own-goal charge and the cast objective both key
 % on it
-actor(A,t) :- occ1(_,A,t).       actor(A,t) :- occ2(_,A,_,t).
-actor(A,t) :- occ3(_,A,_,_,t).   actor(A,t) :- occ4(_,A,_,_,_,t).
+actor(A,t) :- event1(_,A,t).       actor(A,t) :- event2(_,A,_,t).
+actor(A,t) :- event3(_,A,_,_,t).   actor(A,t) :- event4(_,A,_,_,_,t).
 
 % the relief templates' truth condition, shown for the renderer: the
 % street actually stood discontented when the package lifted —
 % deleting an absent fluent settles nothing, and the telling must
 % not claim it did
-moodSettled(t) :- occ3("deescalate_relief",S,T,P,t),
-                  h2("discontent",P,T,t-1).
-moodSettled(t) :- occ3("lift_sanctions",S,T,P,t),
-                  h2("discontent",P,T,t-1).
+moodSettled(t) :- event3("deescalate_relief",S,T,P,t),
+                  holds2("discontent",P,T,t-1).
+moodSettled(t) :- event3("lift_sanctions",S,T,P,t),
+                  holds2("discontent",P,T,t-1).
 #show moodSettled/1.
 
 %% ========================================================================
@@ -167,9 +178,9 @@ moodSettled(t) :- occ3("lift_sanctions",S,T,P,t),
 % prefer the one that leaves the most of the world changed
 #maximize { W@2,C,V : query(t), motive(C,V,W), W > 0, holds(V,value(V,true),t) ;
            -W@2,C,V : query(t), motive(C,V,W), W < 0, not holds(V,value(V,true),t) }.
-shifted(R,S,T) :- query(t), h2(R,S,T,t), not h2(R,S,T,0).
-shifted(R,S,T) :- query(t), h2(R,S,T,0), not h2(R,S,T,t).
-#maximize { 1@1,R,S,T : shifted(R,S,T) }.
+relationShifted(R,S,T) :- query(t), holds2(R,S,T,t), not holds2(R,S,T,0).
+relationShifted(R,S,T) :- query(t), holds2(R,S,T,0), not holds2(R,S,T,t).
+#maximize { 1@1,R,S,T : relationShifted(R,S,T) }.
 
 % the cast: a country is IN the story when it acts in a beat the plot
 % runs through — one that follows from an earlier beat's consequences
@@ -196,7 +207,7 @@ castMember(C) :- query(t), dyad(_,C,_,TT), inPlot(TT).
 % admissible one that reach the same objectives: a superpower's
 % concession and a consultation both opened the same channel, and
 % nothing preferred the cheaper story
-#minimize { W@0,F,R,TT : implaus(F,R,TT,W) }.
+#minimize { W@0,F,R,TT : implausibility(F,R,TT,W) }.
 
 %% ========================================================================
 #script (python)

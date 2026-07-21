@@ -147,7 +147,7 @@ class CAMEOScenarioGenerator:
         rarity weights and the ladder drift gate; default 26, 0
         skips the walk and prices rarity from the instance week
         alone), focal (the protagonist, ISO-3 code or full name:
-        dumped as the focalCountry/1 fact focal.lp reads — the story
+        dumped as the focalCountry/1 fact protagonist.lp reads — the story
         maximizes how many counterparts the focal's standing moves
         with, and the report names whose week it was; None asks no
         focal question) and antagonist (the opposing force — one
@@ -253,7 +253,8 @@ class CAMEOScenarioGenerator:
         grounding; the encodings read them as data: the news-feed
         table (OBSERVABLE) as observable/3 and task.event_record as
         observed/4 (the frequency and motive families), the ladder
-        and severity tables as lvlf/2 + sev/2, task.freq_record as
+        and severity tables as escalationLevel/2 + severity/2,
+        task.freq_record as
         rootRate/2, task.transition_record's net ladder drift as
         driftRate/2, task.motive_record as motive/3, and the focal
         and antagonist questions as one fact each. (The opening
@@ -266,9 +267,9 @@ class CAMEOScenarioGenerator:
         # the ladder-level and severity tables, as facts (the
         # encoding's ladder machinery and frequency family read them
         # like observable/3)
-        lines += [f'lvlf(@q("{n}"), {l}).'
+        lines += [f'escalationLevel(@q("{n}"), {l}).'
                   for n, l in sorted(self.LADDER_LEVEL.items())]
-        lines += [f'sev(@q("{n}"), {d}).'
+        lines += [f'severity(@q("{n}"), {d}).'
                   for n, d in sorted(self.SEVERITY.items())]
 
         countries = [str(o.name) for o in task.objects(task.user_type('country'))]
@@ -276,7 +277,7 @@ class CAMEOScenarioGenerator:
 
         # the focal and antagonist questions (the driver's `focal` /
         # `antagonist` args, code or full name): one fact each, and
-        # focal.lp / antagonist.lp ask them — a role outside the cast,
+        # protagonist.lp / antagonist.lp ask them — a role outside the cast,
         # an antagonist without a focal, or the two coinciding fails
         # here rather than silently asking nothing
         def role_name(role, value):
