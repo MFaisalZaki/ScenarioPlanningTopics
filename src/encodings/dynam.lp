@@ -49,8 +49,10 @@ upshift(S,T,t)   :- ladderLevelAt(S,T,L1,t-1), ladderLevelAt(S,T,L2,t),
 
 %% ---- dynam: escalation shape --------------------------------------------
 prelude(S,T,t) :- dyad(N,S,T,TT), escalationLevel(N,L2), L2 >= 2, TT < t.
-prelude(S,T,t) :- holds2("mobilized",S,T,t-1).
-prelude(S,T,t) :- holds2("sanctions",S,T,t-1).
+% standing pressure preludes only while LIVE (motive.lp's liveMark):
+% a posture the pair's own settlement stepped over exempts nothing
+prelude(S,T,t) :- liveMark("mobilized",S,T,t-1).
+prelude(S,T,t) :- liveMark("sanctions",S,T,t-1).
 implausibility(dynam, ladder_jump(N,S,T), t, 5) :-
     dyad(N,S,T,t), escalationLevel(N,4),
     not holds2("in_conflict",S,T,t-1), not prelude(S,T,t).
@@ -174,11 +176,11 @@ implausibility(dynam, dangling(N,S,T), TT, 2) :-
 
 % the loaded gun: the pair made its peace on stage (pairCalm,
 % motive.lp), yet forces massed BEFORE the settlement still stand
-% trained at the close — the posture the peace stepped over is a
-% live re-escalation license (motive's gunpoint driver reads it
-% forever: state never expires while it stands, so the see-saw's
-% residual fuel is exactly this). Priced, not banned — Korea is
-% real — and the pull is toward a demobilize beat, which reads the
+% trained at the close — the posture the peace stepped over. As a
+% LICENSE it is dead (liveMark: gunpoint, pressed, and prelude all
+% stopped reading stepped-over marks), but the posture itself is
+% deliberately read RAW here — Korea is real, so it is priced, not
+% banned — and the pull is toward a demobilize beat, which reads the
 % standing mark, chains, and clears the charge. Forces massed AFTER
 % the settlement are a cliffhanger, not a stepped-over gun: dangling
 % and flip_flop own those

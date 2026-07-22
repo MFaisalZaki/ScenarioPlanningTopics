@@ -12,7 +12,13 @@
 %% or a ceasefire), pressure told before the settlement cannot be
 %% cited after it -- "answering" a threat the pair already talked
 %% down is re-litigation, not response, and the depth objective
-%% must not farm the see-saw it would otherwise license.
+%% must not farm the see-saw it would otherwise license. Standing
+%% pressure expires the same way: sanctions in force and forces
+%% massed as the pair settles are STEPPED OVER by the settlement
+%% (liveMark) -- they reason no one here, in coher's pressed, or in
+%% dynam's prelude until dropped and re-laid. Only dynam's
+%% loaded_gun still reads the raw posture: the license dies, the
+%% gun stays priced.
 %%
 %% A driver must be a fact BEYOND the beat's own precondition
 %% ("they were hostile" answers "could they deescalate?", never
@@ -91,6 +97,11 @@ talkClass("consult"). talkClass("summit").
 settlingClass(N) :- thawClass(N).
 settlingClass("ceasefire").
 
+% the marks a settlement can step over -- and their standing at the
+% window's open, before any settlement could have stepped over them
+pressureMark("mobilized"). pressureMark("sanctions").
+liveMark(F,S,T,0) :- holds2(F,S,T,0), pressureMark(F).
+
 % record momentum, from the window's raw pair counts (observed/4 --
 % dumped for every grounding, unused by generate.lp): the pair's
 % pooled reporting is substantial and leans cooperative. Roots 01-08
@@ -133,6 +144,20 @@ pairCalm(S,T,t) :- dyad(N,T,S,t), settlingClass(N).
 quarrelClosed(A,B,TT,t) :- escBeat(A,B,TT), pairCalm(A,B,TS),
                            TT < TS, TS < t.
 
+% ...and standing pressure expires the same way: a mark that stood
+% through the settling beat and has stood untouched since is STEPPED
+% OVER -- the settlement was made under it, so it reasons no one.
+% This was the see-saw's residual fuel (state never expired while it
+% stood: one settlement bought gunpoint licenses forever). Dropped
+% and re-laid after the settlement is a NEW gun, live again; and the
+% posture itself stays priced -- dynam's loaded_gun deliberately
+% reads the raw state, pulling toward the demobilize beat that
+% clears it
+steppedOver(F,S,T,t) :- pairCalm(S,T,t), holds2(F,S,T,t), pressureMark(F).
+steppedOver(F,S,T,t) :- steppedOver(F,S,T,t-1), holds2(F,S,T,t).
+liveMark(F,S,T,t)    :- holds2(F,S,T,t), pressureMark(F),
+                        not steppedOver(F,S,T,t).
+
 % the dispute escalated on stage: a told coercive beat on the pair
 % (the capitulation gate's pressed/3 is deliberately NOT reused here
 % -- it counts standing hostility and sanctions, which for a thaw
@@ -159,14 +184,15 @@ chainEdge(TT,t) :- thawBeat(S,T,t), dyad(N,S,T,TT),
                                  escalationLevel(N,L), L >= 2, TT < t,
                                  not quarrelClosed(S,T,TT,t).
 
-% ...or the counterpart's material pressure stands on the MOVER --
-% its sanctions, its forces massed: holding out costs. (The mover's
-% OWN package and posture buy leverage, they explain nothing; and
-% the ladder fluent itself is the thaw's precondition, not its why)
+% ...or the counterpart's material pressure stands LIVE on the
+% MOVER -- its sanctions, its forces massed, not yet stepped over
+% by a settlement: holding out costs. (The mover's OWN package and
+% posture buy leverage, they explain nothing; and the ladder fluent
+% itself is the thaw's precondition, not its why)
 thawDriver(S,T,under_sanctions(T,S),t) :- thawBeat(S,T,t),
-                                   holds2("sanctions",T,S,t-1).
+                                   liveMark("sanctions",T,S,t-1).
 thawDriver(S,T,gunpoint(T,S),t)        :- thawBeat(S,T,t),
-                                   holds2("mobilized",T,S,t-1).
+                                   liveMark("mobilized",T,S,t-1).
 
 % the thaw serves a told stake: either side plays for the relationship
 thawDriver(S,T,stake(S,T),t) :- thawBeat(S,T,t), affiliativeStake(S,T).
@@ -361,8 +387,8 @@ drivenBy(t,R) :- brokerDriver(_,R,t).
 % pointing its street outward
 escBeat(S,T,t) :- dyad(N,S,T,t), escalationLevel(N,L), L >= 2.
 drivenBy(t,against_stake(S,T))   :- escBeat(S,T,t), adversarialStake(S,T).
-drivenBy(t,under_sanctions(T,S)) :- escBeat(S,T,t), holds2("sanctions",T,S,t-1).
-drivenBy(t,gunpoint(T,S))        :- escBeat(S,T,t), holds2("mobilized",T,S,t-1).
+drivenBy(t,under_sanctions(T,S)) :- escBeat(S,T,t), liveMark("sanctions",T,S,t-1).
+drivenBy(t,gunpoint(T,S))        :- escBeat(S,T,t), liveMark("mobilized",T,S,t-1).
 drivenBy(t,told_pressure(T,S))   :- escBeat(S,T,t), dyad(N,T,S,TT),
                                     escalationLevel(N,L), L >= 2, TT < t,
                                     not quarrelClosed(T,S,TT,t).
@@ -394,9 +420,9 @@ chainEdge(TT,t)                  :- concilBeat(S,T,t), dyad(N,T,S,TT),
                                     escalationLevel(N,L), L >= 2, TT < t,
                                     not quarrelClosed(T,S,TT,t).
 drivenBy(t,under_sanctions(T,S)) :- concilBeat(S,T,t),
-                                    holds2("sanctions",T,S,t-1).
+                                    liveMark("sanctions",T,S,t-1).
 drivenBy(t,gunpoint(T,S))        :- concilBeat(S,T,t),
-                                    holds2("mobilized",T,S,t-1).
+                                    liveMark("mobilized",T,S,t-1).
 drivenBy(t,standing_claim(T,S))  :- concilBeat(S,T,t),
                                     holds2("demanded",T,S,t-1).
 

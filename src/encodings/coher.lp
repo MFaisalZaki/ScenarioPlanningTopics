@@ -47,13 +47,15 @@ implausibility(coher, bolt(N,S,T), t, 8) :-
 % the rest of the blitz reads as provoked. Pressure made on stage
 % must come from the counterpart's own beats (the told clause) or
 % the directional fluents it alone controls (its sanctions, its
-% massed forces)
+% massed forces) -- and those license only while LIVE (motive.lp's
+% liveMark): a squeeze the pair's own settlement stepped over
+% provokes nothing
 concessionClass("concede_demand"). concessionClass("yield_to_pressure").
 pressed(S,T,t) :- dyad(N,T,S,TT), escalationLevel(N,L), L >= 2, TT < t.
-pressed(S,T,t) :- holds2("sanctions",T,S,t-1).
+pressed(S,T,t) :- liveMark("sanctions",T,S,t-1).
 pressed(S,T,t) :- holds2("hostile",T,S,0).
 pressed(S,T,t) :- holds2("in_conflict",T,S,0).
-pressed(S,T,t) :- holds2("mobilized",T,S,t-1).
+pressed(S,T,t) :- liveMark("mobilized",T,S,t-1).
 implausibility(coher, capitulation(S,T), t, 8) :-
     event2(N,S,T,t), concessionClass(N), country(S), country(T), not pressed(S,T,t).
 
