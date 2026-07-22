@@ -41,8 +41,8 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 | File | Job |
 |---|---|
 | `src/main.py` | the product: ground → dump → solve → narrate |
-| `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) — plus `HistoryEstimator`, the archive walk behind the rarity and drift rates |
-| *(in the grounder)* `_verdict` / `_relations_for` | the opening-state verdicts: every classification threshold, as pure integer rules with the calibration table beside them |
+| `src/gdelt_grounding.py` | news → task: the grounder (download, aggregate, transcribe) — the archive walk behind the rarity and drift rates included |
+| *(in the grounder)* `_verdict` / `window_relations` | the opening-state verdicts: every classification threshold, as pure integer rules with the calibration table beside them |
 | `src/cameo_scenario_generator.py` | task → program → story: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-window report |
 | `src/encodings/*.lp` | the engine itself — one file per rule group |
@@ -71,7 +71,7 @@ aggregates events per country pair, and classifies every dyad onto
 the ladder using mean Goldstein tone and conflict-class shares. The
 classification is the class's own: every threshold is a rational
 comparison cross-multiplied onto the raw integer aggregates
-(`_verdict`/`_relations_for`), calibrated against known weeks
+(`_verdict`/`window_relations`), calibrated against known weeks
 (RUS-UKR must read in-conflict, CAN-USA cooperative, and so on; the
 calibration table sits beside the classifier), and one path serves
 everything — grounded tasks and the history walk judge a window
@@ -99,12 +99,12 @@ all smoothing, blending and weighting is the encodings' business:
   regimes), GKG news themes, and a curated table, later sources
   overriding earlier.
 - `task.transition_record` — with `--history-weeks N`:
-  `HistoryEstimator` walks N past windows with the same verdict
+  the grounder walks N past windows with the same verdict
   rules that set the opening state and pools each dyad's
   week-over-week ladder moves; the driver dumps their net drift as
   `driftRate/2`, the escalation-shape family's drift gate. The same
   walk counts the archive's per-root event volume, from which
-  `freq_weights` prices the per-root rarity weights (`rootRate/2`)
+  the grounder prices the per-root rarity weights (`rootRate/2`)
   behind the base-rate family. The first walk fetches the archive;
   a per-day aggregates cache in `src/gdelt-cache/` makes every
   later walk instant.

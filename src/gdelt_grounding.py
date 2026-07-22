@@ -13,8 +13,8 @@ Usage, from code:
 
 ground() also attaches task.event_record (the observed event counts
 the frequency and motive families read); with
-history_weeks=N it walks N past windows (HistoryEstimator, below):
-freq_weights prices per-root rarity from the archive's own event
+history_weeks=N it walks N past windows (_estimate, below):
+task.freq_record prices per-root rarity from the archive's own event
 volume and task.transition_record carries the week-over-week ladder
 moves the driver dumps as net drift (driftRate/2);
 everything feeds the solver directly, no file in between. A per-day
@@ -23,7 +23,7 @@ is parsed once ever — the walks are I/O-free once warm.
 
 The classification judgment lives in the class itself — pure
 integer-comparison rules over the window's raw aggregates
-(_verdict / _relations_for / _discontent_for): the DYNAMIC opening
+(_verdict / window_relations): the DYNAMIC opening
 state — ladder levels, talks, cooperative partnerships, discontent,
 war footings, the aggressor of record — is inferred here and
 written STRAIGHT into the task's initial state, so the solver
@@ -50,10 +50,10 @@ measurements — edit them in place or override them in a subclass):
   (dependent a b)        dependence asymmetry (directed): "a needs b more"
   (talks s t)            open channels on tense-or-worse dyads where the
                          consult share (CAMEO root 04) clears the talks
-                         threshold (_relations_for)
+                         threshold (window_relations)
   one population group per country; (discontent ...) where protest events
                          (root 14) clear the protest share and floor
-                         (_discontent_for) of the country's event volume
+                         (ground()) of the country's event volume
   (mobilized c)          for countries currently party to an in-conflict
                          dyad: whoever is at war is on a war footing
 
@@ -69,7 +69,7 @@ import re
 import sys
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -80,6 +80,10 @@ from unified_planning.model import Object
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
 COL_CODE, COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 26, 28, 29, 30
 COL_ARTICLES = 33
+
+# one window of the archive, one bucket walk (GdeltGrounder.window):
+# the raw material every later judgment reads
+Window = namedtuple('Window', 'dyads protests volume codes')
 
 
 class GdeltGrounder:
@@ -99,7 +103,7 @@ class GdeltGrounder:
     # domain's preconditions and effects read BY NAME (domain.pddl
     # declares them in its :functions block — the names are the
     # domain's; only their values live here). aspplanner cannot mix
-    # two fluents on one numeric side, so _inline_doctrine substitutes
+    # two fluents on one numeric side, so ground() substitutes
     # the values textually before compilation: the declarations are
     # dropped and every use becomes its number — the compiled task is
     # byte-identical to one written with bare literals
@@ -119,19 +123,9 @@ class GdeltGrounder:
         'recovery-rate':      1,  # what a week of rebuilding buys
     }
 
-    def _inline_doctrine(self, text):
-        """domain.pddl with its named doctrine constants inlined:
-        declaration lines dropped, every use replaced by its value."""
-        for name, v in self.DOCTRINE.items():
-            decl = re.compile(r'^\s*\(%s\)\s*(?:;.*)?\n' % re.escape(name),
-                              re.M)
-            text = decl.sub('', text)
-            text = text.replace(f'({name})', str(v))
-        return text
-
     MIN_DYAD_EVENTS = 25     # thinner dyads re-read a longer window (the
                              # fetch trigger and the classification gate
-                             # in _relations_for — one source of truth)
+                             # in window_relations — one source of truth)
     THIN_LOOKBACK_FACTOR = 4  # ...this many times the days window; only
                               # dyads still thin THERE default to neutral.
                               # A pair that merely went quiet this week
@@ -266,7 +260,7 @@ class GdeltGrounder:
     }
 
     # what a dyad's news being ABOUT something implies each side plays
-    # for (_theme_motives): economy-themed coverage clearing this share
+    # for (_motives): economy-themed coverage clearing this share
     # of the dyad's articles mints a mutual partnership stake;
     # sanctions-themed coverage deepens the standing regime's relief
     # stake (themes carry no direction — the board's SANCTIONS table
@@ -333,10 +327,15 @@ class GdeltGrounder:
         (default: today) — makes calibration and regeneration runs
         reproducible from the cache."""
         self.countries = [self.to_code(c) for c in countries]
+        self.pairs = [tuple(sorted((a, b)))
+                      for i, a in enumerate(self.countries)
+                      for b in self.countries[i + 1:]]
         self.days = days
-        self.as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
-        self._aggregated = {}    # one pass per window width: ground()
-                                 # and the estimators share the aggregates
+        self.as_of = (date.fromisoformat(as_of) if isinstance(as_of, str)
+                      else as_of) or date.today()
+        self._window_cache = {}  # one read per window (window()):
+                                 # ground(), the relations and the
+                                 # walk all share it
         self._day_cache = {}     # per-publish-day buckets (_day_buckets)
 
     # --- naming -----------------------------------------------------------
@@ -383,10 +382,6 @@ class GdeltGrounder:
         with zipfile.ZipFile(cached) as zf:
             return zf.read(zf.namelist()[0])
 
-    def _fetch_day(self, day):
-        return self._fetch(self.GDELT_URL.format(day=day),
-                           f"{day}.export.CSV.zip")
-
     # one parse per daily file, ever: each publish day's rows for this
     # panel, bucketed by EVENT date (daily files carry re-mentions of
     # older events, and different consumers cut the tail differently),
@@ -402,7 +397,9 @@ class GdeltGrounder:
         'codes': {(a, b, code): [n, articles]} (full CAMEO code, same
         keying), 'volume': {a: n}}} for one publish day, this panel;
         None when GDELT has no file for the day. Disk-cached per
-        panel."""
+        panel; a miss costs the file's one parse ever — volume counts
+        every row the panel actors initiate, dyad stats need both
+        ends on the panel, domestic events fold onto the actor."""
         if day in self._day_cache:
             return self._day_cache[day]
         panel = '-'.join(sorted(self.countries))
@@ -411,117 +408,121 @@ class GdeltGrounder:
         if cached.exists():
             with open(cached) as f:
                 stored = json.load(f)
-            buckets = {int(ed): {
-                'dyads': {tuple(k.split('|')): v
-                          for k, v in b['dyads'].items()},
-                'roots': {tuple(k.split('|')): v
-                          for k, v in b['roots'].items()},
-                'codes': {tuple(k.split('|')): v
-                          for k, v in b['codes'].items()},
-                'volume': b['volume']} for ed, b in stored.items()}
+            buckets = {int(ed): {t: (tbl if t == 'volume' else
+                                     {tuple(k.split('|')): v
+                                      for k, v in tbl.items()})
+                                 for t, tbl in b.items()}
+                       for ed, b in stored.items()}
         else:
-            raw = self._fetch_day(day)
+            raw = self._fetch(self.GDELT_URL.format(day=day),
+                              f"{day}.export.CSV.zip")
             if raw is None:
                 self._day_cache[day] = None
                 return None
-            buckets = self._parse_day(raw)
+            wanted = set(self.countries)
+            buckets = {}
+            reader = csv.reader(
+                io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
+                delimiter="\t")
+
+            def bump_code(bkt, a, b, row):
+                key = (a, b, row[COL_CODE])
+                cell = bkt['codes'].setdefault(key, [0, 0])
+                cell[0] += 1
+                cell[1] += int(row[COL_ARTICLES])
+
+            for row in reader:
+                try:
+                    a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
+                    if a not in wanted:
+                        continue
+                    ed = int(row[COL_SQLDATE])
+                    root = row[COL_ROOT]
+                    bkt = buckets.setdefault(
+                        ed, {'dyads': {}, 'roots': {}, 'codes': {},
+                             'volume': {}})
+                    bkt['volume'][a] = bkt['volume'].get(a, 0) + 1
+                    if b in (a, ""):
+                        key = (a, a, root)
+                        bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                        bump_code(bkt, a, a, row)
+                        continue
+                    if b not in wanted:
+                        continue
+                    key = (a, b, root)
+                    bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
+                    bump_code(bkt, a, b, row)
+                    stats = bkt['dyads'].setdefault(
+                        tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
+                    stats[0] += 1
+                    stats[1] += float(row[COL_GOLDSTEIN])
+                    quad = row[COL_QUAD]
+                    if quad == "3":
+                        stats[2] += 1
+                    elif quad == "4":
+                        stats[3] += 1
+                    if root == "04":
+                        stats[4] += 1
+                except (IndexError, ValueError):
+                    continue
             self.CACHE_DIR.mkdir(exist_ok=True)
             with open(cached, 'w') as f:
-                json.dump({str(ed): {
-                    'dyads': {'|'.join(k): v for k, v in b['dyads'].items()},
-                    'roots': {'|'.join(k): v for k, v in b['roots'].items()},
-                    'codes': {'|'.join(k): v for k, v in b['codes'].items()},
-                    'volume': b['volume']} for ed, b in buckets.items()}, f)
+                json.dump({ed: {t: (tbl if t == 'volume' else
+                                    {'|'.join(k): v for k, v in tbl.items()})
+                                for t, tbl in b.items()}
+                           for ed, b in buckets.items()}, f)
         self._day_cache[day] = buckets
         return buckets
 
-    def _parse_day(self, raw):
-        """One pass over a daily export: the panel's rows, bucketed by
-        event date. Mirrors the historical row treatment exactly —
-        volume counts every row the panel actors initiate, dyad stats
-        need both ends on the panel, domestic events fold onto the
-        actor."""
-        wanted = set(self.countries)
-        buckets = {}
-        reader = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
-                            delimiter="\t")
-
-        def bump_code(bkt, a, b, row):
-            key = (a, b, row[COL_CODE])
-            cell = bkt['codes'].setdefault(key, [0, 0])
-            cell[0] += 1
-            cell[1] += int(row[COL_ARTICLES])
-
-        for row in reader:
-            try:
-                a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
-                if a not in wanted:
-                    continue
-                ed = int(row[COL_SQLDATE])
-                root = row[COL_ROOT]
-                bkt = buckets.setdefault(
-                    ed, {'dyads': {}, 'roots': {}, 'codes': {}, 'volume': {}})
-                bkt['volume'][a] = bkt['volume'].get(a, 0) + 1
-                if b in (a, ""):
-                    key = (a, a, root)
-                    bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
-                    bump_code(bkt, a, a, row)
-                    continue
-                if b not in wanted:
-                    continue
-                key = (a, b, root)
-                bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
-                bump_code(bkt, a, b, row)
-                stats = bkt['dyads'].setdefault(
-                    tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
-                stats[0] += 1
-                stats[1] += float(row[COL_GOLDSTEIN])
-                quad = row[COL_QUAD]
-                if quad == "3":
-                    stats[2] += 1
-                elif quad == "4":
-                    stats[3] += 1
-                if root == "04":
-                    stats[4] += 1
-            except (IndexError, ValueError):
-                continue
-        return buckets
-
-    def window_aggregate(self, anchor, days):
-        """State-estimation aggregates for the window of `days` ending
-        at `anchor` (exclusive): per symmetric pair — event count, Goldstein
-        sum, quad-3/4 counts, consult (root 04) count; per country —
-        within-country protest (root 14) count and total event volume
-        as actor. The event-date filter keeps twice the window (daily
-        files re-mention older events; state estimation tolerates the
-        recent tail)."""
-        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
-                        for i in range(1, days + 1)]
-        min_event_date = int((anchor - timedelta(days=2 * days)).strftime("%Y%m%d"))
-
-        dyads = defaultdict(lambda: [0, 0.0, 0, 0, 0])   # n, gold sum, q3, q4, c04
-        protests = defaultdict(int)
-        actor_events = defaultdict(int)
-        for day in publish_days:
-            buckets = self._day_buckets(day)
-            if buckets is None:
-                continue
-            for ed, bkt in buckets.items():
-                if ed < min_event_date:
-                    continue
-                for pair, (n, g, q3, q4, c04) in bkt['dyads'].items():
-                    stats = dyads[pair]
-                    stats[0] += n
-                    stats[1] += g
-                    stats[2] += q3
-                    stats[3] += q4
-                    stats[4] += c04
-                for c, n in bkt['volume'].items():
-                    actor_events[c] += n
-                for (a, b, root), n in bkt['roots'].items():
-                    if root == "14" and b == a:
-                        protests[a] += n
-        return dyads, protests, actor_events
+    def window(self, anchor=None, days=None):
+        """Everything one window of the archive says, read in one
+        pass and memoized — the raw material every later judgment
+        shares (Window, above): `dyads` — per symmetric pair, event
+        count, Goldstein sum, quad-3/4 counts, consult (root 04)
+        count; `protests` — within-country protest (root 14) events
+        per country; `volume` — each country's event volume as
+        actor; `codes` — occurrence count and article salience per
+        (actor, target, full CAMEO code), domestic events on (a, a)
+        (the motive layer's raw material: the 10xx/13xx subtypes
+        carry the content of demands and threats, the article counts
+        how loudly the world reported them). Daily files carry
+        re-mentions of older events, and the tables split on how
+        they tolerate them: state estimation (dyads, protests,
+        volume) keeps twice the window's event dates, occurrence
+        counting (codes) keeps the window itself — how often a
+        class OCCURRED, so a re-mention is not an event.
+        anchor=None means the instance window."""
+        days = self.days if days is None else days
+        anchor = anchor or self.as_of
+        if (anchor, days) not in self._window_cache:
+            occurred = int((anchor - timedelta(days=days))
+                           .strftime("%Y%m%d"))
+            mentioned = int((anchor - timedelta(days=2 * days))
+                            .strftime("%Y%m%d"))
+            w = Window(defaultdict(lambda: [0, 0.0, 0, 0, 0]),   # n, gold sum, q3, q4, c04
+                       defaultdict(int), defaultdict(int), {})
+            for i in range(1, days + 1):
+                buckets = self._day_buckets(
+                    (anchor - timedelta(days=i)).strftime("%Y%m%d"))
+                for ed, bkt in (buckets or {}).items():
+                    if ed < mentioned:
+                        continue
+                    for pair, row in bkt['dyads'].items():
+                        stats = w.dyads[pair]
+                        for j, v in enumerate(row):
+                            stats[j] += v
+                    for c, n in bkt['volume'].items():
+                        w.volume[c] += n
+                    for (a, b, root), n in bkt['roots'].items():
+                        if root == "14" and b == a:
+                            w.protests[a] += n
+                    if ed >= occurred:
+                        for key, (n, arts) in bkt['codes'].items():
+                            cell = w.codes.setdefault(key, [0, 0])
+                            cell[0] += n
+                            cell[1] += arts
+            self._window_cache[(anchor, days)] = w
+        return self._window_cache[(anchor, days)]
 
     # the severity split: GDELT's root 13 pools diplomatic warnings
     # with threats of force, so 11 warnings in a pair's archive
@@ -532,58 +533,17 @@ class GdeltGrounder:
     # everything downstream (the frequency family's rarity weights,
     # the priors walk) speaks the split vocabulary by construction,
     # because they all read these frequencies
-    def _root_of(self, code):
-        return '13f' if code.startswith(('138', '139')) else code[:2]
-
     def window_frequencies(self, anchor, days):
         """Observed event counts for the window of `days` ending at
         `anchor`: {(actor, target, cameo_root): count}, ISO-3 codes,
         domestic events keyed (a, a, root), roots severity-split
-        (_root_of). Unlike window_aggregate's state estimation this
-        asks how often an event class OCCURRED, so the event-date
-        filter is the window itself — re-mentions of older events do
-        not count."""
-        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
-                        for i in range(1, days + 1)]
-        min_event_date = int((anchor - timedelta(days=days)).strftime("%Y%m%d"))
-
+        ('13f' for the 138x/139 threats of force) — the window's
+        full-code occurrence counts, pooled."""
         counts = defaultdict(int)
-        for day in publish_days:
-            buckets = self._day_buckets(day)
-            if buckets is None:
-                continue
-            for ed, bkt in buckets.items():
-                if ed < min_event_date:
-                    continue
-                for (a, b, code), (n, _) in bkt['codes'].items():
-                    counts[(a, b, self._root_of(code))] += n
+        for (a, b, code), (n, _) in self.window(anchor, days).codes.items():
+            root = '13f' if code.startswith(('138', '139')) else code[:2]
+            counts[(a, b, root)] += n
         return dict(counts)
-
-    def window_codes(self, anchor, days):
-        """Observed FULL-code counts with article salience for the
-        window of `days` ending at `anchor`: {(actor, target,
-        cameo_code): [n, articles]}, keyed like window_frequencies
-        (domestic events on (a, a)), same event-date filter. The
-        motive layer's raw material: the 10xx/13xx subtypes carry the
-        content of demands and threats, the article counts carry how
-        loudly the world reported them."""
-        publish_days = [(anchor - timedelta(days=i)).strftime("%Y%m%d")
-                        for i in range(1, days + 1)]
-        min_event_date = int((anchor - timedelta(days=days)).strftime("%Y%m%d"))
-
-        counts = {}
-        for day in publish_days:
-            buckets = self._day_buckets(day)
-            if buckets is None:
-                continue
-            for ed, bkt in buckets.items():
-                if ed < min_event_date:
-                    continue
-                for key, (n, arts) in bkt['codes'].items():
-                    cell = counts.setdefault(key, [0, 0])
-                    cell[0] += n
-                    cell[1] += arts
-        return counts
 
     GKG_CACHE_VERSION = 2   # v2: sanctions-themed articles no longer
                             # count as economy coverage
@@ -638,70 +598,6 @@ class GdeltGrounder:
             json.dump({'|'.join(k): v for k, v in out.items()}, f)
         return out
 
-    def _theme_motives(self, ladder):
-        """Motive rows the window's NEWS argues for, [(country, fluent,
-        args, weight)] in ISO codes: per dyad over the instance
-        window's GKG, economy-themed coverage clearing GKG_THEME_SHARE
-        mints a mutual partnership stake — on dyads the board reads
-        below hostile only; belligerents' war economies dominate their
-        coverage without anyone wanting the trade — and
-        sanctions-themed coverage deepens the standing regime's relief
-        stake. Empty whenever the GKG is unavailable — motives degrade
-        to the board and the curated table."""
-        anchor = self.as_of or date.today()
-        totals = defaultdict(lambda: [0, 0, 0])
-        for i in range(1, self.days + 1):
-            data = self._gkg_day((anchor - timedelta(days=i)).strftime("%Y%m%d"))
-            for key, (arts, econ, sanc) in (data or {}).items():
-                cell = totals[key]
-                cell[0] += arts
-                cell[1] += econ
-                cell[2] += sanc
-        rows = []
-        for (a, b), (arts, econ, sanc) in sorted(totals.items()):
-            if a == b or arts < self.GKG_MIN_ARTS:
-                continue
-            if (econ * self.GKG_THEME_SHARE >= arts
-                    and ladder.get((a, b), 'neutral')
-                    not in ('hostile', 'in-conflict')):
-                rows += [(a, "partners", (a, b), 10),
-                         (b, "partners", (a, b), 10)]
-            if sanc * self.GKG_THEME_SHARE >= arts:
-                rows += [(t, "sanctions", (s, t), -25)
-                         for s, t in ((a, b), (b, a))
-                         if (s, t) in self.SANCTIONS]
-        return rows
-
-    def _aggregate(self, days=None):
-        """window_aggregate for the instance window, memoized per width
-        — the window is fixed, so one pass serves every reader."""
-        days = self.days if days is None else days
-        if days not in self._aggregated:
-            self._aggregated[days] = self.window_aggregate(
-                self.as_of or date.today(), days)
-        return self._aggregated[days]
-
-    def event_frequencies(self):
-        """window_frequencies for the instance window — the observed/4
-        record the frequency and motive families read."""
-        return self.window_frequencies(self.as_of or date.today(), self.days)
-
-    def freq_weights(self, counts=None):
-        """Per-root rarity weights for the frequency family,
-        {root: weight}: the commonest root in the record costs 1 and
-        every halving of a root's observed volume costs one more,
-        capped at 8. Priced from the walked history's counts when a
-        walk ran, else from the instance week alone. Roots the
-        record never shows are absent — the driver completes the
-        table over the domain's own vocabulary at the cap."""
-        if counts is None:
-            counts = defaultdict(int)
-            for (_a, _b, root), n in self.event_frequencies().items():
-                counts[root] += n
-        top = max(counts.values(), default=0)
-        return {root: min(8, 1 + round(math.log2(top / k)))
-                for root, k in counts.items() if k > 0}
-
     # --- window classification (the same rules that ground tasks) ----------
 
     # Status thresholds, calibrated on the week of 2026-06-23..07-06
@@ -751,26 +647,33 @@ class GdeltGrounder:
             return 'cooperative'
         return 'neutral'
 
-    def _relations_for(self, dyads, long_dyads):
-        """One window's aggregates through the verdict rules:
-        (ladder levels per pair, talks pairs, partners pairs),
-        ISO-keyed on canonical sorted pairs, levels dash-spelled,
-        the curated trade table merged into the partners side. The
-        single classification path — grounded tasks and the
-        estimates judge a window with these rules. A pair
-        thin in the short window classifies off the long re-read
-        where the driver fetched one; thin in both reads neutral
-        (the thin-dyad re-read itself stays in ground()/
-        window_relations: it triggers I/O). A 'cooperative' verdict
-        is a partnership signal, not a security level: it joins the
-        partners side and folds to neutral on the ladder. Channels
-        (talks) are only meaningful on tense-or-worse dyads —
-        consult share (CAMEO root 04) at least .20 of the pair's
-        classified window."""
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
-                 for b in self.countries[i + 1:]]
+    def window_relations(self, anchor=None, days=None):
+        """The window of `days` ending at `anchor` through the verdict
+        rules, without building a task: (ladder levels per pair, talks
+        pairs, partners pairs), ISO-keyed on canonical sorted pairs,
+        levels dash-spelled, the curated trade table merged into the
+        partners side. The single classification path — grounded
+        tasks and the estimates judge a window with these rules.
+        Dyads too thin to classify this window get one longer look
+        (THIN_LOOKBACK_FACTOR) before defaulting to neutral, so a
+        pair that merely went quiet keeps its standing level. A
+        'cooperative' verdict is a partnership signal, not a security
+        level: it joins the partners side and folds to neutral on the
+        ladder. Channels (talks) are only meaningful on
+        tense-or-worse dyads — consult share (CAMEO root 04) at
+        least .20 of the pair's classified window. anchor=None means
+        the instance window."""
+        days = self.days if days is None else days
+        anchor = anchor or self.as_of
+        dyads = self.window(anchor, days).dyads
+        long_dyads = {}
+        if self.THIN_LOOKBACK_FACTOR > 1 and any(
+                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS
+                for p in self.pairs):
+            long_dyads = self.window(
+                anchor, days * self.THIN_LOOKBACK_FACTOR).dyads
         ladder, talks, coop = {}, [], set()
-        for p in pairs:
+        for p in self.pairs:
             row = dyads.get(p)
             if not (row and row[0] >= self.MIN_DYAD_EVENTS):
                 row = long_dyads.get(p)
@@ -785,19 +688,9 @@ class GdeltGrounder:
             ladder[p] = verdict
             if verdict != 'neutral' and 5 * c04 >= n:
                 talks.append(p)
-        cset = set(self.countries)
         partners = sorted({tuple(sorted(pr)) for pr in self.TRADE_PARTNERS
-                           if pr <= cset} | coop)
+                           if pr <= set(self.countries)} | coop)
         return ladder, sorted(talks), partners
-
-    def _discontent_for(self, protests, actor_events):
-        """Popular discontent per country: protest events (CAMEO
-        root 14) reach 8 per 1000 of the country's event volume, and
-        never off fewer than 10 protest events."""
-        return sorted(c for c in self.countries
-                      if protests.get(c, 0) >= 10
-                      and 1000 * protests.get(c, 0)
-                      >= 8 * actor_events.get(c, 0))
 
     def _motives(self, ladder):
         """The window's motive table, [(country, fluent, args, weight)]
@@ -810,7 +703,7 @@ class GdeltGrounder:
         sanctions regime a relief motive for its target and, where its
         stated objective is policy change (SANCTION_OBJECTIVES), a
         reform motive for the imposer; the window's NEWS — GKG theme
-        motives (_theme_motives), when the GKG is fetched, overriding
+        motives, when the GKG is fetched, overriding
         the board (the news deepens a standing stake); and the curated
         MOTIVES table for what neither can see, overriding both."""
         cset = set(self.countries)
@@ -825,28 +718,39 @@ class GdeltGrounder:
                 rows[(t, "sanctions", (s, t))] = -15
                 if self.SANCTION_OBJECTIVES.get((s, t)) == "policy-change":
                     rows[(s, "reformed", (t,))] = 10
-        for c, fluent, args, w in self._theme_motives(ladder):
-            rows[(c, fluent, args)] = w
+        # the window's NEWS: per dyad over the instance window's GKG,
+        # economy-themed coverage clearing GKG_THEME_SHARE mints a
+        # mutual partnership stake — on dyads the board reads below
+        # hostile only; belligerents' war economies dominate their
+        # coverage without anyone wanting the trade — and
+        # sanctions-themed coverage deepens the standing regime's
+        # relief stake. Nothing minted when the GKG is unavailable —
+        # motives degrade to the board and the curated table
+        totals = defaultdict(lambda: [0, 0, 0])
+        for i in range(1, self.days + 1):
+            data = self._gkg_day(
+                (self.as_of - timedelta(days=i)).strftime("%Y%m%d"))
+            for key, (arts, econ, sanc) in (data or {}).items():
+                cell = totals[key]
+                cell[0] += arts
+                cell[1] += econ
+                cell[2] += sanc
+        for (a, b), (arts, econ, sanc) in sorted(totals.items()):
+            if a == b or arts < self.GKG_MIN_ARTS:
+                continue
+            if (econ * self.GKG_THEME_SHARE >= arts
+                    and ladder.get((a, b), 'neutral')
+                    not in ('hostile', 'in-conflict')):
+                rows[(a, "partners", (a, b))] = 10
+                rows[(b, "partners", (a, b))] = 10
+            if sanc * self.GKG_THEME_SHARE >= arts:
+                for s, t in ((a, b), (b, a)):
+                    if (s, t) in self.SANCTIONS:
+                        rows[(t, "sanctions", (s, t))] = -25
         for c, fluent, args, w in self.MOTIVES:
             if c in cset and all(a in cset for a in args):
                 rows[(c, fluent, args)] = w
         return [(c, f, a, w) for (c, f, a), w in sorted(rows.items())]
-
-    def window_relations(self, anchor, days=None):
-        """Classify the window of `days` ending at `anchor` without
-        building a task — the thin-dyad re-read included. anchor=None
-        means the instance window."""
-        days = self.days if days is None else days
-        anchor = anchor or self.as_of or date.today()
-        dyads, _, _ = self.window_aggregate(anchor, days)
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
-                 for b in self.countries[i + 1:]]
-        long_dyads = {}
-        if self.THIN_LOOKBACK_FACTOR > 1 and any(
-                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
-            long_dyads, _, _ = self.window_aggregate(
-                anchor, days * self.THIN_LOOKBACK_FACTOR)
-        return self._relations_for(dyads, long_dyads)
 
     # --- task assembly ----------------------------------------------------
 
@@ -856,34 +760,22 @@ class GdeltGrounder:
         state: the curated traits (the tables plus economies and
         populations — what the event stream cannot see) and the
         DYNAMIC relations the class infers itself from the window's
-        aggregates (_relations_for / _discontent_for — the same
-        rules window_relations serves the estimates with): ladder
+        aggregates (window_relations and the discontent floor — the
+        same rules the estimates read): ladder
         levels, channels, earned partnerships,
         discontent, war footings and the aggressor of record. The
         solver starts from a finished board; nothing is derived
         in-program. Also attaches task.event_record (observed event
-        counts, from event_frequencies() — the frequency and motive
+        counts, from window_frequencies — the frequency and motive
         families' raw material). history_weeks: walk
-        that many past windows (HistoryEstimator) — freq_weights
+        that many past windows (_estimate) — task.freq_record
         prices per-root rarity from the walked event volume and
         task.transition_record carries the week-over-week ladder
         moves the driver dumps as net drift (driftRate/2); 0 skips
         the walk and prices rarity from the instance week alone.
         Returns the task."""
         countries = self.countries
-        dyads, protests, actor_events = self._aggregate()
-
-        # the thin-dyad re-read: dyads too thin to classify this week
-        # get one longer look before defaulting to neutral — a pair
-        # that merely went quiet keeps its standing level
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(countries)
-                 for b in countries[i + 1:]]
-        long_dyads = {}
-        if self.THIN_LOOKBACK_FACTOR > 1 and any(
-                dyads.get(p, [0])[0] < self.MIN_DYAD_EVENTS for p in pairs):
-            long_dyads, _, _ = self._aggregate(
-                days=self.days * self.THIN_LOOKBACK_FACTOR)
-
+        w = self.window()
         cset    = set(countries)
         majors  = sorted(cset & self.MAJOR_POWERS)
         revis   = sorted(cset & self.REVISIONIST)
@@ -896,9 +788,15 @@ class GdeltGrounder:
         deps = sorted((a, b) for a, b in self.DEPENDENT
                       if a in cset and b in cset)
 
-        task = PDDLReader().parse_problem_string(
-            self._inline_doctrine(open(domain, 'r').read()), None)
-        task.name = f'cameo-{(self.as_of or date.today()).isoformat()}'
+        # the named doctrine constants inlined: declaration lines
+        # dropped, every use replaced by its value (DOCTRINE)
+        text = open(domain, 'r').read()
+        for name, v in self.DOCTRINE.items():
+            text = re.sub(r'^\s*\(%s\)\s*(?:;.*)?\n' % re.escape(name),
+                          '', text, flags=re.M)
+            text = text.replace(f'({name})', str(v))
+        task = PDDLReader().parse_problem_string(text, None)
+        task.name = f'cameo-{self.as_of.isoformat()}'
         country_t, group_t = task.user_type("country"), task.user_type("group")
         objs = {c: Object(self.pddl_name(c), country_t) for c in countries}
         pops = {c: Object(self.pddl_name(c) + "-pop", group_t) for c in countries}
@@ -926,9 +824,9 @@ class GdeltGrounder:
             task.set_initial_value(
                 task.fluent("population-of")(pops[c], objs[c]), True)
         # --- the DYNAMIC opening state, inferred right here ---------------
-        # the same verdict rules the estimates use (window_relations),
-        # applied straight to the task init
-        ladder, talks, partners = self._relations_for(dyads, long_dyads)
+        # the same verdict rules the estimates use, thin-dyad re-read
+        # included (window_relations), applied straight to the task init
+        ladder, talks, partners = self.window_relations()
         for (a, b), level in sorted(ladder.items()):
             hold(level, a, b)
             hold(level, b, a)
@@ -936,13 +834,18 @@ class GdeltGrounder:
             hold("talks", a, b)
             hold("talks", b, a)
         # the curated trade table plus the partnerships earned by a
-        # 'cooperative' event verdict — _relations_for merges them
+        # 'cooperative' event verdict — window_relations merges them
         for a, b in partners:
             hold("partners", a, b)
             hold("partners", b, a)
-        for c in self._discontent_for(protests, actor_events):
-            task.set_initial_value(
-                task.fluent("discontent")(pops[c], objs[c]), True)
+        # popular discontent: protest events (CAMEO root 14) reach 8
+        # per 1000 of the country's event volume, and never off fewer
+        # than 10 protest events
+        for c in sorted(countries):
+            if (w.protests.get(c, 0) >= 10 and 1000 * w.protests.get(c, 0)
+                    >= 8 * w.volume.get(c, 0)):
+                task.set_initial_value(
+                    task.fluent("discontent")(pops[c], objs[c]), True)
         # whoever is at war is on a war footing — directed fronts on
         # cameo-v10+, a unary posture on older domains
         at_war = sorted(tuple(sorted(p)) for p, l in ladder.items()
@@ -965,7 +868,7 @@ class GdeltGrounder:
                         and ladder.get(tuple(sorted((s, t)))) == 'in-conflict'):
                     hold("initiated", s, t)
 
-        task.event_record = self.event_frequencies()
+        task.event_record = self.window_frequencies(self.as_of, self.days)
         # the motive table (curated + board-derived + GKG themes),
         # translated to task object names — the driver dumps it as
         # motive/3 facts for the motive family's campaign judgment
@@ -973,25 +876,43 @@ class GdeltGrounder:
             (self.pddl_name(c), fluent,
              tuple(self.pddl_name(a) for a in args), w)
             for c, fluent, args, w in self._motives(ladder)]
-        root_counts = None
+        counts = None
         if history_weeks:
-            root_counts, task.transition_record = self._estimate(history_weeks)
+            counts, task.transition_record = self._estimate(history_weeks)
+        if counts is None:
+            counts = defaultdict(int)
+            for (_a, _b, root), n in task.event_record.items():
+                counts[root] += n
         # per-root rarity of the record — the driver dumps it as
-        # rootRate/2, the frequency family's data-derived base rates
-        task.freq_record = self.freq_weights(root_counts)
+        # rootRate/2, the frequency family's data-derived base rates:
+        # the commonest root in the record costs 1 and every halving
+        # of a root's observed volume costs one more, capped at 8;
+        # priced from the walked history when a walk ran, else from
+        # the instance week alone. Roots the record never shows are
+        # absent — the driver completes the table over the domain's
+        # own vocabulary at the cap
+        top = max(counts.values(), default=0)
+        task.freq_record = {root: min(8, 1 + round(math.log2(top / k)))
+                            for root, k in counts.items() if k > 0}
         return task
-    
-    # History estimator
+
+    # --- the history walk (the data-derived rates) -------------------------
+
     def _estimate(self, history_weeks):
         """(root event counts, ladder transitions) for the walk — raw
         integers: {root: n}, the archive's per-root event volume, and
         {from-level: {to-level: n}}, each dyad's week-over-week
-        ladder move (persistence included), pooled per from-level."""
+        ladder move (persistence included), pooled per from-level.
+        The walk reads history_weeks consecutive windows, newest
+        first, each classified with the same verdict rules that set
+        a task's opening state (window_relations)."""
         print(f'  estimating rarity and drift from {history_weeks} windows '
               f'of {self.days} days...', file=sys.stderr)
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
-                 for b in self.countries[i + 1:]]
-        windows = self._windows(history_weeks)
+        windows = []
+        for k in range(history_weeks):
+            anchor = self.as_of - timedelta(days=self.days * k)
+            windows.append((self.window_relations(anchor),
+                            self.window_frequencies(anchor, self.days)))
 
         counts = defaultdict(int)                        # root -> n
         ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
@@ -1000,20 +921,8 @@ class GdeltGrounder:
             ladder_e = earlier[0][0]
             for (_a, _b, root), n in freq.items():
                 counts[root] += n
-            for p in pairs:
+            for p in self.pairs:
                 ladder[ladder_e.get(p, 'neutral')][
                     ladder_l.get(p, 'neutral')] += 1
         return (dict(counts),
                 {frm: dict(row) for frm, row in sorted(ladder.items())})
-    
-    def _windows(self, history_weeks):
-        """(state, frequencies) per window, newest first — state is
-        window_relations' verdict triple, frequencies the window's
-        observed event counts."""
-        anchor0 = self.as_of or date.today()
-        out = []
-        for k in range(history_weeks):
-            anchor = anchor0 - timedelta(days=self.days * k)
-            out.append((self.window_relations(anchor),
-                        self.window_frequencies(anchor, self.days)))
-        return out
