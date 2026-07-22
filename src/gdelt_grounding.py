@@ -975,61 +975,23 @@ class GdeltGrounder:
             for c, fluent, args, w in self._motives(ladder)]
         root_counts = None
         if history_weeks:
-            estimator = HistoryEstimator(self, history_weeks)
-            root_counts, task.transition_record = estimator.estimate()
+            root_counts, task.transition_record = self._estimate(history_weeks)
         # per-root rarity of the record — the driver dumps it as
         # rootRate/2, the frequency family's data-derived base rates
         task.freq_record = self.freq_weights(root_counts)
         return task
-
-
-class HistoryEstimator:
-    """The archive as raw counts: the data-derived rates, estimated
-    from the panel's own history — everything downstream of these
-    counts (rarity pricing, the drift gate) is the encodings'
-    business, so this class only walks, classifies and counts.
-
-    Walks N consecutive beat-windows (the grounder's `days` wide)
-    ending at the grounding anchor, classifies each with the same
-    verdict rules that set a task's opening state
-    (window_relations — one classification path by construction),
-    and counts two things: the archive's per-root event volume
-    (freq_weights prices per-root rarity from it — the rootRate/2
-    facts) and each dyad's week-over-week ladder move, persistence
-    included, pooled per from-level (the driver dumps the net drift
-    as driftRate/2).
-
-    First walk fetches the archive into the day cache (network); the
-    per-day aggregate cache makes every later walk instant."""
-
-    def __init__(self, grounder, weeks=26):
-        self.grounder = grounder
-        self.weeks = weeks
-
-    def windows(self):
-        """(state, frequencies) per window, newest first — state is
-        window_relations' verdict triple, frequencies the window's
-        observed event counts."""
-        g = self.grounder
-        anchor0 = g.as_of or date.today()
-        out = []
-        for k in range(self.weeks):
-            anchor = anchor0 - timedelta(days=g.days * k)
-            out.append((g.window_relations(anchor),
-                        g.window_frequencies(anchor, g.days)))
-        return out
-
-    def estimate(self):
+    
+    # History estimator
+    def _estimate(self, history_weeks):
         """(root event counts, ladder transitions) for the walk — raw
         integers: {root: n}, the archive's per-root event volume, and
         {from-level: {to-level: n}}, each dyad's week-over-week
         ladder move (persistence included), pooled per from-level."""
-        g = self.grounder
-        print(f'  estimating rarity and drift from {self.weeks} windows '
-              f'of {g.days} days...', file=sys.stderr)
-        pairs = [tuple(sorted((a, b))) for i, a in enumerate(g.countries)
-                 for b in g.countries[i + 1:]]
-        windows = self.windows()
+        print(f'  estimating rarity and drift from {history_weeks} windows '
+              f'of {self.days} days...', file=sys.stderr)
+        pairs = [tuple(sorted((a, b))) for i, a in enumerate(self.countries)
+                 for b in self.countries[i + 1:]]
+        windows = self._windows(history_weeks)
 
         counts = defaultdict(int)                        # root -> n
         ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
@@ -1043,3 +1005,15 @@ class HistoryEstimator:
                     ladder_l.get(p, 'neutral')] += 1
         return (dict(counts),
                 {frm: dict(row) for frm, row in sorted(ladder.items())})
+    
+    def _windows(self, history_weeks):
+        """(state, frequencies) per window, newest first — state is
+        window_relations' verdict triple, frequencies the window's
+        observed event counts."""
+        anchor0 = self.as_of or date.today()
+        out = []
+        for k in range(history_weeks):
+            anchor = anchor0 - timedelta(days=self.days * k)
+            out.append((self.window_relations(anchor),
+                        self.window_frequencies(anchor, self.days)))
+        return out
