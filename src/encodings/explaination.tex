@@ -52,175 +52,220 @@ in Answer Set Programming}
 \noindent
 A compiled planning domain generates \emph{possible} trajectories: any
 sequence of actions whose preconditions hold. Scenario work needs
-\emph{plausible} trajectories, and preconditions cannot supply that, because
-they encode what agents can do, never what they are likely to do. This note
-documents a mechanism that adds plausibility to a plasp-style trajectory
-program: six families of criteria, each grounded in a distinct body of
-research on political forecasting and interstate conflict, reified as
-weighted violation atoms and capped by hard per-family budgets. Above the
-families sits an objective layer that selects \emph{which} admissible
-trajectory is told---declared stakes, cast, breadth, and an optional
-protagonist/antagonist role assignment---and the families' reason ledger
-is carried through to the rendered story, so every beat can say why it
-happens. For each family we give the theoretical basis, the actual
-encoding, the operationalization choices, and---separately and
-explicitly---which parts are citable theory and which are design
-judgment. Generated scenarios are model artifacts, not forecasts.
+\emph{plausible} trajectories, and preconditions cannot supply that,
+because they encode what agents can do, never what they are likely to
+do. This note documents a mechanism that adds plausibility to a
+plasp-style trajectory program: six families of criteria, each grounded
+in a distinct body of research on political forecasting and interstate
+conflict, reified as weighted violation atoms and capped by hard
+per-family budgets. Above the families sits an objective layer that
+selects \emph{which} admissible trajectory is told---a protagonist's
+breadth, a contest spine with its antagonists, the declared stakes and
+cast, world breadth---and the families' reason ledger is carried
+through to the rendered story, so every beat can say why it happens.
+For each family we give the theoretical basis, the actual encoding
+(reproduced verbatim from the source files), the operationalization
+choices, and---separately and explicitly---which parts are citable
+theory and which are design judgment. Generated scenarios are model
+artifacts, not forecasts.
 \end{abstract}
 
 \section{The position: plausibility is not probability}
 \label{sec:position}
 
-The mechanism rests on a claim from the scenario-planning literature itself:
-scenario plausibility is a property of \emph{internal coherence}, not an
-estimate of likelihood. Wack's original Shell essays~\cite{wack1985} argue
-that scenarios earn credibility by hanging together---by surviving the
-audience's causal scrutiny---rather than by carrying probability numbers;
-Ram\'irez and Selin~\cite{ramirez2014} make the conceptual separation
-explicit and warn against collapsing plausibility into probability; van der
-Heijden~\cite{vanderheijden1996} lists internal consistency as the test a
-scenario must pass to function as a strategic conversation piece.
+The mechanism rests on a claim from the scenario-planning literature
+itself: scenario plausibility is a property of \emph{internal
+coherence}, not an estimate of likelihood. Wack's original Shell
+essays~\cite{wack1985} argue that scenarios earn credibility by hanging
+together---by surviving the audience's causal scrutiny---rather than by
+carrying probability numbers; Ram\'irez and Selin~\cite{ramirez2014}
+make the conceptual separation explicit and warn against collapsing
+plausibility into probability; van der Heijden~\cite{vanderheijden1996}
+lists internal consistency as the test a scenario must pass to function
+as a strategic conversation piece.
 
 Operationally we read this as: a trajectory is plausible when its
-\emph{departures from expectation are few, small, and inspectable}. Each
-criterion detects one kind of departure and emits a weighted, reified atom
+\emph{departures from expectation are few, small, and inspectable}.
+Each criterion detects one kind of departure and emits a weighted,
+reified atom
 \begin{center}
-\pred{implaus(Family, Reason, T, W)}
+\pred{implausibility(Family, Reason, T, W)}
 \end{center}
 rather than rejecting the trajectory outright. Plausibility is then
 enforced as a \emph{budget}: for every family $F$ with budget $B_F$, an
 answer set is admitted iff
 \[
-\sum_{\;\pred{implaus}(F,\,r,\,t,\,w)\;} w \;\le\; B_F .
+\sum_{\;\pred{implausibility}(F,\,r,\,t,\,w)\;} w \;\le\; B_F .
 \]
 Two design consequences matter. First, families never trade off: a
-trajectory cannot buy an incoherent bolt from the blue by being otherwise
-statistically bland, because \famn{coher} and \famn{freq} have separate caps.
-Second, because violations are reified atoms in the answer set, every
-generated scenario carries its own audit trail---the list of expectation
-departures it committed---which is precisely the ``assumptions annex'' a
-scenario workshop needs. The same machinery now runs in the affirmative
-direction: the \famn{motive} family (Sec.~\ref{sec:motive}) also emits
-\pred{drivenBy} atoms---the reasons a beat is admissible---and the
-renderer speaks the strongest one as the beat's leading clause, so the
-audit trail reaches the prose, not only the log.
+trajectory cannot buy an incoherent bolt from the blue by being
+otherwise statistically bland, because \famn{coher} and \famn{freq}
+have separate caps. Second, because violations are reified atoms in the
+answer set, every generated scenario carries its own audit trail---the
+list of expectation departures it committed---which is precisely the
+``assumptions annex'' a scenario workshop needs. The same machinery
+runs in the affirmative direction: the \famn{motive} family
+(Sec.~\ref{sec:motive}) emits \pred{drivenBy(T,Reason)} atoms---the
+reasons a beat is admissible---and the renderer speaks the strongest
+one as the beat's leading clause, so the audit trail reaches the prose,
+not only the log.
 
-Budgets were chosen over an optimization objective deliberately. Minimizing
-total implausibility drives the generator toward the emptiest admissible
-world; maximizing anything invites reward hacking (in testing, an
-interestingness objective promptly discovered that breaking a truce and
-re-declaring the same war farmed event points---the optimizer found the
-exploit within seconds). Hard caps leave the interior of the plausibility
-region free for enumeration, sampling, or downstream objectives.
-Section~\ref{sec:objectives} describes the objective stack that now
-occupies that interior---stakes, cast, breadth, and the optional
-protagonist/antagonist roles---all of which choose \emph{among}
-admissible trajectories, and none of which can buy a violation. One
-qualified exception to the no-minimization stance stands at the very
-bottom of that stack: summed implausibility as a final \emph{tiebreak},
-strictly below every question tier. It cannot drive toward the empty
-world (breadth above it is already decided) and exists because a pure
-budget leaves the solver indifferent between an ordinary telling and a
-bizarre-but-admissible one that reach identical objectives---observed
-when a superpower's unprovoked concession and a routine consultation
-opened the same diplomatic channel at the same objective value, and
-nothing preferred the cheaper story.
+Budgets were chosen over an optimization objective deliberately.
+Minimizing total implausibility drives the generator toward the
+emptiest admissible world; maximizing anything invites reward hacking
+(in testing, an interestingness objective promptly discovered that
+breaking a truce and re-declaring the same war farmed event points).
+Hard caps leave the interior of the plausibility region free for
+enumeration, sampling, or downstream objectives.
+Section~\ref{sec:objectives} describes the objective stack that
+occupies that interior---the protagonist and its contest, the stakes,
+cast, and breadth---all of which choose \emph{among} admissible
+trajectories, none of which can buy a violation. One qualified
+exception to the no-minimization stance stands at the very bottom of
+that stack: summed implausibility as a final \emph{tiebreak}
+(\pred{@-1}), strictly below every question tier. It cannot drive
+toward the empty world (breadth above it is already decided) and exists
+because a pure budget leaves the solver indifferent between an ordinary
+telling and a bizarre-but-admissible one that reach identical
+objectives---observed when a superpower's unprovoked concession and a
+routine consultation opened the same diplomatic channel at the same
+objective value, and nothing preferred the cheaper story.
 
 \section{Preliminaries: the projection vocabulary}
 \label{sec:prelim}
 
-The criteria are written against a thin projection layer over the compiled
-plasp facts, not against the raw \pred{holds}/\pred{occurs} atoms. The
-layer supplies, per timestep $t$:
+The criteria are written against a thin projection layer over the
+compiled plasp facts (\pred{occurs/2}, \pred{holds/3},
+\pred{numval/3}), supplied by \texttt{generate.lp}, not against the raw
+atoms. Every predicate below is the actual name the family files read;
+the listings in later sections use these names verbatim, so a rule in
+this note can be found unchanged in its source file.
 
 \begin{center}
 \small
 \begin{tabular}{@{}ll@{}}
 \toprule
-\pred{occ$_k$(N,\,A$_1$..A$_k$,\,t)} & canonical occurrence; compiled
-variant suffixes (\pred{attack\_0}) stripped\\
-\pred{beatname(N,t)} & the (single) action class of beat $t$\\
-\pred{h1(N,A,t)}, \pred{h2(N,A,B,t)} & unary/binary fluent $N$ holds
-(true-valued) at $t$\\
-\pred{econ(C,X,t)} & numeric economy fluent of country $C$\\
-\pred{dyad(N,S,T,t)} & directed act: country $S$ does $N$ to country $T$\\
-\pred{touch(S,T,t)}, \pred{recentb(S,T,t)} & pair interacted at $t$ /
-within the last three beats\\
-\pred{lvlf(N,L)} & escalation-ladder level of action class $N$
-(Sec.~\ref{sec:dynam})\\
-\pred{supports(T$_1$,T$_2$)}, \pred{grounded(t)} & beat $T_2$ read a
-standing mark beat $T_1$ wrote / beat has such a ground\\
-\pred{stakeWith(S,T)}, \pred{advStake(S,T)} & $S$ plays for the
-relationship with $T$ / against some state touching $T$ (from the
-grounder's declared-stakes facts \pred{motive/3})\\
+\pred{event$_k$(N,A$_1$..A$_k$,t)} & occurrence at $t$, unpacked by
+arity; the \pred{@base} script strips compiled variant suffixes
+(\pred{attack\_0}$\to$\pred{attack})\\
+\pred{eventName(N,t)} & the action class of the beat at $t$\\
+\pred{involved(A,t)}, \pred{actor(A,t)} & country in beat $t$ / the
+beat's initiator (first parameter)\\
+\pred{dyad(N,S,T,t)} & directed act: actor $S$ does $N$ to target $T$
+(country pairs only; \pred{dyadExempt} classes skipped)\\
+\pred{holds1(N,A,t)}, \pred{holds2(N,A,B,t)} & unary/binary boolean
+fluent $N$ true-valued at $t$\\
+\pred{economy(C,X,t)} & numeric economy level $X$ of country $C$\\
+\pred{interacted(S,T,t)} & $S$ and $T$ both in the beat at $t$
+(symmetric)\\
+\pred{recentlyInteracted(S,T,t)} & the pair interacted within the last
+three beats\\
+\pred{escalationLevel(N,L)} & escalation-ladder level of class $N$
+(driver facts; Sec.~\ref{sec:dynam})\\
+\pred{supports(T1,t)}, \pred{grounded(t)} & beat $t$ leans on a mark
+beat $T1$ left / beat $t$ has such a ground\\
+\pred{affiliativeStake(S,T)} & $S$ plays for good relations with $T$
+(from the driver's \pred{motive/3})\\
+\pred{adversarialStake(S,T)} & $S$ has a reason to pressure $T$ (from
+\pred{motive/3})\\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent
-Two structural rules accompany the layer: a closed-world completion of the
-initial state (compiled inits list only true atoms, while preconditions
-require explicit false values), and an absorbing-stop rule with a minimum
-length, which excludes the degenerate empty story. Neither is a
-plausibility criterion; both are prerequisites for the generator to have a
-meaningful search space at all. The mechanism ships as one file per
-family plus an engine core (\texttt{generate.lp}: the projections, the
-causal chain, pacing, and the objective stack), so a family can be read,
-tuned, or retired in isolation.
+The causal chain deserves a word, because \famn{coher}, the cast
+objective, and \famn{motive}'s thread propagation all read it. A beat
+\emph{grounds} when it either leans on a boolean mark an earlier beat
+wrote and nothing has since overwritten, or reads a numeric resource an
+earlier beat moved:
+
+\begin{lstlisting}
+written(V,t)     :- caused(V,_,t), not numVariable(V).
+standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
+standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
+supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
+supports(T1,t) :- occurs(A,t), readsNumeric(A,V), wroteNumeric(V,T1), T1 < t.
+grounded(t)    :- supports(_,t).
+\end{lstlisting}
+
+\noindent
+Two structural rules accompany the layer. A closed-world completion of
+the initial state (compiled inits list only true atoms, while
+preconditions require explicit false values), and a no-vacuous-steps
+constraint with a minimum length, which excludes both the degenerate
+empty story and beats that retell a standing fact as news:
+
+\begin{lstlisting}
+holds(V, value(V,false), 0) :-
+    variable(V), not initialState(V, value(V,true)), not numVariable(V).
+{occurs(Action, t) : action(Action)} 1.
+beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
+beatMoved(t) :- occurs(A,t), numEffect(A,_,D), D != 0.
+:- acted(t), not beatMoved(t).
+:- acted(t), stopped(t-1), t > 1.       % silence is absorbing
+:- query(t), not acted(min_len).        % min_len = 3
+\end{lstlisting}
+
+\noindent
+Neither is a plausibility criterion; both are prerequisites for a
+meaningful search space. The mechanism ships as one file per family
+plus an engine core (\texttt{generate.lp}: the projections, the causal
+chain, pacing, and the objective stack), and three role files
+(\texttt{protagonist.lp}, \texttt{antagonist.lp}, \texttt{supporter.lp})
+plus the assumption license (\texttt{assume.lp}), so any piece can be
+read, tuned, or retired in isolation.
 
 \section{Family \famn{freq}: base rates}
 \label{sec:freq}
 
 \subsection*{Basis}
-The forecasting literature's most robust finding is that good geopolitical
-judgment starts from the \emph{outside view}: the base rate of the event
-class, prior to any case-specific story. Kahneman and
-Tversky~\cite{kahneman1973} established base-rate neglect as a systematic
-error; Tetlock~\cite{tetlock2005} showed that forecasters who anchor on
-distributional frequencies outperform those who reason from scenario-like
-inside views. The empirical backdrop from the Correlates of War and UCDP
-programs is stark: interstate war onset, state collapse, and alliance
-defection are rare events per dyad-year, while diplomatic and low-level
-coercive acts are common~\cite{bremer1992,gleditsch2002}.
+The forecasting literature's most robust finding is that good
+geopolitical judgment starts from the \emph{outside view}: the base
+rate of the event class, prior to any case-specific story. Kahneman and
+Tversky~\cite{kahneman1973} established base-rate neglect as a
+systematic error; Tetlock~\cite{tetlock2005} showed that forecasters
+who anchor on distributional frequencies outperform those who reason
+from scenario-like inside views. The empirical backdrop from the
+Correlates of War and UCDP programs is stark: interstate war onset,
+state collapse, and alliance defection are rare events per dyad-year,
+while diplomatic and low-level coercive acts are
+common~\cite{bremer1992,gleditsch2002}.
 
 \subsection*{Encoding}
-Each action class carries a frequency cost; each occurrence pays it. The
-cost is no longer hand-set: the driver counts each CAMEO root's observed
-volume over a walked history of the event record (26 weekly windows by
-default) and dumps \pred{rootRate(R,W)} facts---the commonest root costs
-1, every halving of the record costs one more---while a small hand-set
-\pred{sev(N,D)} table adds the within-root severity the root data cannot
-see (a coup and a street protest are both root 14; an occupation and a
-skirmish both root 19).
+Each action class pays a cost equal to the base-rate rarity of its
+CAMEO root, estimated from the record rather than hand-set: the driver
+counts each root's observed volume over a walked history and dumps
+\pred{rootRate(R,W)} facts---the commonest root costs 1, every halving
+of the record costs one more (capped at 8), joined per class through
+the news-feed table \pred{observable/3}. A small \pred{severity/2}
+table adds the within-root fine structure the root data cannot see (a
+coup and a street protest are both root 14; an occupation and a
+skirmish both root 19). A class the tables do not place pays a flat
+default of 3---unlisted means ``forgot,'' never ``free.''
 
 \begin{lstlisting}
-% base-rate rarity, estimated from the record: rootRate/2 are driver
-% facts from the walked history; sev/2 adds within-root severity
-fwf(N, W+D) :- observable(N, R, _), rootRate(R, W), sev(N, D).
-fwf(N, W)   :- observable(N, R, _), rootRate(R, W), not sev(N, _).
-fwf_listed(N) :- fwf(N,_).
+rarityCost(N, W+D) :- observable(N, R, _), rootRate(R, W), severity(N, D).
+rarityCost(N, W)   :- observable(N, R, _), rootRate(R, W), not severity(N, _).
+rarityListed(N) :- rarityCost(N,_).
 
-implaus(freq, base_rate(N), t, W) :- beatname(N,t), fwf(N,W).
-implaus(freq, unlisted(N),  t, 3) :- beatname(N,t), not fwf_listed(N).
+implausibility(freq, base_rate(N), t, W) :- eventName(N,t), rarityCost(N,W).
+implausibility(freq, unlisted(N),  t, 3) :- eventName(N,t), not rarityListed(N).
 \end{lstlisting}
 
 \subsection*{Operationalization notes}
-The costs are \emph{unconditional}: a wartime offensive pays the same as a
-peacetime one. Conditioning on context is delegated to the other families
-(\famn{coher} surcharges unmotivated acts; \famn{dynam} surcharges
-badly-sequenced ones), which keeps each family auditable in isolation. The
-consequence is that eventful trajectories are expensive per se---defensible
-as a statement that violent worlds are rarer than quiet ones, but it is a
-modeling stance, not a theorem. This section's original hand-set weight
-table has been retired along the upgrade path anticipated in
-Section~\ref{sec:provenance}: $w \approx -\log_2 p$ with $p$ estimated per
-CAMEO root from the walked record~\cite{schrodt2012}. What remains
-hand-set is the severity offset table and the unlisted default
-(``forgot'', never ``free''). The family budget scales with the telling
-($b_{\mathrm{freq}} + 2$ per beat-week): an eight-week window admits more
-eventfulness than a three-week one. The beat-time caveat of
-Section~\ref{sec:provenance} stands---what transfers from the record is
-ordering and rough ratios, not calendar-time magnitudes.
+The costs are \emph{unconditional}: a wartime offensive pays the same
+as a peacetime one. Conditioning on context is delegated to the other
+families (\famn{coher} surcharges unmotivated acts, \famn{dynam}
+surcharges badly-sequenced ones), which keeps each family auditable in
+isolation. The consequence is that eventful trajectories are expensive
+per se---defensible as a statement that violent worlds are rarer than
+quiet ones, but a modeling stance, not a theorem. The family budget
+scales with the telling ($b_{\mathrm{freq}} + 2$ per beat), so an
+eight-beat window admits more eventfulness than a three-beat one. What
+transfers from the record is ordering and rough ratios between classes,
+not calendar-time magnitudes (Sec.~\ref{sec:provenance}); standalone
+runs without driver facts price every beat at the flat unlisted
+default.
 
 \section{Family \famn{coher}: no bolts from the blue}
 \label{sec:coher}
@@ -228,85 +273,89 @@ ordering and rough ratios, not calendar-time magnitudes.
 \subsection*{Basis}
 Militarized disputes overwhelmingly arise between states with a prior
 relationship: contiguity, rivalry, standing grievance, or recent
-interaction. Bremer's ``Dangerous Dyads''~\cite{bremer1992} identified the
-dyadic covariates of dispute onset; the enduring-rivalries research program
-(Diehl and Goertz~\cite{diehl2000}) showed that a large share of all
-militarized disputes occur within a small set of persistent rival pairs.
-Hostility between strangers is the anomaly. This is simultaneously the
-intuitive-logics school's internal-consistency demand: an audience will
-reject an unmotivated attack faster than an improbable
-one~\cite{vanderheijden1996}.
+interaction. Bremer's ``Dangerous Dyads''~\cite{bremer1992} identified
+the dyadic covariates of dispute onset; the enduring-rivalries research
+program (Diehl and Goertz~\cite{diehl2000}) showed that a large share
+of all militarized disputes occur within a small set of persistent
+rival pairs. Hostility between strangers is the anomaly. This is
+simultaneously the intuitive-logics school's internal-consistency
+demand: an audience will reject an unmotivated attack faster than an
+improbable one~\cite{vanderheijden1996}.
 
 \subsection*{Encoding}
-A hostile-side act (ladder level $\ge 1$, Sec.~\ref{sec:dynam}) toward a
-country with which the actor has \emph{no standing relation in either
-direction} and \emph{no interaction within three beats} is a bolt from the
-blue---the single heaviest flag in the system.
+A hostile-side act (ladder level $\ge 1$) toward a country with which
+the actor has \emph{no standing relation in either direction} and
+\emph{no interaction within three beats} is a bolt from the blue---the
+single heaviest flag in the system (weight 8). The standing-relation
+test scans twelve relation fluents as they stood at the previous beat:
 
 \begin{lstlisting}
-% standing relation at the previous beat (12 relation fluents)
-relprev(S,T,t) :- h2("hostile",S,T,t-1).
-relprev(S,T,t) :- h2("tense",S,T,t-1).
-relprev(S,T,t) :- h2("in_conflict",S,T,t-1).
-relprev(S,T,t) :- h2("partners",S,T,t-1).
-% ... sanctions, talks, allied, mobilized, dependent, adjacent, aid, occupies
-relsymprev(S,T,t) :- relprev(S,T,t).
-relsymprev(S,T,t) :- relprev(T,S,t).
+hadRelation(S,T,t) :- holds2("hostile",S,T,t-1).
+hadRelation(S,T,t) :- holds2("tense",S,T,t-1).
+% ... in_conflict, sanctions, talks, partners, allied, mobilized,
+%     dependent, adjacent, aid, occupies (12 relation fluents)
+hadRelationEitherWay(S,T,t) :- hadRelation(S,T,t).
+hadRelationEitherWay(S,T,t) :- hadRelation(T,S,t).
 
-implaus(coher, bolt(N,S,T), t, 8) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 1,
-    not relsymprev(S,T,t), not recentb(S,T,t).
+implausibility(coher, bolt(N,S,T), t, 8) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 1,
+    not hadRelationEitherWay(S,T,t), not recentlyInteracted(S,T,t).
 \end{lstlisting}
 
-Three siblings complete the family. \emph{Capitulation needs pressure}:
-conceding to a country that never demanded, threatened, or squeezed is a
-bolt from the blue too---the bargaining-model mirror of the rule above
-(no payoff without setup). \emph{Campaigns need stakes}: one unprovoked
-serious move may be posturing, but a second against the same country is a
-campaign, and a campaign with neither provocation nor a declared
-adversarial stake (\pred{advStake}, from the grounder's \pred{motive/3}
-facts) is theater---unless a stated premise (Sec.~\ref{sec:assume})
-supplies the stake the record cannot see, which waives the charge on
-its licensed direction alone (\pred{premiseCampaign}). Pressure cannot
-be self-manufactured: the domain
-writes the ladder states both ways, so \pred{pressed} counts
+Three siblings complete the family. \emph{Capitulation needs
+pressure}: conceding to a country that never demanded, threatened, or
+squeezed is a bolt from the blue too---the bargaining-model mirror (no
+payoff without setup). Pressure cannot be self-manufactured: the domain
+writes the symmetric ladder states both ways, so \pred{pressed} counts
 \pred{hostile} and \pred{in\_conflict} only as they stood at the
-window's open---on-stage pressure must come from the counterpart's own
-beats or the directional fluents it alone controls, else one bare
-threat at beat~1 licenses the mover's whole blitz as ``provoked.''
-\emph{One telling, not an anthology}: every beat after
-the first either follows from an earlier beat's consequences (it reads a
-mark an earlier beat left---\pred{grounded}) or pays to start a new
-thread, so by the budget a story carries at most one side plot.
+window's open (\pred{t=0}); on-stage pressure must come from the
+counterpart's own beats or the directional fluents it alone controls,
+else one bare threat at beat~1 licenses the mover's whole blitz as
+``provoked.''
 
 \begin{lstlisting}
-concil("concede_demand"). concil("yield_to_pressure").
-pressed(S,T,t) :- dyad(N,T,S,TT), lvlf(N,L), L >= 2, TT < t.
-pressed(S,T,t) :- h2("sanctions",T,S,t-1).  % ...hostile, war, mobilized
-implaus(coher, capitulation(S,T), t, 8) :-
-    occ2(N,S,T,t), concil(N), country(S), country(T),
+concessionClass("concede_demand"). concessionClass("yield_to_pressure").
+pressed(S,T,t) :- dyad(N,T,S,TT), escalationLevel(N,L), L >= 2, TT < t.
+pressed(S,T,t) :- holds2("sanctions",T,S,t-1).
+pressed(S,T,t) :- holds2("hostile",T,S,0).
+pressed(S,T,t) :- holds2("in_conflict",T,S,0).
+pressed(S,T,t) :- holds2("mobilized",T,S,t-1).
+implausibility(coher, capitulation(S,T), t, 8) :-
+    event2(N,S,T,t), concessionClass(N), country(S), country(T),
     not pressed(S,T,t).
+\end{lstlisting}
 
-% ...unless a stated premise supplies the stake the record cannot
-% see (assume.lp's hidden_grievance / domestic_hardening): premiseCampaign
-implaus(coher, groundless_campaign(S,T), t, 7) :-
-    campaign(S,T,t), not advStake(S,T), not pressed(S,T,t),
+\emph{Campaigns need stakes}: one unprovoked serious move may be
+posturing, but a second serious move against the same country is a
+campaign, and a campaign with neither an adversarial stake nor
+provocation is theater---unless a stated premise (Sec.~\ref{sec:assume})
+supplies the stake the record cannot see, which waives the charge on
+its licensed direction via \pred{premiseCampaign}. \emph{One telling,
+not an anthology}: after the opening beat, every beat either follows
+from an earlier beat's consequences (\pred{grounded}) or pays to start
+a new thread, so by the budget a story affords at most one side plot.
+
+\begin{lstlisting}
+campaign(S,T,t) :- dyad(N2,S,T,t), escalationLevel(N2,L2), L2 >= 2,
+                   dyad(N1,S,T,TT), TT < t, escalationLevel(N1,L1), L1 >= 2.
+implausibility(coher, groundless_campaign(S,T), t, 7) :-
+    campaign(S,T,t), not adversarialStake(S,T), not pressed(S,T,t),
     not premiseCampaign(S,T).
 
-implaus(coher, loose_thread(TT), TT, 4) :-
+firstBeat(TF) :- query(t), TF = #min{ TT : acted(TT) }.
+implausibility(coher, loose_thread(TT), TT, 4) :-
     query(t), acted(TT), not grounded(TT), firstBeat(TF), TT > TF.
 \end{lstlisting}
 
 \subsection*{Operationalization notes}
-The relation set includes weak ties (adjacency, aid, dependence) so that
-the criterion fires only on genuine strangers; positive diplomacy toward a
-stranger is deliberately exempt (level 0), since forging ties from nothing
-is how relations begin. In a relationally dense initial state the rule is
-correspondingly conservative---in the test domain exactly two country
-pairs are bare, and a reachability probe confirmed the criterion fires
-there and only there. The three-beat memory window and the weight 8 are
-design constants; the window length trades recall of motivation against
-story length and has no empirical anchor.
+The relation set includes weak ties (adjacency, aid, dependence) so
+that \pred{bolt} fires only on genuine strangers; positive diplomacy
+toward a stranger is exempt (level 0), since forging ties from nothing
+is how relations begin. The three-beat memory window and the weight 8
+are design constants; the window length trades recall of motivation
+against story length and has no empirical anchor. The conciliatory
+mirror image---why would they \emph{settle}?---is \famn{motive}'s
+business (Sec.~\ref{sec:motive}), not this family's.
 
 \section{Family \famn{rational}: actor consistency}
 \label{sec:rational}
@@ -316,89 +365,121 @@ The bargaining model of war~\cite{fearon1995} and the expected-utility
 tradition~\cite{bdm1981} treat war as costly bargaining: fighting is
 instrumental to extracting or defending terms. Stylized implications
 follow. Attacking an adversary that has already collapsed spends cost
-without a bargaining object; punishing a concession one has just extracted
-destroys the incentive structure that produced it; capitulating and then
-aggressing against the same party within two beats reverses a revealed
-preference without any new information. These specific rules are
-\emph{implications drawn from} the framework for this encoding---they are
-not named results in the literature.
+without a bargaining object; punishing a concession one has just
+extracted destroys the incentive structure that produced it;
+capitulating and then aggressing against the same party within two
+beats reverses a revealed preference without new information. These
+rules are \emph{implications drawn from} the framework for this
+encoding---not named results in the literature.
 
 \subsection*{Encoding}
+The four domestic-only members read the economy and the recent record:
+
 \begin{lstlisting}
-implaus(rational, kick_when_down(N,S,T), t, 5) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 3, econ(T,X,t-1), X <= 0.
+implausibility(rational, kick_when_down(N,S,T), t, 5) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 3, economy(T,X,t-1), X <= 0.
 
-implaus(rational, punish_concession(S,T), t, 4) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 2,
-    occ2("concede_demand",T,S,TT), TT >= t-2, TT < t.
+implausibility(rational, punish_concession(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2,
+    event2("concede_demand",T,S,TT), TT >= t-2, TT < t.
 
-capit(S,T,t) :- occ2("concede_demand",S,T,t).
-capit(S,T,t) :- occ2("surrender",S,T,t).
-implaus(rational, lurch(S,T), t, 6) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 3, capit(S,T,TT), TT >= t-2, TT < t.
+capitulated(S,T,t) :- event2("concede_demand",S,T,t).
+capitulated(S,T,t) :- event2("surrender",S,T,t).
+implausibility(rational, lurch(S,T), t, 6) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 3, capitulated(S,T,TT),
+    TT >= t-2, TT < t.
 
-implaus(rational, wartime_recovery(C), t, 2) :-
-    occ1("recover",C,t), h2("in_conflict",C,B,t-1).
+implausibility(rational, wartime_recovery(C), t, 2) :-
+    event1("recover",C,t), holds2("in_conflict",C,B,t-1).
 \end{lstlisting}
 
-Five further members read the grounder's declared-stakes vocabulary
-(\pred{motive/3}: directed end-state stakes dumped from standing wars and
-sanctions on the board, the window's GKG themes, and a curated table).
-\emph{Upstream aid}: patronage from a plainly weaker economy to a plainly
-stronger one has no rational sender. \emph{Coercing one's own stake}: an
-unprovoked serious move against a country whose good relations are the
-actor's own declared stake. \emph{Leverage for nothing}: lifting one's own
-sanctions while the stake the package was pressing for stands unmet.
-\emph{Own goals}: since one action moves the world per beat, the beat's
-actor owns every state change---moving the world against one's own stake
-is charged in proportion to the stake. \emph{Cross purposes}: third-party
-war support (sustaining, arming, backing, joining) read against the
-supporter's own book on the \emph{adversary} the front points at---the
-condemner--victim guard's species on the funder--enemy axis. Each told
-alignment (a declared stake, the record's warm channel, a standing
-partnership or alliance, flowing aid) prices $5$ separately, so one thin
-tie is a tellable eccentricity while a stake plus a warm record
-($10 > b_{\mathrm{rational}}$) is banned: China does not bankroll the war
-on Iran. Standing enmity with the adversary silences the charge.
+Five further members read the declared-stakes vocabulary
+(\pred{affiliativeStake}, \pred{adversarialStake}, from the driver's
+\pred{motive/3}: directed end-state stakes dumped from standing wars
+and sanctions, the window's GKG themes, and a curated table).
+\emph{Upstream aid}: patronage from a plainly weaker economy to a
+plainly stronger one has no rational sender (three patronage classes
+share the guard). \emph{Coerce stake}: an unprovoked serious move
+against a country whose good relations are the actor's own stake.
+\emph{Leverage for nothing}: lifting one's own sanctions while the
+stake the package was pressing for stands unmet. \emph{Own goal}: since
+one action moves the world per beat, the beat's actor owns every state
+change---moving the world against one's own stake is charged in
+proportion to the stake ($|W|/5$).
 
 \begin{lstlisting}
-% ...and its sustain_ally / arm_ally patronage variants (same guard)
-implaus(rational, upstream_aid(S,T), t, 7) :-
-    occ2("provide_aid",S,T,t), econ(S,XS,t-1), econ(T,XT,t-1),
+implausibility(rational, upstream_aid(S,T), t, 7) :-
+    event2("provide_aid",S,T,t), economy(S,XS,t-1), economy(T,XT,t-1),
     XS+3 <= XT.
-implaus(rational, coerce_stake(S,T), t, 5) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 2, stakeWith(S,T),
+% ...and its sustain_ally / arm_ally variants (same guard)
+
+implausibility(rational, coerce_stake(S,T), t, 5) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, affiliativeStake(S,T),
     not pressed(S,T,t).
-implaus(rational, leverage_for_nothing(S,T), t, 5) :-
+
+reliefBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
+reliefBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
+implausibility(rational, leverage_for_nothing(S,T), t, 5) :-
     reliefBeat(S,T,t), motive(S, variable((F,T)), W), W > 0,
     not holds(variable((F,T)), value(variable((F,T)),true), t).
-implaus(rational, own_goal(C,V), t, WW) :-
+
+stakeLost(C,V,t) :- motive(C,V,W), W > 0,
+    holds(V, value(V,true), t-1), not holds(V, value(V,true), t).
+stakeLost(C,V,t) :- motive(C,V,W), W < 0,
+    not holds(V, value(V,true), t-1), holds(V, value(V,true), t).
+implausibility(rational, own_goal(C,V), t, WW) :-
     stakeLost(C,V,t), actor(C,t), motive(C,V,W), WW = |W|/5.
+\end{lstlisting}
+
+The last member, \emph{cross purposes}, reads third-party war support
+against the supporter's own book on the \emph{adversary} the front
+points at---the condemner--victim guard's species on the funder--enemy
+axis. Each told alignment (a declared stake, the record's warm channel,
+a standing partnership or alliance, flowing aid) prices $5$ separately,
+so one thin tie is a tellable eccentricity while a stake plus a warm
+record ($10 > b_{\mathrm{rational}}$) is banned. Standing enmity with
+the adversary silences the charge---a foe's foe is fair to fund
+against.
+
+\begin{lstlisting}
+warSupport(S,U,t) :- event3("sustain_ally",S,T,U,t).
+warSupport(S,U,t) :- event3("arm_ally",S,T,U,t).
+warSupport(S,U,t) :- event3("back_ally",S,U,T,t).
+warSupport(S,U,t) :- event4("join_war",S,U,T,P,t).
+crossAligned(S,U,stake,t)  :- warSupport(S,U,t), affiliativeStake(S,U).
+crossAligned(S,U,warmth,t) :- warSupport(S,U,t), momentum(S,U).
+crossAligned(S,U,tie,t)    :- warSupport(S,U,t), holds2("partners",S,U,t-1).
+% ...allied; patron via aid either way
+implausibility(rational, cross_purposes(S,U,K), t, 5) :-
+    crossAligned(S,U,K,t), not foe(S,U,t).
 \end{lstlisting}
 
 \subsection*{Operationalization notes}
 Collapse is proxied by the domain's numeric economy fluent
-($\pred{econ}\le 0$), the only continuous state available; a richer domain
-would use military capacity. The two-beat windows encode ``without new
-information'' crudely---an intervening shock would justify the reversal,
-and the rules do not check for one. \pred{wartime\_recovery} is the
-weakest member (weight 2): economies do rebuild during wars; the flag
-marks it as noteworthy, not forbidden. The stake-reading members inherit
-the epistemic status of the \pred{motive/3} table itself: where the
-grounder's stake extraction is silent (a great power with no declared
-stake in an ongoing war), the rules are silent too.
+($\pred{economy}\le 0$), the only continuous state available; a richer
+domain would use military capacity. The two-beat windows encode
+``without new information'' crudely---an intervening shock would justify
+the reversal, and the rules do not check for one.
+\pred{wartime\_recovery} is the weakest member (weight 2): economies do
+rebuild during wars; the flag marks it noteworthy, not forbidden. The
+stake-reading members inherit the epistemic status of the
+\pred{motive/3} table: where the driver's stake extraction is silent (a
+great power with no declared stake in an ongoing war), the rules are
+silent too.
 
 \section{Family \famn{dynam}: escalation shape}
 \label{sec:dynam}
 
 \subsection*{Basis}
 Kahn's escalation ladder~\cite{kahn1965} is the canonical claim that
-conflict intensity moves through ordered rungs, and that rung-skipping is
-exceptional; Osgood's GRIT~\cite{osgood1962} makes the complementary claim
-for de-escalation as graduated reciprocation. The Militarized Interstate
-Dispute coding scheme independently orders hostility as threat
-$\rightarrow$ display $\rightarrow$ use of force $\rightarrow$
-war~\cite{palmer2015}, which is structurally the ladder used here:
+conflict intensity moves through ordered rungs, and that rung-skipping
+is exceptional; Osgood's GRIT~\cite{osgood1962} makes the complementary
+claim for de-escalation as graduated reciprocation. The Militarized
+Interstate Dispute coding scheme independently orders hostility as
+threat $\rightarrow$ display $\rightarrow$ use of force $\rightarrow$
+war~\cite{palmer2015}, which is structurally the
+\pred{escalationLevel/2} ladder used here (driver facts from the
+\pred{LADDER\_LEVEL} table):
 
 \begin{center}
 \small
@@ -406,453 +487,650 @@ war~\cite{palmer2015}, which is structurally the ladder used here:
 \toprule
 level & action classes\\
 \midrule
-4 & attack, strike, offensive, occupy, join\_war, liberate, crush\_uprising\\
+4 & attack, strike, offensive, occupy, join\_war, liberate,
+    crush\_uprising\\
 3 & skirmish\\
 2 & sanctions (all), threaten, demand, mobilize, arm\_ally, cut\_aid,
     expel\_diplomats, crackdown\\
-1 & reject\_mediation, renounce\_alliance, backslide, defect\_to, divert\\
-0 & everything else (diplomacy, concession, mediation, internal politics)\\
+1 & reject\_mediation, renounce\_alliance, backslide, defect\_to,
+    divert\\
+0 & everything else (diplomacy, concession, mediation, internal
+    politics)\\
 \bottomrule
 \end{tabular}
 \end{center}
 
 Truce fragility and conflict dwell time come from the peace-durability
-literature: Fortna~\cite{fortna2004} shows ceasefire survival is variable
-and structured, and the conflict-duration research consistently finds wars
-are not one-beat events.
+literature: Fortna~\cite{fortna2004} shows ceasefire survival is
+variable and structured, and the conflict-duration research
+consistently finds wars are not one-beat events.
 
 \subsection*{Encoding}
+\pred{ladder\_jump} catches a kinetic (level-4) act with no war, no
+coercive prelude, and no standing pressure behind it:
+
 \begin{lstlisting}
-% kinetic act with no war, no coercive prelude, no standing pressure
-prelude(S,T,t) :- dyad(N,S,T,TT), lvlf(N,L2), L2 >= 2, TT < t.
-prelude(S,T,t) :- h2("mobilized",S,T,t-1).
-prelude(S,T,t) :- h2("sanctions",S,T,t-1).
-implaus(dynam, ladder_jump(N,S,T), t, 5) :-
-    dyad(N,S,T,t), lvlf(N,4),
-    not h2("in_conflict",S,T,t-1), not prelude(S,T,t).
+prelude(S,T,t) :- dyad(N,S,T,TT), escalationLevel(N,L2), L2 >= 2, TT < t.
+prelude(S,T,t) :- holds2("mobilized",S,T,t-1).
+prelude(S,T,t) :- holds2("sanctions",S,T,t-1).
+implausibility(dynam, ladder_jump(N,S,T), t, 5) :-
+    dyad(N,S,T,t), escalationLevel(N,4),
+    not holds2("in_conflict",S,T,t-1), not prelude(S,T,t).
+\end{lstlisting}
 
-% de-escalate then re-escalate the same dyad within two beats --
-% DIRECTION-BLIND (either side's olive branch makes either side's
-% prompt re-escalation a wiggle), and the deesc class includes the
-% capitulations (surrender, concede, yield): the fold that ends a
-% campaign is a de-escalation, so the capitulator's prompt counter-
-% punch pays -- combined with its own dangling it exceeds the budget,
-% which retired the post-surrender clash that once satisfied a
-% role's demand on the cheap
-implaus(dynam, flip_flop(S,T), t, 4) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
-implaus(dynam, flip_flop(S,T), t, 4) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(T,S,TT), TT >= t-2, TT < t.
-% ...and re-souring the pair a broker just mediated, either direction
-% (channel reopened; forces massed the next week). Not itself a deesc:
-% a rarity-1 broker beat must not launder a dangling provocation
-implaus(dynam, flip_flop(S,T), t, 4) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 2, brokered(S,T,TT), TT >= t-2, TT < t.
+\pred{flip\_flop} prices re-escalating within two beats of a
+de-escalation on the pair. It is \emph{direction-blind}: either side's
+olive branch makes either side's prompt re-escalation a wiggle. The
+de-escalation classes include the settle itself (\pred{negotiate}) and
+the capitulations (\pred{surrender}, \pred{concede\_demand},
+\pred{yield\_to\_pressure})---the fold that ends a campaign is a
+de-escalation, so the capitulator's prompt counter-punch pays. A
+broker's mediation of the pair counts too, on the mediated pair and for
+this window only (channel reopened; forces massed the next week), but
+deliberately \emph{not} as a de-escalation elsewhere: a rarity-1 broker
+beat must not launder an unanswered provocation's \pred{dangling}
+charge.
 
-% the class-blind wiggle: the LADDER stepped down and back up on the
-% same dyad within three beats, by quiet moves the level-keyed rules
-% cannot see (loud re-escalations stay flip_flop/truce_broken's)
-implaus(dynam, bad_faith(S,T), t, 5) :-
+\begin{lstlisting}
+deescalationBeat(S,T,t) :- event2("deescalate",S,T,t).
+deescalationBeat(S,T,t) :- event2("ceasefire",S,T,t).
+deescalationBeat(S,T,t) :- event2("demobilize",S,T,t).
+deescalationBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
+deescalationBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
+deescalationBeat(S,T,t) :- event2("negotiate",S,T,t).
+deescalationBeat(S,T,t) :- event2("surrender",S,T,t).
+deescalationBeat(S,T,t) :- event2("concede_demand",S,T,t).
+deescalationBeat(S,T,t) :- event3("yield_to_pressure",S,T,P,t).
+implausibility(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, deescalationBeat(S,T,TT),
+    TT >= t-2, TT < t.
+implausibility(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, deescalationBeat(T,S,TT),
+    TT >= t-2, TT < t.
+
+brokeredPair(S,T,t) :- event3("mediate",M,S,T,t).
+brokeredPair(S,T,t) :- event3("mediate_conflict",M,S,T,t).
+implausibility(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, brokeredPair(S,T,TT),
+    TT >= t-2, TT < t.
+% ...and the T->S mediation direction (same weight)
+\end{lstlisting}
+
+\pred{bad\_faith} is the class-blind wiggle: the relation ladder itself
+stepped down and back up on the same dyad within three beats, by quiet
+moves the level-keyed rules cannot see. Loud re-escalations (level 2+)
+are exempt---\pred{flip\_flop} and \pred{truce\_broken} already price
+those. \pred{truce\_broken} prices a war-level move within three beats
+of a ceasefire; \pred{blitz\_peace}, a ceasefire the very beat the war
+began; \pred{stutter}, the same action twice in a row (sustainable
+classes exempt); \pred{retold}, the same class on the same principals
+anywhere in the telling, which trivially self-grounds the causal chain
+and so must not be cheap.
+
+\begin{lstlisting}
+ladderRank("neutral",0). ladderRank("tense",1).
+ladderRank("hostile",2). ladderRank("in_conflict",3).
+ladderLevelAt(S,T,L,t) :- holds2(L,S,T,t), ladderRank(L,_).
+downshift(S,T,t) :- ladderLevelAt(S,T,L1,t-1), ladderLevelAt(S,T,L2,t),
+                    ladderRank(L1,R1), ladderRank(L2,R2), R2 < R1.
+upshift(S,T,t)   :- ladderLevelAt(S,T,L1,t-1), ladderLevelAt(S,T,L2,t),
+                    ladderRank(L1,R1), ladderRank(L2,R2), R2 > R1.
+loudBeat(S,T,t) :- dyad(N,S,T,t), escalationLevel(N,L), L >= 2.
+loudBeat(S,T,t) :- dyad(N,T,S,t), escalationLevel(N,L), L >= 2.
+implausibility(dynam, bad_faith(S,T), t, 5) :-
     upshift(S,T,t), downshift(S,T,TT), TT >= t-3, TT < t, S < T,
-    not loud(S,T,t).
+    not loudBeat(S,T,t).
 
-% breaking a truce agreed within the last three beats
-implaus(dynam, truce_broken(S,T), t, 6) :-
-    dyad(N,S,T,t), lvlf(N,L), L >= 3,
-    cease_between(S,T,TT), TT >= t-3, TT < t.
+ceasefireBetween(S,T,t) :- event2("ceasefire",S,T,t).
+ceasefireBetween(S,T,t) :- event2("ceasefire",T,S,t).
+implausibility(dynam, truce_broken(S,T), t, 6) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 3, ceasefireBetween(S,T,TT),
+    TT >= t-3, TT < t.
 
-% identical ground action twice in a row (campaign-style acts exempt)
-implaus(dynam, stutter(N), t, 2) :-
-    sameact(t), beatname(N,t),
+repeatedAction(t) :- occurs(A,t), occurs(A,t-1).
+implausibility(dynam, stutter(N), t, 2) :-
+    repeatedAction(t), eventName(N,t),
     N != "recover", N != "sustain_ally", N != "offensive".
 
-% war declared one beat, peace the next
-implaus(dynam, blitz_peace(S,T), t, 3) :-
-    cease_between(S,T,t), conflict_started(S,T,TT), TT >= t-1, TT < t.
+sustained("recover"). sustained("sustain_ally"). sustained("offensive").
+implausibility(dynam, retold(N,A,B), t, 4) :-
+    event2(N,A,B,t), event2(N,A,B,TT), TT < t, not sustained(N).
+% ...one retold rule per arity (event1..event4)
 
-% the same event class on the same principals anywhere in the telling
-% reads staged (repetition also trivially self-grounds the causal
-% chain, so it must not be cheap; sustainable campaign acts exempt).
-% One rule per arity (occ1..occ4); the binary case shown
-implaus(dynam, retold(N,A,B), t, 4) :-
-    occ2(N,A,B,t), occ2(N,A,B,TT), TT < t, not sustained(N).
+conflictStarted(S,T,t) :- holds2("in_conflict",S,T,t),
+                          not holds2("in_conflict",S,T,t-1).
+implausibility(dynam, blitz_peace(S,T), t, 3) :-
+    ceasefireBetween(S,T,t), conflictStarted(S,T,TT), TT >= t-1, TT < t.
+\end{lstlisting}
 
-% a coercive move the target never answers within the telling dangles;
-% the last two beats pay a reduced rate, not nothing (their answer may
-% fall past the horizon, but the optimizer had learned to park its
-% provocations there). The mover's own stand-down answers only its
-% sub-war coercion: an opened war the target never acknowledged
-% cannot be laundered by the aggressor demobilizing -- war-level
-% moves dangle until the target responds or a ceasefire ends the war
-implaus(dynam, dangling(N,S,T), TT, 5) :-
-    query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
+Two check-time members close the family. \pred{dangling} charges a
+coercive move the target never answers within the telling; the last two
+beats pay a reduced rate (2 rather than 5)---their answer may fall past
+the horizon, but the optimizer had learned to park its provocations
+there. A move is \pred{answered} once the target moves back on the pair
+in a later beat, once the pair stands down, or---for sub-war coercion
+only---once the mover itself winds the campaign down: an opened war the
+target never acknowledged cannot be laundered by the aggressor
+demobilizing. \pred{drift\_glut} bounds net ladder drift by the
+archive's own churn (\pred{driftRate}): thaw and souring balance in the
+record, so monotone reconciliation and monotone collapse both pay per
+excess step.
+
+\begin{lstlisting}
+answered(S,T,TT) :- dyad(_,T,S,t), dyad(_,S,T,TT), TT < t.
+answered(S,T,TT) :- deescalationBeat(S,T,t), dyad(N,S,T,TT), TT < t,
+                    escalationLevel(N,L), L < 4.
+answered(S,T,TT) :- event2("ceasefire",S,T,t), dyad(_,S,T,TT), TT < t.
+answered(S,T,TT) :- deescalationBeat(T,S,t), dyad(_,S,T,TT), TT < t.
+implausibility(dynam, dangling(N,S,T), TT, 5) :-
+    query(t), dyad(N,S,T,TT), escalationLevel(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
-implaus(dynam, dangling(N,S,T), TT, 2) :-   % last two beats: reduced rate
-    query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
+implausibility(dynam, dangling(N,S,T), TT, 2) :-   % last two beats
+    query(t), dyad(N,S,T,TT), escalationLevel(N,L), L >= 2,
     not answered(S,T,TT), TT > t-2.
 
-% net ladder drift is bounded by the archive's own churn (driftRate:
-% thaw and souring balance in the record), so monotone reconciliation
-% and monotone collapse both pay per excess step
-implaus(dynam, drift_glut, t, (N-A)*2) :-
-    query(t), nDown(D), nUp(U), N = |D-U|,
-    driftRate(K,M), M > 0, nPair(P), A = (P*t*K)/M + 2, N > A.
+pairCount(P) :- query(t), P = #count{ S,T : country(S), country(T), S != T }.
+downshiftCount(D) :- query(t), D = #count{ S,T,TT : downshift(S,T,TT) }.
+upshiftCount(U)   :- query(t), U = #count{ S,T,TT : upshift(S,T,TT) }.
+implausibility(dynam, drift_glut, t, (N-A)*2) :-
+    query(t), downshiftCount(D), upshiftCount(U), N = |D-U|,
+    driftRate(K,M), M > 0, pairCount(P), A = (P*t*K)/M + 2, N > A.
 \end{lstlisting}
 
 \subsection*{Operationalization notes}
-The domain's own preconditions already build part of the ladder (kinetic
-acts largely require prior mobilization), so \pred{ladder\_jump} catches
-what slips through---notably compiled action variants with weaker
-preconditions. \pred{truce\_broken} is weighted above \pred{flip\_flop}
-because violated ceasefires are both rarer and more consequential than
-generic wobble, consistent with the durability findings.
-\pred{flip\_flop}'s de-escalation classes include the settle itself
-(\pred{negotiate}): the optimizer once normalized a dispute precisely
-to re-sour it---a demand placed one beat past the listed
-de-escalation's window, loud enough for \pred{bad\_faith}'s
-exemption---and a dispute settled and re-soured within two beats is
-the same wiggle whatever settled it. A third party's mediation counts
-too, on the \emph{mediated} pair and for this window only (channels
-reopened; forces massed the next week)---but deliberately not as a
-de-escalation elsewhere: a rarity-1 broker beat must not launder an
-unanswered provocation's \pred{dangling} charge. \pred{stutter}
-has no political-science basis; it is dramaturgy---repeated identical
-beats read as a broken record---and is labeled as such.
+The domain's own preconditions already build part of the ladder
+(kinetic acts largely require prior mobilization), so
+\pred{ladder\_jump} catches what slips through---notably compiled action
+variants with weaker preconditions. \pred{truce\_broken} is weighted
+above \pred{flip\_flop} because violated ceasefires are both rarer and
+more consequential than generic wobble, consistent with the durability
+findings. \pred{flip\_flop}'s inclusion of the settle classes was
+adversarially earned: the optimizer once normalized a dispute precisely
+to re-sour it a beat outside the listed window and loud enough for
+\pred{bad\_faith}'s exemption, so \pred{negotiate} and the
+capitulations were folded in---a dispute settled and re-soured within
+two beats is the same wiggle whatever settled it. \pred{stutter} has no
+political-science basis; it is dramaturgy---repeated identical beats
+read as a broken record---and is labeled as such.
 
 \section{Family \famn{doctrine}: IR-theory priors}
 \label{sec:doctrine}
 
 \subsection*{Basis}
 This is the one family whose rules cite named theories one-to-one.
-Zartman's ripeness theory~\cite{zartman2000}: parties settle when locked in
-a mutually hurting stalemate, so peace without pain is suspect. Fearon's
-audience-cost model~\cite{fearon1994}: public threats create domestic
-costs for backing down, so costless climb-downs should be rare.
-Alliance-reliability research (Leeds et al.~\cite{leeds2003}): alliance
-commitments are honored in roughly three-quarters of invocation
-opportunities, making mid-war abandonment the marked case. Coercive
-diplomacy (George~\cite{george1991}): status-quo powers escalate through
-graduated pressure---sanctions before force.
+Zartman's ripeness theory~\cite{zartman2000}: parties settle when
+locked in a mutually hurting stalemate, so peace without pain is
+suspect. Fearon's audience-cost model~\cite{fearon1994}: public threats
+create domestic costs for backing down, so costless climb-downs should
+be rare. Alliance-reliability research (Leeds et
+al.~\cite{leeds2003}): commitments are honored in roughly
+three-quarters of invocation opportunities, making mid-war abandonment
+the marked case. Coercive diplomacy (George~\cite{george1991}):
+status-quo powers escalate through graduated pressure---sanctions
+before force.
 
 \subsection*{Encoding}
 \begin{lstlisting}
-% Zartman: ceasefire without a mutually hurting stalemate
-implaus(doctrine, unripe_peace(S,T), t, 3) :-
-    occ2("ceasefire",S,T,t),
-    econ(S,XS,t-1), econ(T,XT,t-1), XS >= 4, XT >= 4.
+% Zartman: a ceasefire between two healthy economies
+implausibility(doctrine, unripe_peace(S,T), t, 3) :-
+    event2("ceasefire",S,T,t),
+    economy(S,XS,t-1), economy(T,XT,t-1), XS >= 4, XT >= 4.
 
-% Fearon: any public escalatory word -- a threat, a demand, an
-% ultimatum -- then a climb-down unscathed within three beats
-hurt(S,TT,t) :- econ(S,X1,TT), econ(S,X2,t-1), X2 < X1.
-implaus(doctrine, audience_cost(S,T), t, 5) :-
-    climb(S,T,t), loudTalk(S,T,TT),
-    TT >= t-3, TT < t, not hurt(S,TT,t).
+% Fearon: any public escalatory word -- threat, demand, ultimatum --
+% then a climb-down unhurt within three beats
+climbDown(S,T,t) :- event2("concede_demand",S,T,t).
+climbDown(S,T,t) :- event2("deescalate",S,T,t).
+hurt(S,TT,t) :- economy(S,X1,TT), economy(S,X2,t-1), X2 < X1.
+loudTalk(S,T,TT) :- event2("threaten",S,T,TT).
+loudTalk(S,T,TT) :- event2("demand",S,T,TT).
+loudTalk(S,T,TT) :- event2("press_demands",S,T,TT).
+implausibility(doctrine, audience_cost(S,T), t, 5) :-
+    climbDown(S,T,t), loudTalk(S,T,TT), TT >= t-3, TT < t, not hurt(S,TT,t).
 
 % Leeds et al.: walking out on an ally currently at war
-% (renouncing the alliance, or defecting to its enemy's camp)
-implaus(doctrine, abandonment(A,B), t, 4) :-
-    occ2("renounce_alliance",A,B,t), h2("in_conflict",B,C,t-1).
-implaus(doctrine, abandonment(A,B), t, 4) :-
-    occ3("defect_to",A,B,C,t), h2("in_conflict",B,D,t-1).
+implausibility(doctrine, abandonment(A,B), t, 4) :-
+    event2("renounce_alliance",A,B,t), holds2("in_conflict",B,C,t-1).
+implausibility(doctrine, abandonment(A,B), t, 4) :-
+    event3("defect_to",A,B,C,t), holds2("in_conflict",B,D,t-1).
 
-% George: status-quo major powers sanction before they shoot
-implaus(doctrine, gunboat(N,S,T), t, 4) :-
-    dyad(N,S,T,t), lvlf(N,4),
-    h1("major_power",S,t-1), not h1("revisionist",S,t-1),
-    not h2("sanctions",S,T,t-1).
+% George: a status-quo major power leaping to war without sanctions first
+implausibility(doctrine, gunboat(N,S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,4),
+    holds1("major_power",S,t-1), not holds1("revisionist",S,t-1),
+    not holds2("sanctions",S,T,t-1).
 \end{lstlisting}
 
 \subsection*{Operationalization notes}
-Each rule compresses a rich theory into one fluent test. Ripeness becomes
-an economy threshold ($\ge 4$ on a $0$--$10$ scale meaning ``not hurting
-enough''), which ignores battlefield stalemate, the theory's other half.
-The audience-cost rule proxies ``having paid a price'' by economic
-decline, missing reputational and military costs. \pred{gunboat} uses the
-domain's static \pred{major\_power}/\pred{revisionist} labels as the
-status-quo-power test. These compressions are the price of encoding
-qualitative theory against a small fluent vocabulary; the weights here are
-ordinal by argument, since no frequency data exists for theory violations.
+Each rule compresses a rich theory into one fluent test. Ripeness
+becomes an economy threshold ($\ge 4$ on a $0$--$10$ scale meaning
+``not hurting enough''), which ignores battlefield stalemate, the
+theory's other half. The audience-cost rule proxies ``having paid a
+price'' by economic decline, missing reputational and military costs.
+\pred{gunboat} uses the domain's static
+\pred{major\_power}/\pred{revisionist} labels as the status-quo-power
+test. These compressions are the price of encoding qualitative theory
+against a small fluent vocabulary; the weights here are ordinal by
+argument, since no frequency data exists for theory violations. The
+family is small and easy to retire piecewise if a prior offends.
 
 \section{Family \famn{motive}: conciliation needs a driver}
 \label{sec:motive}
 
 \subsection*{Basis}
-The five families above all guard the \emph{escalatory} direction---bolts,
-campaigns, capitulations, ladder jumps---while conciliation paid nothing,
-and an optimizer under any breadth-like objective promptly farms exactly
-that: stories of relation flips no reader can answer ``why now?'' for.
-The literature supplies the missing demand. GRIT~\cite{osgood1962} models
-de-escalation as \emph{graduated reciprocation}: a response to something,
-never an opener from nowhere. Ripeness~\cite{zartman2000} ties settlement
-to standing pain. Balance-of-threat theory~\cite{walt1987} grounds
-alignment and rapprochement in a shared adversary. The diversionary
-literature~\cite{levy1989} motivates external calm (and external quarrel)
-in domestic strain. And the outside view~\cite{tetlock2005} applies to
-thaw as much as to war: a warming that this week's record already shows in
-volume is an ordinary inference, one against a silent record is a story
-obligation. The family's principle: \emph{no thaw from nowhere}---every
-conciliatory beat must have a driver the reader could point to, and a
-beat's own precondition is never its driver (standing hostility answers
-``could they de-escalate?'', not ``why now?'').
+The five families above all guard the \emph{escalatory}
+direction---bolts, campaigns, capitulations, ladder jumps---while
+conciliation paid nothing, and an optimizer under any breadth-like
+objective promptly farms exactly that: stories of relation flips no
+reader can answer ``why now?'' for. The literature supplies the missing
+demand. GRIT~\cite{osgood1962} models de-escalation as \emph{graduated
+reciprocation}: a response to something, never an opener from nowhere.
+Ripeness~\cite{zartman2000} ties settlement to standing pain.
+Balance-of-threat theory~\cite{walt1987} grounds alignment and
+rapprochement in a shared adversary. The diversionary
+literature~\cite{levy1989} motivates external calm (and external
+quarrel) in domestic strain. And the outside view~\cite{tetlock2005}
+applies to thaw as much as to war: a warming this week's record already
+shows in volume is an ordinary inference, one against a silent record a
+story obligation. The family's principle: \emph{no thaw from
+nowhere}---every conciliatory beat must have a driver the reader could
+point to, and a beat's own precondition is never its driver (standing
+hostility answers ``could they de-escalate?'', not ``why now?'').
 
 \subsection*{Encoding}
-Conciliatory classes (settling, relief, tie-building; talk at a cheaper
-rate) must be \pred{driven}: told coercion on the pair (carried as two
-directional drivers---the counterpart's pressure \emph{answered}, or the
-mover's own campaign \emph{wound down}---so the ledger never credits the
-mover with answering a move it made itself), the counterpart's
-material pressure or documented claim standing on the mover, a declared
-stake on either side, a shared menace (hostility, war, or massed forces),
-an active war of the mover's elsewhere (two-front avoidance), a third
-party's war raging on the counterpart (aid toward the embattled is the
-patron's move; the on-record aggressor never wears the victim's
-clause), a standing
-tie on the pair itself (partnership, alliance, dependency, or flowing
-aid---commercial peace), an occupation on the pair, an ally's own prior
-settlement with the counterpart (cascading d\'etente), both sides in one
-great power's orbit (structural balance under a hub), reciprocation of
-the counterpart's own driven overture, encirclement (three-plus standing
-foes), ripeness proper (a two-sided hurting stalemate, or the mover's
-economy fallen on stage), a told change of government, the counterpart's
-reforms, record momentum (the pair's pooled reporting is substantial and
-leans cooperative), domestic strain (a restive street, or one held down
-by force), a channel a broker has already reopened on stage (a
-\pred{brokerBeat} leaves no \pred{interacted} mark on the mediated
-pair, so without \pred{brokered\_channel} the broker's work licensed
-nothing downstream), or a live thread---%
-where a thread propagates only from beats that were themselves driven, so
-an undriven probe launders nothing downstream (the recursion is
-stratified by time). Mediation answers a narrower question---why would
-\emph{this} broker spend capital---via a stake in a disputant, a standing
-tie, a told crisis, the war on its doorstep, or its own lifeline through
-the conflict. Every driver is emitted as a \pred{drivenBy} atom;
-the coercive register emits its reasons through the same ledger (a
-declared quarrel pressed, retaliation, diversion), shown but never gated.
+The gated beats are the conciliatory dyad acts (settling, relief,
+tie-building at full weight; mere talk at a cheaper rate) and
+mediation. Each must be \pred{driven}. A representative slice of the
+driver rules---the file carries the full set, each emitting a named
+\pred{thawDriver} atom:
 
 \begin{lstlisting}
-% no thaw from nowhere (drivers abbreviated; motive.lp is the record)
+thawClass("negotiate"). thawClass("deescalate"). thawClass("deescalate_relief").
+thawClass("lift_sanctions"). thawClass("forge_ties"). thawClass("provide_aid").
+thawClass("form_alliance").   talkClass("consult"). talkClass("summit").
+thawBeat(S,T,t) :- dyad(N,S,T,t), thawClass(N).
+thawBeat(S,T,t) :- dyad(N,S,T,t), talkClass(N).
+brokerBeat(M,S,T,t) :- event3("mediate",M,S,T,t).
+brokerBeat(M,S,T,t) :- event3("mediate_conflict",M,S,T,t).
+
 % told coercion on the pair, split by direction so the ledger never
 % credits the mover with answering a move it made itself
-drv(S,T,told_pressure(T,S),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
-    lvlf(N,L), L >= 2, TT < t.
-drv(S,T,own_campaign(S,T),t)  :- thawBeat(S,T,t), dyad(N,S,T,TT),
-    lvlf(N,L), L >= 2, TT < t.
-drv(S,T,under_sanctions(T,S),t) :- thawBeat(S,T,t),
-    h2("sanctions",T,S,t-1).
-drv(S,T,stake(S,T),t)          :- thawBeat(S,T,t), stakeWith(S,T).
-drv(S,T,common_foe(U),t)       :- thawBeat(S,T,t), foe(S,U,t),
-                                  foe(T,U,t), U != S, U != T.
-drv(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
-drv(S,T,thread(S,T),t) :- thawBeat(S,T,t), touch(S,T,TT), TT < t,
-                          mDriven(TT).
+thawDriver(S,T,told_pressure(T,S),t) :- thawBeat(S,T,t),
+    dyad(N,T,S,TT), escalationLevel(N,L), L >= 2, TT < t.
+thawDriver(S,T,own_campaign(S,T),t)  :- thawBeat(S,T,t),
+    dyad(N,S,T,TT), escalationLevel(N,L), L >= 2, TT < t.
+thawDriver(S,T,under_sanctions(T,S),t) :- thawBeat(S,T,t),
+    holds2("sanctions",T,S,t-1).
+thawDriver(S,T,stake(S,T),t) :- thawBeat(S,T,t), affiliativeStake(S,T).
+thawDriver(S,T,common_foe(U),t) :- thawBeat(S,T,t), foe(S,U,t), foe(T,U,t),
+    U != S, U != T.
+thawDriver(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
+thawDriver(S,T,thread(S,T),t) :- thawBeat(S,T,t), interacted(S,T,TT), TT < t,
+    motiveDriven(TT).
 
-implaus(motive, thaw_from_nowhere(N,S,T), t, 5) :-
-    dyad(N,S,T,t), thawc(N), not driven(S,T,t).
-implaus(motive, talks_from_nowhere(S,T), t, 3) :-
-    dyad("consult",S,T,t), not driven(S,T,t).
-implaus(motive, statesmanship_from_nowhere(M,S,T), t, 4) :-
-    brokerBeat(M,S,T,t), not bdriven(M,t).
+driven(S,T,t) :- thawDriver(S,T,_,t).
+drivenBy(t,R)  :- thawDriver(_,_,R,t).
 \end{lstlisting}
+
+The full driver menu, each a fact the reader could point to:
+\emph{told\_pressure} / \emph{own\_campaign} (the dispute escalated on
+stage, split by direction), \emph{under\_sanctions} / \emph{gunpoint}
+(the counterpart's material pressure stands on the mover),
+\emph{stake} (either side plays for the relationship),
+\emph{common\_foe} (both menaced by the same third power),
+\emph{mutual\_friend} (both in one major power's orbit---the accords
+pattern, restricted to major hubs), \emph{encircled} (three-plus
+standing foes), \emph{mutual\_hurt} (both economies depressed) /
+\emph{told\_losses} (the mover's economy fell on stage),
+\emph{new\_leadership} (a told change of government),
+\emph{reciprocity} (the counterpart's own driven overture, answered in
+kind), \emph{second\_front} (an active war of the mover's elsewhere),
+\emph{embattled} (a third party's war rages on the counterpart; the
+on-record aggressor never wears the victim's clause),
+\emph{trade\_tie} / \emph{treaty\_tie} / \emph{lifeline} / \emph{aid\_tie}
+/ \emph{occupation} (a standing bond on the pair), \emph{allys\_peace}
+(the mover's ally already settled with the counterpart, itself with
+reason), \emph{standing\_claim} (a documented demand on the mover),
+\emph{reform} (the counterpart has reformed), \emph{record\_momentum}
+(the record already shows the channel warming), \emph{brokered\_channel}
+(a broker reopened the pair's channel on stage), \emph{strain} (the
+mover hurting at home---a depressed economy or an unquiet street), and
+\emph{thread} (the pair was on stage in an earlier beat that was itself
+driven). Mediation asks a narrower question---why would \emph{this}
+broker spend capital---answered by \pred{broker\_stake},
+\pred{broker\_tie}, \pred{broker\_crisis}, \pred{broker\_neighbor}, or
+\pred{broker\_lifeline}.
+
+The thread driver is the family's laundering seal: a thread propagates
+only from beats that were themselves driven (\pred{motiveDriven}), so an
+undriven probe launders nothing downstream. Because \pred{motiveDriven}
+looks strictly backwards, the recursion through negation is stratified
+by time.
+
+\begin{lstlisting}
+motiveDriven(t) :- acted(t), not motivePriced(t).
+motivePriced(t) :- implausibility(motive,R,t,W).
+
+implausibility(motive, thaw_from_nowhere(N,S,T), t, 5) :-
+    dyad(N,S,T,t), thawClass(N), not driven(S,T,t).
+implausibility(motive, talks_from_nowhere(S,T), t, 3) :-
+    dyad("consult",S,T,t), not driven(S,T,t).
+implausibility(motive, statesmanship_from_nowhere(M,S,T), t, 4) :-
+    brokerBeat(M,S,T,t), not brokerDriven(M,t).
+\end{lstlisting}
+
+Escalation, concession, and patronage beats are \emph{not} gated
+here---that is \famn{coher}'s and \famn{rational}'s business---but their
+reasons ride the same \pred{drivenBy} ledger (a declared quarrel
+pressed, retaliation, diversion, opportunism, answered betrayal, an
+ally's solidarity, resistance to an occupier, resentment of an enemy's
+patron), shown but never priced, so the renderer can speak every
+register.
 
 \subsection*{Operationalization notes}
 Record momentum is thresholded, not scored: pooled pair volume $\ge 40$
-events with cooperation share $\ge 2/3$ (CAMEO roots 01--08), calibrated
-so a genuinely warming channel qualifies while a heavily-reported
-contested pair does not; both constants are design judgment against one
-window and should be revisited per deployment. The driven-thread
-propagation rule is the family's laundering seal and was adversarially
-tested: an undriven probe followed by a settlement on the same pair prices
-at $3+5$ against a budget of $6$ and is refused. The budget admits one
-undriven olive branch per story---a probe may be posturing, the same
-allowance \famn{coher} grants unprovoked serious moves---but not a
-pattern.
+events with cooperation share $\ge 2/3$ (CAMEO roots 01--08),
+calibrated so a genuinely warming channel qualifies while a
+heavily-reported contested pair does not; both constants are design
+judgment against one window and should be revisited per deployment. The
+driven-thread propagation rule was adversarially tested: an undriven
+probe followed by a settlement on the same pair prices at $3+5$ against
+a budget of $6$ and is refused. The budget admits one undriven olive
+branch per story---a probe may be posturing, the same allowance
+\famn{coher} grants unprovoked serious moves---but not a pattern.
+Ceasefire is deliberately not a \pred{thawClass}: war is its own
+driver, and \famn{doctrine}'s \pred{unripe\_peace} prices the
+pain-free case.
 
 \section{Budget semantics and tuning surface}
 \label{sec:budgets}
 
-The admission test is six independent hard caps, implemented as one
-integrity constraint per family at the query horizon (each in its
-family's file):
+The admission test is six independent hard caps, one integrity
+constraint per family at the query horizon, each living in its family's
+file:
 
 \begin{lstlisting}
-:- query(t), #sum{ W,R,TT : implaus(freq,R,TT,W)   } > b_freq + 2*t.
-:- query(t), #sum{ W,R,TT : implaus(coher,R,TT,W)    } > b_coher.
-:- query(t), #sum{ W,R,TT : implaus(rational,R,TT,W) } > b_rational.
-:- query(t), #sum{ W,R,TT : implaus(dynam,R,TT,W)    } > b_dynam.
-:- query(t), #sum{ W,R,TT : implaus(doctrine,R,TT,W) } > b_doctrine.
-:- query(t), #sum{ W,R,TT : implaus(motive,R,TT,W)   } > b_motive.
+:- query(t), #sum{ W,R,TT : implausibility(freq,R,TT,W)     } > b_freq + 2*t.
+:- query(t), #sum{ W,R,TT : implausibility(coher,R,TT,W)    } > b_coher.
+:- query(t), #sum{ W,R,TT : implausibility(rational,R,TT,W) } > b_rational.
+:- query(t), #sum{ W,R,TT : implausibility(dynam,R,TT,W)    } > b_dynam.
+:- query(t), #sum{ W,R,TT : implausibility(doctrine,R,TT,W) } > b_doctrine.
+:- query(t), #sum{ W,R,TT : implausibility(motive,R,TT,W)   } > b_motive.
 \end{lstlisting}
 
-Budgets are \texttt{\#const}s (defaults $6{+}2t/6/6/8/8/6$), so consumer
-profiles are pure configuration: a stress-testing run loosens everything;
-a foresight run holds \famn{coher} and \famn{doctrine} near zero while
-letting \famn{freq} breathe (audiences forgive improbability, never
-incoherence); a calibration-oriented run tightens all bands and treats the
-summed cost as a quasi-log-likelihood for downstream reweighting. The
-weight scale is ordinal ($1$--$2$ mild, $3$--$5$ notable, $6$--$8$
-severe); only ratios within a family are meaningful, which is a further
-reason families must not share a budget.
+Budgets are \texttt{\#const}s (defaults: $b_{\mathrm{freq}}=6$ plus
+$2t$, $b_{\mathrm{coher}}=6$, $b_{\mathrm{rational}}=6$,
+$b_{\mathrm{dynam}}=8$, $b_{\mathrm{doctrine}}=8$,
+$b_{\mathrm{motive}}=6$), so consumer profiles are pure configuration
+(loosen with \texttt{-c b\_freq=30}, etc.): a stress-testing run
+loosens everything; a foresight run holds \famn{coher} and
+\famn{doctrine} near zero while letting \famn{freq} breathe (audiences
+forgive improbability, never incoherence); a calibration-oriented run
+tightens all bands and treats the summed cost as a quasi-log-likelihood
+for downstream reweighting. The weight scale is ordinal ($1$--$2$ mild,
+$3$--$5$ notable, $6$--$8$ severe); only ratios within a family are
+meaningful, which is a further reason families must not share a budget.
 
 \section{The interior: objectives and roles}
 \label{sec:objectives}
 
 The families decide what may be told; a lexicographic objective stack
-decides what \emph{is} told, and none of its tiers can buy a violation
-(the budgets are integrity constraints). From the top:
+decides what \emph{is} told, and no tier can buy a violation (the
+budgets are integrity constraints). The stack, from the top, is spread
+across the engine and the three role files:
 
 \begin{center}
 \small
-\begin{tabular}{@{}clp{0.62\textwidth}@{}}
+\begin{tabular}{@{}clp{0.60\textwidth}@{}}
 \toprule
 tier & objective & semantics\\
 \midrule
-@4 & focal breadth & with a named protagonist
-(\pred{focalCountry/1}, an input), maximize the number of distinct
-counterparts its standing has net-moved with by the close\\
-@3 & contest spine & with antagonists (named or elected), maximize
-\emph{exchanges} on the focal--antagonist dyads: a spine beat scores
-only if the dyad also carries a beat the other way; and each
-antagonist whose dyad is answered bids once (worth several
-exchanges), so a second engaged front outbids one front dug
-deeper---when the story can honestly answer it, never by decree\\
-@2 & stakes and cast & serve the declared stakes (\pred{motive/3}) the
-window's close can realize; each country acting \emph{with a counterpart}
-in a causally connected beat bids a fixed cast weight (participation, not
-presence: a solo recover cameo earns nothing)\\
-@1 & world breadth & among equals, prefer the telling that leaves the
-most standing relations net-changed\\
-@0 & premise parsimony & fewest stated premises---the necessity gate:
-sitting above ordinariness, it evicts any premise a premise-free story
-can match (while \texttt{assume.lp} is loaded; Sec.~\ref{sec:assume})\\
-@$-1$ & ordinariness & among tied tellings, the one that spends the least
-implausibility (Sec.~\ref{sec:position}: a tiebreak, never a trade
-against coverage)\\
+\pred{@4} & protagonist breadth & with a protagonist (named via
+\pred{focalCountry/1} or record-elected), maximize the number of
+distinct counterparts whose standing with it ends the story
+net-changed (\texttt{protagonist.lp})\\
+\pred{@3} & contest spine & with antagonists, maximize \emph{answered}
+spine beats---a spine beat scores only if the dyad carries a beat the
+other way; and each engaged antagonist bids $4$, each engaged supporter
+$2$, so a second front outbids one front dug deeper
+(\texttt{antagonist.lp}, \texttt{supporter.lp})\\
+\pred{@2} & stakes and cast & serve the declared stakes
+(\pred{motive/3}) the window's close can realize; and each country
+acting \emph{with a counterpart} in a causally connected beat bids $8$
+(\pred{castMember}: participation, not presence---a solo \pred{recover}
+cameo earns nothing)\\
+\pred{@1} & world breadth & among equals, prefer the telling that
+leaves the most standing relations net-changed
+(\pred{relationShifted})\\
+\pred{@0} & premise parsimony & fewest stated premises---the necessity
+gate, while \texttt{assume.lp} is loaded (Sec.~\ref{sec:assume})\\
+\pred{@-1} & ordinariness & among tied tellings, the one that spends the
+least implausibility (a tiebreak, never a trade against coverage)\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The roles are \emph{relational} and, when the analyst names them,
-\emph{input-driven}: an
-antagonist requires a focal, must belong to the cast, differ from the
-focal, and---the role's one hard demand---move seriously against it at
-least once, per antagonist (a bystander is not a role; an encircling cast
-cannot ride on one member's aggression). A clash the protagonist buys
-off within two beats punches no ticket: a demand that exists only to be
-conceded to is scripted opposition, not an opposing force---the fold
-stays legal and still scores the exchange, it just cannot be the role's
-sole credential. No gate ties ordinary beats to
-the roles: the protagonist shapes the telling, it does not censor the
-world, and the families' dramaturgy composes with it for free---an
-antagonist's provocation is pulled toward an answer because unanswered
-coercion dangles (\famn{dynam}), and a truce on the spine still needs a
-driver (\famn{motive}). Exchange-counting exists because beat-counting
-was farmed: the minimum-compliance story told each required clash once,
-unanswered, and spent the rest of the window on breadth. \emph{Free}
-election of the roles by the solver is parked by design:
-breadth-of-movement elects the most \emph{movable} country, not the one
-the week's news is about, and freely elected antagonists cast token
-contests. What stands instead is \emph{record-gated} election, the
-default when no role is named: a focal nominee must carry at least half
-the heaviest country's reporting weight (\pred{observed/4}, both
-directions), an antagonist nominee's dyad with the protagonist must
-read \emph{contested} (momentum's volume floor with at least a third of
-the pooled coverage conflictual---the inversion of \famn{motive}'s
-two-thirds-cooperative momentum), and the objectives then elect exactly
-one protagonist and cast one or more antagonists among the nominees.
-Newsworthiness gates, story quality elects; the ticket, buy-off, and
-exchange disciplines apply to elected and named roles alike, which is
-what keeps an elected contest from being token. A record-less task (the
-toy worlds) has no nominees and asks no role questions, as before.
+\noindent
+The engine encodes the middle of the stack:
 
-The supporting cast (\texttt{supporter.lp}) completes the role system
-as the antagonist's mirror: supporters come named (\texttt{--ally}) or
-record-gated---a nominee's dyad with the protagonist must carry
-\pred{momentum}, \famn{motive}'s two-thirds-cooperative test and the
-exact inversion of \pred{contested}, so no country can be nominated
-for both sides of one protagonist. Every holder must \emph{help} at
-least once (patronage with the protagonist as beneficiary, an alliance
-sealed with it, brokering its dispute, or a serious move against its
-antagonist), an \emph{elected} supporter must moreover be engaged with
-the contest (help that lands on the spine) or it is not cast at all,
-and each engaged supporter bids once at the spine tier, worth two
-exchanges---half a second front. Loyalty is Reiter's clause again: a
-supporter neither moves seriously against the protagonist nor
-patronizes its antagonists---the double game stays legal, but only
-for countries the report does not vouch for (and \pred{arm\_ally}'s
-patron$\to$beneficiary dyad is guarded out of the ``pressure the
-antagonist'' reading: arming the enemy is not engaging it). Zero
-supporters is always legal: no story is forced to have friends.
+\begin{lstlisting}
+#maximize { W@2,C,V : query(t), motive(C,V,W), W > 0, holds(V,value(V,true),t) ;
+           -W@2,C,V : query(t), motive(C,V,W), W < 0, not holds(V,value(V,true),t) }.
+inPlot(TT)    :- query(t), grounded(TT).
+inPlot(TT)    :- query(t), supports(TT,_).
+castMember(C) :- query(t), dyad(_,C,_,TT), inPlot(TT).
+#maximize { 8@2,C : castMember(C) }.
+relationShifted(R,S,T) :- query(t), holds2(R,S,T,t), not holds2(R,S,T,0).
+relationShifted(R,S,T) :- query(t), holds2(R,S,T,0), not holds2(R,S,T,t).
+#maximize { 1@1,R,S,T : relationShifted(R,S,T) }.
+#minimize { W@-1,F,R,TT : implausibility(F,R,TT,W) }.
+\end{lstlisting}
+
+\paragraph{Protagonist (\texttt{protagonist.lp}).}
+Every story has exactly one protagonist, and the top tier maximizes its
+window's breadth---no constraint ties ordinary beats to it, so the
+protagonist shapes the telling, it does not censor the world. Free
+solver election was parked by design: breadth-of-movement elects the
+most \emph{movable} country, not the one the week's news is about. What
+stands instead is \emph{record-gated} election, the default when no
+\pred{focalCountry} is named: a nominee must carry at least half the
+heaviest country's reporting weight (\pred{observed/4}, both
+directions). Newsworthiness gates, story quality elects. A record-less
+task (the toy worlds) has no nominees and asks no protagonist question.
+
+\begin{lstlisting}
+protagonist(C) :- focalCountry(C).
+newsWeight(C,N) :- country(C),
+    N = #sum{ K,B,R,out : observed(C,B,R,K) ; K,B,R,in : observed(B,C,R,K) }.
+topNewsWeight(M) :- M = #max{ N : newsWeight(_,N) }.
+focalNominee(C) :- newsWeight(C,N), topNewsWeight(M), 2*N >= M.
+1 { electedFocal(C) : focalNominee(C) } 1 :- not namedFocal, someFocalNominee.
+protagonist(C) :- electedFocal(C).
+
+protagonistMoved(B) :- query(t), protagonist(F), relationShifted(R,F,B),
+                       country(B), B != F.
+protagonistMoved(B) :- query(t), protagonist(F), relationShifted(R,B,F),
+                       country(B), B != F.
+#maximize { 1@4,B : protagonistMoved(B) }.
+\end{lstlisting}
+
+\paragraph{Antagonist (\texttt{antagonist.lp}).}
+The opposing force is relational: an antagonist requires a protagonist,
+must be of the cast, differ from it, and---the role's one hard
+demand---move seriously against it at least once (ladder level 2+), per
+antagonist. A clash the protagonist buys off within two beats punches
+no ticket: a demand that exists only to be conceded to is scripted
+opposition (the fold stays legal and still scores the exchange, it just
+cannot be the role's sole credential). Named antagonists come from
+\pred{antagonistCountry/1}; unnamed ones are record-elected only from
+dyads that read \pred{contested} (momentum's volume floor with at least
+a third of the pooled coverage conflictual---the inversion of
+\famn{motive}'s two-thirds-cooperative test). The objective counts
+\emph{exchanges}, because beat-counting was farmed: the
+minimum-compliance story told each required clash once, unanswered, and
+spent the rest of the window on breadth.
+
+\begin{lstlisting}
+contested(A,B) :- observedCoop(A,B,C1), observedCoop(B,A,C2),
+                  observedTotal(A,B,T1), observedTotal(B,A,T2),
+                  T1 + T2 >= 40, 3*(C1 + C2) < 2*(T1 + T2).
+antagonistNominee(A) :- protagonist(F), contested(A,F), country(A), A != F.
+1 { electedAntagonist(A) : antagonistNominee(A) } :- not namedAntagonist,
+                                                     someNominee.
+antagonist(C) :- antagonistCountry(C).
+antagonist(C) :- electedAntagonist(C).
+
+antagonistClash(A,t) :- dyad(N,A,F,t), antagonist(A), protagonist(F),
+                        escalationLevel(N,L), L >= 2.
+boughtOff(A,TT) :- antagonistClash(A,TT), event2("concede_demand",F,A,T2),
+                   protagonist(F), T2 > TT, T2 <= TT+2.
+hasClash(A) :- antagonistClash(A,TT), not boughtOff(A,TT).
+:- query(t), antagonist(A), not hasClash(A).
+
+spineBeatFrom(A,B,T) :- dyad(_,A,B,T), protagonist(A), antagonist(B).
+spineBeatFrom(A,B,T) :- dyad(_,A,B,T), antagonist(A), protagonist(B).
+answeredSpine(T) :- spineBeatFrom(A,B,T), spineBeatFrom(B,A,T2).
+#maximize { 1@3,T : answeredSpine(T) }.
+engagedAntagonist(A) :- antagonist(A), protagonist(F),
+                        spineBeatFrom(F,A,_), spineBeatFrom(A,F,_).
+#maximize { 4@3,A : engagedAntagonist(A) }.
+\end{lstlisting}
+
+\paragraph{Supporter (\texttt{supporter.lp}).}
+The supporting cast is the antagonist's mirror. Supporters come named
+(\texttt{--ally}, \pred{allyCountry/1}) or record-elected---a nominee's
+dyad with the protagonist must carry \pred{momentum} (\famn{motive}'s
+two-thirds-cooperative test, the exact inversion of \pred{contested},
+so no country is nominable for both sides of one protagonist). Every
+holder must \emph{help} at least once (patronage with the protagonist
+as beneficiary, an alliance sealed with it, brokering its dispute, or a
+serious move against its antagonist); an \emph{elected} supporter must
+moreover be engaged with the contest---help that lands on the
+spine---or it is not cast at all; and each engaged supporter bids $2$ at
+the spine tier, half a second front. Loyalty is Reiter's clause again:
+a supporter neither moves seriously against the protagonist nor
+patronizes its antagonists (the \pred{arm\_ally} patron$\to$beneficiary
+dyad is guarded out of the ``pressure the antagonist'' reading---arming
+the enemy is not engaging it). Zero supporters is always legal: no
+story is forced to have friends.
+
+\begin{lstlisting}
+supporter(C) :- allyCountry(C).
+supporterNominee(C) :- protagonist(F), momentum(C,F), country(C), C != F,
+                       not antagonist(C).
+{ electedSupporter(C) : supporterNominee(C) } :- not namedAlly.
+supporter(C) :- electedSupporter(C).
+:- supporter(C), antagonist(C).
+
+helpBeat(C,t) :- patronBeat(C,F,U,t), protagonist(F).
+helpBeat(C,t) :- dyad("form_alliance",C,F,t), protagonist(F).
+helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(S).
+helpBeat(C,t) :- dyad(N,C,A,t), escalationLevel(N,L), L >= 2, antagonist(A),
+                 not supportiveDyad(N).
+supportiveDyad("arm_ally").
+spineHelp(C,t) :- patronBeat(C,F,U,t), protagonist(F), antagonist(U).
+% ...brokering a spine dyad; a serious move against an antagonist
+
+disloyal(C,t) :- dyad(N,C,F,t), escalationLevel(N,L), L >= 2, protagonist(F),
+                 not supportiveDyad(N).
+disloyal(C,t) :- patronBeat(C,A,U,t), antagonist(A).
+:- supporter(C), disloyal(C,t).
+
+hasHelped(C) :- helpBeat(C,_).
+:- query(t), supporter(C), not hasHelped(C).
+engagedSupporter(C) :- supporter(C), spineHelp(C,_).
+:- query(t), electedSupporter(C), not engagedSupporter(C).
+#maximize { 2@3,C : engagedSupporter(C) }.
+\end{lstlisting}
 
 Finally, the \pred{drivenBy} ledger crosses the model boundary: the
 driver hands it to the renderer, which leads each beat's sentence with
 its strongest reason---``answering the pressure already on the record,
-\ldots''---so the scenario carries its causal reading on its face rather
-than in an appendix.
+\ldots''---so the scenario carries its causal reading on its face
+rather than in an appendix.
 
 \section{The assumption license: stated premises}
 \label{sec:assume}
 
 The \famn{motive} family reads the record and only the record---but
-motive is precisely what event data cannot observe, and the closed-world
-assumption is weakest exactly there: a silent record is not an absent
-reason. \texttt{assume.lp} therefore grants a scoped abduction
+motive is precisely what event data cannot observe, and the
+closed-world assumption is weakest exactly there: a silent record is
+not an absent reason. \texttt{assume.lp} grants a scoped abduction
 license (standing while the file is loaded; rename it out of
-\texttt{encodings/} to withdraw it): the solver may state at
-most \emph{one} premise from a symmetric menu of unobservables. Two
-thaw licenses: a back-channel accord on a pair
-(\pred{quiet\_understanding/2}), a government's unannounced pivot
-toward calm abroad (\pred{domestic\_turn/1}). Two escalation
-licenses, their dark mirrors: an unstated quarrel nursed against a
-particular counterpart (\pred{hidden\_grievance/2}), an unannounced
-pivot toward confrontation abroad (\pred{domestic\_hardening/1})---
-these waive \famn{coher}'s \pred{groundless\_campaign} charge on the
-licensed direction (the campaign has a stake the record cannot see),
-and deliberately nothing more: bolts stay bolts, a hidden quarrel
-explains a campaign's persistence, not a stranger picked from
-nowhere. Either way the premise drives beats like any recorded
-driver: it satisfies the no-thaw-from-nowhere gate (or supplies the
-campaign's stake), rides the \pred{drivenBy} ledger, feeds
-\pred{thread} like any driven beat, and is \emph{confessed} as the
-report's opening line (``This scenario rests on one assumption:
-\ldots''). The menu deliberately excludes the recorded taxonomy:
-sanctions either stand or they do not, and assuming observables would
-contradict the record rather than complete it.
+\texttt{encodings/} to withdraw it): the solver may state at most
+\emph{one} premise from a symmetric menu of unobservables. Two thaw
+licenses---a back-channel accord on a pair
+(\pred{quiet\_understanding/2}), a government's unannounced pivot to
+calm abroad (\pred{domestic\_turn/1}). Two escalation licenses, their
+dark mirrors---an unstated quarrel nursed against a counterpart
+(\pred{hidden\_grievance/2}), an unannounced pivot to confrontation
+(\pred{domestic\_hardening/1}). The escalation licenses waive
+\famn{coher}'s \pred{groundless\_campaign} charge on the licensed
+direction (they supply \pred{premiseCampaign}) and deliberately nothing
+more: bolts stay bolts, a hidden quarrel explains a campaign's
+persistence, not a stranger picked from nowhere. Either way the premise
+drives beats like any recorded driver, rides the \pred{drivenBy}
+ledger, feeds \pred{thread}, and is confessed as the report's opening
+line.
 
-No budget prices the license. Its discipline is borrowed whole from
-the abduction literature, three clauses deep:
+\begin{lstlisting}
+candidatePremise(quiet_understanding(S,T)) :- country(S), country(T), S < T.
+candidatePremise(domestic_turn(S))         :- country(S).
+candidatePremise(hidden_grievance(S,T))    :- country(S), country(T), S != T.
+candidatePremise(domestic_hardening(S))    :- country(S).
+0 { posit(A) : candidatePremise(A) } 1.
+
+premiseCampaign(S,T) :- posit(hidden_grievance(S,T)).
+premiseCampaign(S,T) :- posit(domestic_hardening(S)), country(T), S != T.
+
+#minimize { 1@0,A : posit(A) }.       % necessity + parsimony
+\end{lstlisting}
+
+No budget prices the license. Its discipline is borrowed whole from the
+abduction literature, and it is enforced by the objective ladder and
+two integrity constraints, not by a cost:
 
 \begin{itemize}
-\item \emph{Necessity} (abductive logic programming: Kakas, Kowalski
-\& Toni 1992; Poole's \emph{Theorist} 1988). Enforced by the
-objective ladder itself: posits are minimized at tier $@0$, below
-the story tiers and \emph{above} the ordinariness tiebreak, and one
-solve searches premised and premise-free stories together. The
-optimizer settles the story tiers first, so a premise survives only
-where no premise-free story matches them---a premise may buy story
-(breadth, spine, stakes), never polish. Farming is not priced out;
-it is impossible by construction.
+\item \emph{Necessity} (abductive logic programming: Kakas, Kowalski \&
+Toni 1992; Poole's \emph{Theorist} 1988). Enforced by the ladder
+itself: posits are minimized at \pred{@0}, below the story tiers and
+\emph{above} the ordinariness tiebreak, and one solve searches premised
+and premise-free stories together. The optimizer settles the story
+tiers first, so a premise survives only where no premise-free story
+matches them---a premise may buy story (breadth, spine, stakes), never
+polish. Farming is not priced out; it is impossible by construction.
 \item \emph{Rebuttal} (Reiter's default logic, 1980). A premise the
 telling itself contradicts is refused as an integrity constraint: the
 assumed dove does not swing, the quiet partners trade no blows, the
 assumed griever does not warm, the assumed hawk does not thaw. The
-\emph{record} never rebuts---a back channel amid open war is Oslo,
-not a contradiction; only the story can.
+\emph{record} never rebuts---a back channel amid open war is Oslo, not
+a contradiction; only the story can.
 \item \emph{Coverage} (inference to the best explanation; Peirce's
-abduction, the ad-hocness bar). The premise must show in the telling
-at least twice. Counted at the source and deliberately gross of the
+abduction, the ad-hocness bar). The premise must show in the telling at
+least twice. Counted at the source and deliberately gross of the
 record: a premise's first driven beat feeds \pred{thread}, and thread
-then wears the record's coat on every beat downstream---netting out
-``already-driven'' beats would let a working premise launder its own
-credit away, and no arc-organizing premise could ever pass.
+then wears the record's coat downstream---netting out already-driven
+beats would let a working premise launder its own credit away.
 \end{itemize}
 
-Parsimony---ALP's minimal $\Delta$---is the same $@0$ minimize read
-from the other side: among premised optima, fewest premises---an idle
-premise is never stated, and no story objective ever bends to avoid
-one. The weighted-cost alternative
-(weighted abduction, Hobbs et al.\ 1993) was considered and rejected:
-a price on premises reopens exactly the trade the family budgets
-exist to forbid.
+\begin{lstlisting}
+:- posit(domestic_turn(S)), escBeat(S,_,t).
+:- posit(quiet_understanding(S,T)), escBeat(S,T,t).
+:- posit(hidden_grievance(S,T)), thawBeat(S,T,t).
+:- posit(domestic_hardening(S)), thawBeat(S,_,t).
+carried(A,t) :- premiseDriver(_,_,A,t).
+:- query(t), posit(A), #count{ TT : carried(A,TT) } < 2.
+\end{lstlisting}
+
+Parsimony---ALP's minimal $\Delta$---is the same \pred{@0} minimize
+read from the other side: among premised optima, fewest premises; an
+idle premise is never stated, and no story objective ever bends to
+avoid one. One premise per scenario: a story that needs two
+counterfactuals is two stories. The weighted-cost alternative (weighted
+abduction, Hobbs et al.\ 1993) was considered and rejected: a price on
+premises reopens exactly the trade the family budgets exist to forbid.
+The menu deliberately excludes the recorded taxonomy: sanctions either
+stand or they do not, and assuming observables would contradict the
+record rather than complete it.
 
 \section{Epistemic status and provenance}
 \label{sec:provenance}
@@ -861,26 +1139,26 @@ exist to forbid.
 \small
 \begin{tabular}{@{}p{0.30\textwidth}p{0.30\textwidth}p{0.30\textwidth}@{}}
 \toprule
-\textbf{Cited theory or finding} & \textbf{Operationalization
-(design judgment)} & \textbf{Hand-set numbers}\\
+\textbf{Cited theory or finding} & \textbf{Operationalization (design
+judgment)} & \textbf{Hand-set numbers}\\
 \midrule
-Base-rate primacy; rarity ordering of event classes.
-Dyadic origins of disputes; enduring rivalries.
-Bargaining model of war. Escalation ladder; MID hostility ordering;
-truce fragility. Ripeness, audience costs, alliance reliability,
-coercive-diplomacy sequencing. De-escalation as graduated reciprocation;
-balance-of-threat alignment; diversionary incentives.
-Plausibility--probability separation. &
+Base-rate primacy; rarity ordering of event classes. Dyadic origins of
+disputes; enduring rivalries. Bargaining model of war. Escalation
+ladder; MID hostility ordering; truce fragility. Ripeness, audience
+costs, alliance reliability, coercive-diplomacy sequencing.
+De-escalation as graduated reciprocation; balance-of-threat alignment;
+diversionary incentives. Plausibility--probability separation. &
 Mapping each claim onto this domain's fluents (economy as ``hurting'',
-relation fluents as ``standing relation''); window lengths (2--3 beats);
-the unconditional-\famn{freq} decision; the family taxonomy itself; budget
-rather than objective semantics; the \pred{stutter} rule; the
-\famn{motive} driver taxonomy and its one-free-probe allowance; the role
-demands (one clash per antagonist; exchanges over beats). &
-The \pred{sev} severity offsets; all rule weights; all default budgets;
-the economy thresholds ($\le 0$, $\ge 4$); the momentum thresholds
-(pooled volume $\ge 40$, cooperation share $\ge 2/3$); the cast and
-spine weights.\\
+relation fluents as ``standing relation''); window lengths (2--3
+beats); the unconditional-\famn{freq} decision; the family taxonomy
+itself; budget rather than objective semantics; the \pred{stutter}
+rule; the \famn{motive} driver taxonomy and its one-free-probe
+allowance; the role demands (one clash per antagonist; exchanges over
+beats). &
+The \pred{severity} offsets; all rule weights; all default budgets; the
+economy thresholds ($\le 0$, $\ge 4$); the momentum thresholds (pooled
+volume $\ge 40$, cooperation share $\ge 2/3$); the cast weight ($8$),
+spine weights (antagonist $4$, supporter $2$).\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -888,21 +1166,22 @@ spine weights.\\
 The principal upgrade path for the third column has been taken:
 frequencies are now estimated from event data per CAMEO root
 (\pred{rootRate}, Sec.~\ref{sec:freq}), with $w \propto -\log p$; the
-Goldstein intensity scale~\cite{goldstein1992} could similarly discipline
-the remaining severity offsets and the ladder. The caveat is
-structural: the generator runs on abstract story beats, not calendar time,
-so what transfers from data is the ordering and rough ratios between
-classes---calibrating exact magnitudes to beat-time would be false
-precision. Doctrine weights have no frequency interpretation at all and
-should remain ordinal-by-argument, with the citation carried in the rule
-comment. The remaining data-facing gap is pair-conditioning: the record's
-per-pair class history is dumped but unread, so a class merely rare in
+Goldstein intensity scale~\cite{goldstein1992} could similarly
+discipline the remaining severity offsets and the ladder. The caveat is
+structural: the generator runs on abstract story beats, not calendar
+time, so what transfers from data is the ordering and rough ratios
+between classes---calibrating exact magnitudes to beat-time would be
+false precision. Doctrine weights have no frequency interpretation at
+all and should remain ordinal-by-argument, with the citation carried in
+the rule comment. The remaining data-facing gap is pair-conditioning:
+the record's per-pair class history is dumped (\pred{observed/4}) but
+read only for momentum and role gating, so a class merely rare in
 general is priced the same on a pair whose own record refutes it.
 
 Finally, the standing disclaimer that belongs on every output of this
 system: generated scenarios are model artifacts---witnesses to the
-consistency of a declared theory set with a declared initial state---not
-forecasts.
+consistency of a declared theory set with a declared initial
+state---not forecasts.
 
 \begin{thebibliography}{99}
 \small
