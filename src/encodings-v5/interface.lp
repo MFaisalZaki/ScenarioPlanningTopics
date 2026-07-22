@@ -1,0 +1,178 @@
+%% interface.lp -- the seam between the scenario engine and a domain.
+%%
+%% The engine (scenario-engine.lp) never names a fluent or an action
+%% class. Everything it knows about the world it reads through the
+%% predicates declared here; a domain file (geopolitics.lp, or any
+%% other) supplies them. Swapping the domain file retargets the whole
+%% engine with zero edits to it or to this file.
+%%
+%% Time convention: state-indexed predicates (tie, stanceAt, capacity,
+%% pressureStanding) describe the WORLD STATE at time t (t=0 is the
+%% initial state). Act-indexed predicates (directed) describe the BEAT
+%% at step t (t >= 1). Engine templates judging beat t read the state
+%% the beat found, i.e. index t-1.
+%%
+%% ========================================================================
+%% Core world interface -- what any domain must supply for the engine
+%% to have a world to judge. Each one is coupling, so each one earns
+%% its place:
+%%
+%%   agent(A)
+%%     The principals: the entities whose pairwise dealings make the
+%%     story (countries; firms). Needed because the compiled task
+%%     also contains non-principal objects (population groups,
+%%     products) and every pair template must not range over them.
+%%
+%%   actionIntensity(Class, L) / actionSign(Class, pos|neutral|neg)
+%%     The signed intensity ladder over action classes. pos = coercive
+%%     (L >= 1 orders the ladder; the ladder's top rung, computed by
+%%     the engine as the maximum L, is "war level"). neg = conciliatory
+%%     (settling and tie-building moves). Unlisted classes are neutral
+%%     background. This single ladder powers bolt, ladder_jump, the
+%%     campaign shape, the role clash, and the conciliation gate.
+%%
+%%   tie(A, B, t)
+%%     Some standing relation holds between A and B in state t, either
+%%     direction (fill it symmetrically). The engine only ever asks
+%%     "are these two strangers?" (bolt); WHICH relations count is the
+%%     domain's list.
+%%
+%%   directed(Class, Source, Target, t)
+%%     The beat at t is an actor-on-actor act of Class by Source on
+%%     Target. The domain supplies it because only the domain knows
+%%     which argument positions of which schemas are (actor, target)
+%%     and which classes are exempt (mediation, diversion).
+%%
+%%   motive(Actor, Var, W)
+%%     What an actor plays for (W > 0) or against (W < 0), on compiled
+%%     world variables. Already domain-neutral in form; usually driver
+%%     data. Powers the stakes objective and the own_goal charge.
+%%
+%%   capacity(Actor, X, t)
+%%     A scalar health/resource level in state t (economy; market
+%%     share). Powers the kick_when_down charge; domains also read it
+%%     for their own families.
+%%
+#defined agent/1.
+#defined actionIntensity/2.
+#defined actionSign/2.
+#defined tie/3.
+#defined directed/4.
+#defined motive/3.
+#defined capacity/3.
+
+%% ========================================================================
+%% Optional structure -- engine templates that read these go quiet if
+%% the domain does not supply them:
+%%
+%%   stanceAt(A, B, R, t)
+%%     The pair's position on the domain's RANKED relation ladder in
+%%     state t, as a number (higher = more conflictual). Powers the
+%%     shape-of-change family: bad_faith, see_saw, drift_glut.
+%%
+%%   pressureStanding(A, B, t)
+%%     A's standing coercive posture on B in state t (massed forces,
+%%     sanctions in force, open hostilities). The ladder_jump template
+%%     accepts it as prelude: a top-rung move is no jump when the
+%%     pressure was already standing.
+%%
+%%   driftRate(K, M)
+%%     The record's own churn: K net ladder shifts per M counted
+%%     pair-periods (driver data). Bounds a story's net drift.
+%%
+#defined stanceAt/4.
+#defined pressureStanding/3.
+#defined driftRate/2.
+
+%% ========================================================================
+%% Template fills -- content menus for engine templates. Same
+%% engine-quiet-if-absent contract:
+%%
+%%   gateWeight(Class, W)   which sign-neg classes the conciliation
+%%                          gate prices, and at what weight (full
+%%                          freight vs mere talk). A neg class with no
+%%                          gateWeight is never gated.
+%%   driven(S, T, t)        the domain found a reason for the
+%%                          conciliatory beat at t on (S,T): its
+%%                          driver menu fired, or a posited premise
+%%                          licenses it. Silences the gate.
+%%   chainEdge(TT, t)       the domain's narrative ledger: the beat at
+%%                          t answers/cites the told beat at TT. The
+%%                          engine adds its own mechanical edges
+%%                          (supports) and climbs the union for depth.
+%%   sustainedClass(C)      genuinely repeatable classes: exempt from
+%%                          stutter and retold.
+%%   symmetricClass(C)      classes whose telling is direction-blind
+%%                          ("A and B talk"): retold catches the
+%%                          argument-swapped rerun.
+%%   brokerSymClass(C)      3-actor broker classes whose mediated pair
+%%                          swaps the same way under the same broker.
+%%   rarity(Class, W)       base-rate rarity of a class, from the
+%%                          domain's own record. Unlisted classes pay
+%%                          the engine's default: "forgot", never
+%%                          "free".
+%%
+#defined gateWeight/2.
+#defined driven/3.
+#defined chainEdge/2.
+#defined sustainedClass/1.
+#defined symmetricClass/1.
+#defined brokerSymClass/1.
+#defined rarity/2.
+
+%% ========================================================================
+%% The abduction license -- the engine owns the mechanism (at most one
+%% posit, necessity via the @0 minimize, the coverage floor); the
+%% domain owns the menu and its teeth:
+%%
+%%   candidatePremise(A)      the menu of unobservable premises the
+%%                            analyst may posit (at most one is).
+%%   premiseDriver(S,T,A,t)   the posited premise A licenses the beat
+%%                            at t on (S,T). Feeds the engine's
+%%                            coverage count; the domain also routes
+%%                            it into driven/3 and its own ledger.
+%%
+%% Rebuttal (the story must not contradict its premise) stays in the
+%% domain as integrity constraints over its own projections.
+%%
+#defined candidatePremise/1.
+#defined premiseDriver/4.
+
+%% ========================================================================
+%% Roles -- the domain elects or is told them; the engine runs the
+%% role-shaped objectives (depth @4, exchange @3) and the opposition
+%% ticket:
+%%
+%%   protagonist(A)        whose story this is (at most one in
+%%                         practice; the engine does not enforce it).
+%%   antagonist(A)         the opposing force (several allowed).
+%%   dismissedClash(A,TT)  the domain disqualifies the clash at TT
+%%                         from punching A's opposition ticket
+%%                         (e.g. a demand bought off within two
+%%                         beats is scripted opposition).
+%%
+#defined protagonist/1.
+#defined antagonist/1.
+#defined dismissedClash/2.
+
+%% ========================================================================
+%% Realism budgets -- the engine owns the one budget constraint
+%% (reified implausibility/4 summed per pool, query-gated); the domain
+%% declares the pools and their caps:
+%%
+%%   inPool(Family, Pool)   family -> budget pool. Engine families to
+%%                          place: contact (bolt), continuity
+%%                          (loose_thread), pacing (ladder_jump,
+%%                          bad_faith, see_saw, drift_glut),
+%%                          repetition (stutter, retold), motivation
+%%                          (thaw_from_nowhere), selfinterest
+%%                          (kick_when_down, own_goal), novelty
+%%                          (base_rate, unlisted) -- plus any family
+%%                          the domain derives itself.
+%%   poolCap(Pool, B, t)    the pool's cap when the story is judged at
+%%                          horizon t (declare inside #program
+%%                          check(t); caps may scale with t).
+%%
+#defined inPool/2.
+#defined poolCap/3.
+#defined implausibility/4.
