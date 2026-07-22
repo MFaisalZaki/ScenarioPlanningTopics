@@ -1,0 +1,738 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{aspkw}{RGB}{0,90,160}
+\definecolor{aspcm}{RGB}{110,110,110}
+\definecolor{aspstr}{RGB}{150,60,0}
+\lstdefinelanguage{ASP}{
+  morekeywords={not},
+  sensitive=true,
+  morecomment=[l]{\%},
+  morestring=[b]",
+}
+\lstset{
+  language=ASP,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{aspkw}\bfseries,
+  commentstyle=\color{aspcm}\itshape,
+  stringstyle=\color{aspstr},
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framerule=0.3pt,
+  xleftmargin=1em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  breaklines=true,
+}
+\newcommand{\code}[1]{\lstinline[basicstyle=\ttfamily]|#1|}
+
+\title{\textbf{The v5 Scenario Encoding}\\[2pt]
+\large Reference, and a tutorial for writing a domain}
+\author{}
+\date{}
+
+\emergencystretch=2.5em
+\begin{document}
+\maketitle
+\vspace{-2.5em}
+
+\section{What this is}
+
+The encoding generates one scenario: a short sequence of events (``beats'')
+on top of a compiled planning task. The v5 layout splits the code into four
+files so that the generic machinery is separate from the topic-specific
+content.
+
+\begin{center}
+\begin{tabular}{@{}llp{6.2cm}@{}}
+\toprule
+file & layer & what it holds \\
+\midrule
+\code{sequential-horizon.lp} & planning base & the plasp task semantics: actions, effects, inertia, goals. Given; not modified. \\
+\code{scenario-engine.lp} & engine & everything generic. Names no fluent or action class. \\
+\code{interface.lp} & interface & the predicates the engine reads and a domain must supply. \\
+\code{geopolitics.lp} & domain & fills the interface, plus the topical families. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Dependencies flow down: the domain reads the engine, the engine reads the
+interface, everything sits on the planning base. To retarget the system to a
+new topic you replace the domain file only. Section~\ref{sec:tutorial} shows
+how, using a second domain (competitive product launches) that runs on the
+other three files unchanged.
+
+The engine reads the world only through the interface, so this document
+explains the engine with a firm example, then explains how a domain fills the
+interface, and finishes with the tutorial.
+
+\subsection{The running example}
+\label{sec:example}
+
+Three firms: \code{acme}, \code{globex}, \code{hooli}. At the start
+\code{acme} and \code{globex} are in a \code{feud}; \code{hooli} is a
+newcomer with no relations. Market shares are \code{acme}~6,
+\code{globex}~5, \code{hooli}~2. The domain (Section~\ref{sec:tutorial})
+defines seven action classes on an intensity ladder:
+\code{poach}~(1), \code{undercut}~(2), \code{smear}~(2), \code{price_war}~(3),
+\code{takeover}~(4) are coercive; \code{co_market} and \code{partner} are
+conciliatory.
+
+One scenario the engine produces on this task:
+
+\begin{center}
+\begin{tabular}{@{}clp{7.4cm}@{}}
+\toprule
+beat & event & effect \\
+\midrule
+1 & \code{undercut(acme,globex)} & opens/keeps the feud, \code{globex} share $6{-}1$ \\
+2 & \code{price_war(acme,globex)} & feud $\to$ price war, \code{globex} share $-1$ \\
+3 & \code{co_market(globex,acme)} & opens talks both ways, both shares $+1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code{acme} escalates against its rival, then \code{globex} sues for peace.
+Every atom quoted below is from the solver's actual output on this scenario.
+
+\section{The planning base (\texttt{sequential-horizon.lp})}
+
+This file is the plasp sequential encoding. The compiler emits a task as
+facts; this file gives them meaning over time. It is the reification schema
+the engine reads.
+
+A fluent is written \code{variable((Name,Arg,...))} and a state is
+\code{holds(Variable,Value,T)}. The initial state comes from the task:
+
+\begin{lstlisting}
+holds(Variable, Value, 0) :- initialState(Variable, Value).
+\end{lstlisting}
+
+Numbers are separate. \code{numVariable/1} marks a fluent as numeric and
+\code{numval/3} projects its integer value:
+
+\begin{lstlisting}
+numval(V, X, 0) :- holds(V, value(V, X), 0), numVariable(V).
+\end{lstlisting}
+
+For the example, \code{numval(variable(("share",acme)),6,0)} holds.
+
+Each step chooses exactly one action. The domain replaces this choice (see
+Section~\ref{sec:generation}), so the driver strips this one rule; everything
+else in the file stays:
+
+\begin{lstlisting}
+1 {occurs(Action, t) : action(Action)} 1.
+\end{lstlisting}
+
+An action's preconditions must hold in the previous state, or the action
+cannot occur:
+
+\begin{lstlisting}
+:- occurs(Action, t), precondition(Action, Variable, Value), not holds(Variable, Value, t - 1).
+\end{lstlisting}
+
+At beat~2, \code{price_war} has precondition \code{feud(acme,globex)}. That
+fluent is true at beat~1, so the action is allowed. Effects are applied
+through \code{caused/3}, numeric effects add a delta or assign a constant, and
+inertia copies unchanged fluents forward:
+
+\begin{lstlisting}
+caused(V, value(V, X + D), t) :- occurs(A, t), numEffect(A, V, D), holds(V, value(V, X), t - 1).
+holds(Variable, Value, t) :- caused(Variable, Value, t).
+holds(variable(V), Value, t) :- holds(variable(V), Value, t - 1), not modified(variable(V), t).
+\end{lstlisting}
+
+The goal test is gated on an external \code{query(t)} so a deepening search
+can retire one horizon and move to the next. A task with no goal facts (the
+firm task has none) passes the goal test vacuously; the scenario is then
+shaped by the objectives, not by reaching a goal:
+
+\begin{lstlisting}
+:- query(t), goal(Variable, Value), not holds(Variable, Value, t).
+\end{lstlisting}
+
+\section{The engine: vocabulary and the causal chain}
+
+\subsection{Unpacking events}
+
+\code{occurs/2} carries the compiled action term. The engine unpacks it by
+arity into \code{event1}\dots\code{event4}, folding compiled name variants
+(the \code{_0}, \code{_1} suffixes the compiler adds) back to the lifted name
+with \code{@base}:
+
+\begin{lstlisting}
+event2(@base(N),A,B,t) :- occurs(action((N,A,B)), t).
+\end{lstlisting}
+
+At beat~1, \code{occurs(action(("undercut",acme,globex)),1)} becomes
+\code{event2("undercut",acme,globex,1)}. From the events the engine derives
+the class name (\code{eventName}), who appears (\code{involved}), and who
+acts first (\code{actor}, the first argument by convention).
+
+\subsection{From event to a directed act}
+
+The engine does not know which argument positions are the actor and the
+target. The domain supplies that as \code{directed/4}. For the example the
+domain maps every two-firm event to a directed act, so beat~1 gives
+\code{directed("undercut",acme,globex,1)}.
+
+Two shapes are built on \code{directed} and the intensity ladder. A coercive
+beat is a directed act at or above the ``serious'' level; a campaign is a
+second coercive beat on the same ordered pair:
+
+\begin{lstlisting}
+coerciveBeat(S,T,t) :- directed(C,S,T,t), actionIntensity(C,L), L >= serious_intensity.
+campaign(S,T,t) :- coerciveBeat(S,T,t), coerciveBeat(S,T,TT), TT < t.
+\end{lstlisting}
+
+Beats~1 and~2 are both coercive \code{acme} on \code{globex}, so
+\code{campaign(acme,globex,2)} holds.
+
+\subsection{Contact memory}
+
+A pair has interacted when both appear in the same beat; recent interaction is
+that within a window of \code{contact_window} beats:
+
+\begin{lstlisting}
+interacted(S,T,t) :- involved(S,t), involved(T,t), S != T, agent(S), agent(T).
+recentlyInteracted(S,T,t) :- interacted(S,T,TT), TT < t, TT >= t-contact_window.
+\end{lstlisting}
+
+The \code{agent/1} guard keeps the pair templates off non-principal objects
+(here, firms only). This memory is what tells the bolt family whether two
+parties are strangers.
+
+\subsection{The causal chain}
+
+This is how a beat connects to an earlier one. When a beat causes a fluent, it
+leaves a \emph{standing write} that persists until something overwrites the
+fluent. A later beat is \emph{supported} when its precondition reads a write
+still standing, or when it reads a number an earlier beat moved. A beat is
+\emph{grounded} when it supports on anything:
+
+\begin{lstlisting}
+standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
+standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
+supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
+grounded(t)    :- supports(_,t).
+\end{lstlisting}
+
+Beat~1 writes \code{feud(acme,globex)}. Beat~2's precondition reads it, so
+\code{supports(1,2)} and \code{grounded(2)} hold: the price war follows from
+the undercut. Beat~3 (\code{co_market}) has no precondition and reads no moved
+number, so it is not grounded --- it starts a new thread. Grounding drives the
+chain-depth objective (Section~\ref{sec:objectives}) and the continuity family
+(Section~\ref{sec:families}).
+
+\section{The engine: generation and pacing}
+\label{sec:generation}
+
+Generation is one choice rule: at most one action per step. The rest are the
+rules that make a sequence read as a story.
+
+\begin{lstlisting}
+{occurs(Action, t) : action(Action)} 1.
+acted(t)   :- occurs(_, t).
+stopped(t) :- not acted(t).
+\end{lstlisting}
+
+A beat must change the world; a step that asserts nothing new is forbidden:
+
+\begin{lstlisting}
+beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
+beatMoved(t) :- occurs(A,t), numEffect(A,_,D), D != 0.
+:- acted(t), not beatMoved(t).
+\end{lstlisting}
+
+Each beat in the example moves a share or flips a relation, so each is
+allowed. Once the story stops it stays stopped (no gaps), the story runs at
+least \code{min_len} beats, and no beat may fall past the horizon being
+judged:
+
+\begin{lstlisting}
+:- acted(t), stopped(t-1), t > 1.
+:- query(t), not acted(min_len).
+:- query(t), occurs(_,TT), TT > t.
+\end{lstlisting}
+
+The example is exactly three beats and \code{min_len} is 3, so it is a legal
+length.
+
+\section{The engine: the realism families}
+\label{sec:families}
+
+A family is a set of rules that judge how plausible a beat is. Each verdict is
+one atom
+
+\begin{center}
+\code{implausibility(Family, Reason, Time, Weight)}
+\end{center}
+
+and the total weight per budget pool is capped. The engine derives the
+verdicts; the domain declares which families share a pool and the caps
+(Section~\ref{sec:objectives}). Nothing here trades one family against
+another.
+
+The engine owns the families that depend only on structure and the interface.
+Each is a template: it reads interface predicates, never a fluent name.
+
+\paragraph{contact --- bolt from the blue.}
+A serious coercive act between two parties with no standing relation and no
+recent contact:
+
+\begin{lstlisting}
+implausibility(contact, bolt(C,S,T), t, w_bolt) :-
+    directed(C,S,T,t), actionSign(C,pos), actionIntensity(C,L), L >= 1,
+    not tie(S,T,t-1), not recentlyInteracted(S,T,t).
+\end{lstlisting}
+
+In the example \code{acme} and \code{globex} are in a feud (a tie), so beat~1
+is not a bolt. If instead \code{acme} moved on \code{hooli} at beat~1, with no
+prior tie and no earlier contact, bolt would fire: on this task the engine
+derives \code{bolt("poach",acme,hooli)}.
+
+\paragraph{pacing --- the shape of escalation.}
+Four templates. A ladder jump is a top-rung move with no prelude, where the
+top rung is the maximum intensity the domain declares and a prelude is an
+earlier coercive beat or a standing coercive posture:
+
+\begin{lstlisting}
+prelude(S,T,t) :- coerciveBeat(S,T,TT), TT < t.
+prelude(S,T,t) :- pressureStanding(S,T,t-1).
+implausibility(pacing, ladder_jump(C,S,T), t, w_ladder_jump) :-
+    directed(C,S,T,t), actionIntensity(C,M), maxIntensity(M), not prelude(S,T,t).
+\end{lstlisting}
+
+On the firm task \code{takeover} is the top rung (intensity~4). A
+\code{takeover} with nothing before it fires \code{ladder_jump("takeover",...)}.
+The other three: \code{bad_faith} is a stance that steps down and back up
+within a window through quiet moves; \code{see_saw} is a pair reversing
+direction a second time; \code{drift_glut} is net stance drift beyond the
+record's own churn. All read \code{stanceAt} (the ranked ladder as a number)
+and its shifts:
+
+\begin{lstlisting}
+downshift(S,T,t) :- stanceAt(S,T,R1,t-1), stanceAt(S,T,R2,t), R2 < R1.
+upshift(S,T,t)   :- stanceAt(S,T,R1,t-1), stanceAt(S,T,R2,t), R2 > R1.
+\end{lstlisting}
+
+Beat~2 raises the \code{acme}--\code{globex} stance from feud to price war, so
+\code{upshift(acme,globex,2)} holds. There is no later reversal, so no
+\code{see_saw} or \code{bad_faith}. These templates assume \code{stanceAt} is
+single-valued per pair; the domain must keep the ladder rungs mutually
+exclusive (Section~\ref{sec:interface-notes}).
+
+\paragraph{repetition --- reruns.}
+\code{stutter} is the same action twice in a row; \code{retold} is the same
+class on the same principals anywhere in the story. Both exempt classes the
+domain marks as genuinely repeatable, and \code{retold} also treats symmetric
+classes as direction-blind:
+
+\begin{lstlisting}
+implausibility(repetition, stutter(N), t, w_stutter) :-
+    repeatedAction(t), eventName(N,t), not sustainedClass(N).
+implausibility(repetition, retold(N,A,B), t, w_retold) :-
+    event2(N,A,B,t), event2(N,A,B,TT), TT < t, not sustainedClass(N).
+\end{lstlisting}
+
+The example has no repeats. Two \code{co_market(acme,globex)} beats would fire
+\code{retold}; two in a row would also fire \code{stutter}.
+
+\paragraph{continuity --- one telling, not an anthology.}
+Every beat after the first must be grounded, or it starts a new thread and
+pays. The opener is free:
+
+\begin{lstlisting}
+implausibility(continuity, loose_thread(TT), TT, w_loose_thread) :-
+    query(t), acted(TT), not grounded(TT), firstBeat(TF), TT > TF.
+\end{lstlisting}
+
+Beat~3 is not grounded and is not the opener, so
+\code{loose_thread(3)} fires at weight~4. This is the one charge in the
+example that is not base-rate.
+
+\paragraph{motivation --- conciliation needs a reason.}
+A conciliatory act (sign \code{neg}) that the domain prices pays unless the
+domain found a driver for it:
+
+\begin{lstlisting}
+implausibility(motivation, thaw_from_nowhere(C,S,T), t, W) :-
+    directed(C,S,T,t), actionSign(C,neg), gateWeight(C,W), not driven(S,T,t).
+\end{lstlisting}
+
+Beat~3 is \code{co_market}, a priced conciliatory class. The domain's driver
+rule says a thaw is motivated when the pair already has a standing relation;
+\code{acme} and \code{globex} are in a price war, so \code{driven(globex,acme,3)}
+holds and no charge fires. A \code{co_market} between two firms with no
+relation and healthy shares would fire \code{thaw_from_nowhere}.
+
+\paragraph{selfinterest --- act in your own interest.}
+Two templates. \code{kick_when_down} is a grave move on a party whose capacity
+is at the floor; \code{own_goal} charges an actor that moves the world against
+its own stake:
+
+\begin{lstlisting}
+implausibility(selfinterest, kick_when_down(C,S,T), t, w_kick) :-
+    directed(C,S,T,t), actionIntensity(C,L), L >= grave_intensity,
+    capacity(T,X,t-1), X <= capacity_floor.
+\end{lstlisting}
+
+Neither fires in the example: \code{globex} keeps positive share throughout,
+and no actor undoes a stake it holds.
+
+\paragraph{novelty --- how rare is this kind of event.}
+Each beat pays the base rate of its class; a class the rarity table omits pays
+a default:
+
+\begin{lstlisting}
+implausibility(novelty, base_rate(N), t, W)          :- eventName(N,t), rarity(N,W).
+implausibility(novelty, unlisted(N),  t, w_unlisted) :- eventName(N,t), not rarityListed(N).
+\end{lstlisting}
+
+The example pays base rates \code{undercut}~2, \code{price_war}~3,
+\code{co_market}~2.
+
+\medskip
+On the example the engine emits four verdicts: \code{loose_thread(3)}~4,
+and base rates 2, 3, 2. Total 11, all within their pools.
+
+\section{The engine: objectives and abduction}
+\label{sec:objectives}
+
+Among all legal scenarios the solver picks one by a fixed stack of objectives,
+in strict priority order. Higher tiers decide first; lower tiers break ties.
+
+\begin{center}
+\begin{tabular}{@{}rlp{7.2cm}@{}}
+\toprule
+tier & name & what it prefers \\
+\midrule
+@4 & depth & the protagonist's beats form one long causal chain \\
+@3 & spine & the protagonist--antagonist pair trade beats both ways \\
+@2 & stakes, cast & serve each actor's motives; put more actors in the plot \\
+@1 & breadth & change more of the world between start and end \\
+@0 & parsimony & state as few premises as possible \\
+$-1$ & ordinariness & spend the least implausibility \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Depth reads the chain. Every beat is a chain of length one, and a beat one
+edge past a depth-$D$ beat runs $D{+}1$ deep. The edges are the causal
+\code{supports} plus any narrative edges the domain adds through
+\code{chainEdge}:
+
+\begin{lstlisting}
+chainEdge(TT,t) :- supports(TT,t).
+depth(t,1)   :- acted(t).
+depth(t,D+1) :- chainEdge(TT,t), depth(TT,D).
+\end{lstlisting}
+
+In the example \code{supports(1,2)} gives \code{depth(2,2)}: the price war
+runs two deep. The firm task names no protagonist, so tiers @4 and @3 are
+empty and the scenario is chosen by stakes, cast, breadth, and ordinariness.
+
+Stakes read \code{motive}; the cast counts actors that take part in a beat the
+plot runs through; breadth counts relations that differ between the first and
+last state:
+
+\begin{lstlisting}
+castMember(C) :- query(t), directed(_,C,_,TT), inPlot(TT).
+#maximize { 8@2,C : castMember(C) }.
+relationShifted(R,S,T) :- query(t), holds2(R,S,T,t), not holds2(R,S,T,0).
+#maximize { 1@1,R,S,T : relationShifted(R,S,T) }.
+\end{lstlisting}
+
+The example changes four relations (feud, pricewar, and talks both ways) and
+casts \code{acme}. Ordinariness is the bottom tier: among scenarios that tie
+on everything above, it prefers the one with the least total implausibility:
+
+\begin{lstlisting}
+#minimize { W@-1,F,R,TT : implausibility(F,R,TT,W) }.
+\end{lstlisting}
+
+The budget cap is a separate hard limit, not an objective. The engine sums
+implausibility per pool and rejects any scenario over a cap:
+
+\begin{lstlisting}
+:- query(t), poolCap(P,B,t),
+   #sum{ W,F,R,TT : implausibility(F,R,TT,W), inPool(F,P) } > B.
+\end{lstlisting}
+
+\paragraph{Abduction.} The engine may posit one unobservable premise from a
+menu the domain supplies, and minimises the number of posits at @0 so a
+premise is stated only when it buys a better story. A premise must license at
+least \code{premise_floor} beats:
+
+\begin{lstlisting}
+0 { posit(A) : candidatePremise(A) } 1.
+#minimize { 1@0,A : posit(A) }.
+:- query(t), posit(A), #count{ TT : carried(A,TT) } < premise_floor.
+\end{lstlisting}
+
+The menu, the premise's effect on beats, and the rule that the story must not
+contradict its own premise are the domain's.
+
+\section{The interface}
+\label{sec:interface}
+
+The interface is the list of predicates the engine reads from the domain. A
+domain supplies them; the engine names nothing else about the world. The core
+is six predicates.
+
+\begin{longtable}{@{}lp{9.3cm}@{}}
+\toprule
+predicate & meaning \\
+\midrule
+\endhead
+\code{agent(A)} & a principal --- an entity whose pairwise dealings make the
+story. Pair templates range over agents only, so non-principal task objects
+are excluded. \\[2pt]
+\code{actionIntensity(C,L)} & class \code{C} sits at intensity \code{L} on the
+ladder; \code{L>=1} is coercive, and the maximum \code{L} is the top rung. \\[2pt]
+\code{actionSign(C,pos|neutral|neg)} & \code{pos} is coercive, \code{neg} is
+conciliatory, unlisted is neutral background. Drives bolt (pos) and the
+conciliation gate (neg). \\[2pt]
+\code{tie(A,B,t)} & some standing relation holds between \code{A} and \code{B}
+in state \code{t}, either direction. The engine asks only ``are these two
+strangers?'' \\[2pt]
+\code{directed(C,S,T,t)} & the beat at \code{t} is an act of class \code{C} by
+\code{S} on \code{T}. \\[2pt]
+\code{motive(A,V,W)} & actor \code{A} plays for (\code{W>0}) or against
+(\code{W<0}) fluent \code{V}. \\[2pt]
+\code{capacity(A,X,t)} & a scalar health or resource level for \code{A} in
+state \code{t}. \\
+\bottomrule
+\end{longtable}
+
+Three optional predicates; templates that read them go silent if the domain
+omits them: \code{stanceAt(A,B,R,t)} (the ranked relation ladder as a number,
+for bad\_faith / see\_saw / drift\_glut), \code{pressureStanding(A,B,t)} (a
+standing coercive posture, accepted as ladder-jump prelude), and
+\code{driftRate(K,M)} (the record's own churn, which bounds drift\_glut).
+
+Seven template fills --- content menus the generic templates consult:
+\code{gateWeight(C,W)} (which \code{neg} classes are priced, and how much),
+\code{driven(S,T,t)} (the domain found a reason for a conciliatory beat),
+\code{chainEdge(TT,t)} (a narrative edge for depth), \code{sustainedClass(C)}
+and \code{symmetricClass(C)} and \code{brokerSymClass(C)} (dramaturgy
+exemptions), and \code{rarity(C,W)} (base-rate cost per class).
+
+Three contracts: abduction (\code{candidatePremise(A)},
+\code{premiseDriver(S,T,A,t)}), roles (\code{protagonist(A)},
+\code{antagonist(A)}, \code{dismissedClash(A,TT)}), and budgets
+(\code{inPool(Family,Pool)}, \code{poolCap(Pool,B,t)}, and the
+\code{implausibility(F,R,T,W)} atoms the domain may add its own families to).
+
+\subsection{Two requirements worth stating}
+\label{sec:interface-notes}
+
+\begin{itemize}
+\item \textbf{\code{stanceAt} is single-valued per pair.} \code{downshift} and
+\code{upshift} compare the rung at \code{t-1} with the rung at \code{t}. If a
+pair holds two rungs at once (for example \code{feud} and \code{pricewar}
+together), the comparison yields a downshift and an upshift every step, and
+\code{see_saw}/\code{bad_faith} fire spuriously. Keep the ladder rungs mutually
+exclusive: a move up a rung must clear the rung below.
+\item \textbf{Time index.} State predicates (\code{tie}, \code{stanceAt},
+\code{capacity}, \code{pressureStanding}) describe the world at \code{t}, with
+\code{t=0} the initial state. \code{directed} describes the beat at \code{t}.
+A template judging beat \code{t} reads state \code{t-1}, the state the beat
+found.
+\end{itemize}
+
+\section{The geopolitics domain}
+\label{sec:geopolitics}
+
+\code{geopolitics.lp} fills the interface for the conflict domain and keeps
+the families that are specific to it.
+
+\paragraph{Filling the interface.} Principals are countries; the intensity
+ladder is the driver's escalation table; capacity is the economy; a tie is any
+of twelve standing relation fluents; a directed act is the actor-first
+projection of the two- and three-argument events:
+
+\begin{lstlisting}
+agent(C)   :- country(C).
+actionIntensity(N,L) :- escalationLevel(N,L).
+actionSign(N,pos)    :- escalationLevel(N,L), L >= 1.
+actionSign(N,neg)    :- thawClass(N).
+capacity(C,X,t) :- economy(C,X,t).
+tie(S,T,t) :- holds2(F,S,T,t), tieRel(F).
+directed(N,S,T,t) :- dyad(N,S,T,t).
+\end{lstlisting}
+
+The ladder rungs (\code{neutral}, \code{tense}, \code{hostile},
+\code{in_conflict}) are mutually exclusive in the task model, so
+\code{stanceAt} is single-valued as required.
+
+\paragraph{The topical families.} These stay in the domain because their rules
+name specific fluents and classes. They are:
+\begin{itemize}
+\item \textbf{coher}: capitulation (conceding to a party that applied no
+pressure) and groundless\_campaign (a second serious move with no stake and no
+provocation).
+\item \textbf{dynam}: flip\_flop, truce\_broken, blitz\_peace, dangling, and
+loaded\_gun --- escalation patterns keyed to named classes (ceasefire,
+demobilize) and fluents (mobilized).
+\item \textbf{rational}: punish\_concession, lurch, wartime\_recovery,
+upstream\_aid, cross\_purposes, coerce\_stake, leverage\_for\_nothing --- each
+reads specific classes and the economy.
+\item \textbf{doctrine}: unripe\_peace, audience\_cost, abandonment, gunboat
+--- four IR-theory priors, kept as-is because they map onto named theories and
+have no domain-independent form.
+\end{itemize}
+
+\paragraph{The conciliation driver menu.} The engine's motivation gate fires
+unless \code{driven(S,T,t)} holds. Geopolitics defines \code{driven} from a
+menu of about twenty-five reasons a thaw can have (a told threat answered, a
+standing sanction on the mover, a shared foe, a trade tie, a mediator's
+reopened channel, and so on). Each reason that cites an earlier beat also
+emits a \code{chainEdge}, so the depth objective climbs the conciliation
+chain.
+
+\paragraph{Roles.} With no analyst-named focal or antagonist, the domain
+elects them from the news record (coverage weight for the protagonist,
+contested share for the antagonist). The engine runs the role objectives; the
+domain supplies the elections and \code{dismissedClash} (a clash bought off
+within two beats does not count).
+
+\paragraph{Budgets.} The domain declares six pools so the engine's families
+rejoin the domain family they were split from, and the caps match the original
+per-family budgets:
+
+\begin{lstlisting}
+inPool(coher, p_coher). inPool(contact, p_coher). inPool(continuity, p_coher).
+poolCap(p_coher, b_coher, t) :- query(t).
+\end{lstlisting}
+
+\section{Tutorial: writing a domain}
+\label{sec:tutorial}
+
+To retarget the engine, write one file that fills the interface. The firm
+domain (\code{toy/toy-launch.lp}) is the worked example. It runs on
+\code{sequential-horizon.lp}, \code{scenario-engine.lp}, and
+\code{interface.lp} with no change to any of them.
+
+You provide two things: a planning task (the actions and the initial state,
+in plasp form) and a domain file (the interface fills). The steps below build
+the domain file.
+
+\paragraph{Step 1 --- principals.} Say which task objects are agents.
+
+\begin{lstlisting}
+firm(F)  :- has(F, type("firm")).
+agent(F) :- firm(F).
+\end{lstlisting}
+
+\paragraph{Step 2 --- the intensity ladder.} Give each coercive class an
+intensity and sign \code{pos}; give each conciliatory class sign \code{neg}.
+Leave neutral classes out. The maximum intensity you declare becomes the top
+rung that \code{ladder_jump} watches.
+
+\begin{lstlisting}
+actionIntensity("undercut",2). actionIntensity("price_war",3). actionIntensity("takeover",4).
+actionSign("undercut",pos).    actionSign("takeover",pos).
+actionSign("co_market",neg).   actionSign("partner",neg).
+\end{lstlisting}
+
+\paragraph{Step 3 --- ties, capacity, directed act.} Map your standing
+relations to \code{tie} (both directions), your resource to \code{capacity},
+and your acting events to \code{directed}. Define them at \code{t=0} and at
+\code{t}.
+
+\begin{lstlisting}
+tieRel("feud"). tieRel("pricewar"). tieRel("allied"). tieRel("talks").
+tie(A,B,t) :- holds2(F,A,B,t), tieRel(F).
+tie(A,B,t) :- holds2(F,B,A,t), tieRel(F).
+capacity(F,X,t) :- numval(variable(("share",F)), X, t).
+directed(N,A,B,t) :- event2(N,A,B,t), firm(A), firm(B).
+\end{lstlisting}
+
+At this point bolt, ladder\_jump, stutter, retold, and loose\_thread already
+fire, because they need only these fills.
+
+\paragraph{Step 4 --- optional structure.} For the stance families, map your
+ladder to a number, keeping the rungs mutually exclusive so \code{stanceAt} is
+single-valued (Section~\ref{sec:interface-notes}). For a standing-posture
+prelude, define \code{pressureStanding}.
+
+\begin{lstlisting}
+stanceRank("feud",2). stanceRank("pricewar",3).
+stanceAt(A,B,R,t) :- holds2(F,A,B,t), stanceRank(F,R).
+pressureStanding(A,B,t) :- holds2("pricewar",A,B,t).
+\end{lstlisting}
+
+\paragraph{Step 5 --- the conciliation gate.} Say which \code{neg} classes are
+priced (\code{gateWeight}) and when a conciliatory beat is motivated
+(\code{driven}). A \code{neg} class with no \code{gateWeight} is never priced.
+
+\begin{lstlisting}
+gateWeight("co_market",5). gateWeight("partner",5).
+driven(A,B,t) :- directed(N,A,B,t), actionSign(N,neg), tie(A,B,t-1).
+driven(A,B,t) :- directed(N,A,B,t), actionSign(N,neg), capacity(A,X,t-1), X <= 2.
+\end{lstlisting}
+
+Here a thaw is motivated by an existing relation or by the mover being small.
+With this, \code{thaw_from_nowhere} fires exactly when neither holds.
+
+\paragraph{Step 6 --- dramaturgy and rarity fills.} Mark repeatable and
+symmetric classes, and give a base rate per class.
+
+\begin{lstlisting}
+symmetricClass("co_market"). symmetricClass("partner").
+rarity("undercut",2). rarity("price_war",3). rarity("takeover",5). rarity("co_market",2).
+\end{lstlisting}
+
+\paragraph{Step 7 --- budgets.} Put each family in a pool and cap each pool.
+Every family the engine can emit must land in some pool, or its charges are
+uncapped.
+
+\begin{lstlisting}
+inPool(contact, p_bolt). inPool(continuity, p_bolt).
+inPool(pacing, p_shape). inPool(repetition, p_shape).
+inPool(motivation, p_motive). inPool(selfinterest, p_self). inPool(novelty, p_novel).
+poolCap(p_bolt, 12, t) :- query(t).
+poolCap(p_shape, 12, t) :- query(t).
+poolCap(p_motive, 10, t) :- query(t).
+poolCap(p_self, 10, t) :- query(t).
+poolCap(p_novel, 8 + 2*t, t) :- query(t).
+\end{lstlisting}
+
+\paragraph{Optional --- roles and abduction.} Define \code{protagonist} and
+\code{antagonist} (named or elected) to turn on the depth and spine tiers, and
+\code{candidatePremise} plus \code{premiseDriver} to turn on abduction. The
+firm domain uses neither; its scenarios are chosen by stakes, cast, breadth,
+and ordinariness.
+
+\paragraph{Testing a domain.} Two checks confirm the fills are wired
+correctly.
+
+Run it and read one scenario:
+\begin{lstlisting}
+clingo sequential-horizon.lp scenario-engine.lp interface.lp toy-launch.lp toy-task.lp
+\end{lstlisting}
+
+Enumerate which templates can fire, using brave consequences (the union over
+all legal scenarios) of \code{implausibility}. If a template you expect never
+appears, its fills are missing or wrong; if one fires that should not, a fill
+is too broad. On the firm task this list contains \code{contact/bolt},
+\code{pacing/ladder_jump}, \code{pacing/see_saw}, \code{repetition/stutter},
+\code{repetition/retold}, \code{continuity/loose_thread},
+\code{motivation/thaw_from_nowhere}, \code{selfinterest/kick_when_down},
+\code{selfinterest/own_goal}, and \code{novelty/base_rate} --- ten generic
+templates firing on a domain the engine was not written for.
+
+\end{document}

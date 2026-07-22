@@ -49,24 +49,35 @@ action(action(("partner",A,B)))   :- has(A,type("firm")), has(B,type("firm")), A
 % poach staff: costs the rival a point of share, no relation (L1)
 numEffect(action(("poach",A,B)), variable(("share",B)), -1) :- action(action(("poach",A,B))).
 % undercut / smear: open a feud, cost the rival a point (repeatable, so
-% the same move twice running is a genuine non-vacuous beat -> stutter)
+% the same move twice running is a genuine non-vacuous beat -> stutter).
+% The rungs feud and pricewar are MUTUALLY EXCLUSIVE: opening a feud
+% clears any standing price war, so stanceAt stays single-valued (a pair
+% sits on exactly one rung -- the engine's downshift/upshift assume it)
 postcondition(action(("undercut",A,B)), effect(unconditional),
     variable(("feud",A,B)), value(variable(("feud",A,B)),true)) :- action(action(("undercut",A,B))).
+postcondition(action(("undercut",A,B)), effect(unconditional),
+    variable(("pricewar",A,B)), value(variable(("pricewar",A,B)),false)) :- action(action(("undercut",A,B))).
 numEffect(action(("undercut",A,B)), variable(("share",B)), -1) :- action(action(("undercut",A,B))).
 postcondition(action(("smear",A,B)), effect(unconditional),
     variable(("feud",A,B)), value(variable(("feud",A,B)),true)) :- action(action(("smear",A,B))).
+postcondition(action(("smear",A,B)), effect(unconditional),
+    variable(("pricewar",A,B)), value(variable(("pricewar",A,B)),false)) :- action(action(("smear",A,B))).
 numEffect(action(("smear",A,B)), variable(("share",B)), -1) :- action(action(("smear",A,B))).
 % price war: needs an existing feud (so it GROUNDS on the earlier beat),
-% opens an open price war, costs a point (L3)
+% opens an open price war and CLOSES the feud rung, costs a point (L3)
 precondition(action(("price_war",A,B)), variable(("feud",A,B)), value(variable(("feud",A,B)),true))
     :- action(action(("price_war",A,B))).
 postcondition(action(("price_war",A,B)), effect(unconditional),
     variable(("pricewar",A,B)), value(variable(("pricewar",A,B)),true)) :- action(action(("price_war",A,B))).
+postcondition(action(("price_war",A,B)), effect(unconditional),
+    variable(("feud",A,B)), value(variable(("feud",A,B)),false)) :- action(action(("price_war",A,B))).
 numEffect(action(("price_war",A,B)), variable(("share",B)), -1) :- action(action(("price_war",A,B))).
 % hostile takeover: the top rung, and DELIBERATELY precondition-free, so
 % it can be launched cold -> the engine's ladder_jump template must fire
 postcondition(action(("takeover",A,B)), effect(unconditional),
     variable(("pricewar",A,B)), value(variable(("pricewar",A,B)),true)) :- action(action(("takeover",A,B))).
+postcondition(action(("takeover",A,B)), effect(unconditional),
+    variable(("feud",A,B)), value(variable(("feud",A,B)),false)) :- action(action(("takeover",A,B))).
 numEffect(action(("takeover",A,B)), variable(("share",B)), -2) :- action(action(("takeover",A,B))).
 % co-marketing: a joint campaign opens talks both ways and lifts both shares
 postcondition(action(("co_market",A,B)), effect(unconditional),
