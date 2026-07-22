@@ -13,7 +13,9 @@
 %%   blitz_peace    a ceasefire signed the week the war began
 %%   stutter        the same action twice in a row
 %%   retold         the same event class on the same principals
-%%                  twice anywhere in the story
+%%                  twice anywhere in the story (direction-blind
+%%                  for the symmetric classes: talks, ceasefire,
+%%                  ties, and the mediation pair)
 %%   dangling       a coercive move the target never answers (the
 %%                  last two beats pay a reduced rate: the answer
 %%                  may fall past the horizon)
@@ -21,6 +23,9 @@
 %%                  story settled — the gun the peace stepped over
 %%   drift_glut     net relation drift beyond what the record's own
 %%                  churn admits (driftRate/2)
+%%   see_saw        the same pair's relation reversing DIRECTION a
+%%                  second time -- one reversal is a story arc,
+%%                  every further one reads staged, however spaced
 %%
 %% Budget: b_dynam.
 
@@ -57,18 +62,18 @@ implausibility(dynam, ladder_jump(N,S,T), t, 5) :-
     dyad(N,S,T,t), escalationLevel(N,4),
     not holds2("in_conflict",S,T,t-1), not prelude(S,T,t).
 
-deescalationBeat(S,T,t) :- event2("deescalate",S,T,t).
+% every thaw-class beat (motive.lp's list) steps the pair down for
+% this window's purposes, plus the ceasefire and the stand-down.
+% Negotiate joined the list first — the optimizer threaded a demand
+% three beats after a deescalate with the unlisted normalize in
+% between — and the tie-builders (forge_ties, provide_aid,
+% form_alliance) joined the same way: trading partners at 4,
+% demands at 6, the forge_ties beat unlisted and the window shut.
+% A dispute settled and re-soured within two beats is the same
+% wiggle whatever settled it
+deescalationBeat(S,T,t) :- dyad(N,S,T,t), thawClass(N).
 deescalationBeat(S,T,t) :- event2("ceasefire",S,T,t).
 deescalationBeat(S,T,t) :- event2("demobilize",S,T,t).
-deescalationBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
-deescalationBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
-% ...and the settle itself: negotiate was the one step-down class
-% missing here, and the optimizer threaded it exactly — a demand
-% three beats after the deescalate (outside this window) with the
-% unlisted normalize in between, loud enough for bad_faith's
-% exemption. A dispute settled to normal and re-soured within two
-% beats is the same wiggle whatever settled it
-deescalationBeat(S,T,t) :- event2("negotiate",S,T,t).
 % capitulation is a de-escalation too: the fold that ends a campaign.
 % Without these, a role's obligatory clash scheduled itself AFTER the
 % surrender (counter-sanctions two beats past the white flag, lvl 2 --
@@ -141,6 +146,24 @@ implausibility(dynam, retold(N,A,B), t, 4) :-
 implausibility(dynam, retold(N,A,B), t, 4) :-
     event4(N,A,B,_,_,t), event4(N,A,B,_,_,TT), TT < t, not sustained(N).
 
+% ...and DIRECTION-BLIND for the symmetric classes: "A and B talk"
+% is the same beat whichever way told, and the optimizer had learned
+% to re-run settle and mediation classes with the args swapped --
+% two normalizations in one telling, retold-free. Only classes whose
+% telling is symmetric qualify: reciprocal DIRECTIONAL moves
+% (a deescalate answered by a deescalate, aid answered in kind) are
+% the GRIT pattern motive rewards, not a rerun
+symClass("negotiate"). symClass("consult"). symClass("summit").
+symClass("ceasefire"). symClass("forge_ties"). symClass("form_alliance").
+implausibility(dynam, retold(N,A,B), t, 4) :-
+    event2(N,A,B,t), event2(N,B,A,TT), TT < t, symClass(N).
+implausibility(dynam, retold(N,A,B), t, 4) :-
+    event3(N,A,B,_,t), event3(N,B,A,_,TT), TT < t, symClass(N).
+% the mediation pair swaps the same way under the same broker
+symBroker("mediate"). symBroker("mediate_conflict").
+implausibility(dynam, retold(N,M,S,T), t, 4) :-
+    event3(N,M,S,T,t), event3(N,M,T,S,TT), TT < t, symBroker(N).
+
 conflictStarted(S,T,t) :- holds2("in_conflict",S,T,t), not holds2("in_conflict",S,T,t-1).
 implausibility(dynam, blitz_peace(S,T), t, 3) :-
     ceasefireBetween(S,T,t), conflictStarted(S,T,TT), TT >= t-1, TT < t.
@@ -200,5 +223,20 @@ upshiftCount(U)   :- query(t), U = #count{ S,T,TT : upshift(S,T,TT) }.
 implausibility(dynam, drift_glut, t, (N-A)*2) :-
     query(t), downshiftCount(D), upshiftCount(U), N = |D-U|,
     driftRate(K,M), M > 0, pairCount(P), A = (P*t*K)/M + 2, N > A.
+
+% the see-saw itself, spacing-immune: net drift is blind to
+% oscillation (a wiggle's shifts cancel) and every window above can
+% be outspaced at a long enough horizon — so the pair's shift
+% SEQUENCE is judged whole. One direction reversal is a story arc
+% (resist then fold, probe then settle); every further reversal on
+% the same pair pays wherever it lands
+shiftAt(S,T,TT,up)   :- query(t), upshift(S,T,TT),   S < T.
+shiftAt(S,T,TT,down) :- query(t), downshift(S,T,TT), S < T.
+shiftBetween(S,T,T1,T2) :- shiftAt(S,T,T1,_), shiftAt(S,T,T2,_),
+                           shiftAt(S,T,TM,_), T1 < TM, TM < T2.
+reversal(S,T,T2) :- shiftAt(S,T,T1,D1), shiftAt(S,T,T2,D2), D1 != D2,
+                    T1 < T2, not shiftBetween(S,T,T1,T2).
+implausibility(dynam, see_saw(S,T), TT, 4) :-
+    query(t), reversal(S,T,TT), reversal(S,T,TT1), TT1 < TT.
 
 :- query(t), #sum{ W,R,TT : implausibility(dynam,R,TT,W)    } > b_dynam.
