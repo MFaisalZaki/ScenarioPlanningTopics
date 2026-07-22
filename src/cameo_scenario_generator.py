@@ -246,7 +246,7 @@ class CAMEOScenarioGenerator:
         # descends, so free lower-tier gains (a supporter election, an
         # extra exchange) went uncollected in every anytime incumbent
         self.ctl = clingo.Control([#'--models=0', 
-                                   '-t', '4',
+                                   '-t', '1',
                                    '--opt-strategy=bb,lin'])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], driver_facts)
