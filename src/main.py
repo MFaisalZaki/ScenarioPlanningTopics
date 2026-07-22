@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 from datetime import date
 
@@ -19,12 +20,16 @@ def main(args):
                                        ally=args.ally)
 
     # before solving, the complete clingo-ready program lands in
-    # sandbox/, named for the window it tells — every solve is
-    # reproducible standalone: `clingo sandbox/<date>.lp` (the dump's
-    # header carries a no-binary fallback invocation)
+    # sandbox/, named for the window it tells AND the question asked
+    # (horizon, named focal) so distinct runs of one day stop
+    # overwriting each other — every solve is reproducible
+    # standalone: `clingo sandbox/<name>.lp` (the dump's header
+    # carries a no-binary fallback invocation)
     sandbox = os.path.join(os.path.dirname(HERE), 'sandbox')
     os.makedirs(sandbox, exist_ok=True)
-    dump = os.path.join(sandbox, f'{args.as_of or date.today().isoformat()}.lp')
+    stamp = (f'{args.as_of or date.today().isoformat()}-h{args.horizon}'
+             + (f'-{args.focal}' if args.focal else ''))
+    dump = os.path.join(sandbox, f'{stamp}.lp')
     with open(dump, 'w') as f:
         f.write(generator.lp_program)
     print(f'program: {dump}')
@@ -34,6 +39,11 @@ def main(args):
         print("no sound story found: the window admits none, or the budget "
               "ran out before the first one (try a higher --budget)")
         return
+    if args.ledger:
+        lpath = dump[:-3] + '.ledger.json'
+        with open(lpath, 'w') as f:
+            json.dump(outcome.ledger(), f, indent=1)
+        print(f'ledger:  {lpath}')
     print(outcome.narrate())
 
 
@@ -52,5 +62,6 @@ if __name__ == '__main__':
     p.add_argument('--focal', metavar='COUNTRY', help='the protagonist (ISO-3 code or full name, one of the --gdelt cast): the story maximizes how many counterparts the focal country\'s standing moves with, and the report names whose week it was (omit and the solver elects one, record-gated: only countries carrying at least half the heaviest country\'s reporting weight may stand)')
     p.add_argument('--antagonist', nargs='+', metavar='COUNTRY', help='the opposing force(s) (needs a focal, each must differ from it): the story must contain at least one serious move by EACH antagonist against the focal, and their dyads carry as much of the telling as the realism families admit (omit and the solver casts one or more from the countries whose dyad with the protagonist reads contested in the week\'s reporting)')
     p.add_argument('--ally', nargs='+', metavar='COUNTRY', help='the supporting cast (needs a focal, each must differ from it): each named ally must help the focal at least once — patronage, an alliance, brokering its dispute, or pressuring its antagonist (omit and the solver casts supporters from the countries whose dyad with the protagonist carries cooperative momentum in the week\'s reporting — only ones whose help lands on the contest)')
+    p.add_argument('--ledger', action='store_true', help='write the solve\'s machine-readable account next to the dump (<stamp>.ledger.json): cost vector, roles, premise, per-beat drivers, every implausibility charge — the triage record for reading many runs')
     p.add_argument('--budget', type=float, default=300.0, help='seconds of solving; the best story found stands in if the breadth optimum is not proven in time (default 300)')
     main(p.parse_args())

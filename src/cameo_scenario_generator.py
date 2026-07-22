@@ -38,6 +38,10 @@ class CAMEOScenarioGenerator:
     ENCODINGS_DIR = os.path.join(HERE, 'encodings')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
+    # incremental deepening: first stage at 5 beats (a month), then
+    # this many more beats per stage until the horizon (outcome())
+    STAGE_STRIDE = 4
+
     # how each action reads in the news feed: (CAMEO top-level root,
     # how the feed scores it). Kinds: 'dyadic' scores on the acting
     # pair, 'front' on the mobilizing country alone (any front),
@@ -214,9 +218,10 @@ class CAMEOScenarioGenerator:
             '%% the #script main in the generate section grounds base, '
             'step(1..horizon),',
             '%% check(horizon), raises the query(horizon) external and '
-            'solves — the same',
-            '%% multi-shot protocol the driver runs. Without a clingo '
-            'binary, the pip',
+            'solves the full',
+            '%% horizon in one shot (the driver additionally deepens in '
+            'stages — same',
+            '%% program, same optimum). Without a clingo binary, the pip',
             '%% wheel runs it too: python -c "from clingo.script import '
             'enable_python; \\',
             '%%   enable_python(); from clingo.application import *; \\',
@@ -249,10 +254,34 @@ class CAMEOScenarioGenerator:
         for name in self.ENCODINGS:
             self.ctl.load(os.path.join(self.ENCODINGS_DIR, name))
 
-        parts  = [('base', []), ('check', [clingo.Number(self.horizon)])]
-        parts += [('step', [clingo.Number(t)]) for t in range(1, self.horizon + 1)]
+        # ONE grounding, several horizons: base, every step, and a
+        # check instantiation per deepening stage (the check heads
+        # are not all time-parameterized, so re-grounding check in a
+        # later multi-shot step would redefine atoms — grounding all
+        # stages together sidesteps that, and generate.lp confines
+        # the telling to the ACTIVE horizon). outcome() then deepens
+        # by flipping the query externals stage by stage; learned
+        # clauses carry across the solves
+        self._stages = (list(range(min(5, horizon), horizon,
+                                   self.STAGE_STRIDE)) + [horizon])
+        parts  = [('base', [])]
+        parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
+        parts += [('check', [clingo.Number(s)]) for s in self._stages]
         self.ctl.ground(parts)
-        self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
+        self._queried = None
+
+    def _advance(self, to):
+        """Aim the query external at horizon `to` (dark everywhere
+        else): the active stage of the incremental deepening."""
+        if to == self._queried:
+            return
+        if self._queried is not None:
+            self.ctl.assign_external(
+                clingo.Function('query', [clingo.Number(self._queried)]),
+                False)
+        self.ctl.assign_external(
+            clingo.Function('query', [clingo.Number(to)]), True)
+        self._queried = to
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
@@ -378,8 +407,30 @@ class CAMEOScenarioGenerator:
         ordinariness tiebreak, so a premised story is admitted only
         if no premise-free story matches it on the story tiers — a
         premise may buy story (breadth, spine, stakes), never
-        polish."""
-        best, _ = self._solve(budget)
+        polish.
+
+        The solve DEEPENS: the horizon is reached in stages (5
+        beats, then +4 per stage), the remaining budget split evenly
+        across the remaining stages. The horizon being a maximum,
+        every stage's best story is complete in itself — a
+        long-horizon run holds a full story after its first slice
+        and each deeper stage may only replace it with a
+        lexicographically better one."""
+        best, bcost = None, None
+        deadline = time.monotonic() + budget if budget is not None else None
+        for i, s in enumerate(self._stages):
+            self._advance(s)
+            # the early stages are INSURANCE — a complete story in
+            # hand, cheaply — so they share half the remaining budget
+            # and the full horizon gets everything left: the deep
+            # search is the point, the shallow ones its safety net
+            remaining = (None if deadline is None else
+                         max(deadline - time.monotonic(), 0.0))
+            slice_ = (remaining if s == self.horizon or remaining is None
+                      else remaining / (2 * (len(self._stages) - i)))
+            cand, ccost = self._solve(slice_)
+            if cand is not None and (bcost is None or ccost < bcost):
+                best, bcost = cand, ccost
         if best is not None and validate:
             ok, reason = self.planner.validate(best.plan)
             assert ok, f'ASP model failed UP validation: {reason}'
@@ -404,8 +455,9 @@ class CAMEOScenarioGenerator:
                     break
                 shown = model.symbols(shown=True)
                 plan = self.planner._extract_plan(shown)
-                best = Scenario(self.task, plan, shown, horizon=self.horizon)
                 cost = list(model.cost)
+                best = Scenario(self.task, plan, shown,
+                                horizon=self.horizon, cost=cost)
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound story IS the answer
                 if not model.cost or model.optimality_proven:

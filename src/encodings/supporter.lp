@@ -15,6 +15,10 @@
 %% protagonist as beneficiary, an alliance sealed with it, brokering
 %% a dispute it is party to, or a serious move against one of its
 %% antagonists. A patron who never helps is a bystander, not a role.
+%% And LOYALTY (Reiter, like the premise rebuttals): a supporter
+%% neither moves seriously against the protagonist nor patronizes
+%% its antagonists -- the double game is legal only for countries
+%% the report does not vouch for.
 %%
 %% And the bid (@3, the spine tier -- worth two exchanges, half a
 %% second front): help that LANDS ON THE CONTEST -- funding or
@@ -62,15 +66,35 @@ helpBeat(C,t) :- dyad("form_alliance",F,C,t), protagonist(F).
 helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(S).
 helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(T).
 helpBeat(C,t) :- dyad(N,C,A,t), escalationLevel(N,L), L >= 2,
-                 antagonist(A).
+                 antagonist(A), not supportiveDyad(N).
 
 % ...and the spine-landing subset the bid reads: the help touches
-% the protagonist's actual contest
+% the protagonist's actual contest. supportiveDyad guards the
+% pressure reading: arm_ally's ladder level prices its escalation
+% toward the THIRD-PARTY adversary, but its acting dyad runs
+% patron -> beneficiary — without the guard, ARMING the antagonist
+% read as pressuring it (a supporter once earned its credential by
+% arming the protagonist's enemy)
+supportiveDyad("arm_ally").
 spineHelp(C,t) :- patronBeat(C,F,U,t), protagonist(F), antagonist(U).
 spineHelp(C,t) :- brokerBeat(C,S,T,t), protagonist(S), antagonist(T).
 spineHelp(C,t) :- brokerBeat(C,S,T,t), protagonist(T), antagonist(S).
 spineHelp(C,t) :- dyad(N,C,A,t), escalationLevel(N,L), L >= 2,
-                 antagonist(A).
+                 antagonist(A), not supportiveDyad(N).
+
+% Reiter once more: the cast friend does not turn its coat. A
+% supporter neither moves seriously against the protagonist, nor
+% arms, funds, backs or allies with its antagonists — patronage
+% TOWARD the enemy is betrayal, not engagement (a stated role must
+% not read both ways; the double game is legal for countries the
+% report does not vouch for)
+disloyal(C,t) :- dyad(N,C,F,t), escalationLevel(N,L), L >= 2,
+                 protagonist(F), not supportiveDyad(N).
+disloyal(C,t) :- patronBeat(C,A,U,t), antagonist(A).
+disloyal(C,t) :- event2("provide_aid",C,A,t), antagonist(A).
+disloyal(C,t) :- dyad("form_alliance",C,A,t), antagonist(A).
+disloyal(C,t) :- dyad("form_alliance",A,C,t), antagonist(A).
+:- supporter(C), disloyal(C,t).
 
 %% ========================================================================
 #program check(t).

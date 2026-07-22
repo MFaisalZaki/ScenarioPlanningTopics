@@ -168,17 +168,27 @@ class Scenario:
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
 
-    def __init__(self, task, plan, shown=None, horizon=None):
+    def __init__(self, task, plan, shown=None, horizon=None, cost=None):
         """task and plan carry the world and its events; `shown` is
         the solver model's shown symbols, digested HERE — the
         net-change report, the roles, the drivenBy reasons, the
         relief truth marks — so the caller hands over the model and
-        the scenario computes whatever it wants from it."""
+        the scenario computes whatever it wants from it. `cost` is
+        the model's cost vector (priority-ordered, smaller is
+        better), kept for the ledger."""
         self.task = task
         self.plan = plan
         self.horizon = horizon      # the window length in beats (beats are
                                     # weeks), for the narration's span word
+        self.cost = list(cost or [])
         shown = list(shown or [])
+
+        # the implausibility charges, for the ledger: every
+        # (family, reason, beat, weight) the story paid
+        self.charges = sorted(
+            (str(s.arguments[0]), str(s.arguments[1]),
+             s.arguments[2].number, s.arguments[3].number)
+            for s in shown if s.match('implausibility', 4))
 
         # the roles: the protagonist, the opposition cast against it,
         # and the supporting cast beside it
@@ -218,6 +228,28 @@ class Scenario:
         # the relief template only claims a settled mood when one did
         self.mood_settled = {s.arguments[0].number for s in shown
                              if s.match('moodSettled', 1)}
+
+    def ledger(self):
+        """The solve's account, machine-readable: the cost vector,
+        the roles, the stated premise, the beats with their spoken
+        reasons, and every implausibility charge the story paid —
+        the triage record a run leaves behind (--ledger)."""
+        return {
+            'cost': self.cost,
+            'focal': self.focal,
+            'antagonists': self.antagonists,
+            'supporters': self.supporters,
+            'assumptions': [list(a) for a in self.assumptions],
+            'beats': [{'beat': i,
+                       'action': self._base(ai.action.name),
+                       'args': [str(p) for p in ai.actual_parameters],
+                       'drivenBy': [f'{k}({", ".join(a)})'
+                                    for k, *a in self.reasons.get(i, [])]}
+                      for i, ai in enumerate(self.plan.actions, 1)],
+            'implausibility': [{'family': f, 'reason': r,
+                                'beat': t, 'weight': w}
+                               for f, r, t, w in self.charges],
+        }
 
     def span(self):
         """What the window reads as in prose: beats are weeks, so a

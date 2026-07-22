@@ -170,8 +170,15 @@ The families gate; the objectives pick among the admissible:
 
 With no objectives grounded the solve is pure satisfaction and the
 first sound admissible story stands — one admissible story is as
-good as another. The solve is *anytime*: the best story found
-within `--budget` seconds stands in if the optimum is not proven.
+good as another. The solve is *anytime*, and it *deepens*: the
+horizon is reached in stages (5 beats, then +4 per stage — one
+grounding, one `check` instantiation per stage, the `query`
+externals raised stage by stage), the budget split across the
+remaining stages. The horizon being a maximum, every stage's best
+story is complete in itself — a long-horizon run holds a full story
+after its first slice, and each deeper stage may only replace it
+with a lexicographically better one. The best story found within
+`--budget` seconds stands in if the optimum is not proven.
 Every run prints the story as news-style prose — the opening state,
 one sentence per beat with its strongest driver spoken as a leading
 clause (`drivenBy`), and whose window it was — and the dump carries
@@ -186,7 +193,9 @@ engine deliberately does not compute.
 ## The sandbox dump
 
 Before solving, `main.py` writes the complete program to
-`sandbox/<as-of-date>.lp`. The file carries everything — compiled
+`sandbox/<as-of-date>-h<horizon>[-<focal>].lp` — stamped with the
+question asked, so distinct runs of one day stop overwriting each
+other. The file carries everything — compiled
 task facts, the driver's record facts, the base encoding, every
 encoding file with a banner — plus a `#const horizon=N.` line, and
 `generate.lp`'s embedded `#script main` reproduces the driver's
@@ -259,7 +268,8 @@ venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
 | `--focal C` | the protagonist: the story maximizes how much the window moves it, and the report names whose week it was (omit and the solver elects one, record-gated to the week's heaviest-covered countries) |
 | `--antagonist C …` | the opposing force(s), each must clash with the focal (omit and the solver casts one or more from the record's contested dyads) |
 | `--ally C …` | the supporting cast, each must help the focal (omit and the solver casts supporters from the record's momentum dyads — only ones whose help lands on the contest) |
-| `--budget S` | seconds of solving (default 300) |
+| `--ledger` | write the solve's machine-readable account next to the dump (`<stamp>.ledger.json`): cost vector, roles, premise, per-beat drivers, every implausibility charge |
+| `--budget S` | seconds of solving (default 300), split across the deepening stages |
 
 The assumption license needs no flag: `assume.lp` stands while it is
 loaded (rename it out of `encodings/` to withdraw it), and a premise
@@ -320,9 +330,12 @@ remains, in the order it should happen:
   families while shuffled weeks score badly, and the constants
   that best separate them win. The cross-week campaign generates
   exactly this data.
-- [ ] **Engineering hygiene.** Time-to-first-model at horizon 15 is
-  1–2 minutes (short budgets are a coin flip) — consider
-  incremental horizon deepening for anytime length as well as
-  anytime quality. Two seams to keep documented: doctrine constant
-  names live in the PDDL, values in `GdeltGrounder.DOCTRINE`; the
-  sandbox dump is overwritten per date.
+- [x] **Engineering hygiene** (landed 2026-07-22): incremental
+  horizon deepening (staged `check` instantiations + `query`
+  externals; a horizon-15 run now holds a complete story after its
+  first budget slice), the `--ledger` sidecar (machine-readable
+  cost/roles/drivers/charges — the campaign's triage instrument),
+  and question-stamped dump names. Remaining seam, documented:
+  doctrine constant names live in the PDDL, values in
+  `GdeltGrounder.DOCTRINE` (upstream aspplanner can't mix two
+  fluents on one numeric side).

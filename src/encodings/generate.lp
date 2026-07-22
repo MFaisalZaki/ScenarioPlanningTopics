@@ -174,6 +174,12 @@ moodSettled(t) :- event3("lift_sanctions",S,T,P,t),
 
 :- query(t), not acted(min_len).
 
+% the telling ends at the ACTIVE horizon: the driver grounds several
+% check horizons at once (incremental deepening — outcome() raises
+% the query externals stage by stage), and a beat beyond the queried
+% horizon would escape every family's judgment
+:- query(t), occurs(_,TT), TT > t.
+
 % the standing objective, motives on top: first serve the stakes the
 % cast is playing for — each country's motive score of the closing
 % state — and only then breadth: among equally-motivated stories

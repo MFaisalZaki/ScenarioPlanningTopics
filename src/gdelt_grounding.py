@@ -119,11 +119,10 @@ class GdeltGrounder:
         'recovery-rate':      1,  # what a week of rebuilding buys
     }
 
-    @classmethod
-    def _inline_doctrine(cls, text):
+    def _inline_doctrine(self, text):
         """domain.pddl with its named doctrine constants inlined:
         declaration lines dropped, every use replaced by its value."""
-        for name, v in cls.DOCTRINE.items():
+        for name, v in self.DOCTRINE.items():
             decl = re.compile(r'^\s*\(%s\)\s*(?:;.*)?\n' % re.escape(name),
                               re.M)
             text = decl.sub('', text)
@@ -533,8 +532,7 @@ class GdeltGrounder:
     # everything downstream (the frequency family's rarity weights,
     # the priors walk) speaks the split vocabulary by construction,
     # because they all read these frequencies
-    @staticmethod
-    def _root_of(code):
+    def _root_of(self, code):
         return '13f' if code.startswith(('138', '139')) else code[:2]
 
     def window_frequencies(self, anchor, days):
@@ -716,18 +714,34 @@ class GdeltGrounder:
     #   POL-USA +0.08/.25 (wk of 07-09)         -> tense, NOT hostile:
     #                                              the q4 route needs
     #                                              non-positive tone
+    #   CHN-UKR -1.5x/.34 but q4=16 (wk of 07-22) -> NOT in-conflict:
+    #                                              war needs VOLUME —
+    #                                              sixteen codings from
+    #                                              coverage ABOUT
+    #                                              someone else's war
+    #                                              (tone grim, share
+    #                                              high) crowned two
+    #                                              non-belligerents;
+    #                                              the real war beside
+    #                                              it shows hundreds
     # Every threshold is a rational comparison cross-multiplied onto
     # raw integer counts (the Goldstein sum enters x100) — the exact
     # integer semantics the verdicts have always had.
 
-    @staticmethod
-    def _verdict(n, g100, q3, q4):
+    Q4_WAR_FLOOR = 50   # wars are LOUD: an in-conflict verdict needs
+                        # this many material-conflict codings in the
+                        # window, not just a share (CHN-UKR above: 16;
+                        # RUS-UKR and ISR-PSE run to the hundreds)
+
+    def _verdict(self, n, g100, q3, q4):
         """One classifiable stats row -> its verdict tier. A q4 burst
         on an otherwise positive dyad is a news artifact, not
         hostility (POL-USA above), so the q4 routes into in-conflict
         and hostile both need the tone to agree — tone alone still
-        suffices for hostile."""
-        if 10 * q4 >= 3 * n and g100 <= -150 * n:
+        suffices for hostile. And war needs volume as well as share
+        and tone (CHN-UKR above): Q4_WAR_FLOOR."""
+        if (10 * q4 >= 3 * n and g100 <= -150 * n
+                and q4 >= self.Q4_WAR_FLOOR):
             return 'in-conflict'
         if g100 <= -50 * n or (5 * q4 >= n and g100 <= 0):
             return 'hostile'
