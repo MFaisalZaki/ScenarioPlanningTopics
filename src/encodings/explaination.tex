@@ -265,7 +265,10 @@ bolt from the blue too---the bargaining-model mirror of the rule above
 serious move may be posturing, but a second against the same country is a
 campaign, and a campaign with neither provocation nor a declared
 adversarial stake (\pred{advStake}, from the grounder's \pred{motive/3}
-facts) is theater. Pressure cannot be self-manufactured: the domain
+facts) is theater---unless a stated premise (Sec.~\ref{sec:assume})
+supplies the stake the record cannot see, which waives the charge on
+its licensed direction alone (\pred{premiseCampaign}). Pressure cannot
+be self-manufactured: the domain
 writes the ladder states both ways, so \pred{pressed} counts
 \pred{hostile} and \pred{in\_conflict} only as they stood at the
 window's open---on-stage pressure must come from the counterpart's own
@@ -284,8 +287,11 @@ implaus(coher, capitulation(S,T), t, 8) :-
     occ2(N,S,T,t), concil(N), country(S), country(T),
     not pressed(S,T,t).
 
+% ...unless a stated premise supplies the stake the record cannot
+% see (assume.lp's hidden_grievance / domestic_hardening): premiseCampaign
 implaus(coher, groundless_campaign(S,T), t, 7) :-
-    campaign(S,T,t), not advStake(S,T), not pressed(S,T,t).
+    campaign(S,T,t), not advStake(S,T), not pressed(S,T,t),
+    not premiseCampaign(S,T).
 
 implaus(coher, loose_thread(TT), TT, 4) :-
     query(t), acted(TT), not grounded(TT), firstBeat(TF), TT > TF.
@@ -356,6 +362,7 @@ tie is a tellable eccentricity while a stake plus a warm record
 on Iran. Standing enmity with the adversary silences the charge.
 
 \begin{lstlisting}
+% ...and its sustain_ally / arm_ally patronage variants (same guard)
 implaus(rational, upstream_aid(S,T), t, 7) :-
     occ2("provide_aid",S,T,t), econ(S,XS,t-1), econ(T,XT,t-1),
     XS+3 <= XT.
@@ -436,6 +443,11 @@ implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(S,T,TT), TT >= t-2, TT < t.
 implaus(dynam, flip_flop(S,T), t, 4) :-
     dyad(N,S,T,t), lvlf(N,L), L >= 2, deesc(T,S,TT), TT >= t-2, TT < t.
+% ...and re-souring the pair a broker just mediated, either direction
+% (channel reopened; forces massed the next week). Not itself a deesc:
+% a rarity-1 broker beat must not launder a dangling provocation
+implaus(dynam, flip_flop(S,T), t, 4) :-
+    dyad(N,S,T,t), lvlf(N,L), L >= 2, brokered(S,T,TT), TT >= t-2, TT < t.
 
 % the class-blind wiggle: the LADDER stepped down and back up on the
 % same dyad within three beats, by quiet moves the level-keyed rules
@@ -460,7 +472,8 @@ implaus(dynam, blitz_peace(S,T), t, 3) :-
 
 % the same event class on the same principals anywhere in the telling
 % reads staged (repetition also trivially self-grounds the causal
-% chain, so it must not be cheap; sustainable campaign acts exempt)
+% chain, so it must not be cheap; sustainable campaign acts exempt).
+% One rule per arity (occ1..occ4); the binary case shown
 implaus(dynam, retold(N,A,B), t, 4) :-
     occ2(N,A,B,t), occ2(N,A,B,TT), TT < t, not sustained(N).
 
@@ -474,6 +487,9 @@ implaus(dynam, retold(N,A,B), t, 4) :-
 implaus(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
     not answered(S,T,TT), TT <= t-2.
+implaus(dynam, dangling(N,S,T), TT, 2) :-   % last two beats: reduced rate
+    query(t), dyad(N,S,T,TT), lvlf(N,L), L >= 2,
+    not answered(S,T,TT), TT > t-2.
 
 % net ladder drift is bounded by the archive's own churn (driftRate:
 % thaw and souring balance in the record), so monotone reconciliation
@@ -533,8 +549,11 @@ implaus(doctrine, audience_cost(S,T), t, 5) :-
     TT >= t-3, TT < t, not hurt(S,TT,t).
 
 % Leeds et al.: walking out on an ally currently at war
+% (renouncing the alliance, or defecting to its enemy's camp)
 implaus(doctrine, abandonment(A,B), t, 4) :-
     occ2("renounce_alliance",A,B,t), h2("in_conflict",B,C,t-1).
+implaus(doctrine, abandonment(A,B), t, 4) :-
+    occ3("defect_to",A,B,C,t), h2("in_conflict",B,D,t-1).
 
 % George: status-quo major powers sanction before they shoot
 implaus(doctrine, gunboat(N,S,T), t, 4) :-
@@ -578,7 +597,10 @@ beat's own precondition is never its driver (standing hostility answers
 
 \subsection*{Encoding}
 Conciliatory classes (settling, relief, tie-building; talk at a cheaper
-rate) must be \pred{driven}: told coercion on the pair, the counterpart's
+rate) must be \pred{driven}: told coercion on the pair (carried as two
+directional drivers---the counterpart's pressure \emph{answered}, or the
+mover's own campaign \emph{wound down}---so the ledger never credits the
+mover with answering a move it made itself), the counterpart's
 material pressure or documented claim standing on the mover, a declared
 stake on either side, a shared menace (hostility, war, or massed forces),
 an active war of the mover's elsewhere (two-front avoidance), a third
@@ -609,8 +631,12 @@ declared quarrel pressed, retaliation, diversion), shown but never gated.
 
 \begin{lstlisting}
 % no thaw from nowhere (drivers abbreviated; motive.lp is the record)
-drv(S,T,told_pressure(X,Y),t) :- thawBeat(S,T,t), dyad(N,X,Y,TT),
-    lvlf(N,L), L >= 2, TT < t, sympr(X,Y,S,T).
+% told coercion on the pair, split by direction so the ledger never
+% credits the mover with answering a move it made itself
+drv(S,T,told_pressure(T,S),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
+    lvlf(N,L), L >= 2, TT < t.
+drv(S,T,own_campaign(S,T),t)  :- thawBeat(S,T,t), dyad(N,S,T,TT),
+    lvlf(N,L), L >= 2, TT < t.
 drv(S,T,under_sanctions(T,S),t) :- thawBeat(S,T,t),
     h2("sanctions",T,S,t-1).
 drv(S,T,stake(S,T),t)          :- thawBeat(S,T,t), stakeWith(S,T).
