@@ -148,7 +148,7 @@ their asking fact):
 | `coher.lp` | the coherence family: no bolts from the blue — serious moves need a relationship or a recent interaction, conciliation needs a source of pressure |
 | `dynam.lp` | the escalation-shape family: ladders, not leaps — one rung at a time, no whiplash reversals, ceasefires that hold, the story's net drift gated against the archive (`driftRate`) |
 | `doctrine.lp` | the IR-theory family: priors the record cannot see — ripeness, audience costs, abandonment, gunboat restraint |
-| `motive.lp` | the motive family: conciliation needs a driver, and beats speak their reasons (`drivenBy/2`, the narration's leading clauses) |
+| `motive.lp` | the motive family: conciliation needs a driver, and beats speak their reasons (`drivenBy/2`, the narration's leading clauses); told pressure expires once the pair settles on stage — a closed quarrel cannot be re-cited |
 | `rational.lp` | the actor-consistency family: no own goals — no kicking the fallen, no punishing fresh concessions, no coercing your own stakes |
 | `protagonist.lp` | the protagonist question: `--focal` names whose window it is, or the solver elects one, record-gated to the week's heaviest-covered countries (`focalCountry/1`) |
 | `antagonist.lp` | the opposing force: named (`--antagonist`) or elected from the record's contested dyads; each must clash with the focal (a clash the focal buys off within two beats punches no ticket), and answered contests bid at the spine |
@@ -161,10 +161,10 @@ The families gate; the objectives pick among the admissible:
 
 | Priority | Objective |
 |---|---|
-| @4 | the focal question: the focal's standing ends moved with as many counterparts as the world admits |
+| @4 | the focal question, **depth**: the longest driver-chain the focal's telling carries — each focal beat bids once per rung of the chain of beats it answers (`chainEdge`, the motive ledger's told citations plus the causal chain's standing marks), so one beat triggering the next outbids scattered gestures |
 | @3 | the contest spine: exchanges on the focal–antagonist dyads, each answered antagonist's bid, and each engaged supporter's — clash and response, on every front the story can honestly answer |
 | @2 | **stakes and cast**: motives realized at the window's close, weighted by worth, with the breadth of the acting cast riding the same tier |
-| @1 | **breadth**: as many net relation shifts as the world, the record and the families together admit |
+| @1 | **breadth**, demoted to a tiebreak: as many net relation shifts as the world admits, with the focal's own moved counterparts (the old @4 question) riding the same tier |
 | @0 | premise parsimony, doubling as the necessity gate: a premise survives only where no premise-free story matches the tiers above |
 | @-1 | ordinariness: among equally wide tellings, the least implausible one — the same family weights, as a tiebreak |
 

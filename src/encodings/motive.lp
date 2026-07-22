@@ -5,6 +5,14 @@
 %% deescalate, lift sanctions, forge ties, ...) must have a driver
 %% the reader could point to, or it pays. Every driver found is
 %% shown as drivenBy/2, so the renderer can SAY why a beat happened.
+%% Drivers that cite a TOLD beat also record which one, as
+%% chainEdge(TT,t) -- the chain ledger the depth objective
+%% (protagonist.lp) climbs. And a pressure citation EXPIRES: once
+%% the pair settles on stage (a conciliatory beat either direction,
+%% or a ceasefire), pressure told before the settlement cannot be
+%% cited after it -- "answering" a threat the pair already talked
+%% down is re-litigation, not response, and the depth objective
+%% must not farm the see-saw it would otherwise license.
 %%
 %% A driver must be a fact BEYOND the beat's own precondition
 %% ("they were hostile" answers "could they deescalate?", never
@@ -77,6 +85,12 @@ thawClass("forge_ties").        thawClass("provide_aid").
 thawClass("form_alliance").
 talkClass("consult"). talkClass("summit").
 
+% the settling classes CLOSE a quarrel: a conciliatory beat on the
+% pair, or a ceasefire, answers every pressure told before it --
+% mere talk (consult, summit) closes nothing
+settlingClass(N) :- thawClass(N).
+settlingClass("ceasefire").
+
 % record momentum, from the window's raw pair counts (observed/4 --
 % dumped for every grounding, unused by generate.lp): the pair's
 % pooled reporting is substantial and leans cooperative. Roots 01-08
@@ -108,6 +122,17 @@ brokerBeat(M,S,T,t) :- event3("mediate_conflict",M,S,T,t).
 
 % --- the drivers --------------------------------------------------------
 
+% the pair made peace on stage at t, in either direction
+pairCalm(S,T,t) :- dyad(N,S,T,t), settlingClass(N).
+pairCalm(S,T,t) :- dyad(N,T,S,t), settlingClass(N).
+
+% a pressure told at TT whose pair has SINCE settled is closed as of
+% t: no driver may cite it -- the settlement answered it (the
+% settling beat itself may still cite it: TT < TS < t is strict on
+% both sides)
+quarrelClosed(A,B,TT,t) :- escBeat(A,B,TT), pairCalm(A,B,TS),
+                           TT < TS, TS < t.
+
 % the dispute escalated on stage: a told coercive beat on the pair
 % (the capitulation gate's pressed/3 is deliberately NOT reused here
 % -- it counts standing hostility and sanctions, which for a thaw
@@ -117,9 +142,22 @@ brokerBeat(M,S,T,t) :- event3("mediate_conflict",M,S,T,t).
 % mover's own campaign is WOUND DOWN -- the renderer must not say
 % "answering the pressure" of a move the mover made itself
 thawDriver(S,T,told_pressure(T,S),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
-                                 escalationLevel(N,L), L >= 2, TT < t.
+                                 escalationLevel(N,L), L >= 2, TT < t,
+                                 not quarrelClosed(T,S,TT,t).
 thawDriver(S,T,own_campaign(S,T),t)  :- thawBeat(S,T,t), dyad(N,S,T,TT),
-                                 escalationLevel(N,L), L >= 2, TT < t.
+                                 escalationLevel(N,L), L >= 2, TT < t,
+                                 not quarrelClosed(S,T,TT,t).
+% ...and the CHAIN LEDGER, kept beside each temporal driver: every
+% driver that cites a told beat also records WHICH beat, as
+% chainEdge(TT,t) -- the depth objective (protagonist.lp) climbs
+% these edges. State-read drivers (sanctions standing, an economy
+% down) leave no edge: they cite the world, not a beat
+chainEdge(TT,t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
+                                 escalationLevel(N,L), L >= 2, TT < t,
+                                 not quarrelClosed(T,S,TT,t).
+chainEdge(TT,t) :- thawBeat(S,T,t), dyad(N,S,T,TT),
+                                 escalationLevel(N,L), L >= 2, TT < t,
+                                 not quarrelClosed(S,T,TT,t).
 
 % ...or the counterpart's material pressure stands on the MOVER --
 % its sanctions, its forces massed: holding out costs. (The mover's
@@ -174,11 +212,17 @@ thawDriver(S,T,new_leadership(S),t) :- thawBeat(S,T,t),
                                 event2("government_falls",S,P,TT), TT < t.
 thawDriver(S,T,new_leadership(T),t) :- thawBeat(S,T,t),
                                 event2("government_falls",T,P,TT), TT < t.
+chainEdge(TT,t) :- thawBeat(S,T,t), event2("government_falls",S,_,TT),
+                                TT < t.
+chainEdge(TT,t) :- thawBeat(S,T,t), event2("government_falls",T,_,TT),
+                                TT < t.
 
 % GRIT proper: the counterpart itself held out a driven hand earlier
 % in the telling — reciprocation answers it in kind (thread covers
 % the rest of the told fabric; this one earns its own name)
 thawDriver(S,T,reciprocity(T),t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
+                             thawClass(N), TT < t, motiveDriven(TT).
+chainEdge(TT,t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
                              thawClass(N), TT < t, motiveDriven(TT).
 
 % the mover is bleeding on another front: an active war elsewhere
@@ -225,6 +269,12 @@ thawDriver(S,T,allys_peace(U),t) :- thawBeat(S,T,t), friendlyTie(S,U,t), U != T,
 thawDriver(S,T,allys_peace(U),t) :- thawBeat(S,T,t), friendlyTie(S,U,t), U != T,
                              dyad(N,T,U,TT), thawClass(N), TT < t,
                              motiveDriven(TT).
+chainEdge(TT,t) :- thawBeat(S,T,t), friendlyTie(S,U,t), U != T,
+                             dyad(N,U,T,TT), thawClass(N), TT < t,
+                             motiveDriven(TT).
+chainEdge(TT,t) :- thawBeat(S,T,t), friendlyTie(S,U,t), U != T,
+                             dyad(N,T,U,TT), thawClass(N), TT < t,
+                             motiveDriven(TT).
 
 % a standing claim on the mover: the documented demand is pressure
 % even when its lodging predates the telling
@@ -247,6 +297,8 @@ thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t),
                                   brokerBeat(M,S,T,TT), TT < t.
 thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t),
                                   brokerBeat(M,T,S,TT), TT < t.
+chainEdge(TT,t) :- thawBeat(S,T,t), brokerBeat(_,S,T,TT), TT < t.
+chainEdge(TT,t) :- thawBeat(S,T,t), brokerBeat(_,T,S,TT), TT < t.
 
 % the mover is hurting at home: ripeness
 thawDriver(S,T,strain(S),t) :- thawBeat(S,T,t), economy(S,X,t-1), X <= 1.
@@ -264,6 +316,8 @@ thawDriver(S,T,strain(S),t) :- thawBeat(S,T,t), unquiet(U), holds2(U,P,S,t-1).
 % by touching. (motiveDriven looks strictly backwards, so the recursion
 % through negation is stratified by time)
 thawDriver(S,T,thread(S,T),t) :- thawBeat(S,T,t), interacted(S,T,TT), TT < t,
+                          motiveDriven(TT).
+chainEdge(TT,t) :- thawBeat(S,T,t), interacted(S,T,TT), TT < t,
                           motiveDriven(TT).
 
 driven(S,T,t) :- thawDriver(S,T,_,t).
@@ -287,6 +341,8 @@ brokerDriver(M,broker_tie(M,X),t)    :- brokerBeat(M,S,T,t), tieClass(F),
                                 holds2(F,M,X,t-1), disputantOf(X,S,T).
 brokerDriver(M,broker_crisis(S,T),t) :- brokerBeat(M,S,T,t), interacted(S,T,TT),
                                 TT < t, motiveDriven(TT).
+chainEdge(TT,t) :- brokerBeat(_,S,T,t), interacted(S,T,TT), TT < t,
+                                motiveDriven(TT).
 % ...the war on its doorstep (spillover), or its own lifeline
 % running through the conflict
 brokerDriver(M,broker_neighbor(M,X),t) :- brokerBeat(M,S,T,t),
@@ -308,7 +364,11 @@ drivenBy(t,against_stake(S,T))   :- escBeat(S,T,t), adversarialStake(S,T).
 drivenBy(t,under_sanctions(T,S)) :- escBeat(S,T,t), holds2("sanctions",T,S,t-1).
 drivenBy(t,gunpoint(T,S))        :- escBeat(S,T,t), holds2("mobilized",T,S,t-1).
 drivenBy(t,told_pressure(T,S))   :- escBeat(S,T,t), dyad(N,T,S,TT),
-                                    escalationLevel(N,L), L >= 2, TT < t.
+                                    escalationLevel(N,L), L >= 2, TT < t,
+                                    not quarrelClosed(T,S,TT,t).
+chainEdge(TT,t)                  :- escBeat(S,T,t), dyad(N,T,S,TT),
+                                    escalationLevel(N,L), L >= 2, TT < t,
+                                    not quarrelClosed(T,S,TT,t).
 drivenBy(t,diversion(S))         :- escBeat(S,T,t), unquiet(U),
                                     holds2(U,P,S,t-1).
 drivenBy(t,standing_claim(S,T))  :- escBeat(S,T,t), holds2("demanded",S,T,t-1).
@@ -328,7 +388,11 @@ concilBeat(S,T,t) :- event3("yield_to_pressure",S,T,P,t), country(S),
                      country(T).
 concilBeat(S,T,t) :- event2("surrender",S,T,t), country(S), country(T).
 drivenBy(t,told_pressure(T,S))   :- concilBeat(S,T,t), dyad(N,T,S,TT),
-                                    escalationLevel(N,L), L >= 2, TT < t.
+                                    escalationLevel(N,L), L >= 2, TT < t,
+                                    not quarrelClosed(T,S,TT,t).
+chainEdge(TT,t)                  :- concilBeat(S,T,t), dyad(N,T,S,TT),
+                                    escalationLevel(N,L), L >= 2, TT < t,
+                                    not quarrelClosed(T,S,TT,t).
 drivenBy(t,under_sanctions(T,S)) :- concilBeat(S,T,t),
                                     holds2("sanctions",T,S,t-1).
 drivenBy(t,gunpoint(T,S))        :- concilBeat(S,T,t),
@@ -364,6 +428,11 @@ drivenBy(t,betrayal(T))          :- escBeat(S,T,t),
                                     TT < t.
 drivenBy(t,betrayal(T))          :- escBeat(S,T,t),
                                     event3("defect_to",T,S,U,TT), TT < t.
+chainEdge(TT,t)                  :- escBeat(S,T,t),
+                                    event2("renounce_alliance",T,S,TT),
+                                    TT < t.
+chainEdge(TT,t)                  :- escBeat(S,T,t),
+                                    event3("defect_to",T,S,_,TT), TT < t.
 
 % --- the price ----------------------------------------------------------
 

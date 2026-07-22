@@ -107,6 +107,15 @@ class Scenario:
         'embattled':       "with {1}'s war raging",
         'encircled':       "hemmed in on every side",
         'common-foe':      "with {0} a threat to both",
+        # follow-through outranks standing geometry: a beat that
+        # rides the story's own fabric (the channel a broker just
+        # reopened, the thread already on stage) must say so before
+        # it reaches for shared orbits or standing ties — after a
+        # settlement the pressure clauses expire (motive.lp), and
+        # the fallback used to be "in China's shared orbit" for the
+        # United States
+        'brokered-channel': "through the channel {0} reopened",
+        'thread':          "on the strength of what the story has opened",
         'mutual-friend':   "in {0}'s shared orbit",
         'new-leadership':  "with new leadership in {0}",
         'mutual-hurt':     "both hurting and neither winning",
@@ -125,8 +134,6 @@ class Scenario:
         'broker-lifeline': "its own lifeline running through the conflict",
         'broker-crisis':   "stepping into the crisis on stage",
         'record-momentum': "the week's record already warming between them",
-        'brokered-channel': "through the channel {0} reopened",
-        'thread':          "on the strength of what the story has opened",
         # posited premises (assume.lp): last in precedence — a
         # recorded reason always outranks an assumed one
         'quiet-understanding': "under their assumed understanding",

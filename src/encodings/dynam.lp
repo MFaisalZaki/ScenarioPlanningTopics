@@ -17,6 +17,8 @@
 %%   dangling       a coercive move the target never answers (the
 %%                  last two beats pay a reduced rate: the answer
 %%                  may fall past the horizon)
+%%   loaded_gun     forces still massed at the close on a pair the
+%%                  story settled — the gun the peace stepped over
 %%   drift_glut     net relation drift beyond what the record's own
 %%                  churn admits (driftRate/2)
 %%
@@ -169,6 +171,20 @@ implausibility(dynam, dangling(N,S,T), TT, 5) :-
 implausibility(dynam, dangling(N,S,T), TT, 2) :-
     query(t), dyad(N,S,T,TT), escalationLevel(N,L), L >= 2,
     not answered(S,T,TT), TT > t-2.
+
+% the loaded gun: the pair made its peace on stage (pairCalm,
+% motive.lp), yet forces massed BEFORE the settlement still stand
+% trained at the close — the posture the peace stepped over is a
+% live re-escalation license (motive's gunpoint driver reads it
+% forever: state never expires while it stands, so the see-saw's
+% residual fuel is exactly this). Priced, not banned — Korea is
+% real — and the pull is toward a demobilize beat, which reads the
+% standing mark, chains, and clears the charge. Forces massed AFTER
+% the settlement are a cliffhanger, not a stepped-over gun: dangling
+% and flip_flop own those
+implausibility(dynam, loaded_gun(A,B), t, 3) :-
+    query(t), pairCalm(A,B,TS), holds2("mobilized",A,B,TS),
+    holds2("mobilized",A,B,t).
 
 % dynam: the record's ladder churns but barely drifts — thaw and
 % souring balance in the archive (driftRate: |down - up| over all
