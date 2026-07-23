@@ -665,6 +665,21 @@ poolCap(p_freq,     b_freq + 2*t, t) :- query(t).
 poolCap(p_motive,   b_motive,     t) :- query(t).
 poolCap(p_doctrine, b_doctrine,   t) :- query(t).
 
+%% ---- coher charge judged at the horizon --------------------------------
+% dead-end mediation: a disputant that never acts on its own ANYWHERE in
+% the telling is a prop; brokering a dispute where one side is a prop
+% reaches off-record purely for breadth -- the opened channel leads
+% nowhere (the classic "mediate a background hostility to farm a new
+% counterpart" move). Whole-story, so query-gated; charged in the coher
+% pool, where (with b_coher) an off-record mediation can no longer also
+% carry a dangling beat. Mediations that set up real, recurring action
+% are untouched, since both sides then act.
+everActs(C) :- actor(C,TT).
+implausibility(coher, prop_mediation(M,S,T), TT, 4) :-
+    query(t), brokerBeat(M,S,T,TT), not everActs(S).
+implausibility(coher, prop_mediation(M,S,T), TT, 4) :-
+    query(t), brokerBeat(M,S,T,TT), not everActs(T).
+
 %% ---- dynam charges judged at the horizon -------------------------------
 % escalation that dangles: a coercive move the target never answers.
 % The last two beats get a REDUCED rate (their answer may fall past the

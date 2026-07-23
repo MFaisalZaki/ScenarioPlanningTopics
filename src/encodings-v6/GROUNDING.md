@@ -588,6 +588,16 @@ diff -r encodings-v5/chain.lp encodings-v6/chain.lp
 
 Plus the new file `encodings-v6/GROUNDING.md`. Nothing else differs.
 
+> **Post-audit note (functional changes, not part of the audit).** After this
+> audit, at the user's request, two behaviour-*changing* edits were made to reduce
+> mediation-farming in the generated stories, and they are **not** covered by the
+> behaviour-preserving guarantee above: (1) a new `prop_mediation` charge in
+> `geopolitics.lp` (coher pool) that prices brokering a dispute where one side
+> never acts on its own; and (2) a precondition in the shared `cameo/domain.pddl`
+> (`mediate`/`mediate-conflict`) requiring the broker to be a trade partner of at
+> least one disputant. From this point on, `diff -r encodings-v5 encodings-v6`
+> shows the `geopolitics.lp` change in addition to the `episodic` rename.
+
 ---
 
 ## Bibliography

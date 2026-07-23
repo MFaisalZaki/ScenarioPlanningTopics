@@ -519,7 +519,12 @@
                        (or (neutral ?m ?s) (partners ?m ?s))
                        (not (hostile ?m ?s)) (not (in-conflict ?m ?s))
                        (or (neutral ?m ?t) (partners ?m ?t))
-                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t)))
+                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t))
+                       ;; standing (v6): the broker must be a trade partner of
+                       ;; at least one side -- real skin in the game, not a
+                       ;; passing neutral -- so mediation is not spun up
+                       ;; gratuitously to farm breadth
+                       (or (partners ?m ?s) (partners ?m ?t)))
     :effect (and (talks ?s ?t) (talks ?t ?s)))
 
   ;; CAMEO 046: Mediate during open conflict — third party re-opens talks;
@@ -530,7 +535,12 @@
                        (or (neutral ?m ?s) (partners ?m ?s))
                        (not (hostile ?m ?s)) (not (in-conflict ?m ?s))
                        (or (neutral ?m ?t) (partners ?m ?t))
-                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t)))
+                       (not (hostile ?m ?t)) (not (in-conflict ?m ?t))
+                       ;; standing (v6): the broker must be a trade partner of
+                       ;; at least one side -- real skin in the game, not a
+                       ;; passing neutral -- so mediation is not spun up
+                       ;; gratuitously to farm breadth
+                       (or (partners ?m ?s) (partners ?m ?t)))
     :effect (and (talks ?s ?t) (talks ?t ?s)))
 
   ;; CAMEO 087: Ceasefire — de-escalate in-conflict -> hostile (requires
