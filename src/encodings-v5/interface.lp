@@ -1,6 +1,7 @@
 %% interface.lp -- the seam between the scenario engine and a domain.
 %%
-%% The engine (scenario-engine.lp) never names a fluent or an action
+%% The engine (scenario-core.lp and its sibling modules -- see
+%% REFACTOR-CHANGELOG.md) never names a fluent or an action
 %% class. Everything it knows about the world it reads through the
 %% predicates declared here; a domain file (geopolitics.lp, or any
 %% other) supplies them. Swapping the domain file retargets the whole
@@ -183,4 +184,65 @@
 %%
 #defined inPool/2.
 #defined poolCap/3.
+%% implausibility/4 -- the charge bus -- is declared in the engine -> topic
+%% section below: it is written by the engine (chain.lp, realism.lp) AND by
+%% the topic, and read only by budget.lp, so it belongs with the read-backs
+%% rather than in any single writer.
+
+%% ########################################################################
+%% ENGINE -> TOPIC (read-backs) -- the OTHER direction of the contract.
+%%
+%% Everything ABOVE this line is domain -> engine: predicates the topic
+%% SUPPLIES and the engine reads. Everything below is the reverse: engine-
+%% derived predicates a topic reads BACK. Declaring them #defined is what
+%% lets a topic be combined with any SUBSET of the engine layers -- omit a
+%% layer and the topic's rules that cite its predicates go quiet instead of
+%% failing to ground (an undefined body atom).
+%%
+%% Each read-back below names the module that SUPPLIES it: citing the
+%% predicate in a topic creates a load-time dependency on that module.
+%% (geopolitics.lp cite-counts are shown for reference.)
+%%
+%%   reification.lp -- the occurs/2 and holds/3 vocabulary:
+%%     holds1(N,A,t)        a unary boolean fluent, by name         (4)
+%%     holds2(N,A,B,t)      a dyadic boolean fluent, by name       (60)
+%%     event1(N,A,t)        a 1-arg beat, name + actor              (1)
+%%     event2(N,A,B,t)      a 2-arg beat                           (31)
+%%     event3(N,A,B,C,t)    a 3-arg beat                           (22)
+%%     event4(N,A,B,C,D,t)  a 4-arg beat                            (3)
+%%
+%%   shapes.lp -- shared derived shapes:
+%%     interacted(S,T,t)    S and T both stood in the beat at t     (4)
+%%     campaign(S,T,t)      a second serious move on the (S,T) pair (1)
+%%
+%%   realism.lp -- one family predicate a topic drives on:
+%%     motiveDriven(t)      the beat at t was not priced by the
+%%                          motivation family (a driver candidate)  (10)
+%%
+%%   abduction.lp -- the premise mechanism:
+%%     posit(A)             premise A was posited (at most one)     (12)
+%%
+%%   roles.lp -- the opposition machinery:
+%%     roleClash(A,t)       antagonist A moved seriously on the
+%%                          protagonist at t (feeds dismissedClash)  (1)
+%%
+%% NOTE: event4/6 and roleClash/2 were found by auditing geopolitics.lp;
+%% they are genuine read-backs beyond the original engine->topic list.
+%%
+#defined holds1/3.        % reification.lp
+#defined holds2/4.        % reification.lp
+#defined event1/3.        % reification.lp
+#defined event2/4.        % reification.lp
+#defined event3/5.        % reification.lp
+#defined event4/6.        % reification.lp
+#defined interacted/3.    % shapes.lp
+#defined campaign/3.      % shapes.lp
+#defined motiveDriven/1.  % realism.lp
+#defined posit/1.         % abduction.lp
+#defined roleClash/2.     % roles.lp
+
+%% The charge bus: many writers, one reader. WRITTEN by chain.lp
+%% (loose_thread), realism.lp (every family) and the topic itself; READ
+%% only by budget.lp (summed per pool, and the @-1 ordinariness tiebreak).
+%% Its single declaration lives here, on the seam, not in any writer.
 #defined implausibility/4.

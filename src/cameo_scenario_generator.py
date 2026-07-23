@@ -195,12 +195,33 @@ class CAMEOScenarioGenerator:
 
         self.planner = PLASPPlanner(self.task, 'seq', compilationlist)
 
-        # the encoding's generate section replaces the base encoding's
-        # exactly-one-action rule (`1 {occurs(A, t) : action(A)} 1.`)
-        # with an at-most-one choice plus stop mechanics
-        terms = [t for t in self.planner.encoding_terms()
-                 if not ('{' in (getattr(t, 'head', None) or '')
-                         and 'occurs' in t.head)]
+        # scenario-core.lp substitutes an at-most-one pacing choice for the
+        # vendored planner's exactly-one-action rule
+        # (`1 {occurs(Action, t) : action(Action)} 1.`), so that rule is
+        # stripped from sequential-horizon.lp here -- clingo offers no way to
+        # load a file selectively, and this survives a dependency upgrade
+        # where forking the file would not.
+        #
+        # The match is deliberately TOLERANT (any choice-rule head that
+        # mentions occurs) rather than a literal-string match, so upstream
+        # reflowing the rule cannot silently defeat it; and it FAILS LOUDLY
+        # unless the match is unique, because a silent no-match would turn the
+        # pacing layer off and yield exactly-one-action-per-step scenarios
+        # that still solve and still look plausible.
+        def _is_exactly_one_occurs(term):
+            head = getattr(term, 'head', None) or ''
+            return '{' in head and 'occurs' in head
+        all_terms = list(self.planner.encoding_terms())
+        to_strip = [t for t in all_terms if _is_exactly_one_occurs(t)]
+        if len(to_strip) != 1:
+            raise RuntimeError(
+                "sequential-horizon strip: expected exactly ONE exactly-one "
+                "occurs choice rule to remove, found {}. The vendored planner "
+                "encoding (aspplanners sequential-horizon.lp) may have changed "
+                "shape; the engine's pacing layer depends on this strip. "
+                "Matched heads: {}".format(
+                    len(to_strip), [str(t) for t in to_strip]))
+        terms = [t for t in all_terms if not _is_exactly_one_occurs(t)]
 
         driver_facts = self._facts()
         base_terms = '\n'.join(map(str, terms))
