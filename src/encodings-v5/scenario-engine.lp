@@ -135,7 +135,17 @@ standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
 supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
 wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
 wroteNumeric(V,t)  :- occurs(A,t), numAssign(A,V,_).
-supports(T1,t) :- occurs(A,t), readsNumeric(A,V), wroteNumeric(V,T1), T1 < t.
+% a numeric read grounds the beat on the earlier beat that moved it --
+% EXCEPT a SELF-INFLICTED one: a repeat actor reading its OWN resource
+% (a capacity gate) after it earlier spent that same resource is leaning
+% on a self-attribute, not answering an earlier beat. The cross-actor
+% case is kept -- surrendering because ANOTHER's sanctions ruined you
+% still grounds, since the mover and the reader differ. resourceOf/2
+% (which numeric variable is whose) is the domain's; absent it, nothing
+% is excluded and the chain behaves as before.
+selfInflictedNumeric(V,T1,t) :- actor(C,t), actor(C,T1), resourceOf(V,C).
+supports(T1,t) :- occurs(A,t), readsNumeric(A,V), wroteNumeric(V,T1), T1 < t,
+                  not selfInflictedNumeric(V,T1,t).
 grounded(t)    :- supports(_,t).
 
 % one beat per step at most; the driver strips the base encoding's

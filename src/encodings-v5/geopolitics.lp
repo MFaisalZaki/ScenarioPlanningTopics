@@ -66,6 +66,11 @@ actionSign(N,neg)    :- talkClass(N).
 economy(C,X,0)  :- numval(variable(("economy",C)), X, 0).
 capacity(C,X,0) :- economy(C,X,0).
 
+% each country's economy is ITS OWN resource -- so the causal chain does
+% not let a country self-ground a beat by spending then re-reading its
+% economy (the impose_sanctions/arm_ally leverage gate, recover's ceiling)
+resourceOf(variable(("economy",C)), C) :- country(C).
+
 % tie := any standing relation on the pair, either direction. The
 % engine only ever asks "are these two strangers?" (bolt); WHICH
 % relations count is this list.

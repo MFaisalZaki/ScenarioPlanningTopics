@@ -80,9 +80,17 @@
 %%     The record's own churn: K net ladder shifts per M counted
 %%     pair-periods (driver data). Bounds a story's net drift.
 %%
+%%   resourceOf(V, A)
+%%     Numeric variable V is agent A's OWN resource (its economy, its
+%%     market share). The causal chain uses it to reject SELF-INFLICTED
+%%     numeric grounding: a beat does not follow from an earlier beat
+%%     merely because the same actor spent, then read, its own resource
+%%     across the two. Absent it, no numeric edge is excluded.
+%%
 #defined stanceAt/4.
 #defined pressureStanding/3.
 #defined driftRate/2.
+#defined resourceOf/2.
 
 %% ========================================================================
 %% Template fills -- content menus for engine templates. Same

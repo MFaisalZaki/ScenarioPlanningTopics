@@ -23,6 +23,9 @@ actionSign("co_market",neg). actionSign("partner",neg).
 
 %% ---- capacity := market share ------------------------------------------
 capacity(F,X,0) :- numval(variable(("share",F)), X, 0).
+% a firm's market share is ITS OWN resource (blocks self-inflicted
+% numeric grounding in the causal chain)
+resourceOf(variable(("share",F)), F) :- firm(F).
 
 %% ---- tie := any standing relation on the pair, either direction --------
 tieRel("feud"). tieRel("pricewar"). tieRel("allied"). tieRel("talks").
