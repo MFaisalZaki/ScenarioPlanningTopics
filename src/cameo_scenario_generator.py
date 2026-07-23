@@ -35,7 +35,7 @@ class CAMEOScenarioGenerator:
     # the encoding: every .lp in src/encodings/, always loaded together
     # (each file's header explains it — load order does not matter
     # to ASP)
-    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v5')
+    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v6')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # incremental deepening: first stage at 5 beats (a month), then
