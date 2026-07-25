@@ -33,9 +33,8 @@ class CameoTopic(Topic):
     #: the voice: news-style prose, roles, drivenBy clauses
     scenario_class = CameoScenario
 
-    def __init__(self, countries, as_of=None, history_weeks=26,
-                 focal=None, antagonist=None, ally=None):
-        """The window and the question asked of it.
+    def __init__(self, countries, as_of=None, history_weeks=26):
+        """The window.
 
         `countries` is the grounded cast (ISO-3 codes or full names) and
         `as_of` anchors the week historically (reproducible from the
@@ -44,22 +43,12 @@ class CameoTopic(Topic):
         and the ladder drift gate; 0 skips the walk and prices rarity
         from the instance week alone.
 
-        The role arguments are the standing question, one fact each:
-        `focal` is the protagonist (omit and the solver elects one,
-        record-gated to the week's heaviest-covered countries),
-        `antagonist` the opposing force(s) and `ally` the supporting
-        cast — each a name or a list of them. A role outside the cast,
-        an antagonist without a focal, or a role coinciding with the
-        focal fails in facts() rather than silently asking nothing.
-
-        The assumption license needs no argument: `abduction.lp` stands
-        while the engine loads it, and a premise is stated only if no
-        premise-free story matches the story tiers."""
-        self.focal = focal
-        self.antagonists = ([antagonist] if isinstance(antagonist, str)
-                            else list(antagonist or []))
-        self.allies = ([ally] if isinstance(ally, str)
-                       else list(ally or []))
+        The roles are not inputs: the solver elects the protagonist,
+        the opposition and the supporting cast itself, record-gated
+        (geopolitics.lp). The assumption license needs no argument
+        either: `abduction.lp` stands while the engine loads it, and a
+        premise is stated only if no premise-free story matches the
+        story tiers."""
         self.history_weeks = history_weeks
         self.grounder = GdeltGrounder(countries, as_of=as_of)
 
@@ -85,8 +74,7 @@ class CameoTopic(Topic):
         and severity tables as escalationLevel/2 + severity/2,
         task.freq_record as
         rootRate/2, task.transition_record's net ladder drift as
-        driftRate/2, task.motive_record as motive/3, and the focal
-        and antagonist questions as one fact each. (The opening
+        driftRate/2, and task.motive_record as motive/3. (The opening
         state itself needs no facts anymore: the grounder infers it
         and writes it into the task init before compilation.)"""
         lines = [f'observable(@q("{base}"), "{root}", @q("{kind}")).'
@@ -102,34 +90,6 @@ class CameoTopic(Topic):
 
         countries = [str(o.name) for o in task.objects(task.user_type('country'))]
         name_of = {self.grounder.to_code(c): c for c in countries}
-
-        # the focal and antagonist questions (the topic's `focal` /
-        # `antagonist` args, code or full name): one fact each, and
-        # roles.lp asks them — a role outside the cast,
-        # an antagonist without a focal, or the two coinciding fails
-        # here rather than silently asking nothing
-        resolve = lambda value: name_of.get(self.grounder.to_code(value))
-        if self.antagonists and not self.focal:
-            raise ValueError('an antagonist needs a focal to oppose '
-                             '(pass focal= as well)')
-        if self.allies and not self.focal:
-            raise ValueError('an ally needs a focal to support '
-                             '(pass focal= as well)')
-        cast = ([('focal', self.focal)] if self.focal else [])
-        cast += [('antagonist', a) for a in self.antagonists]
-        cast += [('ally', a) for a in self.allies]
-        for role, value in cast:
-            if resolve(value) is None:
-                raise ValueError(f'{role} {value!r} is not in the '
-                                 f'grounded cast {sorted(name_of.values())}')
-            if role != 'focal' and resolve(value) == resolve(self.focal):
-                raise ValueError(f'focal and {role} must differ')
-        if self.focal:
-            lines += [f'focalCountry(constant(@q("{resolve(self.focal)}"))).']
-        lines += [f'antagonistCountry(constant(@q("{resolve(a)}"))).'
-                  for a in self.antagonists]
-        lines += [f'allyCountry(constant(@q("{resolve(a)}"))).'
-                  for a in self.allies]
 
         lines += [f'observed(constant(@q("{name_of[a]}")), '
                   f'constant(@q("{name_of[b]}")), "{root}", {n}).'

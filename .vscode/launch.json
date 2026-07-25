@@ -14,10 +14,7 @@
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
                 "--horizon", "5",
                 "--budget", "300",
-                // "--focal", "USA",
-                // "--antagonist", "IRN", "RUS", 
-                // "--assume", 
-                "--history-weeks", "26"
+                "--history-weeks", "0"
             ]
         }
     ]

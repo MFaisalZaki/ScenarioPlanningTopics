@@ -24,7 +24,7 @@ Everything a `Topic` has to supply, at full size:
 | `domain` | `domain.pddl` — 54 actions abstracting CAMEO: demand, threaten, impose-sanctions, attack, occupy, liberate, ceasefire, form-alliance, summit, protest, government-falls, … |
 | `encodings` | `geopolitics.lp` — the escalation ladder, the doctrine family, the family→pool map and caps, the `drivenBy` narration ledger |
 | `ground()` | `grounder.py` — downloads GDELT, aggregates per dyad, classifies every pair onto the ladder, writes it all into the task's init state |
-| `facts()` | `topic.py` — the observed counts the rules read: `observable/3`, `observed/4`, `rootRate/2`, `driftRate/2`, `motive/3`, and the role questions |
+| `facts()` | `topic.py` — the observed counts the rules read: `observable/3`, `observed/4`, `rootRate/2`, `driftRate/2`, `motive/3` |
 | `scenario_class` | `narration.py` — the voice: news-style prose, the opening-state tables, whose window it was |
 
 `tables.py` holds the three lookup tables that say how each action reads
@@ -113,9 +113,6 @@ print(engine.outcome(budget=300).narrate())
 | `--as-of YYYY-MM-DD` | anchor the week historically — reproducible from the cache |
 | `--horizon N` | story length in beats — each beat is a week (a maximum, not a quota; default 5, ~13 = one quarter is the practical ceiling) |
 | `--history-weeks N` | weeks of archive behind the data-derived rates — per-root rarity and the ladder drift gate (default 26; 0 skips the walk; the first walk downloads, the aggregates cache makes reruns instant) |
-| `--focal C` | the protagonist: the story maximizes how much the window moves it, and the report names whose week it was (omit and the solver elects one, record-gated to the week's heaviest-covered countries) |
-| `--antagonist C …` | the opposing force(s), each must clash with the focal (omit and the solver casts one or more from the record's contested dyads) |
-| `--ally C …` | the supporting cast, each must help the focal (omit and the solver casts supporters from the record's momentum dyads — only ones whose help lands on the contest) |
 | `--ledger` | write the solve's machine-readable account next to the dump (`<stamp>.ledger.json`): cost vector, roles, premise, per-beat drivers, every implausibility charge |
 | `--budget S` | seconds of solving (default 300), split across the deepening stages |
 
@@ -125,9 +122,12 @@ is stated only when no premise-free story matches the story tiers —
 the report then opens by confessing it.
 
 The standing question needs no flags — the objectives ship in the
-engine's concern modules. If no sound story appears, either the window admits
-none or the budget ran out before the first one. The horizon is a
-maximum, not a quota — the story may stop early, and the
+engine's concern modules, and the solver elects the roles itself,
+record-gated: the protagonist from the week's heaviest-covered
+countries, the opposition from its contested dyads, the supporting
+cast from its momentum dyads. If no sound story appears, either the
+window admits none or the budget ran out before the first one. The
+horizon is a maximum, not a quota — the story may stop early, and the
 repetition cap scales with the telling's length.
 
 For the engine that judges all this — the rule groups, the objective
@@ -137,9 +137,9 @@ stack, the contract a topic fills — see the top-level `README.md`.
 ## The sandbox dump
 
 Before solving, `main.py` writes the complete program to
-`sandbox/<as-of-date>-h<horizon>[-<focal>].lp` (beside this file) — stamped with the
-question asked, so distinct runs of one day stop overwriting each
-other. The file carries everything — compiled
+`sandbox/<as-of-date>-h<horizon>.lp` (beside this file) — stamped with
+the window and horizon, so distinct runs of one day stop overwriting
+each other. The file carries everything — compiled
 task facts, the driver's record facts, the base encoding, every
 encoding file with a banner — plus a `#const horizon=N.` line, and
 `runtime.lp`'s embedded `#script main` reproduces the driver's

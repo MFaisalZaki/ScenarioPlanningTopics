@@ -40,9 +40,9 @@
 #defined severity/2.          % within-root severity offsets
 #defined driftRate/2.         % the record's net ladder churn
 #defined motive/3.            % directed end-state stakes
-#defined focalCountry/1.      % --focal
-#defined antagonistCountry/1. % --antagonist
-#defined allyCountry/1.       % --ally
+#defined focalCountry/1.      % a named protagonist (task.extra_facts;
+#defined antagonistCountry/1. % named opposition    absent, the record-
+#defined allyCountry/1.       % named supporters    gated elections rule)
 
 %% ========================================================================
 #program base.
