@@ -1,5 +1,15 @@
 # Migration table — v4 encodings → engine / interface / domain
 
+> **Historical record — this is the *plan* for the v4 → v5 split, not the
+> current layout.** The paths it names (`src/encodings/scenario-engine.lp`,
+> …) no longer exist: `scenario-engine.lp` was itself later split into the
+> eleven concern modules that make up today's engine. For what actually
+> landed, read [`src/encodings-v7/MIGRATION.md`](src/encodings-v7/MIGRATION.md)
+> (the report of this same step) and
+> [`src/encodings-v7/REFACTOR-CHANGELOG.md`](src/encodings-v7/REFACTOR-CHANGELOG.md)
+> (the monolith → modules split). The live layout is the table in
+> [`README.md`](README.md).
+
 Target layout (dependencies flow downward):
 
 1. `seq.lp` — `aspplanners/plasp/encodings/sequential-horizon.lp`, untouched

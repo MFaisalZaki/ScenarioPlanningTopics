@@ -77,7 +77,7 @@ class Scenario:
     }
 
     # why a beat happens, as a leading clause — the drivenBy ledger
-    # (motive.lp) spoken. Keyed by reason kind; {0}, {1} are the
+    # (geopolitics.lp) spoken. Keyed by reason kind; {0}, {1} are the
     # reason's prettified arguments. Ordered: when a beat carries
     # several reasons, the earliest kind below leads the sentence
     # (one clause only — the strongest reason, not the whole docket)
@@ -111,7 +111,7 @@ class Scenario:
         # rides the story's own fabric (the channel a broker just
         # reopened, the thread already on stage) must say so before
         # it reaches for shared orbits or standing ties — after a
-        # settlement the pressure clauses expire (motive.lp), and
+        # settlement the pressure clauses expire (geopolitics.lp), and
         # the fallback used to be "in China's shared orbit" for the
         # United States
         'brokered-channel': "through the channel {0} reopened",
@@ -134,7 +134,7 @@ class Scenario:
         'broker-lifeline': "its own lifeline running through the conflict",
         'broker-crisis':   "stepping into the crisis on stage",
         'record-momentum': "the week's record already warming between them",
-        # posited premises (assume.lp): last in precedence — a
+        # posited premises (abduction.lp): last in precedence — a
         # recorded reason always outranks an assumed one
         'quiet-understanding': "under their assumed understanding",
         'domestic-turn':   "true to its assumed new course",
@@ -143,7 +143,7 @@ class Scenario:
     }
     REASON_ORDER = list(REASON_PHRASES)
 
-    # the stated premise, confessed before the telling (assume.lp)
+    # the stated premise, confessed before the telling (abduction.lp)
     ASSUMPTION_PHRASES = {
         'quiet-understanding':
             "a quiet understanding stands between {0} and {1}",
@@ -206,7 +206,7 @@ class Scenario:
         self.supporters = sorted(s.arguments[0].string for s in shown
                                  if s.match('supporterCountry', 1))
 
-        # the stated premises (assume.lp): at most one by
+        # the stated premises (abduction.lp): at most one by
         # construction, confessed before the telling
         self.assumptions = []
         for s in shown:
@@ -442,8 +442,8 @@ class Scenario:
     @staticmethod
     def _economy_band(x):
         """A word for the economy index. The lower cuts are the gates
-        the encodings actually read (rational.lp <=0 exploitable,
-        motive.lp <=1 strain / <=3 weak, doctrine.lp >=4 sound enough to
+        the encodings actually read (geopolitics.lp: <=0 exploitable,
+        <=1 strain / <=3 weak, >=4 sound enough to
         hold a ceasefire); the steady/strong split at 6 is cosmetic —
         no encoding looks above 4."""
         return ('collapsed' if x <= 0 else 'reeling' if x <= 1 else

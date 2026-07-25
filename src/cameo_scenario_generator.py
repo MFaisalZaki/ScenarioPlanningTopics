@@ -21,7 +21,7 @@ from aspplanners.plasp.planner import PLASPPlanner
 from gdelt_grounding import GdeltGrounder
 from scenario import Scenario
 
-# generate.lp embeds a #script (python) block — @base/@q/@pddl, the
+# runtime.lp embeds a #script (python) block — @base/@q/@pddl, the
 # spelling boundary the driver facts and shown report ride on, plus
 # the standalone-dump main; the pip clingo wheel gates it behind this
 clingo.script.enable_python()
@@ -32,10 +32,11 @@ class CAMEOScenarioGenerator:
     HERE = os.path.dirname(os.path.abspath(__file__))
     DOMAINFILE = os.path.join(HERE, 'cameo', 'domain.pddl')  # the live model
 
-    # the encoding: every .lp in src/encodings/, always loaded together
-    # (each file's header explains it — load order does not matter
-    # to ASP)
-    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v6')
+    # the encoding: every .lp in src/encodings-v7/, always loaded
+    # together (each file's header explains it — load order does not
+    # matter to ASP; encodings-v7/TOPIC.md carries the canonical
+    # dependency order a manual clingo run would read by)
+    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v7')
     ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
 
     # incremental deepening: first stage at 5 beats (a month), then
@@ -152,7 +153,7 @@ class CAMEOScenarioGenerator:
         rarity weights and the ladder drift gate; default 26, 0
         skips the walk and prices rarity from the instance week
         alone), focal (the protagonist, ISO-3 code or full name:
-        dumped as the focalCountry/1 fact protagonist.lp reads — the story
+        dumped as the focalCountry/1 fact roles.lp reads — the story
         maximizes how many counterparts the focal's standing moves
         with, and the report names whose week it was; None lets the
         solver elect one, record-gated to the week's heaviest-covered
@@ -160,14 +161,14 @@ class CAMEOScenarioGenerator:
         name or a list of them, same spelling: each needs the focal,
         each must clash with it at least once, and the focal-
         antagonist dyads carry as much of the telling as the
-        families admit — antagonist.lp; None lets the solver cast
+        families admit — roles.lp; None lets the solver cast
         one or more from the record's contested dyads). The assumption license
-        (assume.lp, loaded with the rest of encodings/) stands by
+        (abduction.lp, loaded with the rest of encodings-v7/) stands by
         default: the solve searches premised and premise-free
         stories together, and a premise is stated only if no
         premise-free story matches the story tiers — posits are
-        minimized above the ordinariness tiebreak. Rename assume.lp
-        out of encodings/ to withdraw the license."""
+        minimized above the ordinariness tiebreak. Rename abduction.lp
+        out of encodings-v7/ to withdraw the license."""
         self.focal = args.get('focal')
         antagonist = args.get('antagonist')
         self.antagonists = ([antagonist] if isinstance(antagonist, str)
@@ -236,7 +237,7 @@ class CAMEOScenarioGenerator:
             f'(horizon {self.horizon}).',
             '%% Directly runnable — `clingo <this file>` (a python-enabled '
             'clingo build):',
-            '%% the #script main in the generate section grounds base, '
+            '%% the #script main in the runtime.lp section grounds base, '
             'step(1..horizon),',
             '%% check(horizon), raises the query(horizon) external and '
             'solves the full',
@@ -279,7 +280,7 @@ class CAMEOScenarioGenerator:
         # check instantiation per deepening stage (the check heads
         # are not all time-parameterized, so re-grounding check in a
         # later multi-shot step would redefine atoms — grounding all
-        # stages together sidesteps that, and generate.lp confines
+        # stages together sidesteps that, and scenario-core.lp confines
         # the telling to the ACTIVE horizon). outcome() then deepens
         # by flipping the query externals stage by stage; learned
         # clauses carry across the solves
@@ -306,7 +307,7 @@ class CAMEOScenarioGenerator:
 
     def _facts(self):
         """The observed records, dumped raw — task-vocabulary values
-        go out in their own spelling wrapped in @q (generate.lp),
+        go out in their own spelling wrapped in @q (runtime.lp),
         which respells them to the encoding's underscores at
         grounding; the encodings read them as data: the news-feed
         table (OBSERVABLE) as observable/3 and task.event_record as
@@ -335,7 +336,7 @@ class CAMEOScenarioGenerator:
 
         # the focal and antagonist questions (the driver's `focal` /
         # `antagonist` args, code or full name): one fact each, and
-        # protagonist.lp / antagonist.lp ask them — a role outside the cast,
+        # roles.lp asks them — a role outside the cast,
         # an antagonist without a focal, or the two coinciding fails
         # here rather than silently asking nothing
         def role_name(role, value):
@@ -415,14 +416,14 @@ class CAMEOScenarioGenerator:
 
     def outcome(self, budget=None, validate=True):
         """A realistic sound story of the window — under the standing
-        objectives (generate.lp) the widest one, and with no
+        objectives (roles.lp / consequence.lp) the widest one, and with no
         objective set the first sound story stands: admissibility is
         the whole verdict and one admissible story is as good as
         another. Anytime when budgeted: the best story found within
         `budget` seconds stands in for the optimum. None if the task
         admits no sound story.
 
-        Under the standing assumption license (assume.lp) the same
+        Under the standing assumption license (abduction.lp) the same
         solve searches premised and premise-free stories together:
         posits are minimized between the story tiers and the
         ordinariness tiebreak, so a premised story is admitted only

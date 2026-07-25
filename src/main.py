@@ -50,7 +50,7 @@ def main(args):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='A realistic scenario of the observed world, as one story: '
                                             'six budgeted implausibility families gate what may be told '
-                                            '(src/encodings/), stakes and breadth pick the story among '
+                                            '(src/encodings-v7/), stakes and breadth pick the story among '
                                             'the admissible — and with --focal, the telling is that '
                                             'country\'s window, moved with as many counterparts as the '
                                             'world admits. No probability is attached — a scenario is a '

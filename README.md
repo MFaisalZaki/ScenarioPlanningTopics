@@ -22,10 +22,15 @@ Everything of substance lives in two places:
   impose-sanctions, attack, occupy, liberate, ceasefire,
   form-alliance, summit, protest, government-falls, … 54 actions in
   all;
-- **the encodings** — one ASP file per rule group in
-  `src/encodings/`, each file's header its own map
-  ([`src/encodings/explaination.pdf`](src/encodings/explaination.pdf)
-  is the deep dive this document fronts for).
+- **the encodings** — a layered ASP program in `src/encodings-v7/`:
+  a **domain-independent engine** (one file per rule group, each
+  file's header its own map) plus one **topic** file that supplies
+  the world. Swapping the topic retargets the whole engine with zero
+  edits to it
+  ([`src/encodings-v7/encoding-guide.pdf`](src/encodings-v7/encoding-guide.pdf)
+  is the deep dive this document fronts for;
+  [`TOPIC.md`](src/encodings-v7/TOPIC.md) is the contract for
+  writing a new one).
 
 The Python around them is deliberately thin: it feeds facts in and
 reads shown atoms out. All logic — what makes a story sound, what
@@ -35,7 +40,7 @@ makes it realistic, what question it answers — is ASP.
 
 ```
 GDELT news ──ground──▶ PDDL task ──compile──▶ logic program ──solve──▶ story
-            gdelt_grounding.py    ASPPlanner + encodings/    clingo    scenario.py
+            gdelt_grounding.py  ASPPlanner + encodings-v7/  clingo    scenario.py
 ```
 
 | File | Job |
@@ -45,7 +50,7 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 | *(in the grounder)* `_verdict` / `window_relations` | the opening-state verdicts: every classification threshold, as pure integer rules with the calibration table beside them |
 | `src/cameo_scenario_generator.py` | task → program → story: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-window report |
-| `src/encodings/*.lp` | the engine itself — one file per rule group |
+| `src/encodings-v7/*.lp` | the engine itself — one file per rule group, plus the topic (retired encoding versions live in git history) |
 | `src/cameo/` | the world model (retired versions live in git history) |
 
 Every run also dumps its complete logic program to
@@ -137,23 +142,37 @@ dump's diagnostics) and a hard per-family budget caps the story's
 total — realism stays a gate, not a score, and nothing is decoded
 into a probability.
 
-Finally the encodings are loaded — one file per rule group (each
-file's header explains it; the question files stay dark without
-their asking fact):
+Finally the encodings are loaded — every `*.lp` in
+`src/encodings-v7/`, alphabetically (each file's header explains it;
+load order is not load-bearing under clingo, and the question files
+stay dark without their asking fact). The program is **layered**: a
+domain-independent engine, and one topic file that supplies the
+world.
+
+**The engine** — knows nothing about geopolitics:
 
 | File | Job |
 |---|---|
-| `generate.lp` | the engine: at-most-one-beat mechanics and stop rules, the shared vocabulary (`@base`/`@q`/`@pddl`, the causal `writer`/`supports` track), the standing objectives, and the standalone-dump `#script main` |
-| `freq.lp` | the base-rate family: rarity priced from the record — a class pays what its root's observed volume says, plus the within-root severity offset |
-| `coher.lp` | the coherence family: no bolts from the blue — serious moves need a relationship or a recent interaction, conciliation needs a source of pressure |
-| `dynam.lp` | the escalation-shape family: ladders, not leaps — one rung at a time, no whiplash reversals, ceasefires that hold, the story's net drift gated against the archive (`driftRate`) |
-| `doctrine.lp` | the IR-theory family: priors the record cannot see — ripeness, audience costs, abandonment, gunboat restraint |
-| `motive.lp` | the motive family: conciliation needs a driver, and beats speak their reasons (`drivenBy/2`, the narration's leading clauses); told pressure expires once the pair settles on stage — a closed quarrel cannot be re-cited |
-| `rational.lp` | the actor-consistency family: no own goals — no kicking the fallen, no punishing fresh concessions, no coercing your own stakes |
-| `protagonist.lp` | the protagonist question: `--focal` names whose window it is, or the solver elects one, record-gated to the week's heaviest-covered countries (`focalCountry/1`) |
-| `antagonist.lp` | the opposing force: named (`--antagonist`) or elected from the record's contested dyads; each must clash with the focal (a clash the focal buys off within two beats punches no ticket), and answered contests bid at the spine |
-| `supporter.lp` | the supporting cast: named (`--ally`) or elected from the record's momentum dyads; every holder must help, an elected one must matter to the contest |
-| `assume.lp` | the stated premise — a license, not a family: ONE unrecorded premise (a quiet understanding, a domestic turn, a hidden grievance, a domestic hardening), admitted only if no premise-free story matches the story tiers; rename the file out of `encodings/` to withdraw the license |
+| `tuning.lp` | every charge weight and threshold as a `#const`, in one place — the `-c` override surface |
+| `runtime.lp` | the only `#script (python)`: the `@base`/`@q`/`@pddl` spelling bridges the driver facts and shown report ride on, plus the standalone-dump `main` |
+| `scenario-core.lp` | the mechanics: at-most-one-beat, `acted`/`stopped`, the non-vacuity and absorbing-silence constraints, min length and the horizon fence |
+| `reification.lp` | compiled task facts → beat shapes: `event1..4`, `eventName`, `involved`, `actor`, `holds1`/`holds2` |
+| `interface.lp` | the two-way contract: what a topic **supplies** the engine and what it may **read back** — all `#defined`, so dropping a layer makes dependent rules go quiet instead of failing to ground |
+| `shapes.lp` | contact and motion: `interacted`, `recentlyInteracted`, `coerciveBeat`, `campaign`, `up`/`downshift` |
+| `chain.lp` | the causal track: `written`/`standingWrite`/`supports`, `grounded`, `chainEdge`, `depth` — and the `loose_thread` charge. Derives depth; does not bid on it |
+| `roles.lp` | all three role questions in one file: the protagonist (`--focal`, or elected record-gated via `focalCountry/1`) and its chain depth **@4**; the opposing force (`--antagonist`, or elected from contested dyads) and the opposition ticket; `answeredSpine` + `engagedAntagonist` **@3** |
+| `consequence.lp` | what the story achieved: stakes + `castMember` **@2**, breadth `relationShifted` + `protagonistMoved` **@1** |
+| `realism.lp` | the implausibility families, consolidated: `bolt` (no move from the blue), `ladder_jump` (rungs, not leaps), `bad_faith`, `stutter`/`retold` (repetition), `thaw_from_nowhere` (conciliation needs a driver), `kick_when_down`/`own_goal` (no own goals), `base_rate`/`unlisted` (rarity priced from the record), `drift_glut`/`see_saw` (net drift gated against the archive) |
+| `abduction.lp` | the stated premise — a license, not a family: the `0 {posit} 1` choice, the coverage floor, and parsimony **@0**. ONE unrecorded premise, admitted only if no premise-free story matches the story tiers; rename the file out of `encodings-v7/` to withdraw the license |
+| `budget.lp` | the only reader of the `implausibility/4` bus: the per-pool caps and the ordinariness tiebreak **@-1** |
+| `features.lp` | diversity read-out: one `feature(Axis,Value)` vector per finished telling. Derives atoms and nothing else — no constraint, no objective, so loading it cannot change which stories are generated ([`FEATURES.md`](src/encodings-v7/FEATURES.md)) |
+
+**The topic** — everything that knows the world is geopolitics:
+
+| File | Job |
+|---|---|
+| `geopolitics.lp` | the live topic: the escalation ladder, the ties, the domestic ladder; the doctrine family (ripeness, audience costs, abandonment, gunboat restraint — IR priors the record cannot see); `drivenBy/2`, the narration's leading clauses, whose told pressure expires once the pair settles on stage; the family→pool map and the per-pool caps; the supporting cast (`--ally`, or elected from momentum dyads) and `engagedSupporter` **@3** |
+| `toy/`, `example/` | a second, deliberately tiny topic (product-launch firms) and a self-contained instance — the proof that the families are generic |
 
 ## Step 3 — the solve
 
@@ -198,7 +217,7 @@ question asked, so distinct runs of one day stop overwriting each
 other. The file carries everything — compiled
 task facts, the driver's record facts, the base encoding, every
 encoding file with a banner — plus a `#const horizon=N.` line, and
-`generate.lp`'s embedded `#script main` reproduces the driver's
+`runtime.lp`'s embedded `#script main` reproduces the driver's
 multi-shot protocol (ground `base` + `step(1..horizon)` +
 `check(horizon)`, raise the `query` external, solve). Its header
 says exactly that:
@@ -206,7 +225,7 @@ says exactly that:
 ```
 %% Complete logic program of CAMEOScenarioGenerator (horizon 5).
 %% Directly runnable — `clingo <this file>` (a python-enabled clingo build):
-%% the #script main in the generate section grounds base, step(1..horizon),
+%% the #script main in the runtime.lp section grounds base, step(1..horizon),
 %% check(horizon), raises the query(horizon) external and solves — the same
 %% multi-shot protocol the driver runs. ...
 #const horizon=5.
@@ -239,11 +258,14 @@ most extensions touch one layer.
 5. verify on a real window: regenerate, read the story, and check
    the dump's `implaus/4` ledger prices the new action as intended.
 
-**A different standing question**: the standing objectives live in
-`generate.lp`'s objectives section; the role questions are asked by
-default (solver-elected, record-gated) and overridden by flags
-(`--focal`, `--antagonist`, `--ally`), one fact each; the premise
-license is the presence of `assume.lp` itself.
+**A different standing question**: each objective lives in the
+module that owns its concern — `roles.lp` (@4 depth, @3 the spine),
+`consequence.lp` (@2 stakes and cast, @1 breadth), `abduction.lp`
+(@0 parsimony), `budget.lp` (@-1 ordinariness), and the topic's own
+`engagedSupporter` (@3, in `geopolitics.lp`). The role questions are
+asked by default (solver-elected, record-gated) and overridden by
+flags (`--focal`, `--antagonist`, `--ally`), one fact each; the
+premise license is the presence of `abduction.lp` itself.
 
 **New countries or a variant world**: extend the grounder's tables
 (`COUNTRY_NAMES`, `ADJACENT`, `ALLIED`, GDP/milex, …) — or subclass
@@ -271,13 +293,13 @@ venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
 | `--ledger` | write the solve's machine-readable account next to the dump (`<stamp>.ledger.json`): cost vector, roles, premise, per-beat drivers, every implausibility charge |
 | `--budget S` | seconds of solving (default 300), split across the deepening stages |
 
-The assumption license needs no flag: `assume.lp` stands while it is
-loaded (rename it out of `encodings/` to withdraw it), and a premise
+The assumption license needs no flag: `abduction.lp` stands while it
+is loaded (rename it out of `encodings-v7/` to withdraw it), and a premise
 is stated only when no premise-free story matches the story tiers —
 the report then opens by confessing it.
 
-The standing question needs no flags — the objectives ship in
-`generate.lp`. If no sound story appears, either the window admits
+The standing question needs no flags — the objectives ship in the
+concern modules. If no sound story appears, either the window admits
 none or the budget ran out before the first one. The horizon is a
 maximum, not a quota — the story may stop early, and the
 repetition cap scales with the telling's length.
@@ -285,8 +307,11 @@ repetition cap scales with the telling's length.
 For the encoding-by-encoding deep dive — every rule group, the
 family budgets, the objective stack, and the academic references
 behind the model — see
-[`src/encodings/explaination.pdf`](src/encodings/explaination.pdf)
-(source: `explaination.tex`).
+[`src/encodings-v7/encoding-guide.pdf`](src/encodings-v7/encoding-guide.pdf)
+(source: `encoding-guide.tex`). For the layering itself — what each
+module owns and how the engine/topic contract works — see
+[`TOPIC.md`](src/encodings-v7/TOPIC.md) and
+[`REFACTOR-CHANGELOG.md`](src/encodings-v7/REFACTOR-CHANGELOG.md).
 
 ## The road to maturity
 
@@ -319,10 +344,20 @@ remains, in the order it should happen:
   family earns its complexity or loses it.
 - [ ] **Diversity: from the best story to the space of stories.**
   The analyst's question is a portfolio of k genuinely different
-  plausible futures, not the argmax. Enumerate near-optimal models
-  under pairwise difference constraints (different spines,
-  different premises, different endings) and measure the
-  difference where it matters.
+  plausible futures, not the argmax. *Half-landed:* `features.lp`
+  now derives one `feature(Axis,Value)` vector per telling — 18
+  axes, each classified FREE / CONTESTED / NOT-AN-AXIS against the
+  objective stack by a forbid-and-resolve probe
+  ([`FEATURES.md`](src/encodings-v7/FEATURES.md)), and verified not
+  to change which stories are generated. **What remains is the
+  consumer**: nothing in Python reads `feature/2` yet. The probe's
+  own headline finding sets the shape of that work — *every* axis
+  was constant across the strict optimal set (40 optima on the toy,
+  9 on the example), so the optimum is a single point in feature
+  space and **diversity does not live in the optimal set at all**.
+  A driver that only enumerates optima will see none of it; the
+  loop must forbid a seen vector and re-solve, accepting tellings
+  that are `@-1`-suboptimal for the tone and timing axes.
 - [ ] **Calibrate from the archive, not by hand.** The bids (4 / 2 /
   8), the family budgets, flip-flop's two-beat window, the
   half-max coverage gate — all first guesses. The principled
