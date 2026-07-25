@@ -1,5 +1,13 @@
 # GROUNDING.md — a literature audit of the implausibility families
 
+
+> **Layout note (added later).** The encoding directory has since been split
+> into `core/` (the engine) and `cameo/` (the topic). Bare filenames below —
+> `chain.lp`, `realism.lp`, … — now live under `core/`; `geopolitics.lp` and
+> `example/` under `cameo/`. `toy/` is unchanged. This document is a record of
+> the work as it was done and is otherwise left as written; `TOPIC.md` §5 has
+> the current layout.
+
 This document audits the dozen-plus templates that emit `implausibility(Family,
 Reason, Time, Weight)` in the scenario engine, connecting each to published work
 in **computational narrative planning**, **scenario planning / futures studies**,

@@ -1,5 +1,13 @@
 # Refactor report — v4 monolith → engine / interface / domain
 
+
+> **Layout note (added later).** The encoding directory has since been split
+> into `core/` (the engine) and `cameo/` (the topic). Bare filenames below —
+> `chain.lp`, `realism.lp`, … — now live under `core/`; `geopolitics.lp` and
+> `example/` under `cameo/`. `toy/` is unchanged. This document is a record of
+> the work as it was done and is otherwise left as written; `TOPIC.md` §5 has
+> the current layout.
+
 The v4 encoding (`src/encodings/*.lp`, 11 files) generated geopolitical
 scenarios on a compiled plasp planning base. This refactor separates the
 **generic scenario-planning machinery** from the **geopolitics content**,

@@ -1,5 +1,13 @@
 # REFACTOR-CHANGELOG.md — splitting `scenario-engine.lp` into layered modules
 
+
+> **Layout note (added later).** The encoding directory has since been split
+> into `core/` (the engine) and `cameo/` (the topic). Bare filenames below —
+> `chain.lp`, `realism.lp`, … — now live under `core/`; `geopolitics.lp` and
+> `example/` under `cameo/`. `toy/` is unchanged. This document is a record of
+> the work as it was done and is otherwise left as written; `TOPIC.md` §5 has
+> the current layout.
+
 Behaviour-preserving split of the ~450-line monolith `scenario-engine.lp` into
 11 modules, plus a bidirectional `interface.lp` and two defensive driver
 changes. **No rule was dropped or invented**; exactly one rule was merged

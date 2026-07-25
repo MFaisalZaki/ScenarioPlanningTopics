@@ -50,7 +50,8 @@ GDELT news ──ground──▶ PDDL task ──compile──▶ logic program 
 | *(in the grounder)* `_verdict` / `window_relations` | the opening-state verdicts: every classification threshold, as pure integer rules with the calibration table beside them |
 | `src/cameo_scenario_generator.py` | task → program → story: compiles facts, loads encodings, drives clingo |
 | `src/scenario.py` | model → prose: templates for beats, opening state and the end-of-window report |
-| `src/encodings-v7/*.lp` | the engine itself — one file per rule group, plus the topic (retired encoding versions live in git history) |
+| `src/encodings-v7/core/*.lp` | the engine — one file per rule group, domain-independent |
+| `src/encodings-v7/cameo/*.lp` | the topic — the CAMEO world that fills it (retired encoding versions live in git history) |
 | `src/cameo/` | the world model (retired versions live in git history) |
 
 Every run also dumps its complete logic program to
@@ -142,14 +143,27 @@ dump's diagnostics) and a hard per-family budget caps the story's
 total — realism stays a gate, not a score, and nothing is decoded
 into a probability.
 
-Finally the encodings are loaded — every `*.lp` in
-`src/encodings-v7/`, alphabetically (each file's header explains it;
-load order is not load-bearing under clingo, and the question files
-stay dark without their asking fact). The program is **layered**: a
-domain-independent engine, and one topic file that supplies the
-world.
+Finally the encodings are loaded. The program is **layered**, and so
+is the directory:
 
-**The engine** — knows nothing about geopolitics:
+```
+src/encodings-v7/
+  core/     the engine — domain-independent, knows nothing of geopolitics
+  cameo/    the topic — the CAMEO world that fills it, and its fixtures
+  toy/      a second topic (product-launch firms): the genericity proof
+```
+
+The driver loads `core/*.lp` then `cameo/*.lp` — every file in both,
+always together (each file's header explains it; the question files
+stay dark without their asking fact). Load order is not load-bearing
+under clingo, so engine-then-topic is a *reading* order, not a
+requirement. The two layers are listed explicitly rather than walked:
+a stray `.lp` must not silently join the program, and a renamed layer
+fails loudly instead of quietly assembling an engine with a whole
+concern missing. The fixtures under `cameo/example/` and `toy/` are
+alternative instances and are deliberately **not** loaded.
+
+**`core/` — the engine**, knows nothing about geopolitics:
 
 | File | Job |
 |---|---|
@@ -163,16 +177,18 @@ world.
 | `roles.lp` | all three role questions in one file: the protagonist (`--focal`, or elected record-gated via `focalCountry/1`) and its chain depth **@4**; the opposing force (`--antagonist`, or elected from contested dyads) and the opposition ticket; `answeredSpine` + `engagedAntagonist` **@3** |
 | `consequence.lp` | what the story achieved: stakes + `castMember` **@2**, breadth `relationShifted` + `protagonistMoved` **@1** |
 | `realism.lp` | the implausibility families, consolidated: `bolt` (no move from the blue), `ladder_jump` (rungs, not leaps), `bad_faith`, `stutter`/`retold` (repetition), `thaw_from_nowhere` (conciliation needs a driver), `kick_when_down`/`own_goal` (no own goals), `base_rate`/`unlisted` (rarity priced from the record), `drift_glut`/`see_saw` (net drift gated against the archive) |
-| `abduction.lp` | the stated premise — a license, not a family: the `0 {posit} 1` choice, the coverage floor, and parsimony **@0**. ONE unrecorded premise, admitted only if no premise-free story matches the story tiers; rename the file out of `encodings-v7/` to withdraw the license |
+| `abduction.lp` | the stated premise — a license, not a family: the `0 {posit} 1` choice, the coverage floor, and parsimony **@0**. ONE unrecorded premise, admitted only if no premise-free story matches the story tiers; rename the file out of `core/` to withdraw the license |
 | `budget.lp` | the only reader of the `implausibility/4` bus: the per-pool caps and the ordinariness tiebreak **@-1** |
 | `features.lp` | diversity read-out: one `feature(Axis,Value)` vector per finished telling. Derives atoms and nothing else — no constraint, no objective, so loading it cannot change which stories are generated ([`FEATURES.md`](src/encodings-v7/FEATURES.md)) |
 
-**The topic** — everything that knows the world is geopolitics:
+**`cameo/` — the topic**, everything that knows the world is
+geopolitics:
 
 | File | Job |
 |---|---|
-| `geopolitics.lp` | the live topic: the escalation ladder, the ties, the domestic ladder; the doctrine family (ripeness, audience costs, abandonment, gunboat restraint — IR priors the record cannot see); `drivenBy/2`, the narration's leading clauses, whose told pressure expires once the pair settles on stage; the family→pool map and the per-pool caps; the supporting cast (`--ally`, or elected from momentum dyads) and `engagedSupporter` **@3** |
-| `toy/`, `example/` | a second, deliberately tiny topic (product-launch firms) and a self-contained instance — the proof that the families are generic |
+| `cameo/geopolitics.lp` | the live topic: the escalation ladder, the ties, the domestic ladder; the doctrine family (ripeness, audience costs, abandonment, gunboat restraint — IR priors the record cannot see); `drivenBy/2`, the narration's leading clauses, whose told pressure expires once the pair settles on stage; the family→pool map and the per-pool caps; the supporting cast (`--ally`, or elected from momentum dyads) and `engagedSupporter` **@3** |
+| `cameo/example/` | a self-contained instance (`cameo-schemas.lp`, `imaginary-conflict.lp`) — solvable without GDELT, the fixture the acceptance runs use |
+| `toy/` | a second, deliberately tiny topic (product-launch firms) with its own instance — the proof that the families are generic and nothing in `core/` leans on geopolitics |
 
 ## Step 3 — the solve
 
@@ -294,7 +310,7 @@ venv/bin/python src/main.py --gdelt USA CHN RUS UKR POL BLR
 | `--budget S` | seconds of solving (default 300), split across the deepening stages |
 
 The assumption license needs no flag: `abduction.lp` stands while it
-is loaded (rename it out of `encodings-v7/` to withdraw it), and a premise
+is loaded (rename it out of `core/` to withdraw it), and a premise
 is stated only when no premise-free story matches the story tiers —
 the report then opens by confessing it.
 

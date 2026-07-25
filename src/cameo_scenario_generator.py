@@ -32,12 +32,43 @@ class CAMEOScenarioGenerator:
     HERE = os.path.dirname(os.path.abspath(__file__))
     DOMAINFILE = os.path.join(HERE, 'cameo', 'domain.pddl')  # the live model
 
-    # the encoding: every .lp in src/encodings-v7/, always loaded
-    # together (each file's header explains it — load order does not
-    # matter to ASP; encodings-v7/TOPIC.md carries the canonical
-    # dependency order a manual clingo run would read by)
+    @staticmethod
+    def _layered_encodings(root, layers):
+        """The engine's .lp files, as paths relative to root: every
+        layer in turn, alphabetical within each. Raises if a layer is
+        missing — a renamed or emptied layer must fail loudly here
+        rather than quietly assemble a program with a whole concern
+        absent, which grounds fine and tells subtly unsound stories.
+
+        Called from the class body below to build ENCODINGS, which is
+        why the arguments are passed in rather than read off the class:
+        the class does not exist yet at that point, and a comprehension
+        cannot see class scope regardless."""
+        return [os.path.join(layer, f)
+                for layer in layers
+                for f in sorted(os.listdir(os.path.join(root, layer)))
+                if f.endswith('.lp')]
+
+    # the encoding, in two layers, always loaded together (each file's
+    # header explains it): core/ is the domain-independent engine,
+    # cameo/ the topic that fills it with a world. Swapping the topic
+    # layer retargets the engine with zero edits to core/ — see
+    # encodings-v7/TOPIC.md for that contract.
+    #
+    # Load order is NOT load-bearing under clingo (constants, #defined,
+    # #script registration and rule completion all resolve globally
+    # before grounding, verified on both fixtures); engine-then-topic
+    # is the dependency-sensible reading order, and it is the order the
+    # sandbox dump's banners come out in.
+    #
+    # Subdirectories are listed explicitly rather than walked: a stray
+    # .lp anywhere under here must not silently join the program, and a
+    # renamed layer must fail loudly instead of loading nothing. The
+    # fixtures (cameo/example/, toy/) are deliberately NOT loaded —
+    # they are alternative instances, not part of the engine.
     ENCODINGS_DIR = os.path.join(HERE, 'encodings-v7')
-    ENCODINGS = sorted(filter(lambda f: f.endswith('.lp'), os.listdir(ENCODINGS_DIR)))
+    ENCODING_LAYERS = ('core', 'cameo')
+    ENCODINGS = _layered_encodings(ENCODINGS_DIR, ENCODING_LAYERS)
 
     # incremental deepening: first stage at 5 beats (a month), then
     # this many more beats per stage until the horizon (outcome())

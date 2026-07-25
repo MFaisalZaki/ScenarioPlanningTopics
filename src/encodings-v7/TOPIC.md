@@ -2,8 +2,9 @@
 
 A **topic** file supplies one domain (geopolitics, product-launch firms, …) to
 the domain-independent engine. Swapping the topic retargets the whole engine
-with zero edits to it. `geopolitics.lp` is the live topic; `toy/toy-launch.lp` is
-a second, deliberately tiny one that proves the families are generic.
+with zero edits to it. `cameo/geopolitics.lp` is the live topic;
+`toy/toy-launch.lp` is a second, deliberately tiny one that proves the families
+are generic. The engine itself is everything under `core/` (§5).
 
 The contract has two directions, both declared in `interface.lp`:
 
@@ -105,21 +106,45 @@ underscores→dashes, for shown report atoms). Using any of them makes `runtime.
 a dependency — but `runtime.lp` is mandatory anyway (it carries the only
 `#script`).
 
-## 5. Load order
+## 5. Directory layout and load order
+
+The split between engine and topic is a directory split:
+
+```
+encodings-v7/
+  core/            the engine — every file below is domain-independent
+  cameo/           the live topic (geopolitics.lp) + its instance in example/
+  toy/             a second topic (product-launch firms) + its instance
+  *.md, encoding-guide.*   the docs, covering both layers
+```
+
+The driver loads `core/*.lp` then `cameo/*.lp` — both layers entire, listed
+explicitly rather than walked, so a stray `.lp` cannot silently join the program
+and a renamed layer fails loudly instead of quietly assembling an engine with a
+concern missing. The fixtures (`cameo/example/`, `toy/`) are **not** loaded by
+the driver; they are alternative instances for manual runs.
 
 The engine is order-tolerant under clingo (constants, `#defined`, `#script`
 registration and rule completion are all resolved globally, verified on the toy
-and example tasks), so the driver auto-discovers every `*.lp` in this directory
-and loads them alphabetically. The **canonical dependency order**, for a manual
-`clingo …` run or for reading, is:
+and example tasks), so the order below is a **reading** order, not a
+requirement. For a manual `clingo …` run:
 
 ```
-tuning.lp  runtime.lp  sequential-horizon.lp  scenario-core.lp  reification.lp
-interface.lp  shapes.lp  chain.lp  roles.lp  consequence.lp
-realism.lp  abduction.lp  budget.lp  <topic>.lp
+core/tuning.lp  core/runtime.lp  sequential-horizon.lp  core/scenario-core.lp
+core/reification.lp  core/interface.lp  core/shapes.lp  core/chain.lp
+core/roles.lp  core/consequence.lp  core/realism.lp  core/abduction.lp
+core/budget.lp  core/features.lp  <topic>.lp
 ```
+
+(`sequential-horizon.lp` is not in this directory at all — it is vendored under
+`venv/.../aspplanners/plasp/encodings/` and read from there; see
+`PLANNER-DEPENDENCIES.md`. `core/features.lp` is pure read-out and may be
+omitted freely — see `FEATURES.md`.)
 
 To **withdraw a layer**, remove its file from the load set (e.g. rename
-`abduction.lp` out of the directory to drop the premise license). The topic keeps
+`core/abduction.lp` out of `core/` to drop the premise license). The topic keeps
 grounding as long as it only reads that layer's predicates through the
-`interface.lp` `#defined` declarations.
+`core/interface.lp` `#defined` declarations.
+
+To **add a topic**, give it its own sibling directory and point the driver's
+`ENCODING_LAYERS` at it in place of `cameo` — nothing in `core/` changes.

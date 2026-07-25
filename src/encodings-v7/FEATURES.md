@@ -1,5 +1,13 @@
 # FEATURES.md — a generic diversity feature set for the scenario engine
 
+
+> **Layout note (added later).** The encoding directory has since been split
+> into `core/` (the engine) and `cameo/` (the topic). Bare filenames below —
+> `chain.lp`, `realism.lp`, … — now live under `core/`; `geopolitics.lp` and
+> `example/` under `cameo/`. `toy/` is unchanged. This document is a record of
+> the work as it was done and is otherwise left as written; `TOPIC.md` §5 has
+> the current layout.
+
 `features.lp` derives one **feature vector** per telling: a set of `feature(Axis,
 Value)` atoms characterizing the finished story along axes a *set* of scenarios
 could be spread across. The module enforces nothing. A driver does the
