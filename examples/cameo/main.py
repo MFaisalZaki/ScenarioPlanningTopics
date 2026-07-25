@@ -36,17 +36,24 @@ def main(args):
         f.write(generator.lp_program)
     print(f'program: {dump}')
 
-    outcome = generator.outcome(budget=args.budget)
-    if outcome is None:
+    # one call either way: the engine returns the LIST of generated
+    # scenarios — one under the story tiers, many under --spread
+    scenarios = generator.outcome(budget=args.budget,
+                                  spread=args.spread, k=args.scenarios)
+    if not scenarios:
         print("no sound story found: the window admits none, or the budget "
               "ran out before the first one (try a higher --budget)")
         return
-    if args.ledger:
-        lpath = dump[:-3] + '.ledger.json'
-        with open(lpath, 'w') as f:
-            json.dump(outcome.ledger(), f, indent=1)
-        print(f'ledger:  {lpath}')
-    print(outcome.narrate())
+    for i, scenario in enumerate(scenarios, 1):
+        if args.ledger:
+            lpath = (f'{dump[:-3]}.{i}.ledger.json' if len(scenarios) > 1
+                     else dump[:-3] + '.ledger.json')
+            with open(lpath, 'w') as f:
+                json.dump(scenario.ledger(), f, indent=1)
+            print(f'ledger:  {lpath}')
+        if len(scenarios) > 1:
+            print(f'\n────── scenario {i} of {len(scenarios)} ──────')
+        print(scenario.narrate())
 
 
 if __name__ == '__main__':
@@ -63,4 +70,6 @@ if __name__ == '__main__':
     p.add_argument('--history-weeks', type=int, default=0, help='weeks of GDELT history behind the data-derived rates: per-root rarity and the net ladder drift gate (default 26; 0 disables the walk and prices rarity from the instance week alone)')
     p.add_argument('--ledger', action='store_true', help='write the solve\'s machine-readable account next to the dump (<stamp>.ledger.json): cost vector, roles, premise, per-beat drivers, every implausibility charge — the triage record for reading many runs')
     p.add_argument('--budget', type=float, default=300.0, help='seconds of solving; the best story found stands in if the breadth optimum is not proven in time (default 300)')
+    p.add_argument('--spread', nargs='+', metavar='AXIS', help='generate MANY scenarios, each distinct on these feature axes (diversity is subjective — you pick the axes). The program\'s featureAxis/1 table names them: story_length, class_variety, cast_size, dyads_touched, relation_kinds, protagonist, antagonist (engine) + coercive_beats, conciliatory_beats, net_stance_drift, opening_sign, terminal_sign (this topic). The story tiers stand down; admissibility still gates every telling')
+    p.add_argument('--scenarios', type=int, metavar='K', help='with --spread: stop after K distinct-behaviour scenarios (default: all of them, within --budget)')
     main(p.parse_args())

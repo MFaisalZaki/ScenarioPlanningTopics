@@ -104,7 +104,8 @@ from polyscene import ScenarioEngine
 from cameo import CameoTopic
 
 engine = ScenarioEngine(CameoTopic(['USA', 'CHN', 'RUS']), horizon=5)
-print(engine.outcome(budget=300).narrate())
+for story in engine.outcome(budget=300):        # a LIST — one story here;
+    print(story.narrate())                      # many with spread=[axes]
 ```
 
 | Flag | Meaning |
@@ -115,6 +116,8 @@ print(engine.outcome(budget=300).narrate())
 | `--history-weeks N` | weeks of archive behind the data-derived rates — per-root rarity and the ladder drift gate (default 26; 0 skips the walk; the first walk downloads, the aggregates cache makes reruns instant) |
 | `--ledger` | write the solve's machine-readable account next to the dump (`<stamp>.ledger.json`): cost vector, roles, premise, per-beat drivers, every implausibility charge |
 | `--budget S` | seconds of solving (default 300), split across the deepening stages |
+| `--spread AXIS …` | generate MANY scenarios, each distinct on these feature axes — diversity is subjective, so the axes are yours to pick from the program's `featureAxis/1` table (7 engine axes in `features.lp`, 5 tonal axes here in `geopolitics.lp`). The encoding's `behaviour/2` rule unifies the chosen axes' values and its `#project` directive has the solver enumerate distinct assignments; the story tiers stand down, admissibility (implausibility budget included) still gates every telling |
+| `--scenarios K` | with `--spread`: stop after K distinct-behaviour scenarios (default: all of them, within `--budget`) |
 
 The assumption license needs no flag: `abduction.lp` stands while it
 is loaded (rename it out of the package's `encodings/` to withdraw it), and a premise

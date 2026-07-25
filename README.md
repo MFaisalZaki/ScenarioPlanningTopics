@@ -25,8 +25,9 @@ class MyTopic(Topic):
     def facts(self, task): ...       # what was OBSERVED
 
 engine = ScenarioEngine(MyTopic(), horizon=5)
-story  = engine.outcome(budget=300)
-print(story.narrate())
+for story in engine.outcome(budget=300):     # a LIST of scenarios:
+    print(story.narrate())                   # one under the story tiers,
+                                             # many under spread=[axes]
 ```
 
 ## Layout

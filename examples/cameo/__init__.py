@@ -4,7 +4,8 @@
     from cameo import CameoTopic
 
     engine = ScenarioEngine(CameoTopic(['USA', 'CHN', 'RUS']), horizon=5)
-    print(engine.outcome(budget=300).narrate())
+    for story in engine.outcome(budget=300):
+        print(story.narrate())
 """
 
 from .narration import CameoScenario

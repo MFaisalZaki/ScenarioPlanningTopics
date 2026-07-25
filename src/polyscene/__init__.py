@@ -16,8 +16,8 @@ domain.
         def facts(self, task): ...
 
     engine = ScenarioEngine(MyTopic(), horizon=5)
-    story  = engine.outcome(budget=300)
-    print(story.narrate())
+    for story in engine.outcome(budget=300):
+        print(story.narrate())
 
 The engine attaches no probability to what it tells: a scenario is a
 realistic, internally consistent future, not a forecast — realism is a

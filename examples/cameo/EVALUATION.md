@@ -23,17 +23,19 @@ Two pillars:
 - A **scenario** s carries: a validated `unified_planning` `SequentialPlan`
   π(s); a lexicographic cost vector c(s) = (c₄, c₃, c₂, c₁, c₀, c₋₁); an
   implausibility ledger (family, reason, beat, weight charges from
-  `implausibility/4`); roles, assumptions; and the 17-axis feature vector φ(s)
-  read off `feature/2` (`src/polyscene/encodings/features.lp`), plus the
-  implausibility total read off the cost vector's @-1 component (no longer a
-  feature atom — deriving it exploded grounding).
-- The **signature** σ(s) is φ(s) restricted to the **14 spreadable axes**: all
-  axes annotated FREE or CONTESTED in `features.lp`, excluding the quality
-  read-out `thread_starts`, and excluding
-  `family_fired` (a projection of the quality ledger — spreading on it would
-  manufacture charged stories). Quality magnitudes are *reported*, never
-  *spread*. σ is the class identity used by the forbid-loop, `#project`
-  enumeration, and coverage counting.
+  `implausibility/4`); roles, assumptions; and the 12-axis feature vector φ(s)
+  read off `feature/2` — 7 engine-generic axes
+  (`src/polyscene/encodings/features.lp`) plus 5 tonal axes the topic derives
+  from its own vocabulary (`geopolitics.lp`). The quality read-outs ride
+  elsewhere in the model, not in φ: the implausibility total is the cost
+  vector's @-1 component, the posited premise is the shown `assumption/1`,
+  the protagonist's chain depth is the shown `deepestChain/1`, and the fired
+  families are a projection of the shown `implausibility/4` ledger.
+- The **signature** σ(s) is φ(s) itself — every axis is annotated FREE or
+  CONTESTED and all 12 are spreadable; premise *presence* joins σ read off
+  `assumption/1`. Quality magnitudes are *reported*, never *spread*. σ is the
+  class identity used by the forbid-loop, `#project` enumeration, and
+  coverage counting.
 - A **portfolio** P_B(k) = {s₁ … s_k} is generated at implausibility **band**
   B: a hard ceiling c₋₁(s) ≤ c₋₁* + B, where c₋₁* is the strict optimum's @-1
   cost for the instance. Named points on the axis: B = 0 (strict optimal),
@@ -195,7 +197,7 @@ degeneracy rates.
 | 2 | Diversity driver off (strict-optimum enumeration) | diversity collapses to one class |
 | 3 | `repetition` family off | stutter rate ↑ |
 | 4 | `motivation` + `selfinterest` off | vacuous-beat rate ↑ |
-| 5 | `coher` + `continuity` off | oscillation ↑, thread_starts ↑ |
+| 5 | `coher` + `continuity` off | oscillation ↑, fresh-thread beats ↑ (beats with no `drivenBy` clause) |
 | 6 | `rational` + `doctrine` off | degenerate escalation; diversity ↑ for the wrong reason |
 | 7 | Budget caps off | cap-exceeding mass; degeneracy at high B |
 | 8 | @4 tier off | depth/length collapse |

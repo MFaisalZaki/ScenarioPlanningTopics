@@ -4,7 +4,8 @@
     from toy import ToyTopic
 
     engine = ScenarioEngine(ToyTopic(), horizon=5)
-    print(engine.outcome(budget=60).narrate())
+    for story in engine.outcome(budget=60):
+        print(story.narrate())
 """
 
 from .narration import ToyScenario

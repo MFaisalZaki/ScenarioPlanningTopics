@@ -703,3 +703,38 @@ hasHelped(C) :- helpBeat(C,_).
 engagedSupporter(C) :- supporter(C), spineHelp(C,_).
 :- query(t), electedSupporter(C), not engagedSupporter(C).
 #maximize { 2@3,C : engagedSupporter(C) }.
+
+%% ---- diversity features: the topic's tonal axes ------------------------
+% The engine's features.lp carries the generic axes and #shows
+% feature/2; these read this topic's tonal vocabulary (actionSign, the
+% stance ladder), so they live here. Same discipline as the engine
+% module: pure read-out, no constraint, no objective -- and aggregate
+% keys stay O(horizon): the beat-sign projection counts BEATS, because
+% keying on raw (TT,C,SS,T2) tuples makes the assignment aggregate
+% enumerate a candidate value per possible subset of thousands of
+% candidates (the grounding blowup of 2026-07).
+% The featureAxis facts enrol each axis in the engine's behaviour
+% contract (features.lp): name one to --spread and the solver
+% enumerates scenarios distinct on it.
+featureAxis(coercive_beats; conciliatory_beats; net_stance_drift;
+            opening_sign; terminal_sign).
+
+beatSign(TT,G) :- directed(C,_,_,TT), actionSign(C,G).
+
+% [FREE] count of coercive (sign-pos) beats
+feature(coercive_beats, N) :- query(t), N = #count{ TT : beatSign(TT,pos) }.
+
+% [FREE] count of conciliatory (sign-neg) beats
+feature(conciliatory_beats, N) :- query(t), N = #count{ TT : beatSign(TT,neg) }.
+
+% [FREE] net stance drift over the telling: escalations minus deescalations
+feature(net_stance_drift, V) :- query(t),
+    V = #sum{ 1,SS,T2,TT : upshift(SS,T2,TT) ; -1,SS,T2,TT : downshift(SS,T2,TT) }.
+
+% [FREE] sign of the opening beat (categorical: pos/neg)
+feature(opening_sign, G) :- query(t),
+    directed(C,SS,T2,TF), actionSign(C,G), TF = #min{ TT : acted(TT) }.
+
+% [FREE] sign of the closing beat (categorical: pos/neg)
+feature(terminal_sign, G) :- query(t),
+    directed(C,SS,T2,TL), actionSign(C,G), TL = #max{ TT : acted(TT) }.

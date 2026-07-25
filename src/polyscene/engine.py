@@ -193,20 +193,37 @@ class ScenarioEngine:
 
     # --- solving ----------------------------------------------------------
 
-    def outcome(self, budget=None, validate=True):
-        """A realistic sound telling of the instance — under the topic's
-        standing objectives the widest one, and with no objective set the
-        first sound telling stands: admissibility is the whole verdict
-        and one admissible telling is as good as another. Anytime when
-        budgeted: the best found within `budget` seconds stands in for
-        the optimum. None if the instance admits no sound telling.
+    def outcome(self, budget=None, validate=True, spread=None, k=None):
+        """The scenarios the instance generates, as a LIST — empty when
+        it admits no sound telling within `budget`; the engine crowns
+        no best.
 
-        The solve DEEPENS: the horizon is reached in stages (5 beats,
-        then +4 per stage), the remaining budget split evenly across the
-        remaining stages. The horizon being a maximum, every stage's best
-        telling is complete in itself — a long-horizon run holds a full
-        telling after its first slice and each deeper stage may only
-        replace it with a lexicographically better one."""
+        Plain call: ONE scenario in the list — under the topic's
+        standing objectives the widest telling found (the story tiers
+        select among the admissible), and with no objective set the
+        first sound telling: admissibility is the whole verdict and
+        one admissible telling is as good as another.
+
+        With `spread` — feature axes from the program's featureAxis/1
+        table (features.lp and the topic's own) — MANY scenarios,
+        every one distinct on the behaviour those axes span: the
+        encoding's behaviour/2 rule unifies the chosen axes' values
+        and its #project directive has the solver enumerate distinct
+        assignments, `k` many (None = all of them). The story tiers
+        stand down for the enumeration — admissibility, the
+        implausibility budget included, still gates every telling.
+
+        Anytime under `budget` either way: what is found in time comes
+        back. The plain solve DEEPENS: the horizon is reached in
+        stages (5 beats, then +4 per stage), the remaining budget split
+        evenly across the remaining stages. The horizon being a
+        maximum, every stage's telling is complete in itself — a
+        long-horizon run holds a full telling after its first slice and
+        each deeper stage may only replace it with a lexicographically
+        better one. (A spread solve queries the full horizon directly:
+        with the tiers down there is nothing to deepen toward.)"""
+        if spread is not None:
+            return self._spread(spread, k, budget, validate)
         best, bcost = None, None
         deadline = time.monotonic() + budget if budget is not None else None
         for i, s in enumerate(self._stages):
@@ -227,12 +244,56 @@ class ScenarioEngine:
             if not ok:
                 raise RuntimeError(
                     f'ASP model failed UP validation: {reason}')
-        return best
+        return [] if best is None else [best]
 
-    def _solve(self, budget):
-        """One anytime solve under the current externals: the best
-        scenario found within `budget` seconds and its cost vector
-        (priority-ordered, smaller is better), or (None, None)."""
+    def _spread(self, spread, k, budget, validate):
+        """outcome()'s many-tellings path: raise the spreadAxis
+        externals for the chosen axes, put the solver in projected
+        enumeration (distinct behaviour/2 assignments, `k` of them, 0 =
+        all) with the optimization tiers ignored, and collect every
+        telling yielded within `budget`. The solver state is restored
+        afterwards, so the same engine can still tell single stories."""
+        axes = {str(sa.symbol.arguments[0]) for sa in
+                self.ctl.symbolic_atoms.by_signature('spreadAxis', 1)}
+        unknown = [a for a in spread if a not in axes]
+        if unknown:
+            raise ValueError(
+                f'unknown spread axes {unknown} — this program declares '
+                f'(featureAxis/1): {sorted(axes)}')
+        ext = [clingo.Function('spreadAxis', [clingo.parse_term(a)])
+               for a in spread]
+        conf = self.ctl.configuration.solve
+        saved = [(key, getattr(conf, key))
+                 for key in ('models', 'project', 'opt_mode')]
+        for e in ext:
+            self.ctl.assign_external(e, True)
+        self._advance(self.horizon)
+        conf.models = str(k or 0)
+        conf.project = 'project'
+        conf.opt_mode = 'ignore'
+        try:
+            found = self._solve(budget, collect=True)
+        finally:
+            for key, value in saved:
+                if value is not None:
+                    setattr(conf, key, value)
+            for e in ext:
+                self.ctl.assign_external(e, False)
+        if validate:
+            for scenario in found:
+                ok, reason = self.topic.validate(self.planner, scenario)
+                if not ok:
+                    raise RuntimeError(
+                        f'ASP model failed UP validation: {reason}')
+        return found
+
+    def _solve(self, budget, collect=False):
+        """One anytime solve under the current externals. Plain: the
+        lexicographically best scenario found within `budget` seconds
+        and its cost vector (priority-ordered, smaller is better), or
+        (None, None). With `collect` — the spread path, where no best
+        exists — the LIST of every scenario the solver yields."""
+        found = []
         best, cost = None, None
         deadline = time.monotonic() + budget if budget is not None else None
         with self.ctl.solve(yield_=True, async_=True) as handle:
@@ -251,8 +312,10 @@ class ScenarioEngine:
                 cost = list(model.cost)
                 best = self.topic.scenario_class(
                     self.task, plan, shown, horizon=self.horizon, cost=cost)
+                if collect:
+                    found.append(best)
                 # no objectives grounded -> a satisfaction problem:
                 # the first sound telling IS the answer
-                if not model.cost or model.optimality_proven:
+                elif not model.cost or model.optimality_proven:
                     break
-        return best, cost
+        return found if collect else (best, cost)
