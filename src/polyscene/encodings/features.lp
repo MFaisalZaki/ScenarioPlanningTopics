@@ -14,7 +14,7 @@
 %%
 %% Reads only the reification schema (eventName, involved, directed via
 %% the interface), engine-derived predicates (acted, grounded, depth,
-%% castMember, protagDepth, relationShifted, coerciveBeat, up/downshift,
+%% castMember, protagDepth, relationShifted, up/downshift,
 %% interacted, implausibility, posit) and the role/interface predicates
 %% (protagonist, antagonist, actionSign). No domain fluent, action class
 %% or constant is named: swapping the topic file retargets every feature
@@ -34,8 +34,11 @@
 % [CONTESTED @4/@2/@1] how many beats the telling tells
 feature(story_length, N) :- query(t), N = #count{ TT : acted(TT) }.
 
-% [CONTESTED @4] the depth of the deepest chain the protagonist stands in
-feature(protagonist_depth, D) :- query(t), D = #max{ DD : protagDepth(_,DD) }.
+% [CONTESTED @4] the depth of the deepest chain the protagonist stands
+% in; absent when no protagonist stands (the guard atom keeps the empty
+% #max's #inf out of the feature vector -- same idiom as maxIntensity)
+feature(protagonist_depth, D) :- query(t), D = #max{ DD : protagDepth(_,DD) },
+                                 protagDepth(_,D).
 
 % [FREE] how many distinct event classes the telling draws on
 feature(class_variety, N) :- query(t), N = #count{ N2 : eventName(N2,TT) }.
@@ -47,9 +50,11 @@ feature(thread_starts, N) :- query(t), N = #count{ TT : acted(TT), not grounded(
 
 %% ---- temporal ---------------------------------------------------------------
 
-% [FREE] where the coercive weight falls: summed timesteps of serious
-% coercion (pair with coercive_beats for a centroid; 0 if none)
-feature(coercion_time_mass, S) :- query(t), S = #sum{ TT,SS,T2 : coerciveBeat(SS,T2,TT) }.
+% [FREE] where the coercive weight falls: summed timesteps of coercive
+% (sign-pos) actor-on-actor beats -- the same filter and tuple key as
+% coercive_beats below, so mass/count is a true centroid (0 if none)
+feature(coercion_time_mass, S) :- query(t),
+    S = #sum{ TT,C,SS,T2 : directed(C,SS,T2,TT), actionSign(C,pos) }.
 
 %% ---- tonal ------------------------------------------------------------------
 

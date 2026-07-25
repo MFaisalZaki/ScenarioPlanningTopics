@@ -108,30 +108,28 @@ class CameoTopic(Topic):
         # roles.lp asks them — a role outside the cast,
         # an antagonist without a focal, or the two coinciding fails
         # here rather than silently asking nothing
-        def role_name(role, value):
-            code = self.grounder.to_code(value)
-            if code not in name_of:
-                raise ValueError(f'{role} {value!r} is not in the '
-                                 f'grounded cast {sorted(name_of.values())}')
-            return name_of[code]
+        resolve = lambda value: name_of.get(self.grounder.to_code(value))
         if self.antagonists and not self.focal:
             raise ValueError('an antagonist needs a focal to oppose '
                              '(pass focal= as well)')
-        if self.focal:
-            lines += [f'focalCountry(constant(@q("{role_name("focal", self.focal)}"))).']
-        for a in self.antagonists:
-            antagonist = role_name('antagonist', a)
-            if antagonist == role_name('focal', self.focal):
-                raise ValueError('focal and antagonist must differ')
-            lines += [f'antagonistCountry(constant(@q("{antagonist}"))).']
         if self.allies and not self.focal:
             raise ValueError('an ally needs a focal to support '
                              '(pass focal= as well)')
-        for a in self.allies:
-            ally = role_name('ally', a)
-            if ally == role_name('focal', self.focal):
-                raise ValueError('focal and ally must differ')
-            lines += [f'allyCountry(constant(@q("{ally}"))).']
+        cast = ([('focal', self.focal)] if self.focal else [])
+        cast += [('antagonist', a) for a in self.antagonists]
+        cast += [('ally', a) for a in self.allies]
+        for role, value in cast:
+            if resolve(value) is None:
+                raise ValueError(f'{role} {value!r} is not in the '
+                                 f'grounded cast {sorted(name_of.values())}')
+            if role != 'focal' and resolve(value) == resolve(self.focal):
+                raise ValueError(f'focal and {role} must differ')
+        if self.focal:
+            lines += [f'focalCountry(constant(@q("{resolve(self.focal)}"))).']
+        lines += [f'antagonistCountry(constant(@q("{resolve(a)}"))).'
+                  for a in self.antagonists]
+        lines += [f'allyCountry(constant(@q("{resolve(a)}"))).'
+                  for a in self.allies]
 
         lines += [f'observed(constant(@q("{name_of[a]}")), '
                   f'constant(@q("{name_of[b]}")), "{root}", {n}).'

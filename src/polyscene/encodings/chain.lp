@@ -2,7 +2,7 @@
 %%
 %% Which beat leans on which earlier beat, and how deep the resulting
 %% chains run. Derives depth/2 but does NOT bid on it (roles.lp pays for
-%% depth). Owns one charge of its own: episodic (was loose_thread), the continuity
+%% depth). Owns one charge of its own: episodic, the continuity
 %% implausibility for a beat that starts a fresh thread past the opener.
 %%
 %% Reads planner predicates (caused/3, modified/2, occurs/2,
@@ -29,17 +29,12 @@ readsNumeric(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
 % it reads a standing mark or leans on a resource an earlier beat
 % moved
 
-% REQUIREMENT A merge: written/2 is the planner's modified/2 restricted
-% to non-numeric variables. The monolith derived it straight from
-% caused/3:
-%     written(V,t) :- caused(V,_,t), not numVariable(V).
-% but the planner already projects the same thing --
-%     modified(Variable, t) :- caused(Variable, Value, t).   % sequential-horizon.lp, step(t)
-% -- and modified(V,t) holds for exactly the V with some caused(V,_,t),
-% so building on modified/2 derives an identical written/2 without
-% re-projecting caused/3. (standingWrite below is deliberately NOT
-% merged: it carries the writing timestep as provenance, which the
-% planner's holds/3 inertia does not.)
+% written/2: the planner already projects modified(V,t) from caused/3
+% (sequential-horizon.lp, step(t)), so restricting that to non-numeric
+% variables derives written/2 without re-projecting caused/3.
+% (standingWrite below is deliberately NOT folded into the planner's
+% holds/3 inertia: it carries the writing timestep as provenance,
+% which holds/3 does not.)
 written(V,t)     :- modified(V,t), not numVariable(V).
 standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
 standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
@@ -64,10 +59,12 @@ grounded(t)    :- supports(_,t).
 % causal chain -- the beat reads a standing mark an earlier beat left
 chainEdge(TT,t) :- supports(TT,t).
 % chain depth, downward closed: every beat is a chain of one, and a
-% beat one edge past a depth-D beat runs D+1 deep (edges point
-% strictly backward in time, so the recursion is stratified)
+% beat one edge past a depth-D beat runs D+1 deep. The TT < t guard
+% holds every edge to strictly backward in time -- chainEdge is an
+% open bus the topic also writes, and one forward or self edge would
+% otherwise make this recursion unbounded at grounding
 depth(t,1)   :- acted(t).
-depth(t,D+1) :- chainEdge(TT,t), depth(TT,D).
+depth(t,D+1) :- chainEdge(TT,t), depth(TT,D), TT < t.
 
 %% ========================================================================
 #program check(t).
@@ -77,8 +74,8 @@ depth(t,D+1) :- chainEdge(TT,t), depth(TT,D).
 % (grounded) or starts a new thread; the opener is free, every
 % further thread-start pays
 firstBeat(TF) :- query(t), TF = #min{ TT : acted(TT) }.
-% GROUNDING (v6): reason term "episodic" (was loose_thread) after Aristotle, Poetics part IX --
-% a plot whose episodes "succeed one another without probable or necessary sequence"; see GROUNDING.md.
-% Only the reason term is renamed; the weight const w_loose_thread and the family (continuity) are unchanged.
+% "episodic" after Aristotle, Poetics IX: a plot whose episodes
+% "succeed one another without probable or necessary sequence".
+% The weight const keeps its historical name (w_loose_thread).
 implausibility(continuity, episodic(TT), TT, w_loose_thread) :-
     query(t), acted(TT), not grounded(TT), firstBeat(TF), TT > TF.

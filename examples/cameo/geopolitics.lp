@@ -1,26 +1,26 @@
-%% geopolitics.lp -- the geopolitics domain: implements interface.lp for
+%% geopolitics.lp -- the geopolitics topic: implements interface.lp for
 %% the CAMEO conflict domain, and carries the irreducibly topical rules
 %% the engine cannot own.
 %%
-%% Everything the engine (scenario-engine.lp) knows about this world it
-%% reads through interface.lp; this file supplies those predicates and
-%% then keeps:
+%% Everything the engine (the polyscene encodings/) knows about this
+%% world it reads through interface.lp; this file supplies those
+%% predicates and then keeps:
 %%   * the content HALVES of the shape families whose STRUCTURE the
 %%     engine hoisted: coher's capitulation/groundless_campaign,
 %%     dynam's flip_flop/truce_broken/blitz_peace/dangling/loaded_gun,
 %%     rational's actor-consistency charges, and the whole conciliation
-%%     driver menu (motive.lp)
-%%   * the IR-doctrine family entire (doctrine.lp) -- Zartman ripeness,
-%%     Fearon audience costs, Leeds alliance reliability, George
-%%     coercive diplomacy: named theories with no domain-independent
-%%     analog, so no false generality is attempted
+%%     driver menu
+%%   * the IR-doctrine family entire -- Zartman ripeness, Fearon
+%%     audience costs, Leeds alliance reliability, George coercive
+%%     diplomacy: named theories with no domain-independent analog,
+%%     so no false generality is attempted
 %%   * the record-gated role elections and the supporting cast
 %%   * the abduction MENU and its rebuttals (the mechanism is engine's)
 %%   * the budget POOLS: the engine sums implausibility per pool, this
 %%     file declares which family lands in which pool and the caps
 %%
-%% Swap this file to retarget the engine; seq.lp, scenario-engine.lp
-%% and interface.lp never change.
+%% Swap this file to retarget the engine; the polyscene encodings
+%% (interface.lp among them) never change.
 
 %% the domain's budgets (the engine caps each pool at these; families
 %% never trade off across pools). Loosen a register with -c b_freq=30.
@@ -265,7 +265,7 @@ moodSettled(t) :- event3("deescalate_relief",S,T,P,t), holds2("discontent",P,T,t
 moodSettled(t) :- event3("lift_sanctions",S,T,P,t),    holds2("discontent",P,T,t-1).
 #show moodSettled/1.
 
-%% ======================= conciliation: motive.lp ========================
+%% ==================== conciliation: the driver menu =====================
 % the gated beats: a conciliatory dyad beat, and a mediation with its
 % broker
 thawBeat(S,T,t)     :- dyad(N,S,T,t), thawClass(N).
@@ -470,9 +470,9 @@ chainEdge(TT,t)                  :- escBeat(S,T,t),
 implausibility(motivation, statesmanship_from_nowhere(M,S,T), t, 4) :-
     brokerBeat(M,S,T,t), not brokerDriven(M,t).
 
-%% ======================= coherence: coher.lp ============================
-% conciliation needs a source of pressure (bolt and loose_thread are
-% the engine's contact/continuity families now; capitulation and
+%% ==================== coherence: the coher family =======================
+% conciliation needs a source of pressure (bolt and episodic are the
+% engine's contact/continuity families now; capitulation and
 % groundless_campaign stay here)
 pressed(S,T,t) :- dyad(N,T,S,TT), escalationLevel(N,L), L >= 2, TT < t.
 pressed(S,T,t) :- liveMark("sanctions",T,S,t-1).
@@ -489,7 +489,7 @@ implausibility(coher, groundless_campaign(S,T), t, 7) :-
     campaign(S,T,t), not adversarialStake(S,T), not pressed(S,T,t),
     not premiseCampaign(S,T).
 
-%% ======================= dynamics: dynam.lp =============================
+%% ===================== dynamics: the dynam family =======================
 % every thaw-class beat steps the pair down, plus ceasefire, stand-down
 % and the capitulation folds
 deescalationBeat(S,T,t) :- dyad(N,S,T,t), thawClass(N).
@@ -530,7 +530,7 @@ answered(S,T,TT) :- deescalationBeat(S,T,t),  dyad(N,S,T,TT), TT < t,
 answered(S,T,TT) :- event2("ceasefire",S,T,t), dyad(_,S,T,TT), TT < t.
 answered(S,T,TT) :- deescalationBeat(T,S,t),  dyad(_,S,T,TT), TT < t.
 
-%% ======================= rationality: rational.lp ======================
+%% =================== rationality: the rational family ==================
 % (kick_when_down and own_goal are the engine's selfinterest family; the
 % rest stay here -- they read named CAMEO classes and the economy fluent)
 implausibility(rational, punish_concession(S,T), t, 4) :-
@@ -574,7 +574,7 @@ implausibility(rational, leverage_for_nothing(S,T), t, 5) :-
     reliefBeat(S,T,t), motive(S, variable((F,T)), W), W > 0,
     not holds(variable((F,T)), value(variable((F,T)),true), t).
 
-%% ======================= IR doctrine: doctrine.lp =======================
+%% ================== IR doctrine: the doctrine family ====================
 % named theories, no domain-independent analog -- stays topical entire
 implausibility(doctrine, unripe_peace(S,T), t, 3) :-
     event2("ceasefire",S,T,t), economy(S,XS,t-1), economy(T,XT,t-1), XS >= 4, XT >= 4.
@@ -598,7 +598,7 @@ implausibility(doctrine, gunboat(N,S,T), t, 4) :-
     holds1("major_power",S,t-1), not holds1("revisionist",S,t-1),
     not holds2("sanctions",S,T,t-1).
 
-%% ======================= abduction menu: assume.lp ======================
+%% ========================= the abduction menu ===========================
 % a posited premise is a driver like any other (the engine owns the
 % posit choice, the necessity minimize, the coverage floor)
 premiseDriver(S,T,quiet_understanding(S,T),t) :- thawBeat(S,T,t),
@@ -621,7 +621,7 @@ drivenBy(t,A) :- premiseDriver(_,_,A,t).
 :- posit(hidden_grievance(S,T)), thawBeat(S,T,t).
 :- posit(domestic_hardening(S)), thawBeat(S,_,t).
 
-%% ======================= supporting cast: supporter.lp ==================
+%% ========================= the supporting cast ==========================
 % the ticket: help in any register (the engine owns the depth/spine
 % objectives; helpBeat/spineHelp/disloyal read named classes, so they
 % stay here, and the supporter's own bid rides the engine's @3 tier)

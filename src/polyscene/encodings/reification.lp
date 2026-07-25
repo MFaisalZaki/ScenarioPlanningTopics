@@ -1,10 +1,12 @@
 %% reification.lp -- pure vocabulary: occurs/2 and holds/3 unpacked.
 %%
-%% Derives no constraint, no charge, no objective. It turns the
-%% planner's occurs/2 into name+arguments (event1..event4, eventName,
-%% involved, actor) and the planner's holds/3 into boolean fluents by
-%% name (holds1/holds2). This is what a topic file depends on most
-%% heavily, so it is a base module every subset keeps.
+%% Derives no charge and no objective. It turns the planner's occurs/2
+%% into name+arguments (event1..event4, eventName, involved, actor) and
+%% the planner's holds/3 into boolean fluents by name (holds1/holds2).
+%% Its one constraint is the arity canary at the bottom: a beat this
+%% schema cannot unpack must fail loudly, not escape judgment. This is
+%% what a topic file depends on most heavily, so it is a base module
+%% every subset keeps.
 %%
 %% Reads planner predicates (occurs/2, holds/3) only. @base/1 (from
 %% runtime.lp) is called here, so runtime.lp is required whenever this
@@ -44,3 +46,10 @@ actor(A,t) :- event3(_,A,_,_,t).   actor(A,t) :- event4(_,A,_,_,_,t).
 
 holds1(N,A,t)   :- holds(variable((N,A)),   value(variable((N,A)),true),   t).
 holds2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
+
+% the arity canary: an action outside the event1..event4 schema (a
+% nullary action, or one of five or more arguments) reifies to nothing
+% -- no eventName, no actor, no involved -- and would silently escape
+% every family's judgment. The engine refuses to tell what it cannot
+% see; widen the schema before widening a domain past arity 4
+:- occurs(_,t), not eventName(_,t).

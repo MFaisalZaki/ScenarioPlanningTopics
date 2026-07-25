@@ -1,11 +1,11 @@
 %% interface.lp -- the seam between the scenario engine and a domain.
 %%
-%% The engine (scenario-core.lp and its sibling modules -- see
-%% REFACTOR-CHANGELOG.md) never names a fluent or an action
-%% class. Everything it knows about the world it reads through the
-%% predicates declared here; a domain file (geopolitics.lp, or any
-%% other) supplies them. Swapping the domain file retargets the whole
-%% engine with zero edits to it or to this file.
+%% The engine (scenario-core.lp and its sibling modules in this
+%% directory) never names a fluent or an action class. Everything it
+%% knows about the world it reads through the predicates declared here;
+%% a topic file (the cameo topic's geopolitics.lp, or any other)
+%% supplies them. Swapping the topic file retargets the whole engine
+%% with zero edits to it or to this file.
 %%
 %% Time convention: state-indexed predicates (tie, stanceAt, capacity,
 %% pressureStanding) describe the WORLD STATE at time t (t=0 is the
@@ -16,7 +16,11 @@
 %% ========================================================================
 %% Core world interface -- what any domain must supply for the engine
 %% to have a world to judge. Each one is coupling, so each one earns
-%% its place:
+%% its place. NOTE the "must" is not enforced: these too are #defined,
+%% so a topic that omits one silences every template reading it rather
+%% than failing to ground -- the price of running against a subset of
+%% the engine. The toy topic (examples/toy/toy-launch.lp) is the
+%% minimal checklist of what a full fill looks like:
 %%
 %%   agent(A)
 %%     The principals: the entities whose pairwise dealings make the
@@ -106,9 +110,12 @@
 %%                          driver menu fired, or a posited premise
 %%                          licenses it. Silences the gate.
 %%   chainEdge(TT, t)       the domain's narrative ledger: the beat at
-%%                          t answers/cites the told beat at TT. The
-%%                          engine adds its own mechanical edges
-%%                          (supports) and climbs the union for depth.
+%%                          t answers/cites the told beat at TT, with
+%%                          TT < t -- edges point strictly backward in
+%%                          time, and the depth recursion (chain.lp)
+%%                          ignores any edge that does not. The engine
+%%                          adds its own mechanical edges (supports)
+%%                          and climbs the union for depth.
 %%   sustainedClass(C)      genuinely repeatable classes: exempt from
 %%                          stutter and retold.
 %%   symmetricClass(C)      classes whose telling is direction-blind
@@ -171,7 +178,7 @@
 %%
 %%   inPool(Family, Pool)   family -> budget pool. Engine families to
 %%                          place: contact (bolt), continuity
-%%                          (loose_thread), pacing (ladder_jump,
+%%                          (episodic), pacing (ladder_jump,
 %%                          bad_faith, see_saw, drift_glut),
 %%                          repetition (stutter, retold), motivation
 %%                          (thaw_from_nowhere), selfinterest
@@ -201,7 +208,8 @@
 %%
 %% Each read-back below names the module that SUPPLIES it: citing the
 %% predicate in a topic creates a load-time dependency on that module.
-%% (geopolitics.lp cite-counts are shown for reference.)
+%% (Cite-counts from the cameo topic's geopolitics.lp are shown for
+%% reference.)
 %%
 %%   reification.lp -- the occurs/2 and holds/3 vocabulary:
 %%     holds1(N,A,t)        a unary boolean fluent, by name         (4)
@@ -226,9 +234,6 @@
 %%     roleClash(A,t)       antagonist A moved seriously on the
 %%                          protagonist at t (feeds dismissedClash)  (1)
 %%
-%% NOTE: event4/6 and roleClash/2 were found by auditing geopolitics.lp;
-%% they are genuine read-backs beyond the original engine->topic list.
-%%
 #defined holds1/3.        % reification.lp
 #defined holds2/4.        % reification.lp
 #defined event1/3.        % reification.lp
@@ -242,7 +247,7 @@
 #defined roleClash/2.     % roles.lp
 
 %% The charge bus: many writers, one reader. WRITTEN by chain.lp
-%% (loose_thread), realism.lp (every family) and the topic itself; READ
+%% (episodic), realism.lp (every family) and the topic itself; READ
 %% only by budget.lp (summed per pool, and the @-1 ordinariness tiebreak).
 %% Its single declaration lives here, on the seam, not in any writer.
 #defined implausibility/4.

@@ -11,9 +11,6 @@
 %% spelling bridges to the driver. main/1 is the standalone CLI entry
 %% (`clingo <dump>.lp`); the multi-shot driver does its own grounding
 %% and never calls it.
-%%
-%% The block below is byte-for-byte the script that lived at the tail of
-%% scenario-engine.lp.
 
 #script (python)
 import re

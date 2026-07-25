@@ -80,10 +80,10 @@ OBSERVABLE = {
 
 # the escalation-ladder level per event class (unlisted = 0) and
 # the within-root severity offsets the root data cannot see (a
-# coup and a street protest are both root 14) — dumped as lvlf/2
-# and sev/2 facts; the encoding's ladder machinery (bolts,
-# dangling escalation, campaigns) and frequency family read them
-# as data, like observable/3
+# coup and a street protest are both root 14) — dumped as
+# escalationLevel/2 and severity/2 facts; the encoding's ladder
+# machinery (bolts, dangling escalation, campaigns) and frequency
+# family read them as data, like observable/3
 LADDER_LEVEL = {
     'attack': 4, 'strike': 4, 'offensive': 4, 'occupy': 4,
     'join-war': 4, 'liberate': 4, 'crush-uprising': 4,

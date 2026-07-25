@@ -1,7 +1,8 @@
 %% toy-launch.lp -- implements interface.lp for the product-launch domain.
 %% This is the ONLY file that changes between geopolitics and firms: it
-%% fills the same abstract predicates geopolitics.lp fills, and seq.lp,
-%% scenario-engine.lp and interface.lp are byte-for-byte the same.
+%% fills the same abstract predicates geopolitics.lp fills, and the
+%% polyscene encodings (interface.lp among them) are byte-for-byte the
+%% same.
 %%
 %% It is deliberately SMALL -- just the interface fills plus one three-
 %% clause driver menu -- to show that the generic families (bolt,

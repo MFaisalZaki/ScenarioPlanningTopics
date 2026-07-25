@@ -110,12 +110,10 @@ class Scenario:
             return []
         cols = list(zip(*([headers] + rows)))
         widths = [max(len(str(c)) for c in col) for col in cols]
-        def row(cells):
-            return (indent + '│ ' + ' │ '.join(
-                str(c).ljust(w) for c, w in zip(cells, widths)) + ' │')
-        def rule(left, mid, right):
-            return indent + left + mid.join(
-                '─' * (w + 2) for w in widths) + right
+        row = lambda cells: (indent + '│ ' + ' │ '.join(
+            str(c).ljust(w) for c, w in zip(cells, widths)) + ' │')
+        rule = lambda left, mid, right: indent + left + mid.join(
+            '─' * (w + 2) for w in widths) + right
         return ([rule('┌', '┬', '┐'), row(headers), rule('├', '┼', '┤')]
                 + [row(r) for r in rows] + [rule('└', '┴', '┘')])
 

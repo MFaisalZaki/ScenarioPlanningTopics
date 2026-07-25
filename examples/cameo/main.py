@@ -62,7 +62,7 @@ if __name__ == '__main__':
                                             'country\'s window, moved with as many counterparts as the '
                                             'world admits. No probability is attached — a scenario is a '
                                             'realistic story, not a forecast.')
-    p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', help='ground the task from GDELT event data of the past week for these countries (ISO-3 codes or full names)')
+    p.add_argument('--gdelt', nargs='+', metavar='COUNTRY', required=True, help='ground the task from GDELT event data of the past week for these countries (ISO-3 codes or full names)')
     p.add_argument('--as-of', metavar='YYYY-MM-DD', help='anchor the GDELT week at this date instead of today (reproducible regeneration from the cache)')
     p.add_argument('--horizon', type=int, default=5, help='story length in beats — each beat is a week (default 5; up to ~13, one quarter, is practical)')
     p.add_argument('--history-weeks', type=int, default=26, help='weeks of GDELT history behind the data-derived rates: per-root rarity and the net ladder drift gate (default 26; 0 disables the walk and prices rarity from the instance week alone)')

@@ -96,11 +96,10 @@ class ScenarioEngine:
         # unless the match is unique, because a silent no-match would turn the
         # pacing layer off and yield exactly-one-action-per-step scenarios
         # that still solve and still look plausible.
-        def _is_exactly_one_occurs(term):
-            head = getattr(term, 'head', None) or ''
-            return '{' in head and 'occurs' in head
+        head = lambda term: getattr(term, 'head', None) or ''
         all_terms = list(self.planner.encoding_terms())
-        to_strip = [t for t in all_terms if _is_exactly_one_occurs(t)]
+        to_strip = [t for t in all_terms
+                    if '{' in head(t) and 'occurs' in head(t)]
         if len(to_strip) != 1:
             raise RuntimeError(
                 "sequential-horizon strip: expected exactly ONE exactly-one "
@@ -109,7 +108,7 @@ class ScenarioEngine:
                 "shape; the engine's pacing layer depends on this strip. "
                 "Matched heads: {}".format(
                     len(to_strip), [str(t) for t in to_strip]))
-        terms = [t for t in all_terms if not _is_exactly_one_occurs(t)]
+        terms = [t for t in all_terms if t not in to_strip]
 
         topic_facts = self.topic.facts(self.task)
         base_terms = '\n'.join(map(str, terms))
@@ -148,14 +147,14 @@ class ScenarioEngine:
             *encoding_sections,
         ))
 
-        # four solver threads: the v4 instances plateau early single-
-        # threaded, and the portfolio reliably finds better incumbents
-        # inside the same budget. bb,lin optimization: the default
-        # hierarchical strategy grinds the top tier to proof and never
-        # descends, so free lower-tier gains (a supporter election, an
-        # extra exchange) went uncollected in every anytime incumbent
-        self.ctl = clingo.Control([#'--models=0',
-                                   '-t', '1',
+        # one solver thread, so a run is reproducible: a portfolio's
+        # anytime incumbent depends on thread timing, and two runs of
+        # the same instance stop telling the same story. bb,lin
+        # optimization: the default hierarchical strategy grinds the
+        # top tier to proof and never descends, so free lower-tier
+        # gains (a supporter election, an extra exchange) went
+        # uncollected in every anytime incumbent
+        self.ctl = clingo.Control(['-t', '1',
                                    '--opt-strategy=bb,lin'])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], topic_facts)
@@ -225,7 +224,9 @@ class ScenarioEngine:
                 best, bcost = cand, ccost
         if best is not None and validate:
             ok, reason = self.topic.validate(self.planner, best)
-            assert ok, f'ASP model failed UP validation: {reason}'
+            if not ok:
+                raise RuntimeError(
+                    f'ASP model failed UP validation: {reason}')
         return best
 
     def _solve(self, budget):

@@ -45,7 +45,12 @@ beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 %% ========================================================================
 #program check(t).
 
-:- query(t), not acted(min_len).
+% minimum length, capped by the queried horizon: a telling runs at
+% least min_len beats -- or fills the whole window when the window
+% itself is shorter. Without the cap a horizon below min_len asks for
+% a beat at a step that was never grounded and is silently UNSAT
+:- query(t), t >= min_len, not acted(min_len).
+:- query(t), t <  min_len, not acted(t).
 
 % the telling ends at the ACTIVE horizon: the driver grounds several
 % check horizons at once (incremental deepening), and a beat beyond

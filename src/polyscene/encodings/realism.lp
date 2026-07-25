@@ -101,13 +101,17 @@ implausibility(selfinterest, kick_when_down(C,S,T), t, w_kick) :-
 
 % an own goal: one action per beat means the beat's actor owns every
 % state change of the beat -- charge whoever moves the world against
-% their own stake, proportional to the stake
+% their own stake, proportional to the stake and never free: the
+% ceiling division prices the smallest stake at 1, where a floor
+% would emit weight-0 charges (ledger noise, and a stake sold off
+% for nothing)
 stakeLost(C,V,t) :- motive(C,V,W), W > 0,
     holds(V, value(V,true), t-1), not holds(V, value(V,true), t).
 stakeLost(C,V,t) :- motive(C,V,W), W < 0,
     not holds(V, value(V,true), t-1), holds(V, value(V,true), t).
 implausibility(selfinterest, own_goal(C,V), t, WW) :-
-    stakeLost(C,V,t), actor(C,t), motive(C,V,W), WW = |W|/stake_unit.
+    stakeLost(C,V,t), actor(C,t), motive(C,V,W),
+    WW = (|W|+stake_unit-1)/stake_unit.
 
 % --- novelty: how rare is this kind of event? ------------------------------
 implausibility(novelty, base_rate(N), t, W)          :- eventName(N,t), rarity(N,W).

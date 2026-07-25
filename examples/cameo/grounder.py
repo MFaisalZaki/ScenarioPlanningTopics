@@ -425,12 +425,6 @@ class GdeltGrounder:
                 io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1"),
                 delimiter="\t")
 
-            def bump_code(bkt, a, b, row):
-                key = (a, b, row[COL_CODE])
-                cell = bkt['codes'].setdefault(key, [0, 0])
-                cell[0] += 1
-                cell[1] += int(row[COL_ARTICLES])
-
             for row in reader:
                 try:
                     a, b = row[COL_A1_COUNTRY], row[COL_A2_COUNTRY]
@@ -445,13 +439,19 @@ class GdeltGrounder:
                     if b in (a, ""):
                         key = (a, a, root)
                         bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
-                        bump_code(bkt, a, a, row)
+                        cell = bkt['codes'].setdefault(
+                            (a, a, row[COL_CODE]), [0, 0])
+                        cell[0] += 1
+                        cell[1] += int(row[COL_ARTICLES])
                         continue
                     if b not in wanted:
                         continue
                     key = (a, b, root)
                     bkt['roots'][key] = bkt['roots'].get(key, 0) + 1
-                    bump_code(bkt, a, b, row)
+                    cell = bkt['codes'].setdefault(
+                        (a, b, row[COL_CODE]), [0, 0])
+                    cell[0] += 1
+                    cell[1] += int(row[COL_ARTICLES])
                     stats = bkt['dyads'].setdefault(
                         tuple(sorted((a, b))), [0, 0.0, 0, 0, 0])
                     stats[0] += 1
@@ -802,8 +802,8 @@ class GdeltGrounder:
         pops = {c: Object(self.pddl_name(c) + "-pop", group_t) for c in countries}
         task.add_objects(list(objs.values()) + list(pops.values()))
 
-        def hold(fluent, *cs):
-            task.set_initial_value(task.fluent(fluent)(*(objs[c] for c in cs)), True)
+        hold = lambda fluent, *cs: task.set_initial_value(
+            task.fluent(fluent)(*(objs[c] for c in cs)), True)
 
         for c in majors:
             hold("major-power", c)

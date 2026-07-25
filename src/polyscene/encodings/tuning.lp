@@ -11,11 +11,13 @@
 %% domain's to tune.
 
 #const min_len          = 3.   % fewest told beats a story may have
+                               % (capped by the queried horizon)
 #const contact_window   = 3.   % pair-contact memory, in beats
 #const serious_intensity = 2.  % "serious" coercion: campaigns, clash
 #const grave_intensity  = 3.   % "grave": kicking a ruined target
 #const capacity_floor   = 0.   % "ruined" means capacity at or below
-#const stake_unit       = 5.   % own_goal charges |stake|/stake_unit
+#const stake_unit       = 5.   % own_goal charges |stake|/stake_unit,
+                               % rounded UP (a lost stake is never free)
 #const premise_floor    = 2.   % beats a posited premise must carry
 #const bad_faith_window = 3.   % beats within which down-then-up pays
 #const w_bolt           = 8.

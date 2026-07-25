@@ -4,7 +4,7 @@
 %% share is a numeric resource; rivalries/partnerships are the standing
 %% relations. This is the SAME reification schema the compiler emits for
 %% geopolitics (action/precondition/postcondition/numEffect/initialState),
-%% so seq.lp + scenario-engine.lp read it unchanged.
+%% so the planner encoding + the polyscene encodings read it unchanged.
 
 #const horizon = 5.
 
