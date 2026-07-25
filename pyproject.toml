@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyscene"
+version = "0.1.0"
+description = "A generic scenario generator: an ASP engine that a topic extends into scenario planning"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "clingo>=5.7",
+    "unified-planning>=1.1",
+    # the PDDL->ASP compiler the engine grounds through. Not optional:
+    # without it there is no path from a Topic's domain to a program, so
+    # a polyscene that imports but cannot solve is not worth shipping.
+    # A direct git reference, so `pip install polyscene` needs no extra —
+    # note that PyPI rejects direct references, so a release to PyPI will
+    # need aspplanners published there (or vendored) first.
+    "aspplanners @ git+https://github.com/MFaisalZaki/ASPPlanners.git",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# the engine itself ships with the package: without encodings/*.lp there is
+# no engine, only a driver
+polyscene = ["encodings/*.lp"]

@@ -20,7 +20,10 @@
 %% or constant is named: swapping the topic file retargets every feature
 %% with zero edits.
 %%
-%% Classification (FREE / CONTESTED / NOT AN AXIS) is in FEATURES.md.
+%% Each axis is classified FREE (the objective is indifferent to it above
+%% the @-1 tiebreak) / CONTESTED (a story tier has a real preference) /
+%% NOT AN AXIS (a magnitude of story quality -- spreading on it just
+%% manufactures bad stories).
 %% Each rule is annotated with its class in one word.
 
 %% ========================================================================

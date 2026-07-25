@@ -1,19 +1,25 @@
-"""A scenario: one generated plan read as a story about the world.
+"""The CAMEO topic's voice: a solved model read back as news prose.
 
-Scenario(task, plan, shown) narrates the plan — the opening state of
-the world, then one sentence per event (each led by its strongest
-drivenBy reason), and the end-of-window report. The solver model's
-shown symbols are digested by the scenario itself: the caller hands
-over the model and the scenario computes whatever it wants from it.
-A scenario is a realistic story, not a forecast: it deliberately
-carries no probability of happening.
+`CameoScenario` narrates a telling — the opening state of the world,
+then one sentence per event (each led by its strongest `drivenBy`
+reason), and the end-of-window report naming whose window it was.
+
+Everything here is topic vocabulary. The engine's half of the digest —
+the cost vector, the `implausibility/4` charges, the stated premise, the
+ledger's shape — is inherited from `polyscene.Scenario`; this class adds
+what only geopolitics knows: the roles (`focalCountry` and its cast),
+the `drivenBy` ledger geopolitics.lp writes, and the prose.
+
+A scenario is a realistic story, not a forecast: it deliberately carries
+no probability of happening.
 """
 
-import re
 from collections import defaultdict
 
+from polyscene import Scenario
 
-class Scenario:
+
+class CameoScenario(Scenario):
 
     # one sentence per event; {0}, {1}, ... are prettified parameters.
     # A (name, arity) key overrides the plain name for domains that
@@ -176,26 +182,11 @@ class Scenario:
                      'Philippines'}
 
     def __init__(self, task, plan, shown=None, horizon=None, cost=None):
-        """task and plan carry the world and its events; `shown` is
-        the solver model's shown symbols, digested HERE — the
-        net-change report, the roles, the drivenBy reasons, the
-        relief truth marks — so the caller hands over the model and
-        the scenario computes whatever it wants from it. `cost` is
-        the model's cost vector (priority-ordered, smaller is
-        better), kept for the ledger."""
-        self.task = task
-        self.plan = plan
-        self.horizon = horizon      # the window length in beats (beats are
-                                    # weeks), for the narration's span word
-        self.cost = list(cost or [])
-        shown = list(shown or [])
-
-        # the implausibility charges, for the ledger: every
-        # (family, reason, beat, weight) the story paid
-        self.charges = sorted(
-            (str(s.arguments[0]), str(s.arguments[1]),
-             s.arguments[2].number, s.arguments[3].number)
-            for s in shown if s.match('implausibility', 4))
+        """The engine's digest (cost, charges, stated premise) comes
+        from super(); everything read here is geopolitics vocabulary —
+        the roles, the drivenBy reasons, the relief truth marks."""
+        super().__init__(task, plan, shown, horizon=horizon, cost=cost)
+        shown = self.shown
 
         # the roles: the protagonist, the opposition cast against it,
         # and the supporting cast beside it
@@ -205,18 +196,6 @@ class Scenario:
                                   if s.match('antagonistCountry', 1))
         self.supporters = sorted(s.arguments[0].string for s in shown
                                  if s.match('supporterCountry', 1))
-
-        # the stated premises (abduction.lp): at most one by
-        # construction, confessed before the telling
-        self.assumptions = []
-        for s in shown:
-            if not s.match('assumption', 1):
-                continue
-            term = s.arguments[0]
-            args = [(a.arguments[0].string if a.name == 'constant'
-                     else str(a)).replace('_', '-')
-                    for a in term.arguments]
-            self.assumptions.append((term.name.replace('_', '-'), *args))
 
         # the drivenBy ledger: beat -> [(kind, arg, ...), ...],
         # spoken as leading clauses in the telling
@@ -236,27 +215,18 @@ class Scenario:
         self.mood_settled = {s.arguments[0].number for s in shown
                              if s.match('moodSettled', 1)}
 
-    def ledger(self):
-        """The solve's account, machine-readable: the cost vector,
-        the roles, the stated premise, the beats with their spoken
-        reasons, and every implausibility charge the story paid —
-        the triage record a run leaves behind (--ledger)."""
-        return {
-            'cost': self.cost,
-            'focal': self.focal,
-            'antagonists': self.antagonists,
-            'supporters': self.supporters,
-            'assumptions': [list(a) for a in self.assumptions],
-            'beats': [{'beat': i,
-                       'action': self._base(ai.action.name),
-                       'args': [str(p) for p in ai.actual_parameters],
-                       'drivenBy': [f'{k}({", ".join(a)})'
-                                    for k, *a in self.reasons.get(i, [])]}
-                      for i, ai in enumerate(self.plan.actions, 1)],
-            'implausibility': [{'family': f, 'reason': r,
-                                'beat': t, 'weight': w}
-                               for f, r, t, w in self.charges],
-        }
+    # --- the topic's share of the ledger ----------------------------------
+
+    def _ledger_extra(self):
+        """The roles, which only this topic has."""
+        return {'focal': self.focal,
+                'antagonists': self.antagonists,
+                'supporters': self.supporters}
+
+    def _beat_extra(self, beat):
+        """Each beat's spoken reasons, which only this topic has."""
+        return {'drivenBy': [f'{k}({", ".join(a)})'
+                             for k, *a in self.reasons.get(beat, [])]}
 
     def span(self):
         """What the window reads as in prose: beats are weeks, so a
@@ -277,29 +247,7 @@ class Scenario:
         full = ' '.join(w.capitalize() for w in name.split('-'))
         return 'the ' + full if full in self.ARTICLE_NAMES else full
 
-    def _base(self, name):
-        """Compiled or-branch variants (<base>_<i>) and underscore
-        spellings fold back to the lifted action name."""
-        return re.sub(r'_\d+$', '', str(name)).replace('_', '-')
-
-    def _sentence(self, text):
-        return text[0].upper() + text[1:] + '.'
-
-    @staticmethod
-    def _table(headers, rows, indent='  '):
-        """A light monospace box table; no rows -> no table at all."""
-        if not rows:
-            return []
-        cols = list(zip(*([headers] + rows)))
-        widths = [max(len(str(c)) for c in col) for col in cols]
-        def row(cells):
-            return (indent + '│ ' + ' │ '.join(
-                str(c).ljust(w) for c, w in zip(cells, widths)) + ' │')
-        def rule(left, mid, right):
-            return indent + left + mid.join(
-                '─' * (w + 2) for w in widths) + right
-        return ([rule('┌', '┬', '┐'), row(headers), rule('├', '┼', '┤')]
-                + [row(r) for r in rows] + [rule('└', '┴', '┘')])
+    # (_base, _sentence and _table are the engine's — inherited)
 
     # --- narration ----------------------------------------------------------
 

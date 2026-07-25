@@ -1,23 +1,30 @@
 import argparse
 import json
 import os
+import sys
 from datetime import date
 
-from cameo_scenario_generator import CAMEOScenarioGenerator
+from polyscene import ScenarioEngine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# run me from anywhere: `python .../examples/cameo/main.py`. The topic is
+# the package this file sits in, so its PARENT is what goes on the path —
+# polyscene itself is pip-installed and needs no help.
+sys.path.insert(0, os.path.dirname(HERE))
+from cameo import CameoTopic  # noqa: E402
 
 
 def main(args):
 
-    # countries: list, as_of: str, **args
-    generator = CAMEOScenarioGenerator(args.gdelt,
-                                       as_of=args.as_of,
-                                       horizon=args.horizon,
-                                       history_weeks=args.history_weeks,
-                                       focal=args.focal,
-                                       antagonist=args.antagonist,
-                                       ally=args.ally)
+    # the world (a topic) and the machine that tells stories about it
+    topic = CameoTopic(args.gdelt,
+                       as_of=args.as_of,
+                       history_weeks=args.history_weeks,
+                       focal=args.focal,
+                       antagonist=args.antagonist,
+                       ally=args.ally)
+    generator = ScenarioEngine(topic, horizon=args.horizon)
 
     # before solving, the complete clingo-ready program lands in
     # sandbox/, named for the window it tells AND the question asked
@@ -25,7 +32,7 @@ def main(args):
     # overwriting each other — every solve is reproducible
     # standalone: `clingo sandbox/<name>.lp` (the dump's header
     # carries a no-binary fallback invocation)
-    sandbox = os.path.join(os.path.dirname(HERE), 'sandbox')
+    sandbox = os.path.join(HERE, 'sandbox')
     os.makedirs(sandbox, exist_ok=True)
     stamp = (f'{args.as_of or date.today().isoformat()}-h{args.horizon}'
              + (f'-{args.focal}' if args.focal else ''))
@@ -50,7 +57,7 @@ def main(args):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='A realistic scenario of the observed world, as one story: '
                                             'six budgeted implausibility families gate what may be told '
-                                            '(src/encodings-v7/), stakes and breadth pick the story among '
+                                            '(the polyscene engine + the cameo topic), stakes and breadth pick the story among '
                                             'the admissible — and with --focal, the telling is that '
                                             'country\'s window, moved with as many counterparts as the '
                                             'world admits. No probability is attached — a scenario is a '

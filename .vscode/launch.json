@@ -5,7 +5,7 @@
             "name": "dev",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/src/main.py",
+            "program": "${workspaceFolder}/examples/cameo/main.py",
             "python": "${workspaceFolder}/venv/bin/python",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",

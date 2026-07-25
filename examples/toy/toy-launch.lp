@@ -86,3 +86,10 @@ poolCap(p_shape,  12,       t) :- query(t).
 poolCap(p_motive, 10,       t) :- query(t).
 poolCap(p_self,   10,       t) :- query(t).
 poolCap(p_novel,  8 + 2*t,  t) :- query(t).
+
+%% ---- report vocabulary --------------------------------------------------
+%% the elected/named roles, re-exported in task spelling for the narration
+%% (@pddl folds the encoding's underscores back to the task's dashes) --
+%% the same idiom geopolitics.lp uses for focalCountry
+#show protagonistFirm(@pddl(C)) : protagonist(C).
+#show antagonistFirm(@pddl(C)) : antagonist(C).

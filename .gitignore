@@ -217,7 +217,10 @@ unified_planning/__pycache__/
 *-compiled.pddl
 found_plans/
 
-src/gdelt-cache/
+# the GDELT download cache — location follows the grounder, so match
+# it anywhere rather than pinning a path (226MB and rebuildable)
+gdelt-cache/
+
 src/scenarios.json
 # app runtime state (job results, sqlite)
 data/
