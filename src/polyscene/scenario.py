@@ -27,10 +27,10 @@ from clingo import SymbolType
 
 class Scenario:
 
-    def __init__(self, task, plan, model=None, horizon=None, cost=None):
-        """task and plan carry the world and its events; `shown` is the
-        solver model's shown symbols, digested HERE — the caller hands
-        over the model and the scenario computes what it wants from it.
+    def __init__(self, task, plan, model, horizon=None, cost=None):
+        """task and plan carry the world and its events; `model` is the
+        solver model, digested HERE — the caller hands it over and the
+        scenario computes what it wants from its shown symbols.
         `cost` is the model's cost vector (priority-ordered, smaller is
         better), kept for the ledger."""
         self.task = task
@@ -39,6 +39,9 @@ class Scenario:
         self.cost = list(cost or [])
         self.optimality_proven = model.optimality_proven
         self.shown = list(model.symbols(shown=True) or [])
+        # the spread fingerprint: EVERY behaviour/2 atom — one value per
+        # chosen axis; empty when the topic named no spread
+        self.behaviour = [s for s in self.shown if s.match('behaviour', 2)]
 
         # the implausibility charges, for the ledger: every
         # (family, reason, beat, weight) the story paid

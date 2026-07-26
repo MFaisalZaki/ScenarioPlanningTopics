@@ -14,7 +14,6 @@ constant. Everything world-shaped arrives through the Topic.
 """
 
 import os
-import time
 
 import clingo
 import clingo.script
@@ -88,7 +87,7 @@ class ScenarioEngine:
         head = lambda term: getattr(term, 'head', None) or ''
         all_terms = list(self.planner.encoding_terms())
         to_strip  = list(filter(lambda t: '{' in head(t) and 'occurs' in head(t), all_terms))
-        assert len(to_strip) == 1, "sequential-horizon strip: expected at most ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners sequential-horizon.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
+        assert len(to_strip) == 1, "sequential-horizon strip: expected exactly ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners sequential-horizon.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
         terms = list(filter(lambda t: not t in to_strip, all_terms))
 
         topic_facts = self.topic.facts(self.task)
@@ -107,9 +106,8 @@ class ScenarioEngine:
             'step(1..horizon),',
             '%% check(horizon), raises the query(horizon) external and '
             'solves the full',
-            '%% horizon in one shot (the driver additionally deepens in '
-            'stages — same',
-            '%% program, same optimum). Without a clingo binary, the pip',
+            '%% horizon in one shot — the same solve the driver runs. '
+            'Without a clingo binary, the pip',
             '%% wheel runs it too: python -c "from clingo.script import '
             'enable_python; \\',
             '%%   enable_python(); from clingo.application import *; \\',
@@ -141,20 +139,19 @@ class ScenarioEngine:
         for _, path in self.encoding_files():
             self.ctl.load(path)
 
-        # ONE grounding, several horizons: base, every step, and a
-        # check instantiation per deepening stage (the check heads
-        # are not all time-parameterized, so re-grounding check in a
-        # later multi-shot step would redefine atoms — grounding all
-        # stages together sidesteps that, and scenario-core.lp confines
-        # the telling to the ACTIVE horizon). outcome() then deepens
-        # by flipping the query externals stage by stage; learned
-        # clauses carry across the solves
+        # ONE grounding: base, every step up to the horizon, and the
+        # check instantiation at the horizon. outcome() activates it by
+        # raising the query(horizon) external; the horizon being a
+        # maximum, scenario-core.lp still lets the telling stop early
         parts  = [('base', [])]
         parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
-        parts += [('check', [clingo.Number(s)]) for s in [horizon]]
+        parts += [('check', [clingo.Number(horizon)])]
         self.ctl.ground(parts)
 
-        # now check if we need to append features list.
+        # the topic's spread axes, validated against the axes this
+        # program declares (featureAxis/1), then raised as spreadAxis
+        # externals — features.lp projects the enumeration onto the
+        # behaviour they span
         axes = set(map(lambda sa: str(sa.symbol.arguments[0]), self.ctl.symbolic_atoms.by_signature('spreadAxis', 1)))
         assert len(set(self.topic.spread) - axes) == 0, f"topic {self.topic.name!r} asked to spread on {set(self.topic.spread) - axes} — axes this program does not declare (featureAxis/1): {sorted(axes)}"
         for e in [clingo.Function('spreadAxis', [clingo.parse_term(a)]) for a in self.topic.spread]:
@@ -163,64 +160,35 @@ class ScenarioEngine:
     # --- solving ----------------------------------------------------------
 
     def outcome(self, budget=None, k=1):
-        """The scenarios the instance generates, as a ScenarioSet —
-        a sequence, cheapest first, empty when the instance admits no
-        sound telling within `budget`, and able to state the board once
-        and tabulate how its tellings differ.
+        k = k or 1
+        self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
-        `budget` is the seconds of solving and `k` the cap on how many
-        tellings come back: the two things a caller decides. `k` None
-        means one telling without a spread (nothing to enumerate) and
-        every telling the run reaches with one.
-
-        Without a spread (the topic named no feature axes): ONE
-        scenario — under the topic's standing objectives the widest
-        telling found, the story tiers selecting among the admissible;
-        with no objective set the first sound telling, admissibility
-        being the whole verdict and one admissible telling as good as
-        another. `k` above 1 asks for the runners-up too, the cheapest
-        `k` of the tellings the solve passed through.
-
-        The topic having named axes (`Topic.spread`, from the
-        program's featureAxis/1 table — features.lp and the topic's
-        own): MANY scenarios, every one distinct on the behaviour
-        those axes span. The spreadAxis externals for the chosen axes
-        go up, the encoding's behaviour/2 rule unifies their values
-        and its #project directive has the solver enumerate distinct
-        assignments. The story tiers stand down for the enumeration —
-        admissibility, the implausibility budget included, still gates
-        every telling. Which differences count is the topic's
-        judgement; the engine only enumerates what the chosen axes
-        distinguish.
-
-        It is ONE solve either way: every model the solver yields is
-        kept, and the cap is a sort and a slice at the end. Under the
-        tiers those models are successive improvements on one story,
-        so the cheapest is the answer; with the tiers down none carries
-        a cost, the sort is stable, and they come back in the order
-        enumerated.
-
-        Anytime under `budget` either way: what is found in time comes
-        back. The plain solve DEEPENS: the horizon is reached in
-        stages (5 beats, then +4 per stage), the remaining budget split
-        evenly across the remaining stages. The horizon being a
-        maximum, every stage's telling is complete in itself — a
-        long-horizon run holds a full telling after its first slice and
-        each deeper stage may only better it. (A spread solve is a
-        single stage at the full horizon: with the tiers down there is
-        nothing to deepen toward.)"""
-        
         found = []
-        self.ctl.configuration.solve.models    = k
-        self.ctl.configuration.solve.project   = 'project'
-        self.ctl.configuration.solve.enum_mode = 'record'
-        self.ctl.assign_external( clingo.Function('query', [clingo.Number(self.horizon)]), True)
+        while len(found) < k:
+            best = None   # the round's incumbent; only IT counts toward k
+            def _collect(m):
+                nonlocal best
+                best = self.topic.scenario_class(
+                    self.task, self.planner._extract_plan(m.symbols(shown=True)),
+                    m, horizon=self.horizon,
+                    cost=list(m.cost))
 
-        def _collect(m):
-            found.append(self.topic.scenario_class(
-                self.task, self.planner._extract_plan(m.symbols(shown=True)),
-                m, horizon=self.horizon,
-                cost=list(m.cost)))
-            
-        self.ctl.solve(on_model=_collect)
-        return ScenarioSet(sorted(found, key=lambda s: s.cost)[:k], spread=self.topic.spread)
+            with self.ctl.solve(on_model=_collect, async_=True) as handle:
+                in_time = handle.wait(budget)
+                if not in_time:
+                    handle.cancel()
+
+            if best is None:
+                break   # UNSAT: every admissible behaviour is told
+            # the model-level flag is always False here: on_model fires when
+            # an improving model is FOUND, the proof runs after it. A round
+            # that finished within budget is itself the proof
+            best.optimality_proven = in_time
+            found.append(best)
+            if not in_time or not best.behaviour:
+                break   # budget spent, or no spread: nothing to ban
+            with self.ctl.backend() as backend:
+                backend.add_rule([], [backend.add_atom(s) for s in best.behaviour])
+
+        return ScenarioSet(sorted(found, key=lambda s: s.cost)[:k],
+                           spread=self.topic.spread)

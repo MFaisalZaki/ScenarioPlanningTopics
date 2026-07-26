@@ -16,7 +16,7 @@
                 "--budget", "300",
                 "--history-weeks", "0",
                 "--scenarios", "3",
-                "--spread", "story_length", "protagonist"
+                "--spread", "story_length", "protagonist", "antagonist"
             ]
         }
     ]
