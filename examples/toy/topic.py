@@ -57,10 +57,15 @@ class ToyTopic(Topic):
     PROTAGONIST = 'acme'
     ANTAGONIST = 'globex'
 
-    def __init__(self, protagonist=PROTAGONIST, antagonist=ANTAGONIST):
+    def __init__(self, protagonist=PROTAGONIST, antagonist=ANTAGONIST,
+                 spread=()):
         """`protagonist` / `antagonist` name the roles, or None to leave
         the question unasked (the engine then bids on whatever the board
-        offers)."""
+        offers).
+
+        `spread` is the base Topic's: the feature axes this run's
+        tellings must differ on."""
+        super().__init__(spread=spread)
         self.protagonist = protagonist
         self.antagonist = antagonist
 

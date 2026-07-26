@@ -20,6 +20,13 @@ The four required members answer four questions:
 window onto it. The split matters: the first two are fixed per topic,
 the last two vary per run.
 
+A fifth question is optional and answered by the constructor:
+
+    spread      what makes two tellings DIFFERENT   (feature axes)
+
+— because diversity is subjective, and which differences count is the
+topic's judgement, not the engine's.
+
 See the shipped `encodings/interface.lp` for the predicate-level
 contract — every predicate a topic may supply the engine, and every
 engine predicate a topic may read back.
@@ -38,6 +45,33 @@ class Topic(ABC):
     #: the Scenario subclass this topic's tellings are read back as —
     #: override to give the topic a voice (see Scenario's two hooks)
     scenario_class = Scenario
+
+    #: the diversity asked of a run, set by __init__ below. A class
+    #: default too, so a topic whose constructor ignores the question
+    #: still answers it — no axes, one telling
+    spread = ()
+
+    def __init__(self, spread=()):
+        """The diversity this topic's tellings are asked to have.
+
+        `spread` names feature axes from the program's featureAxis/1
+        table — the engine's own (features.lp) and any the topic
+        declares — and every telling generated then differs from the
+        others on the behaviour those axes span. Empty, the standing
+        objectives decide and a run tells ONE story.
+
+        Which differences count is the topic's call: story_length and
+        cast_size span a different notion of "another story" than
+        opening_sign and net_stance_drift do, and the engine has no
+        opinion on which a topic means. It only enumerates what the
+        chosen axes distinguish. How MANY tellings to take from that
+        enumeration is not this question — it is the caller's cap,
+        `k`, on ScenarioEngine.outcome().
+
+        A subclass with its own constructor should pass the axes
+        through (`super().__init__(spread=spread)`); one that leaves
+        them out simply never asks for a spread."""
+        self.spread = tuple(spread or ())
 
     # --- the world (fixed per topic) --------------------------------------
 

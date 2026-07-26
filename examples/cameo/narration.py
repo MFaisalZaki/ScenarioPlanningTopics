@@ -1,8 +1,10 @@
 """The CAMEO topic's voice: a solved model read back as news prose.
 
-`CameoScenario` narrates a telling — the opening state of the world,
-then one sentence per event (each led by its strongest `drivenBy`
-reason), and the end-of-window report naming whose window it was.
+`CameoScenario` narrates a telling in the engine's two halves —
+`opening()`, the state of the world the window starts from (stated once
+for a whole ScenarioSet), and `telling()`, one sentence per event (each
+led by its strongest `drivenBy` reason) closing on the end-of-window
+report that names whose window it was.
 
 Everything here is topic vocabulary. The engine's half of the digest —
 the cost vector, the `implausibility/4` charges, the stated premise, the
@@ -324,10 +326,21 @@ class CameoScenario(Scenario):
 
     # --- narration ----------------------------------------------------------
 
-    def narrate(self):
-        """The scenario as text: the opening state of the world, one
-        sentence per event, and — on focal runs — where the relations
-        stand at the end against the opening."""
+    def opening(self):
+        """The opening state of the world — the board every telling of
+        this window shares, so a ScenarioSet states it once."""
+        lines = ['The world today:']
+        sections = self._setting()
+        for label, headers, rows in sections:
+            lines.append(f'  {label}:')
+            lines += self._table(headers, rows)
+        if not sections:
+            lines.append('  (a quiet world — no standing relations of note)')
+        return '\n'.join(lines)
+
+    def telling(self):
+        """The story as text: its premise if it rests on one, one
+        sentence per event, and — on focal runs — who it was about."""
         lines = []
         for kind, *args in self.assumptions:
             phrase = self.ASSUMPTION_PHRASES.get(kind)
@@ -335,13 +348,6 @@ class CameoScenario(Scenario):
                 lines.append('This scenario rests on one assumption: '
                              + phrase.format(*map(self.pretty, args))
                              + '.')
-        lines.append('The world today:')
-        sections = self._setting()
-        for label, headers, rows in sections:
-            lines.append(f'  {label}:')
-            lines += self._table(headers, rows)
-        if not sections:
-            lines.append('  (a quiet world — no standing relations of note)')
         lines.append('The story:')
         prev_reason = None
         told, spoken = set(), set()

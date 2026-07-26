@@ -16,8 +16,11 @@ domain.
         def facts(self, task): ...
 
     engine = ScenarioEngine(MyTopic(), horizon=5)
-    for story in engine.outcome(budget=300):
-        print(story.narrate())
+    print(engine.outcome(budget=300).narrate())
+
+`outcome` returns a ScenarioSet: a sequence of scenarios that can also
+state the opening board once and tabulate how its tellings differ — one
+telling by default, many for a topic built with `spread=[axes]`.
 
 The engine attaches no probability to what it tells: a scenario is a
 realistic, internally consistent future, not a forecast — realism is a
@@ -25,8 +28,8 @@ gate, and structure picks the story among the admissible.
 """
 
 from .engine import ScenarioEngine
-from .scenario import Scenario
+from .scenario import Scenario, ScenarioSet
 from .topic import Topic
 
-__all__ = ['ScenarioEngine', 'Scenario', 'Topic']
+__all__ = ['ScenarioEngine', 'Scenario', 'ScenarioSet', 'Topic']
 __version__ = '0.1.0'

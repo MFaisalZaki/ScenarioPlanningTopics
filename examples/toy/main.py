@@ -25,7 +25,8 @@ from toy import ToyTopic  # noqa: E402
 
 def main(args):
     topic = ToyTopic(protagonist=args.protagonist,
-                     antagonist=args.antagonist)
+                     antagonist=args.antagonist,
+                     spread=args.spread or ())
     engine = ScenarioEngine(topic, horizon=args.horizon)
 
     # the complete clingo-ready program, before solving
@@ -36,24 +37,23 @@ def main(args):
         f.write(engine.lp_program)
     print(f'program: {dump}')
 
-    # one call either way: the engine returns the LIST of generated
-    # scenarios — one under the story tiers, many under --spread
-    scenarios = engine.outcome(budget=args.budget,
-                               spread=args.spread, k=args.scenarios)
+    # one call either way: the engine returns the ScenarioSet it
+    # generated — one telling under the story tiers, many when the topic
+    # was built asking for a spread (--spread)
+    scenarios = engine.outcome(budget=args.budget, k=args.scenarios)
     if not scenarios:
         print('no sound story found: the board admits none, or the budget '
               'ran out before the first one (try a higher --budget)')
         return
-    for i, scenario in enumerate(scenarios, 1):
-        if args.ledger:
-            lpath = (f'{dump[:-3]}.{i}.ledger.json' if len(scenarios) > 1
-                     else dump[:-3] + '.ledger.json')
-            with open(lpath, 'w') as f:
-                json.dump(scenario.ledger(), f, indent=1)
-            print(f'ledger:  {lpath}')
-        if len(scenarios) > 1:
-            print(f'\n────── scenario {i} of {len(scenarios)} ──────')
-        print(scenario.narrate())
+    if args.ledger:
+        lpath = dump[:-3] + '.ledger.json'
+        with open(lpath, 'w') as f:
+            json.dump(scenarios.ledger() if len(scenarios) > 1
+                      else scenarios[0].ledger(), f, indent=1)
+        print(f'ledger:  {lpath}')
+
+    # the board once, then every telling, then how they differ
+    print(scenarios.narrate())
 
 
 if __name__ == '__main__':
@@ -81,6 +81,8 @@ if __name__ == '__main__':
                         'relation_kinds, protagonist, antagonist); the '
                         'story tiers stand down, admissibility still gates')
     p.add_argument('--scenarios', type=int, metavar='K',
-                   help='with --spread: stop after K distinct-behaviour '
-                        'scenarios (default: all of them)')
+                   help='cap on how many scenarios come back, cheapest first: '
+                        'with --spread, K distinct-behaviour ones (default: '
+                        'all of them); without it, the best story and its K-1 '
+                        'runners-up (default: just the best)')
     main(p.parse_args())

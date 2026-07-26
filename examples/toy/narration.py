@@ -45,13 +45,9 @@ class ToyScenario(Scenario):
         return {'protagonist': self.protagonist,
                 'antagonist': self.antagonist}
 
-    def narrate(self):
-        """The board, then the quarter, one sentence per beat."""
-        lines = []
-        for kind, *args in self.assumptions:
-            lines.append('This scenario rests on one assumption: '
-                         + f'{kind} ' + ' and '.join(map(self.pretty, args)) + '.')
-
+    def opening(self):
+        """The board every telling of this run opens on: who holds what
+        share, and who is already at odds with whom."""
         shares, standing = {}, []
         for expr, val in self.task.explicit_initial_values.items():
             args = [str(a) for a in expr.args]
@@ -62,13 +58,21 @@ class ToyScenario(Scenario):
                 standing.append((self.pretty(args[0]), self.STANDING[name],
                                  self.pretty(args[1])))
 
-        lines.append('The market today:')
+        lines = ['The market today:']
         lines += self._table(('Firm', 'Share'),
                              [(self.pretty(f), s) for f, s in sorted(shares.items())])
         for a, how, b in sorted(standing):
             lines.append(f'  {a} and {b} are {how}.')
         if not standing:
             lines.append('  (no standing rivalries or partnerships)')
+        return '\n'.join(lines)
+
+    def telling(self):
+        """The quarter, one sentence per beat."""
+        lines = []
+        for kind, *args in self.assumptions:
+            lines.append('This scenario rests on one assumption: '
+                         + f'{kind} ' + ' and '.join(map(self.pretty, args)) + '.')
 
         lines.append('The story:')
         for beat, ai in enumerate(self.plan.actions, 1):

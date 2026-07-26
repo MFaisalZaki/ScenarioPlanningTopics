@@ -25,9 +25,11 @@ class MyTopic(Topic):
     def facts(self, task): ...       # what was OBSERVED
 
 engine = ScenarioEngine(MyTopic(), horizon=5)
-for story in engine.outcome(budget=300):     # a LIST of scenarios:
-    print(story.narrate())                   # one under the story tiers,
-                                             # many under spread=[axes]
+stories = engine.outcome(budget=300, k=1)    # a ScenarioSet: one telling
+print(stories.narrate())                     # under the story tiers, many
+                                             # for MyTopic(spread=[axes]) —
+                                             # board once, then each story,
+                                             # then how they differ
 ```
 
 ## Layout
@@ -37,7 +39,8 @@ src/polyscene/          the engine
   encodings/*.lp        the engine itself — 13 rule groups
   engine.py             ScenarioEngine: compile → load → deepen → solve
   topic.py              the Topic ABC — the extension point
-  scenario.py           the engine's half of the model digest
+  scenario.py           Scenario, the engine's half of the model digest,
+                        and ScenarioSet, a run's tellings read together
 examples/
   toy/                  three firms, seven moves — the genericity proof
   cameo/                the same shape at full size: last week's news, via GDELT

@@ -1,23 +1,28 @@
-"""A scenario: one generated plan, read back as a telling.
+"""A scenario: one generated plan, read back as a telling. And a
+ScenarioSet: the tellings of one run, read back together.
 
 This is the ENGINE's half of the model digest — everything derivable
-without knowing what the world is about. It reads exactly two shown
-predicates, both engine-owned:
+without knowing what the world is about. It reads exactly three shown
+predicates, all engine-owned:
 
   implausibility(Family, Reason, Beat, Weight)   the budget bus
   assumption(Premise)                            abduction's stated premise
+  feature(Axis, Value)                           the diversity read-out
 
 Everything else a telling carries — who the protagonist was, why a beat
 happened, how a relation reads in prose — is topic vocabulary, and lives
 in a Topic's own Scenario subclass. Subclass hooks are `_ledger_extra`
 (whole-story fields) and `_beat_extra` (per-beat fields), so a topic
-enriches the ledger without restating its generic shape.
+enriches the ledger without restating its generic shape; `opening` and
+`telling` are the two halves of its voice.
 
 A scenario is a realistic telling, not a forecast: it deliberately
 carries no probability of happening.
 """
 
 import re
+
+from clingo import SymbolType
 
 
 class Scenario:
@@ -46,7 +51,23 @@ class Scenario:
         self.assumptions = [self._term(s.arguments[0])
                             for s in self.shown if s.match('assumption', 1)]
 
+        # the diversity read-out (features.lp and the topic's own):
+        # {axis: value}, one value per axis, this telling's coordinates
+        # in the space a ScenarioSet spreads across
+        self.features = {str(s.arguments[0]): self._value(s.arguments[1])
+                         for s in self.shown if s.match('feature', 2)}
+
     # --- reading terms ----------------------------------------------------
+
+    @staticmethod
+    def _value(sym):
+        """A feature value as a plain Python scalar: numbers as ints,
+        task-vocabulary constants unwrapped and respelled."""
+        if sym.type == SymbolType.Number:
+            return sym.number
+        if sym.type == SymbolType.Function and sym.name == 'constant':
+            return sym.arguments[0].string.replace('_', '-')
+        return str(sym).strip('"').replace('_', '-')
 
     @staticmethod
     def _term(term):
@@ -118,11 +139,136 @@ class Scenario:
                 + [row(r) for r in rows] + [rule('└', '┴', '┘')])
 
     # --- narration --------------------------------------------------------
+    #
+    # Two halves, because a run may tell MANY stories about ONE world:
+    # the opening belongs to the instance and a ScenarioSet states it
+    # once, the telling belongs to the scenario and every one gets its
+    # own. A topic overrides both; narrate() joins them for the single
+    # story that is a set of one.
 
-    def narrate(self):
-        """The telling as text. The engine can only list what happened —
-        a topic subclass supplies the prose."""
+    def opening(self):
+        """The world the story starts from, as text. Instance-level —
+        every telling of one run opens on the same board — so the engine,
+        which knows no world, has nothing to say: a topic supplies it."""
+        return ''
+
+    def telling(self):
+        """This story, as text: its premise if it rests on one, its
+        beats, and whatever coda the topic gives it. The engine can only
+        list what happened — a topic subclass supplies the prose."""
         return '\n'.join(
             f'  {i:>2}. ' + self._base(ai.action.name) + ' ('
             + ', '.join(self.pretty(p) for p in ai.actual_parameters) + ')'
             for i, ai in enumerate(self.plan.actions, 1))
+
+    def narrate(self):
+        """The scenario whole: the board it opens on, then the story."""
+        return '\n'.join(filter(None, (self.opening(), self.telling())))
+
+
+class ScenarioSet:
+    """What a run generated: the tellings TOGETHER, not a bag of
+    unrelated stories.
+
+    One instance, one board, many stories about it — so the things that
+    only exist at the level of the set live here. The opening state is
+    stated ONCE and the tellings follow it, numbered; and the feature
+    table says, axis by axis, how they actually differ, which is the
+    only honest answer to "are these really different scenarios?" — the
+    spread axes were an ASK, and the table is what the solver delivered.
+
+    It is a sequence first (len, iteration, indexing, truthiness), so a
+    caller who wants nothing but the scenarios need not know this class
+    exists.
+    """
+
+    def __init__(self, scenarios, spread=()):
+        """`spread` is the axes the run asked its tellings to differ on
+        (Topic.spread) — the table marks them, since an axis that was
+        asked for and an axis that merely happened to vary are not the
+        same claim."""
+        self.scenarios = list(scenarios)
+        self.spread = tuple(spread)
+
+    # --- the sequence -----------------------------------------------------
+
+    def __len__(self):
+        return len(self.scenarios)
+
+    def __iter__(self):
+        return iter(self.scenarios)
+
+    def __getitem__(self, i):
+        return self.scenarios[i]
+
+    def __repr__(self):
+        spread = ', '.join(self.spread) or 'no spread'
+        return f'<ScenarioSet: {len(self)} scenario(s), {spread}>'
+
+    # --- the diversity ----------------------------------------------------
+
+    def features(self):
+        """{axis: [value, one per telling]} — the whole feature/2
+        read-out, transposed. The spread axes come first, in the order
+        they were asked for; the rest follow alphabetically."""
+        rest = sorted({a for s in self for a in s.features}
+                      - set(self.spread))
+        return {axis: [s.features.get(axis) for s in self]
+                for axis in list(self.spread) + rest}
+
+    def varying(self):
+        """The axes the tellings actually differ on — which is not the
+        spread asked for: an axis can be raised and still come back
+        constant (nothing else the rules admit moved with it), and an
+        axis nobody asked for can vary freely as a by-product."""
+        return [axis for axis, values in self.features().items()
+                if len({str(v) for v in values}) > 1]
+
+    def feature_table(self, every_axis=False):
+        """The diversity as a table: one row per telling, one column per
+        axis — the spread axes (starred) and any other that varies,
+        which is what makes the table readable when a program declares a
+        dozen. `every_axis` keeps the constant ones too."""
+        wanted = [axis for axis in self.features()
+                  if every_axis or axis in self.spread
+                  or axis in self.varying()]
+        if not self.scenarios or not wanted:
+            return ''
+        columns = self.features()
+        headers = ['Scenario'] + [a + ('*' if a in self.spread else '')
+                                  for a in wanted]
+        rows = [[i] + ['·' if columns[a][i - 1] is None else columns[a][i - 1]
+                       for a in wanted]
+                for i in range(1, len(self) + 1)]
+        lines = self.scenarios[0]._table(headers, rows)
+        if self.spread:
+            lines.append('  * the axes the tellings were asked to differ '
+                         'on; the rest vary of their own accord')
+        return '\n'.join(lines)
+
+    # --- narration --------------------------------------------------------
+
+    def narrate(self):
+        """The set as text: the board once, then every telling under its
+        own rule, then the feature table. A set of one is just its
+        scenario's narration — no numbering, no table, nothing to
+        compare it against."""
+        if not self.scenarios:
+            return ''
+        lines = [self.scenarios[0].opening()]
+        for i, scenario in enumerate(self.scenarios, 1):
+            if len(self) > 1:
+                lines.append(f'\n────── scenario {i} of {len(self)} ──────')
+            lines.append(scenario.telling())
+        if len(self) > 1:
+            lines += ['\nHow they differ:', self.feature_table()]
+        return '\n'.join(filter(None, lines))
+
+    def ledger(self):
+        """The set's account, machine-readable: what was asked of the
+        spread, what came back varying, the feature matrix, and every
+        telling's own ledger."""
+        return {'spread': list(self.spread),
+                'varying': self.varying(),
+                'features': self.features(),
+                'scenarios': [s.ledger() for s in self]}

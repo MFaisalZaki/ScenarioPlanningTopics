@@ -33,7 +33,7 @@ class CameoTopic(Topic):
     #: the voice: news-style prose, roles, drivenBy clauses
     scenario_class = CameoScenario
 
-    def __init__(self, countries, as_of=None, history_weeks=26):
+    def __init__(self, countries, as_of=None, history_weeks=26, spread=()):
         """The window.
 
         `countries` is the grounded cast (ISO-3 codes or full names) and
@@ -43,12 +43,18 @@ class CameoTopic(Topic):
         and the ladder drift gate; 0 skips the walk and prices rarity
         from the instance week alone.
 
+        `spread` is the base Topic's: the feature axes this window's
+        tellings must differ on — the engine's own plus this topic's
+        (coercive_beats, conciliatory_beats, net_stance_drift,
+        opening_sign, terminal_sign).
+
         The roles are not inputs: the solver elects the protagonist,
         the opposition and the supporting cast itself, record-gated
         (geopolitics.lp). The assumption license needs no argument
         either: `abduction.lp` stands while the engine loads it, and a
         premise is stated only if no premise-free story matches the
         story tiers."""
+        super().__init__(spread=spread)
         self.history_weeks = history_weeks
         self.grounder = GdeltGrounder(countries, as_of=as_of)
 

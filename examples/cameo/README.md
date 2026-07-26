@@ -104,8 +104,11 @@ from polyscene import ScenarioEngine
 from cameo import CameoTopic
 
 engine = ScenarioEngine(CameoTopic(['USA', 'CHN', 'RUS']), horizon=5)
-for story in engine.outcome(budget=300):        # a LIST — one story here;
-    print(story.narrate())                      # many with spread=[axes]
+stories = engine.outcome(budget=300)            # a ScenarioSet — one story
+print(stories.narrate())                        # here; many for a topic
+                                                # built with spread=[axes],
+                                                # the world stated once and
+                                                # a table of how they differ
 ```
 
 | Flag | Meaning |
