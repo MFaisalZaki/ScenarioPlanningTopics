@@ -114,12 +114,3 @@ class Topic(ABC):
         engine's spelling bridge, which respells them to the encoding's
         underscores at grounding time. Return `''` for a topic whose
         rules need no instance data beyond the init state."""
-
-    # --- optional ---------------------------------------------------------
-
-    def validate(self, planner, scenario):
-        """Whether a solved telling is a genuine plan of the task.
-
-        Defaults to the planner's own validation, which is what you want
-        unless the topic strips or rewrites actions on the way out."""
-        return planner.validate(scenario.plan)

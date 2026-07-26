@@ -26,7 +26,6 @@ from .scenario import ScenarioSet
 # the standalone-dump main; the pip clingo wheel gates it behind this
 clingo.script.enable_python()
 
-
 class ScenarioEngine:
 
     HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,11 +33,6 @@ class ScenarioEngine:
     # the engine layer, shipped with the package: without these there is
     # no engine, only a driver
     ENCODINGS_DIR = os.path.join(HERE, 'encodings')
-
-    # incremental deepening: first stage at 5 beats, then this many more
-    # beats per stage until the horizon (see outcome())
-    STAGE_STRIDE = 4
-    FIRST_STAGE = 5
 
     def __init__(self, topic, horizon=5):
         """Ground the topic's instance and compile the solver. `horizon`
@@ -71,15 +65,10 @@ class ScenarioEngine:
         """Compile the task with PLASPPlanner and build the clingo
         control. Keeps the exact program handed to clingo as
         self.lp_program — directly runnable standalone (see the header)."""
-        from unified_planning.shortcuts import CompilationKind
         from aspplanners.plasp.planner import PLASPPlanner
 
         self.task = task
         self.horizon = horizon
-
-        # compilationlist  = []
-        # compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
-        # compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
         self.planner = PLASPPlanner(self.task, 'seq', [])
 
