@@ -801,3 +801,147 @@ feature(opening_sign, G) :- query(t),
 % [FREE] sign of the closing beat (categorical: pos/neg)
 feature(terminal_sign, G) :- query(t),
     directed(C,SS,T2,TL), actionSign(C,G), TL = #max{ TT : acted(TT) }.
+
+%% ---- diversity features: the analyst axes ------------------------------
+% The tonal axes above read the telling's texture; these read it the
+% way a scenario exercise is briefed -- how the focal quarrel ends, how
+% it closed, who else stepped in. Each maps to a named IR question the
+% way the doctrine family's charges do. Values are compound terms
+% naming their participants -- mediated(china), tense(F,A) -- which
+% the engine's Scenario._value renders unwrapped; spreading on an axis
+% therefore also separates tellings that differ only on WHO fills the
+% reading, which is the analyst's notion of different too. Same
+% discipline again: pure read-out, query-guarded, aggregate keys
+% O(horizon). All three are undefined when the record elects no
+% antagonist (the feature table shows a dot) -- spreading on them
+% presumes a focal quarrel.
+featureAxis(focal_terminal_relation; settlement_mode; third_party_entry).
+
+% the two principals and everyone else, shared by the axes below
+focalSide(C)  :- protagonist(C).
+focalSide(C)  :- antagonist(C).
+thirdParty(X) :- country(X), not focalSide(X).
+
+% [FREE] where the focal pair STANDS when the story closes -- war-
+% termination's first question: same beats, different end-state is a
+% different scenario. The pair's ladder rung when it sits above
+% neutral (exactly one level holds, and a standing tie does not soften
+% an open quarrel: allied-and-hostile reads hostile), else the warmest
+% standing tie, else neutral. The value NAMES the pair --
+% tense(united_states, iran), protagonist first (every scale relation
+% is symmetric, so the order is convention, not direction) -- so the
+% feature table reads self-contained even when the roles themselves
+% vary across tellings. One emit rule per relation, because a function
+% name cannot be a variable.
+focalScale("in_conflict",3).  focalScale("hostile",2).   focalScale("tense",1).
+focalScale("neutral",0).
+focalScale("talks",-1).       focalScale("partners",-2). focalScale("allied",-3).
+focalRead(R) :- query(t), protagonist(F), antagonist(A), holds2(L,F,A,t), focalScale(L,R).
+focalRead(R) :- query(t), protagonist(F), antagonist(A), holds2(L,A,F,t), focalScale(L,R).
+focalHot(R)  :- focalRead(R), R > 0.
+someFocalHot :- focalHot(_).
+focalTerm(L) :- query(t), R = #max{ RR : focalHot(RR) }, focalScale(L,R).
+focalTerm(L) :- query(t), not someFocalHot,
+    R = #min{ RR : focalRead(RR) }, focalScale(L,R).
+feature(focal_terminal_relation, in_conflict(F,A)) :-
+    focalTerm("in_conflict"), protagonist(F), antagonist(A).
+feature(focal_terminal_relation, hostile(F,A)) :-
+    focalTerm("hostile"),     protagonist(F), antagonist(A).
+feature(focal_terminal_relation, tense(F,A)) :-
+    focalTerm("tense"),       protagonist(F), antagonist(A).
+feature(focal_terminal_relation, neutral(F,A)) :-
+    focalTerm("neutral"),     protagonist(F), antagonist(A).
+feature(focal_terminal_relation, talks(F,A)) :-
+    focalTerm("talks"),       protagonist(F), antagonist(A).
+feature(focal_terminal_relation, partners(F,A)) :-
+    focalTerm("partners"),    protagonist(F), antagonist(A).
+feature(focal_terminal_relation, allied(F,A)) :-
+    focalTerm("allied"),      protagonist(F), antagonist(A).
+
+% [FREE] HOW the focal quarrel closed, if it did -- war termination's
+% victory-or-negotiation distinction: the register of the pair's last
+% closing beat, standing only while no focal re-escalation follows it.
+% The value names the deciding actor:
+%   capitulation(S)  a concession-class beat -- S is the side that yielded
+%   mediated(M)      a settling beat a brokered channel preceded -- M is
+%                    the broker of the LAST channel before the close
+%   mutual           a settling beat the pair reached on its own
+%   none             no standing close -- or no on-stage quarrel at all
+% (Any prior mediation of the pair counts as the channel; the driver
+% menu's brokerSpent bookkeeping is pricing, not read-out.)
+focalCalm(TT)      :- query(t), protagonist(F), antagonist(A), pairCalm(F,A,TT).
+focalCapit(F,TT)   :- query(t), protagonist(F), antagonist(A), concilBeat(F,A,TT).
+focalCapit(A,TT)   :- query(t), protagonist(F), antagonist(A), concilBeat(A,F,TT).
+focalStorm(TT)     :- query(t), protagonist(F), antagonist(A), escBeat(F,A,TT).
+focalStorm(TT)     :- query(t), protagonist(F), antagonist(A), escBeat(A,F,TT).
+focalChannel(M,TT) :- query(t), protagonist(F), antagonist(A), brokered(M,F,A,TT).
+
+focalClose(TT, capitulation(S)) :- focalCapit(S,TT).
+channelBefore(TT)  :- focalCalm(TT), focalChannel(_,T2), T2 < TT.
+lastChannel(TT,T2) :- focalCalm(TT), channelBefore(TT),
+    T2 = #max{ TC : focalChannel(_,TC), TC < TT }.
+focalClose(TT, mediated(M)) :- lastChannel(TT,T2), focalChannel(M,T2).
+focalClose(TT, mutual)      :- focalCalm(TT), not channelBefore(TT).
+someFocalClose     :- focalClose(_,_).
+lastFocalClose(TT) :- someFocalClose, TT = #max{ T2 : focalClose(T2,_) }.
+closeUndone        :- lastFocalClose(TT), focalStorm(TM), TM > TT.
+focalStands        :- someFocalClose, not closeUndone.
+feature(settlement_mode, M)    :- query(t), lastFocalClose(TT), focalClose(TT,M),
+    not closeUndone.
+feature(settlement_mode, none) :- query(t), protagonist(_), antagonist(_),
+    not focalStands.
+
+% [FREE] the deepest OUTSIDE entry into the focal quarrel -- the
+% conflict-diffusion question: does it stay bilateral or
+% internationalize, and how deep. none < diplomatic (a brokered
+% channel) < material (aid, arms or backing to a principal) < combat
+% (joining the war itself). The value names the entrant -- the FIRST
+% country in at the deepest register, diplomatic(china) -- one per
+% telling: the deepest register wins, the earliest beat there decides,
+% and a beat carries one event. patronBeat covers join_war too, so a
+% combat entry also derives the material rung; the max keeps the
+% deepest.
+focalEntry(1,M,TT) :- focalChannel(M,TT).
+focalEntry(2,X,TT) :- query(t), patronBeat(X,B,V,TT), thirdParty(X), focalSide(B).
+focalEntry(3,X,TT) :- query(t), event4("join_war",X,V,B,P,TT), thirdParty(X), focalSide(B).
+focalEntry(3,X,TT) :- query(t), event4("join_war",X,V,B,P,TT), thirdParty(X), focalSide(V).
+someFocalEntry  :- focalEntry(_,_,_).
+deepestEntry(D) :- someFocalEntry, D = #max{ DD : focalEntry(DD,_,_) }.
+firstEntry(D,TT) :- deepestEntry(D), TT = #min{ T2 : focalEntry(D,_,T2) }.
+feature(third_party_entry, diplomatic(X)) :- query(t), firstEntry(1,TT), focalEntry(1,X,TT).
+feature(third_party_entry, material(X))   :- query(t), firstEntry(2,TT), focalEntry(2,X,TT).
+feature(third_party_entry, combat(X))     :- query(t), firstEntry(3,TT), focalEntry(3,X,TT).
+feature(third_party_entry, none) :- query(t), protagonist(_), antagonist(_),
+    not someFocalEntry.
+
+%% ---- analyst axes, parked ----------------------------------------------
+% Three more, implemented and commented out -- each earns a column, but
+% the three above are the core cut. To enrol one, uncomment its block
+% (rules AND featureAxis line); nothing else changes.
+
+% [FREE] peak_intensity -- the hottest rung ANY beat reaches (0-4).
+% Crisis bargaining treats how hot it got and where it ended as
+% independent dimensions: brinkmanship-then-settlement and a simmer
+% can share an end-state and are different scenarios.
+% featureAxis(peak_intensity).
+% feature(peak_intensity, V) :- query(t),
+%     V = #max{ 0 ; L,TT : dyad(N,_,_,TT), escalationLevel(N,L) }.
+
+% [FREE] realignment -- alliance-politics churn: how many beats redraw
+% the alignment map. The abandonment/entrapment axis the doctrine
+% family prices, read as a count.
+% featureAxis(realignment).
+% realignClass("form_alliance"). realignClass("defect_to").
+% realignClass("renounce_alliance").
+% feature(realignment, N) :- query(t),
+%     N = #count{ TT : dyad(C,_,_,TT), realignClass(C) }.
+
+% [FREE] domestic_dimension -- does domestic politics drive the board:
+% a government falls, or a coercive beat fires with unrest at home
+% behind it (the diversion driver). Diversionary-war theory's axis.
+% featureAxis(domestic_dimension).
+% domesticBeat(TT) :- event2("government_falls",_,_,TT).
+% domesticBeat(TT) :- drivenBy(TT,diversion(_)).
+% someDomesticBeat :- domesticBeat(_).
+% feature(domestic_dimension, yes) :- query(t), someDomesticBeat.
+% feature(domestic_dimension, no)  :- query(t), not someDomesticBeat.

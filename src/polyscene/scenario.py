@@ -66,11 +66,18 @@ class Scenario:
     @staticmethod
     def _value(sym):
         """A feature value as a plain Python scalar: numbers as ints,
-        task-vocabulary constants unwrapped and respelled."""
+        task-vocabulary constants unwrapped and respelled. A compound
+        value — a reading that names its participants, mediated(china)
+        — renders as name(arg, ...), every argument unwrapped the same
+        way."""
         if sym.type == SymbolType.Number:
             return sym.number
         if sym.type == SymbolType.Function and sym.name == 'constant':
             return sym.arguments[0].string.replace('_', '-')
+        if sym.type == SymbolType.Function and sym.arguments:
+            return (sym.name.replace('_', '-') + '('
+                    + ', '.join(str(Scenario._value(a))
+                                for a in sym.arguments) + ')')
         return str(sym).strip('"').replace('_', '-')
 
     @staticmethod
