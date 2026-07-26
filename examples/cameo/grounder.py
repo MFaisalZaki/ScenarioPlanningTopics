@@ -185,7 +185,7 @@ class GdeltGrounder:
     ALLIED = {frozenset(p) for p in [
         ("USA", "POL"), ("USA", "GBR"), ("USA", "FRA"), ("USA", "DEU"),
         ("USA", "CAN"), ("USA", "TUR"), ("USA", "JPN"), ("USA", "KOR"),
-        ("USA", "PHL"), ("USA", "AUS"),
+        ("USA", "PHL"), ("USA", "AUS"), ("USA", "ISR"),
         ("GBR", "FRA"), ("GBR", "POL"), ("FRA", "DEU"), ("DEU", "POL"),
         ("RUS", "BLR"), ("RUS", "PRK"),
         ("CHN", "PRK"), ("CHN", "PAK"),
@@ -200,6 +200,19 @@ class GdeltGrounder:
     # Standing wars among the usual scenario actors only; extend as
     # needed
     WAR_AGGRESSORS = {("RUS", "UKR")}
+
+    # standing rivalries the event stream undercounts: enmity that
+    # lives in arms flows and severed embassies rather than weekly
+    # headlines, so a quiet week reads 'cooperative' — and once
+    # crowned Ukraine the honest broker of a US-Iran mediation. The
+    # window verdict never reads BETTER than this floor, and no
+    # partnership is minted across the dyad. Editorial, like
+    # WAR_AGGRESSORS — extend in place; canonical sorted ISO pairs
+    RIVAL_FLOORS = {
+        ("IRN", "UKR"): 'hostile',  # Tehran arms Russia's war on
+                                    # Ukraine; Kyiv severed relations
+                                    # over the drones
+    }
 
     # standing trade partnerships: top-tier bilateral goods trade
     # (~$100B+/yr scale) or dominant-partner ties among the usual scenario
@@ -688,6 +701,12 @@ class GdeltGrounder:
             ladder[p] = verdict
             if verdict != 'neutral' and 5 * c04 >= n:
                 talks.append(p)
+        levels = ('neutral', 'tense', 'hostile', 'in-conflict')
+        for pair, floor in self.RIVAL_FLOORS.items():
+            p = tuple(sorted(pair))
+            if p in ladder and levels.index(ladder[p]) < levels.index(floor):
+                ladder[p] = floor
+            coop.discard(p)
         partners = sorted({tuple(sorted(pr)) for pr in self.TRADE_PARTNERS
                            if pr <= set(self.countries)} | coop)
         return ladder, sorted(talks), partners

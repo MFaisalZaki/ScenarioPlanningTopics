@@ -14,6 +14,7 @@ A scenario is a realistic story, not a forecast: it deliberately carries
 no probability of happening.
 """
 
+import re
 from collections import defaultdict
 
 from polyscene import Scenario
@@ -82,6 +83,28 @@ class CameoScenario(Scenario):
         'reward-reform':    "{0} lifts its sanctions on {1}, rewarding the reforms",
     }
 
+    # a second telling of an action class already on stage: the plain
+    # template repeated verbatim is the loudest tell of generated
+    # prose ("X steps in to mediate..." twice in five beats), so a
+    # repeat speaks in a variant voice that also marks the first
+    # attempt as spent. Keyed like TEMPLATES; absent means the plain
+    # template stands
+    REPEAT_TEMPLATES = {
+        'mediate':          "this time {0} steps in between {1} and {2}, reopening channels",
+        'mediate-conflict': "this time {0} brokers the wartime talks between {1} and {2}",
+        'consult':          "{0} and {1} talk again",
+        'summit':           "{0} and {1} meet again at the summit table",
+        'deescalate':       "{0} in turn steps back from confrontation with {1}",
+        'negotiate':        "{0} and {1} in turn talk their dispute back down to normal relations",
+        'skirmish':         "{0} and {1} clash again along their border",
+        'offensive':        "{0} keeps up its offensive against {1}",
+        'strike':           "{0} launches a fresh wave of strikes against {1}",
+        'impose-sanctions': "{0} imposes sanctions of its own on {1}",
+        'expel-diplomats':  "{0} in turn expels {1}'s diplomats",
+        'mobilize':         "{0} in turn masses forces against {1}",
+        'lift-sanctions':   "{0} in turn lifts its sanctions on {1}",
+    }
+
     # why a beat happens, as a leading clause — the drivenBy ledger
     # (geopolitics.lp) spoken. Keyed by reason kind; {0}, {1} are the
     # reason's prettified arguments. Ordered: when a beat carries
@@ -95,6 +118,15 @@ class CameoScenario(Scenario):
                        'form-alliance'}
 
     REASON_PHRASES = {
+        # the broker's follow-through leads the whole docket: a thaw
+        # that rides a channel a mediator just reopened says so before
+        # it cites pressure or geometry — otherwise the mediation
+        # never gets its payoff in the prose ("answering Iran's
+        # pressure" led the US climbdown while China's brokering went
+        # unthanked). geopolitics.lp spends the credit when the
+        # channel is later cut, so the clause never names a broker
+        # whose door was slammed in the meantime
+        'brokered-channel': "through the channel {0} reopened",
         'told-pressure':   "answering {0}'s pressure on the record",
         'under-sanctions': "with {0}'s sanctions biting",
         'gunpoint':        "with {0}'s forces massed",
@@ -113,14 +145,11 @@ class CameoScenario(Scenario):
         'embattled':       "with {1}'s war raging",
         'encircled':       "hemmed in on every side",
         'common-foe':      "with {0} a threat to both",
-        # follow-through outranks standing geometry: a beat that
-        # rides the story's own fabric (the channel a broker just
-        # reopened, the thread already on stage) must say so before
-        # it reaches for shared orbits or standing ties — after a
-        # settlement the pressure clauses expire (geopolitics.lp), and
-        # the fallback used to be "in China's shared orbit" for the
-        # United States
-        'brokered-channel': "through the channel {0} reopened",
+        # the thread still outranks standing geometry: a beat that
+        # rides the story's own fabric must say so before it reaches
+        # for shared orbits or standing ties — after a settlement the
+        # pressure clauses expire (geopolitics.lp), and the fallback
+        # used to be "in China's shared orbit" for the United States
         'thread':          "on the strength of what the story has opened",
         'mutual-friend':   "in {0}'s shared orbit",
         'new-leadership':  "with new leadership in {0}",
@@ -134,7 +163,7 @@ class CameoScenario(Scenario):
         'reform':          "answering {0}'s reforms",
         'strain':          "hurting at home",
         'stake':           "with the relationship a declared stake",
-        'broker-stake':    "holding stakes of its own in {1}",
+        'broker-stake':    "with interests of its own at stake in {1}",
         'broker-tie':      "trading on its standing tie to {1}",
         'broker-neighbor': "with the war on its doorstep",
         'broker-lifeline': "its own lifeline running through the conflict",
@@ -180,6 +209,33 @@ class CameoScenario(Scenario):
     # full country names that take the definite article in prose
     ARTICLE_NAMES = {'United States', 'United Kingdom', 'Netherlands',
                      'Philippines'}
+
+    # wire-copy metonyms: a country named twice in one sentence steps
+    # down to its capital on the later mentions ("With the United
+    # States' sanctions biting, Iran expels the United States's
+    # diplomats" read the same name twice in one breath). Keyed by the
+    # prettified name, article included
+    METONYMS = {
+        'the United States':  'Washington',
+        'the United Kingdom': 'London',
+        'China':              'Beijing',
+        'Russia':             'Moscow',
+        'Ukraine':            'Kyiv',
+        'Iran':               'Tehran',
+        'France':             'Paris',
+        'Germany':            'Berlin',
+        'India':              'New Delhi',
+        'Japan':              'Tokyo',
+        'Turkey':             'Ankara',
+        'Poland':             'Warsaw',
+        'Canada':             'Ottawa',
+        'South Korea':        'Seoul',
+        'North Korea':        'Pyongyang',
+        'Egypt':              'Cairo',
+        'Pakistan':           'Islamabad',
+        'Taiwan':             'Taipei',
+        'Belarus':            'Minsk',
+    }
 
     def __init__(self, task, plan, shown=None, horizon=None, cost=None):
         """The engine's digest (cost, charges, stated premise) comes
@@ -249,6 +305,23 @@ class CameoScenario(Scenario):
 
     # (_base, _sentence and _table are the engine's — inherited)
 
+    def _polish(self, text):
+        """One sentence's prose pass: later mentions of a country
+        already named step down to its capital (never a population's
+        possessor — "Iran's population" stays Iran's), and plural-form
+        names take the bare possessive apostrophe (the United States'
+        sanctions, not States's)."""
+        for name, metonym in self.METONYMS.items():
+            hits = [m.start() for m in re.finditer(
+                r'(?<![A-Za-z])' + re.escape(name)
+                + r"(?![a-z])(?!'s population)", text)]
+            for pos in reversed(hits[1:]):
+                text = text[:pos] + metonym + text[pos + len(name):]
+        for name in self.ARTICLE_NAMES:
+            if name.endswith('s'):
+                text = text.replace(name + "'s", name + "'")
+        return text
+
     # --- narration ----------------------------------------------------------
 
     def narrate(self):
@@ -271,6 +344,7 @@ class CameoScenario(Scenario):
             lines.append('  (a quiet world — no standing relations of note)')
         lines.append('The story:')
         prev_reason = None
+        told, spoken = set(), set()
         for beat, ai in enumerate(self.plan.actions, 1):
             params = [self.pretty(p) for p in ai.actual_parameters]
             base = self._base(ai.action.name)
@@ -280,18 +354,26 @@ class CameoScenario(Scenario):
             if base == 'deescalate-relief' and beat not in self.mood_settled:
                 text = ("{0} steps back from confrontation with {1} "
                         "and lifts its sanctions")
+            # an action class already told once speaks in its repeat
+            # voice, so the story never says the same sentence twice
+            if base in told:
+                text = (self.REPEAT_TEMPLATES.get((base, len(params)))
+                        or self.REPEAT_TEMPLATES.get(base) or text)
+            told.add(base)
             text = text.format(*params)
-            # one clause per beat, and never the SAME clause twice
-            # running: a campaign speaks its reason once, then holds
-            # its tongue until the reason changes
+            # one clause per beat, each fresh while the docket lasts:
+            # a clause already spoken yields to the beat's next-ranked
+            # reason, and only when every reason is spent may the top
+            # one return — never on two beats running
             reason = (None if base in self.EMBEDDED_REASON
-                      else self._reason_clause(beat))
-            if reason and reason != prev_reason:
+                      else self._reason_clause(beat, spoken, prev_reason))
+            if reason:
                 text = f'{reason}, {text}'
+                spoken.add(reason)
             prev_reason = reason
-            lines.append(f'  {beat:>2}. ' + self._sentence(text))
+            lines.append(f'  {beat:>2}. ' + self._sentence(self._polish(text)))
         if self.focal:
-            line = (f'The {self.span()} belongs to '
+            line = (f"The {self.span()}'s story centers on "
                     f'{self.pretty(self.focal)}.')
             if self.antagonists:
                 line += (' Opposite it: '
@@ -304,21 +386,29 @@ class CameoScenario(Scenario):
             lines.append(line)
         return '\n'.join(lines)
 
-    def _reason_clause(self, beat):
+    def _reason_clause(self, beat, spoken=frozenset(), prev=None):
         """The strongest drivenBy reason of a beat as a leading
-        clause, or None — one clause, not the docket."""
-        best = None
+        clause, or None — one clause, not the docket. A clause the
+        story already `spoke` yields to the beat's next-ranked fresh
+        reason; with the whole docket spent the top clause returns —
+        but never the previous beat's (`prev`), which would read as a
+        stutter."""
+        clauses = []
         for kind, *args in self.reasons.get(beat, []):
             kind = kind.replace('_', '-')
             if kind not in self.REASON_PHRASES:
                 continue
-            rank = self.REASON_ORDER.index(kind)
-            if best is None or rank < best[0]:
-                best = (rank, kind, args)
-        if best is None:
-            return None
-        _, kind, args = best
-        return self.REASON_PHRASES[kind].format(*map(self.pretty, args))
+            clauses.append((self.REASON_ORDER.index(kind),
+                            self.REASON_PHRASES[kind].format(
+                                *map(self.pretty, args))))
+        clauses.sort(key=lambda c: c[0])
+        for _, clause in clauses:
+            if clause not in spoken:
+                return clause
+        for _, clause in clauses:
+            if clause != prev:
+                return clause
+        return None
 
     def _setting(self):
         """The dynamic opening state as non-empty table sections, each

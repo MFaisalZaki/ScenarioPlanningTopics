@@ -78,8 +78,8 @@ class ScenarioEngine:
         self.horizon = horizon
 
         compilationlist  = []
-        compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
-        compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
+        # compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
+        # compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
         self.planner = PLASPPlanner(self.task, 'seq', compilationlist)
 

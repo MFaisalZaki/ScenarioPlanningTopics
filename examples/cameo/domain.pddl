@@ -283,9 +283,18 @@
   ;; effect, so the no-vacuous-steps check forbids re-pressing a
   ;; standing claim. Allies may press demands: allies quarrel below
   ;; the hostility threshold (the standing alliance-friction reading)
+  ;; ...and adversaries press them a fortiori: gating on (tense) ALONE
+  ;; made a rung of DE-escalation the precondition for stating a
+  ;; grievance, so a hostile pair could only reach an ultimatum by first
+  ;; calming down — which is how "US lifts sanctions, THEN Iran issues
+  ;; its ultimatum" became the cheapest way to punch an antagonist's
+  ;; clash ticket. The disjunct is the idiom expel-diplomats and cut-aid
+  ;; already use. (threaten keeps its (tense) gate: its effect IS the
+  ;; tense -> hostile transition, so it is the rung-climbing act.)
   (:action press-demands
     :parameters (?s ?t - country)
-    :precondition (and (tense ?s ?t) (not (demanded ?s ?t))
+    :precondition (and (or (tense ?s ?t) (hostile ?s ?t))
+                       (not (demanded ?s ?t))
                        (not (= ?s ?t)))
     :effect (demanded ?s ?t))
 

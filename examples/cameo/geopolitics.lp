@@ -342,9 +342,14 @@ chainEdge(TT,t) :- thawBeat(S,T,t), dyad(N,T,S,TT),
 thawDriver(S,T,second_front(S,U),t) :- thawBeat(S,T,t),
                                 holds2("in_conflict",S,U,t-1), U != T.
 
+% T is embattled by U, so S can afford to warm to T -- but ONLY where U
+% is not S's own friend. Unguarded, this licensed "with Israel's war
+% raging, the United States extends aid to Iran": the driver read the war
+% and never asked whose side S is on.
 thawDriver(S,T,embattled(T,U),t) :- thawBeat(S,T,t),
                              holds2("in_conflict",T,U,t-1), U != S,
-                             not holds2("initiated",T,U,t-1).
+                             not holds2("initiated",T,U,t-1),
+                             not friendlyTie(S,U,t).
 
 thawDriver(S,T,trade_tie(S,T),t)  :- thawBeat(S,T,t), holds2("partners",S,T,t-1).
 thawDriver(S,T,treaty_tie(S,T),t) :- thawBeat(S,T,t), holds2("allied",S,T,t-1).
@@ -374,10 +379,21 @@ thawDriver(S,T,reform(T),t) :- thawBeat(S,T,t), holds1("reformed",T,t-1).
 
 thawDriver(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
 
-thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t), brokerBeat(M,S,T,TT), TT < t.
-thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t), brokerBeat(M,T,S,TT), TT < t.
-chainEdge(TT,t) :- thawBeat(S,T,t), brokerBeat(_,S,T,TT), TT < t.
-chainEdge(TT,t) :- thawBeat(S,T,t), brokerBeat(_,T,S,TT), TT < t.
+% the credit names the broker whose channel the thaw actually rides:
+% a later closure of the dyad's talks SPENDS an earlier brokering
+% (Ukraine's channel, slammed shut at beat 2, cannot carry beat 4),
+% and an earlier broker never outranks a later one
+brokered(M,S,T,TT) :- brokerBeat(M,S,T,TT).
+brokered(M,S,T,TT) :- brokerBeat(M,T,S,TT).
+channelDark(S,T,t) :- holds2("talks",S,T,t-1), not holds2("talks",S,T,t).
+brokerSpent(S,T,TT,t) :- brokered(_,S,T,TT), thawBeat(S,T,t),
+                         channelDark(S,T,T2), TT < T2, T2 < t.
+brokerSpent(S,T,TT,t) :- brokered(_,S,T,TT), thawBeat(S,T,t),
+                         brokered(_,S,T,TT2), TT < TT2, TT2 < t.
+thawDriver(S,T,brokered_channel(M),t) :- thawBeat(S,T,t), brokered(M,S,T,TT),
+                                         TT < t, not brokerSpent(S,T,TT,t).
+chainEdge(TT,t) :- thawBeat(S,T,t), brokered(_,S,T,TT), TT < t,
+                   not brokerSpent(S,T,TT,t).
 
 thawDriver(S,T,strain(S),t) :- thawBeat(S,T,t), economy(S,X,t-1), X <= 1.
 unquiet("discontent"). unquiet("protesting"). unquiet("uprising"). unquiet("repressed").
@@ -489,6 +505,19 @@ implausibility(coher, groundless_campaign(S,T), t, 7) :-
     campaign(S,T,t), not adversarialStake(S,T), not pressed(S,T,t),
     not premiseCampaign(S,T).
 
+% demanding what you already have: the pair settled on stage, nothing
+% since reopened the quarrel, and S now opens a coercive demand anyway.
+% quarrelClosed already reads this direction for the DRIVER menu (a
+% closed quarrel stops justifying a thaw); until now nothing read it as a
+% PRICE, so past flip_flop's two-beat window re-escalating into a
+% settlement was free. Lands in p_coher so it cannot be paid out of
+% p_dynam's slack.
+reopened(S,T,TS,t) :- pairCalm(S,T,TS), escBeat(S,T,TM), TS < TM, TM < t.
+reopened(S,T,TS,t) :- pairCalm(S,T,TS), escBeat(T,S,TM), TS < TM, TM < t.
+settledSince(S,T,t) :- pairCalm(S,T,TS), TS < t, not reopened(S,T,TS,t).
+implausibility(coher, moot_demand(N,S,T), t, 5) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2, settledSince(S,T,t).
+
 %% ===================== dynamics: the dynam family =======================
 % every thaw-class beat steps the pair down, plus ceasefire, stand-down
 % and the capitulation folds
@@ -568,6 +597,16 @@ implausibility(rational, cross_purposes(S,U,K), t, 5) :-
 implausibility(rational, coerce_stake(S,T), t, 5) :-
     dyad(N,S,T,t), escalationLevel(N,L), L >= 2, affiliativeStake(S,T), not pressed(S,T,t).
 
+% warming to your friend's live enemy. cross_purposes above covers the
+% patron classes (arm_ally/sustain_ally/back_ally/join_war) but reads
+% warSupport, which the plain conciliatory register never enters -- so
+% provide_aid, forge_ties and form_alliance could cross a war front for
+% free. Weight 6 saturates p_rational: a story may tell this, but then
+% nothing else in the pool.
+implausibility(rational, wrong_side(N,S,T,U), t, 6) :-
+    dyad(N,S,T,t), thawClass(N), holds2("in_conflict",T,U,t-1),
+    friendlyTie(S,U,t), U != S, U != T.
+
 reliefBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
 reliefBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
 implausibility(rational, leverage_for_nothing(S,T), t, 5) :-
@@ -587,6 +626,16 @@ loudTalk(S,T,TT) :- event2("demand",S,T,TT).
 loudTalk(S,T,TT) :- event2("press_demands",S,T,TT).
 implausibility(doctrine, audience_cost(S,T), t, 5) :-
     climbDown(S,T,t), loudTalk(S,T,TT), TT >= t-3, TT < t, not hurt(S,TT,t).
+
+% the ultimatum that evaporated. audience_cost above prices the SAME
+% actor's visible climb-down; it says nothing when the loud talker never
+% climbs down because the OTHER side resolves the quarrel -- so a
+% grievance stated on the record could dissolve into a settlement at no
+% cost to the actor who staked its credibility on it. The T2 > TT guard
+% is the point: a concession the pair made BEFORE the demand cannot
+% retroactively justify it.
+gotConcession(S,T,TT) :- loudTalk(S,T,TT), concilBeat(T,S,T2), T2 > TT.
+gotConcession(S,T,TT) :- loudTalk(S,T,TT), reliefBeat(T,S,T2), T2 > TT.
 
 implausibility(doctrine, abandonment(A,B), t, 4) :-
     event2("renounce_alliance",A,B,t), holds2("in_conflict",B,C,t-1).
@@ -697,12 +746,26 @@ implausibility(dynam, loaded_gun(A,B), t, 3) :-
     query(t), pairCalm(A,B,TS), holds2("mobilized",A,B,TS),
     holds2("mobilized",A,B,t).
 
+%% ---- doctrine charge judged at the horizon -----------------------------
+% Fearon's audience cost, completed: S stated a demand on the record, the
+% pair then settled, and S never extracted a concession for it. Whole-
+% story (the settlement may fall any number of beats later), so
+% query-gated and charged at the loud beat.
+implausibility(doctrine, cheap_talk(S,T), TT, 4) :-
+    query(t), loudTalk(S,T,TT), pairCalm(S,T,TS), TS > TT,
+    not gotConcession(S,T,TT).
+
 %% ---- the supporting cast's ticket and bid ------------------------------
 hasHelped(C) :- helpBeat(C,_).
 :- query(t), supporter(C), not hasHelped(C).
 engagedSupporter(C) :- supporter(C), spineHelp(C,_).
 :- query(t), electedSupporter(C), not engagedSupporter(C).
 #maximize { 2@3,C : engagedSupporter(C) }.
+% ...and a per-beat term, mirroring the antagonist's answeredSpine: with
+% the C-keyed bid alone, three supporter beats scored exactly what one
+% did, so a broker could open a channel in beat 1 and vanish. Keyed on
+% (C,TT) -- O(cast x horizon), not the 4-tuple the note below warns about.
+#maximize { 1@3,C,TT : spineHelp(C,TT) }.
 
 %% ---- diversity features: the topic's tonal axes ------------------------
 % The engine's features.lp carries the generic axes and #shows
