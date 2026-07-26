@@ -33,6 +33,14 @@ class CameoTopic(Topic):
     #: the voice: news-style prose, roles, drivenBy clauses
     scenario_class = CameoScenario
 
+    #: this topic's own vocabulary tables, so `Topic.check()` catches a
+    #: typo in them too — the engine's own read-backs (holds1/holds2,
+    #: event1..4, numval) it finds without being told
+    fluent_predicates = ('tieRel', 'ladderRank', 'pressureMark', 'tieFluent')
+    class_predicates = ('thawClass', 'talkClass', 'settlingClass',
+                        'concessionClass', 'gateWeight', 'sustainedClass',
+                        'symmetricClass', 'brokerSymClass', 'dyadExempt')
+
     def __init__(self, countries, as_of=None, history_weeks=26, spread=()):
         """The window.
 

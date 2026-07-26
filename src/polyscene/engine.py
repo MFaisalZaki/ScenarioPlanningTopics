@@ -14,6 +14,7 @@ constant. Everything world-shaped arrives through the Topic.
 """
 
 import os
+import warnings
 
 import clingo
 import clingo.script
@@ -58,6 +59,17 @@ class ScenarioEngine:
                  for p in map(str, self.topic.encodings)]
         return engine + topic
 
+    @staticmethod
+    def _report(problems):
+        """Surface Topic.check()'s findings as one warning per dead
+        citation, each carrying the file and line so it is actionable
+        from the terminal it appears in."""
+        for path, line, citation, why in problems:
+            warnings.warn(
+                f'{os.path.basename(path)}:{line}: {citation} — {why}. '
+                f'The rule grounds but can never fire.',
+                stacklevel=4)
+
     # --- compilation ------------------------------------------------------
 
     def _compile(self, task, horizon):
@@ -68,6 +80,17 @@ class ScenarioEngine:
 
         self.task = task
         self.horizon = horizon
+
+        # the topic's own sanity check, run before anything is compiled:
+        # a read-back that names a fluent the domain does not have, or
+        # reads one at the wrong arity, grounds cleanly and fires NEVER.
+        # Nothing downstream can notice -- clingo is right to accept the
+        # rule and the solver is right to find a model -- so the only
+        # symptom would be a charge that silently never applies. WARN
+        # rather than raise: the check is a cross-reference, not a
+        # proof, and a topic is entitled to run with a dead rule in it
+        # if that is what its author wants.
+        self._report(self.topic.check(self.task))
 
         self.planner = PLASPPlanner(self.task, 'seq', [])
 

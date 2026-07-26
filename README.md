@@ -39,12 +39,16 @@ src/polyscene/          the engine
   encodings/*.lp        the engine itself — 13 rule groups
   engine.py             ScenarioEngine: compile → load → ground → solve,
                         once per telling under a spread
-  topic.py              the Topic ABC — the extension point
+  topic.py              the Topic ABC — the extension point, and
+                        Topic.check(), the seam's own sanity check
   scenario.py           Scenario, the engine's half of the model digest,
                         and ScenarioSet, a run's tellings read together
 examples/
   toy/                  three firms, seven moves — the genericity proof
   cameo/                the same shape at full size: last week's news, via GDELT
+  macrofin/             a second full-size world: a funding squeeze,
+                        grounded in live BIS and World Bank series
+                        as of a chosen quarter
 ```
 
 ## Try it
@@ -65,7 +69,11 @@ venv/bin/python examples/cameo/main.py --gdelt USA CHN RUS UKR POL BLR
 To see what a topic actually costs to build — what the engine supplies
 and what geopolitics had to write itself — read
 [`examples/cameo/TUTORIAL.md`](examples/cameo/TUTORIAL.md), which walks
-one real run end to end.
+one real run end to end. Then
+[`examples/macrofin/TUTORIAL.md`](examples/macrofin/TUTORIAL.md) does the
+same for a *second* full-size world, and answers the sharper question:
+having built one, does the next come cheaper, and does the engine bend?
+(It did not.)
 
 ## The two halves
 
@@ -84,6 +92,28 @@ Because the read-backs are declared `#defined`, dropping an engine layer
 makes a topic's dependent rules go *quiet* rather than fail to ground.
 You can withdraw the premise license by not loading `abduction.lp`, and
 everything still works.
+
+That property has a price, and `Topic.check()` is what pays it. A typo
+goes quiet in exactly the same way a withdrawn layer does:
+`holds1("pegged", C, t-1)` against a *binary* fluent grounds cleanly,
+fires never, and costs nothing — no error, no UNSAT, just a charge that
+silently never applies. Nothing downstream can tell, because clingo is
+right to accept the rule and the solver is right to find a model. So the
+engine cross-references every read-back (`holds1`/`holds2`, `event1..4`,
+`numval`) against the compiled task, by name **and by arity**, on every
+compile, and warns with a file and a line. It is generic for the same
+reason the seam is: those read-backs mean the same thing in every topic.
+
+It runs itself, on every compile, in every topic — there is no separate
+lint pass to remember. A warning is the right default (a topic is
+entitled to a dead rule if that is what its author wants), and one flag
+turns it into a gate:
+
+```sh
+# any topic, any invocation; the check runs before the task is compiled,
+# so this costs a ground() and exits non-zero on the first dead citation
+venv/bin/python -W error::UserWarning examples/macrofin/main.py --horizon 1
+```
 
 The contract is declared in `src/polyscene/encodings/interface.lp`,
 which lists every predicate a topic may supply and every engine
@@ -179,8 +209,11 @@ Most changes touch one layer.
 
 **A new world** — write a `Topic`: a PDDL domain, a `.lp` file of rules,
 `ground()` and `facts()`. Nothing in `src/polyscene/` changes. See
-[`examples/toy/`](examples/toy/) for a small worked one and
-[`examples/cameo/`](examples/cameo/) for the same shape at full size.
+[`examples/toy/`](examples/toy/) for a small worked one,
+[`examples/cameo/`](examples/cameo/) for the same shape at full size, and
+[`examples/macrofin/`](examples/macrofin/) for a second full-size world —
+which is also the evidence for the genericity claim, since it was built
+against the engine without changing a line of it.
 
 **A different standing question** — each objective lives in the module
 that owns its concern: `roles.lp` (@4 depth, @3 the spine),
@@ -240,6 +273,17 @@ remains, in the order it should happen:
   weeks indicts the budgets. Add one blind ablation study: full
   system vs one-family-off, pairwise human preference — every
   family earns its complexity or loses it.
+  **Do this on `macrofin` first, not on `cameo`**, and the
+  groundwork is now in place. The blocker has always been that the
+  realized window must exist as typed beats, and for news that
+  means hand-coding it; `MacrofinGrounder` already builds a
+  vintage-correct board from BIS and World Bank series for any
+  quarter (`--bis TR ES US DE GB --as-of 2018-Q2`), which is
+  exactly the as-of grounding a backtest needs. What remains is the
+  two vendored sources — IMF iMaPP for the typed action stream and
+  Laeven–Valencia for the crisis dating — after which replaying
+  Iceland 2008, Ireland 2010, Cyprus 2013 or Sri Lanka 2022 as
+  candidate tellings is a script rather than a research programme.
 - [x] **Diversity: from the best story to the space of stories**
   (landed 2026-07-26). The analyst's question is a portfolio of k
   genuinely different plausible futures, not the argmax. 18 axes are
@@ -265,7 +309,9 @@ remains, in the order it should happen:
   version: real recorded weeks must score ordinary under the
   families while shuffled weeks score badly, and the constants
   that best separate them win. The cross-week campaign generates
-  exactly this data.
+  exactly this data — and on `macrofin` the same experiment is a
+  shuffle of a country's own iMaPP instrument sequence, which needs
+  no campaign to produce.
 - [x] **Engineering hygiene** (landed 2026-07-22): the `--ledger`
   sidecar (machine-readable cost/roles/drivers/charges — the
   campaign's triage instrument) and question-stamped dump names.

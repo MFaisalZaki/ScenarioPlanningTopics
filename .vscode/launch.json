@@ -2,7 +2,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "dev",
+            "name": "cameo",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/examples/cameo/main.py",

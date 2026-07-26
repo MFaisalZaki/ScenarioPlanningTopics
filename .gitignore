@@ -220,6 +220,7 @@ found_plans/
 # the GDELT download cache — location follows the grounder, so match
 # it anywhere rather than pinning a path (226MB and rebuildable)
 gdelt-cache/
+bis-cache/
 
 src/scenarios.json
 # app runtime state (job results, sqlite)
