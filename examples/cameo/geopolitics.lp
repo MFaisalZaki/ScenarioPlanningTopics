@@ -807,7 +807,7 @@ feature(terminal_sign, G) :- query(t),
 % way a scenario exercise is briefed -- how the focal quarrel ends, how
 % it closed, who else stepped in. Each maps to a named IR question the
 % way the doctrine family's charges do. Values are compound terms
-% naming their participants -- mediated(china), tense(F,A) -- which
+% naming their participants -- mediated(M,F,A), tense(F,A) -- which
 % the engine's Scenario._value renders unwrapped; spreading on an axis
 % therefore also separates tellings that differ only on WHO fills the
 % reading, which is the analyst's notion of different too. Same
@@ -863,8 +863,12 @@ feature(focal_terminal_relation, allied(F,A)) :-
 % closing beat, standing only while no focal re-escalation follows it.
 % The value names the deciding actor:
 %   capitulation(S)  a concession-class beat -- S is the side that yielded
-%   mediated(M)      a settling beat a brokered channel preceded -- M is
-%                    the broker of the LAST channel before the close
+%   mediated(M,F,A)  a settling beat a brokered channel preceded -- M is
+%                    the broker of the LAST channel before the close,
+%                    F and A the pair it brokered (protagonist first,
+%                    the focal_terminal_relation convention, so the
+%                    column reads self-contained when the roles vary
+%                    across tellings)
 %   mutual           a settling beat the pair reached on its own
 %   none             no standing close -- or no on-stage quarrel at all
 % (Any prior mediation of the pair counts as the channel; the driver
@@ -880,7 +884,8 @@ focalClose(TT, capitulation(S)) :- focalCapit(S,TT).
 channelBefore(TT)  :- focalCalm(TT), focalChannel(_,T2), T2 < TT.
 lastChannel(TT,T2) :- focalCalm(TT), channelBefore(TT),
     T2 = #max{ TC : focalChannel(_,TC), TC < TT }.
-focalClose(TT, mediated(M)) :- lastChannel(TT,T2), focalChannel(M,T2).
+focalClose(TT, mediated(M,F,A)) :- lastChannel(TT,T2), focalChannel(M,T2),
+    protagonist(F), antagonist(A).
 focalClose(TT, mutual)      :- focalCalm(TT), not channelBefore(TT).
 someFocalClose     :- focalClose(_,_).
 lastFocalClose(TT) :- someFocalClose, TT = #max{ T2 : focalClose(T2,_) }.
@@ -895,12 +900,20 @@ feature(settlement_mode, none) :- query(t), protagonist(_), antagonist(_),
 % conflict-diffusion question: does it stay bilateral or
 % internationalize, and how deep. none < diplomatic (a brokered
 % channel) < material (aid, arms or backing to a principal) < combat
-% (joining the war itself). The value names the entrant -- the FIRST
-% country in at the deepest register, diplomatic(china) -- one per
-% telling: the deepest register wins, the earliest beat there decides,
-% and a beat carries one event. patronBeat covers join_war too, so a
-% combat entry also derives the material rung; the max keeps the
-% deepest.
+% (joining the war itself). The value names the entrant AND the side
+% the entry served -- the FIRST country in at the deepest register,
+% one per telling: the deepest register wins, the earliest beat there
+% decides, and a beat carries one event. patron-of-the-protagonist and
+% patron-of-the-antagonist are opposite scenarios, so material and
+% combat carry the principal too:
+%   diplomatic(M,F,A)     M brokered a channel between the pair -- no
+%                         side to name (a broker serves both); F and A
+%                         protagonist-first, the mediated convention
+%   material(X,B)         X aided, armed or backed principal B
+%   combat(X,B)           X joined the war for principal B
+%   combat(X,against(V))  X joined a war ON principal V for an outsider
+% patronBeat covers join_war too, so a combat entry also derives the
+% material rung; the max keeps the deepest.
 focalEntry(1,M,TT) :- focalChannel(M,TT).
 focalEntry(2,X,TT) :- query(t), patronBeat(X,B,V,TT), thirdParty(X), focalSide(B).
 focalEntry(3,X,TT) :- query(t), event4("join_war",X,V,B,P,TT), thirdParty(X), focalSide(B).
@@ -908,9 +921,14 @@ focalEntry(3,X,TT) :- query(t), event4("join_war",X,V,B,P,TT), thirdParty(X), fo
 someFocalEntry  :- focalEntry(_,_,_).
 deepestEntry(D) :- someFocalEntry, D = #max{ DD : focalEntry(DD,_,_) }.
 firstEntry(D,TT) :- deepestEntry(D), TT = #min{ T2 : focalEntry(D,_,T2) }.
-feature(third_party_entry, diplomatic(X)) :- query(t), firstEntry(1,TT), focalEntry(1,X,TT).
-feature(third_party_entry, material(X))   :- query(t), firstEntry(2,TT), focalEntry(2,X,TT).
-feature(third_party_entry, combat(X))     :- query(t), firstEntry(3,TT), focalEntry(3,X,TT).
+feature(third_party_entry, diplomatic(M,F,A)) :- query(t), firstEntry(1,TT), focalEntry(1,M,TT),
+    protagonist(F), antagonist(A).
+feature(third_party_entry, material(X,B)) :- query(t), firstEntry(2,TT), focalEntry(2,X,TT),
+    patronBeat(X,B,_,TT), focalSide(B).
+feature(third_party_entry, combat(X,B))   :- query(t), firstEntry(3,TT), focalEntry(3,X,TT),
+    event4("join_war",X,_,B,_,TT), focalSide(B).
+feature(third_party_entry, combat(X,against(V))) :- query(t), firstEntry(3,TT), focalEntry(3,X,TT),
+    event4("join_war",X,V,B,_,TT), focalSide(V), not focalSide(B).
 feature(third_party_entry, none) :- query(t), protagonist(_), antagonist(_),
     not someFocalEntry.
 

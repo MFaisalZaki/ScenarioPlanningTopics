@@ -160,6 +160,13 @@ class ScenarioEngine:
     # --- solving ----------------------------------------------------------
 
     def outcome(self, budget=None, k=1):
+        """Generate the run's ScenarioSet: one telling, or k distinct
+        ones when the topic asked for a spread. `budget` is seconds of
+        solving PER ROUND — each scenario gets its own allowance, so a
+        k-scenario run may take up to k budgets. A round the budget cuts
+        short keeps its incumbent (optimality_proven False) and the
+        enumeration moves on: under a spread the ask is distinctness,
+        and an admissible unproven telling still answers it."""
         k = k or 1
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
@@ -179,14 +186,15 @@ class ScenarioEngine:
                     handle.cancel()
 
             if best is None:
-                break   # UNSAT: every admissible behaviour is told
+                break   # UNSAT (every admissible behaviour is told), or
+                        # the budget ran out before this round's first model
             # the model-level flag is always False here: on_model fires when
             # an improving model is FOUND, the proof runs after it. A round
             # that finished within budget is itself the proof
             best.optimality_proven = in_time
             found.append(best)
-            if not in_time or not best.behaviour:
-                break   # budget spent, or no spread: nothing to ban
+            if not best.behaviour:
+                break   # no spread: nothing to ban, nothing to enumerate
             with self.ctl.backend() as backend:
                 backend.add_rule([], [backend.add_atom(s) for s in best.behaviour])
 

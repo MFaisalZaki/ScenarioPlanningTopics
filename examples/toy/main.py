@@ -73,7 +73,7 @@ if __name__ == '__main__':
     p.add_argument('--ledger', action='store_true',
                    help='write the solve\'s machine-readable account beside the dump')
     p.add_argument('--budget', type=float, default=60.0,
-                   help='seconds of solving (default 60)')
+                   help='seconds of solving per scenario round (default 60)')
     p.add_argument('--spread', nargs='+', metavar='AXIS',
                    help='generate MANY scenarios, each distinct on these '
                         'feature axes (featureAxis/1: story_length, '

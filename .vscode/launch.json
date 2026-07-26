@@ -16,7 +16,7 @@
                 "--budget", "300",
                 "--history-weeks", "0",
                 "--scenarios", "3",
-                "--spread", "story_length", "protagonist", "antagonist"
+                "--spread", "focal_terminal_relation", "settlement_mode", "third_party_entry"
             ]
         }
     ]
