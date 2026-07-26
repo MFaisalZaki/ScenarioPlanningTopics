@@ -77,11 +77,11 @@ class ScenarioEngine:
         self.task = task
         self.horizon = horizon
 
-        compilationlist  = []
+        # compilationlist  = []
         # compilationlist += [["up_quantifiers_remover", CompilationKind.QUANTIFIERS_REMOVING]]
         # compilationlist += [["up_disjunctive_conditions_remover", CompilationKind.DISJUNCTIVE_CONDITIONS_REMOVING]]
 
-        self.planner = PLASPPlanner(self.task, 'seq', compilationlist)
+        self.planner = PLASPPlanner(self.task, 'seq', [])
 
         # scenario-core.lp substitutes an at-most-one pacing choice for the
         # vendored planner's exactly-one-action rule
@@ -98,25 +98,16 @@ class ScenarioEngine:
         # that still solve and still look plausible.
         head = lambda term: getattr(term, 'head', None) or ''
         all_terms = list(self.planner.encoding_terms())
-        to_strip = [t for t in all_terms
-                    if '{' in head(t) and 'occurs' in head(t)]
-        if len(to_strip) != 1:
-            raise RuntimeError(
-                "sequential-horizon strip: expected exactly ONE exactly-one "
-                "occurs choice rule to remove, found {}. The vendored planner "
-                "encoding (aspplanners sequential-horizon.lp) may have changed "
-                "shape; the engine's pacing layer depends on this strip. "
-                "Matched heads: {}".format(
-                    len(to_strip), [str(t) for t in to_strip]))
-        terms = [t for t in all_terms if t not in to_strip]
+        to_strip  = list(filter(lambda t: '{' in head(t) and 'occurs' in head(t), all_terms))
+        assert len(to_strip) == 1, "sequential-horizon strip: expected at most ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners sequential-horizon.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
+        terms = list(filter(lambda t: not t in to_strip, all_terms))
 
         topic_facts = self.topic.facts(self.task)
         base_terms = '\n'.join(map(str, terms))
         encoding_sections = []
         for name, path in self.encoding_files():
             with open(path) as f:
-                encoding_sections += ['', f'%% ------- {name} -------',
-                                      f.read()]
+                encoding_sections += ['', f'%% ------- {name} -------', f.read()]
 
         self.lp_program = '\n'.join((
             f'%% Complete logic program of polyscene '
@@ -169,30 +160,20 @@ class ScenarioEngine:
         # the telling to the ACTIVE horizon). outcome() then deepens
         # by flipping the query externals stage by stage; learned
         # clauses carry across the solves
-        self._stages = (list(range(min(self.FIRST_STAGE, horizon), horizon,
-                                   self.STAGE_STRIDE)) + [horizon])
         parts  = [('base', [])]
         parts += [('step', [clingo.Number(t)]) for t in range(1, horizon + 1)]
-        parts += [('check', [clingo.Number(s)]) for s in self._stages]
+        parts += [('check', [clingo.Number(s)]) for s in [horizon]]
         self.ctl.ground(parts)
-        self._queried = None
 
-    def _advance(self, to):
-        """Aim the query external at horizon `to` (dark everywhere
-        else): the active stage of the incremental deepening."""
-        if to == self._queried:
-            return
-        if self._queried is not None:
-            self.ctl.assign_external(
-                clingo.Function('query', [clingo.Number(self._queried)]),
-                False)
-        self.ctl.assign_external(
-            clingo.Function('query', [clingo.Number(to)]), True)
-        self._queried = to
+        # now check if we need to append features list.
+        axes = set(map(lambda sa: str(sa.symbol.arguments[0]), self.ctl.symbolic_atoms.by_signature('spreadAxis', 1)))
+        assert len(set(self.topic.spread) - axes) == 0, f"topic {self.topic.name!r} asked to spread on {set(self.topic.spread) - axes} — axes this program does not declare (featureAxis/1): {sorted(axes)}"
+        for e in [clingo.Function('spreadAxis', [clingo.parse_term(a)]) for a in self.topic.spread]:
+            self.ctl.assign_external(e, True)
 
     # --- solving ----------------------------------------------------------
 
-    def outcome(self, budget=None, k=None, validate=True):
+    def outcome(self, budget=None, k=1):
         """The scenarios the instance generates, as a ScenarioSet —
         a sequence, cheapest first, empty when the instance admits no
         sound telling within `budget`, and able to state the board once
@@ -239,83 +220,18 @@ class ScenarioEngine:
         each deeper stage may only better it. (A spread solve is a
         single stage at the full horizon: with the tiers down there is
         nothing to deepen toward.)"""
-        spread = tuple(self.topic.spread)
-        conf = self.ctl.configuration.solve
-        stages, saved, ext = self._stages, [], []
-        k = k or (None if spread else 1)
-        if spread:
-            axes = {str(sa.symbol.arguments[0]) for sa in
-                    self.ctl.symbolic_atoms.by_signature('spreadAxis', 1)}
-            unknown = [a for a in spread if a not in axes]
-            if unknown:
-                raise ValueError(
-                    f'topic {self.topic.name!r} asked to spread on {unknown} '
-                    f'— axes this program does not declare (featureAxis/1): '
-                    f'{sorted(axes)}')
-            ext = [clingo.Function('spreadAxis', [clingo.parse_term(a)])
-                   for a in spread]
-            # both restored in the finally below, so the same engine can
-            # still tell single stories afterwards
-            saved = [(key, getattr(conf, key))
-                     for key in ('models', 'project', 'opt_mode')]
-            for e in ext:
-                self.ctl.assign_external(e, True)
-            conf.models = str(k or 0)
-            conf.project = 'project'
-            conf.opt_mode = 'ignore'
-            stages = [self.horizon]
-
+        
         found = []
-        deadline = time.monotonic() + budget if budget is not None else None
-        try:
-            for i, s in enumerate(stages):
-                self._advance(s)
-                # the early stages are INSURANCE — a complete telling in
-                # hand, cheaply — so they share half the remaining budget
-                # and the full horizon gets everything left: the deep
-                # search is the point, the shallow ones its safety net
-                remaining = (None if deadline is None else
-                             max(deadline - time.monotonic(), 0.0))
-                stop = (remaining if s == self.horizon or remaining is None
-                        else remaining / (2 * (len(stages) - i)))
-                if stop is not None:
-                    stop += time.monotonic()
-                with self.ctl.solve(yield_=True, async_=True) as handle:
-                    while True:
-                        handle.resume()
-                        wait = (None if stop is None
-                                else max(stop - time.monotonic(), 0.0))
-                        if not handle.wait(wait):
-                            handle.cancel()
-                            break
-                        model = handle.model()
-                        if model is None:
-                            break
-                        shown = model.symbols(shown=True)
-                        found.append(self.topic.scenario_class(
-                            self.task, self.planner._extract_plan(shown),
-                            shown, horizon=self.horizon,
-                            cost=list(model.cost)))
-                        # the cap counts FINISHED tellings, and under the
-                        # tiers only the proven optimum is one — the models
-                        # before it are drafts of that same story, kept for
-                        # the runners-up and for the stage that runs out of
-                        # budget mid-improvement
-                        if model.optimality_proven or (not model.cost
-                                                       and len(found) == k):
-                            break
-        finally:
-            for key, value in saved:
-                if value is not None:
-                    setattr(conf, key, value)
-            for e in ext:
-                self.ctl.assign_external(e, False)
+        self.ctl.configuration.solve.models    = k
+        self.ctl.configuration.solve.project   = 'project'
+        self.ctl.configuration.solve.enum_mode = 'record'
+        self.ctl.assign_external( clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
-        found = sorted(found, key=lambda s: s.cost)[:k]
-        if validate:
-            for scenario in found:
-                ok, reason = self.topic.validate(self.planner, scenario)
-                if not ok:
-                    raise RuntimeError(
-                        f'ASP model failed UP validation: {reason}')
-        return ScenarioSet(found, spread=spread)
+        def _collect(m):
+            found.append(self.topic.scenario_class(
+                self.task, self.planner._extract_plan(m.symbols(shown=True)),
+                m, horizon=self.horizon,
+                cost=list(m.cost)))
+            
+        self.ctl.solve(on_model=_collect)
+        return ScenarioSet(sorted(found, key=lambda s: s.cost)[:k], spread=self.topic.spread)

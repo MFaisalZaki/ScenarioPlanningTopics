@@ -14,7 +14,9 @@
                 "--gdelt", "USA", "CHN", "RUS", "UKR", "IRN", "ISR",
                 "--horizon", "5",
                 "--budget", "300",
-                "--history-weeks", "0"
+                "--history-weeks", "0",
+                "--scenarios", "3",
+                "--spread", "story_length", "protagonist"
             ]
         }
     ]

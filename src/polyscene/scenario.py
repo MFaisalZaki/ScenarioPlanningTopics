@@ -27,7 +27,7 @@ from clingo import SymbolType
 
 class Scenario:
 
-    def __init__(self, task, plan, shown=None, horizon=None, cost=None):
+    def __init__(self, task, plan, model=None, horizon=None, cost=None):
         """task and plan carry the world and its events; `shown` is the
         solver model's shown symbols, digested HERE — the caller hands
         over the model and the scenario computes what it wants from it.
@@ -37,7 +37,8 @@ class Scenario:
         self.plan = plan
         self.horizon = horizon      # the window length in beats
         self.cost = list(cost or [])
-        self.shown = list(shown or [])
+        self.optimality_proven = model.optimality_proven
+        self.shown = list(model.symbols(shown=True) or [])
 
         # the implausibility charges, for the ledger: every
         # (family, reason, beat, weight) the story paid
@@ -229,21 +230,13 @@ class ScenarioSet:
         axis — the spread axes (starred) and any other that varies,
         which is what makes the table readable when a program declares a
         dozen. `every_axis` keeps the constant ones too."""
-        wanted = [axis for axis in self.features()
-                  if every_axis or axis in self.spread
-                  or axis in self.varying()]
+        wanted = list(filter(lambda e: e in self.spread, self.features()))
         if not self.scenarios or not wanted:
             return ''
         columns = self.features()
-        headers = ['Scenario'] + [a + ('*' if a in self.spread else '')
-                                  for a in wanted]
-        rows = [[i] + ['·' if columns[a][i - 1] is None else columns[a][i - 1]
-                       for a in wanted]
-                for i in range(1, len(self) + 1)]
+        headers = ['Scenario'] + wanted
+        rows = [[i] + ['·' if columns[a][i - 1] is None else columns[a][i - 1] for a in wanted] for i in range(1, len(self) + 1)]
         lines = self.scenarios[0]._table(headers, rows)
-        if self.spread:
-            lines.append('  * the axes the tellings were asked to differ '
-                         'on; the rest vary of their own accord')
         return '\n'.join(lines)
 
     # --- narration --------------------------------------------------------
