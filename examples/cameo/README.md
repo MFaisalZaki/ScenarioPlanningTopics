@@ -15,6 +15,12 @@ No probability is attached, by design. The story is *admissible* against
 the record and the archive, sound as a telling, maximal in stakes and
 breadth; its probability the engine deliberately does not compute.
 
+> **New here?** [`TUTORIAL.md`](TUTORIAL.md) walks one real run end to
+> end — the window of 2026-07-26, six countries, five scenarios — and
+> shows where every sentence came from: what we wanted, what the generic
+> engine already gave us, and what geopolitics had to build itself. This
+> file is the reference; that one is the story.
+
 ## What this example demonstrates
 
 Everything a `Topic` has to supply, at full size:
@@ -24,7 +30,7 @@ Everything a `Topic` has to supply, at full size:
 | `domain` | `domain.pddl` — 54 actions abstracting CAMEO: demand, threaten, impose-sanctions, attack, occupy, liberate, ceasefire, form-alliance, summit, protest, government-falls, … |
 | `encodings` | `geopolitics.lp` — the escalation ladder, the doctrine family, the family→pool map and caps, the `drivenBy` narration ledger |
 | `ground()` | `grounder.py` — downloads GDELT, aggregates per dyad, classifies every pair onto the ladder, writes it all into the task's init state |
-| `facts()` | `topic.py` — the observed counts the rules read: `observable/3`, `observed/4`, `rootRate/2`, `driftRate/2`, `motive/3` |
+| `facts()` | `topic.py` — the tables and counts the rules read: `observable/3`, `escalationLevel/2`, `severity/2` (from `tables.py`) and `observed/4`, `rootRate/2`, `driftRate/2`, `motive/3` (from the window) |
 | `scenario_class` | `narration.py` — the voice: news-style prose, the opening-state tables, whose window it was |
 
 `tables.py` holds the three lookup tables that say how each action reads
@@ -94,7 +100,7 @@ all smoothing, blending and weighting is the encodings' business:
 
 ```sh
 ./setup.sh          # from the repo root: venv + ASPPlanner + polyscene (editable)
-venv/bin/python examples/cameo/main.py --gdelt USA CHN RUS UKR POL BLR
+venv/bin/python examples/cameo/main.py --gdelt USA CHN RUS UKR IRN ISR --horizon 7 --budget 500 --history-weeks 26 --scenarios 3 --spread focal_terminal_relation settlement_mode third_party_entry
 ```
 
 Or drive it directly, which is all `main.py` does:
@@ -116,11 +122,11 @@ print(stories.narrate())                        # here; many for a topic
 | `--gdelt C1 C2 …` | the grounded world (ISO-3 codes or full names) |
 | `--as-of YYYY-MM-DD` | anchor the week historically — reproducible from the cache |
 | `--horizon N` | story length in beats — each beat is a week (a maximum, not a quota; default 5, ~13 = one quarter is the practical ceiling) |
-| `--history-weeks N` | weeks of archive behind the data-derived rates — per-root rarity and the ladder drift gate (default 26; 0 skips the walk; the first walk downloads, the aggregates cache makes reruns instant) |
+| `--history-weeks N` | weeks of archive behind the data-derived rates — per-root rarity and the ladder drift gate (CLI default 0: no walk, rarity priced from the instance week alone. `CameoTopic`'s own default is 26, so code-driven runs walk. The first walk downloads; the aggregates cache makes reruns instant) |
 | `--ledger` | write the solve's machine-readable account next to the dump (`<stamp>.ledger.json`): cost vector, roles, premise, per-beat drivers, every implausibility charge |
-| `--budget S` | seconds of solving (default 300), split across the deepening stages |
-| `--spread AXIS …` | generate MANY scenarios, each distinct on these feature axes — diversity is subjective, so the axes are yours to pick from the program's `featureAxis/1` table (7 engine axes in `features.lp`, 5 tonal axes here in `geopolitics.lp`). The encoding's `behaviour/2` rule unifies the chosen axes' values and its `#project` directive has the solver enumerate distinct assignments; the story tiers stand down, admissibility (implausibility budget included) still gates every telling |
-| `--scenarios K` | with `--spread`: stop after K distinct-behaviour scenarios (default: all of them, within `--budget`) |
+| `--budget S` | seconds of solving PER SCENARIO (default 300) — with `--spread`, every round gets its own allowance, so K scenarios may take up to K budgets |
+| `--spread AXIS …` | generate MANY scenarios, each distinct on these feature axes — diversity is subjective, so the axes are yours to pick from the program's `featureAxis/1` table (7 engine axes in `features.lp`, 8 here in `geopolitics.lp`: 5 tonal + 3 analyst-facing). The encoding's `behaviour/2` rule unifies the chosen axes' values into the telling's fingerprint; the engine then forbids that fingerprint and re-solves. The objectives do **not** stand down — each scenario is the best story left on unseen axis values, and admissibility (implausibility budget included) gates every one |
+| `--scenarios K` | with `--spread`: stop after K distinct-behaviour scenarios (default: all of them, within `--budget`). Without `--spread` there is nothing to enumerate — one story, and K is ignored |
 
 The assumption license needs no flag: `abduction.lp` stands while it
 is loaded (rename it out of the package's `encodings/` to withdraw it), and a premise
@@ -157,10 +163,14 @@ says exactly that:
 %% Complete logic program of polyscene [topic: cameo] (horizon 5).
 %% Directly runnable — `clingo <this file>` (a python-enabled clingo build):
 %% the #script main in the runtime.lp section grounds base, step(1..horizon),
-%% check(horizon), raises the query(horizon) external and solves — the same
-%% multi-shot protocol the driver runs. ...
+%% check(horizon), raises the query(horizon) external and solves the full
+%% horizon in one shot — the same solve the driver runs. ...
 #const horizon=5.
 ```
+
+The dump reproduces ONE story — the driver's first round. A `--spread`
+run's later scenarios come from re-solving with earlier fingerprints
+banned, which lives in the driver, not in the file.
 
 With a real clingo binary (e.g. `conda install -c potassco clingo`)
 that is literally `clingo sandbox/2026-07-18.lp`. The pip wheel ships

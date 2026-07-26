@@ -52,7 +52,10 @@ beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 :- query(t), t >= min_len, not acted(min_len).
 :- query(t), t <  min_len, not acted(t).
 
-% the telling ends at the ACTIVE horizon: the driver grounds several
-% check horizons at once (incremental deepening), and a beat beyond
-% the queried horizon would escape every family's judgment
+% the telling ends at the QUERIED horizon: the story is judged at
+% whichever horizon query/1 raises, and a beat past it would escape
+% every family's check(t) judgment. The driver grounds one check
+% instantiation, at the horizon, so today the guard is belt-and-braces
+% -- but it is what lets check(t) be instantiated at several horizons
+% at all (a deepening driver, or a dump grounded wider than it queries)
 :- query(t), occurs(_,TT), TT > t.

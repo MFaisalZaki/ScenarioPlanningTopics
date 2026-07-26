@@ -6,10 +6,10 @@
 %% world it reads through interface.lp; this file supplies those
 %% predicates and then keeps:
 %%   * the content HALVES of the shape families whose STRUCTURE the
-%%     engine hoisted: coher's capitulation/groundless_campaign,
-%%     dynam's flip_flop/truce_broken/blitz_peace/dangling/loaded_gun,
-%%     rational's actor-consistency charges, and the whole conciliation
-%%     driver menu
+%%     engine hoisted: coher's capitulation/groundless_campaign/
+%%     moot_demand/prop_mediation, dynam's flip_flop/truce_broken/
+%%     blitz_peace/dangling/loaded_gun, rational's actor-consistency
+%%     charges, and the whole conciliation driver menu
 %%   * the IR-doctrine family entire -- Zartman ripeness, Fearon
 %%     audience costs, Leeds alliance reliability, George coercive
 %%     diplomacy: named theories with no domain-independent analog,
@@ -18,6 +18,9 @@
 %%   * the abduction MENU and its rebuttals (the mechanism is engine's)
 %%   * the budget POOLS: the engine sums implausibility per pool, this
 %%     file declares which family lands in which pool and the caps
+%%   * eight diversity AXES of its own (features.lp carries the seven
+%%     generic ones and the behaviour contract): five tonal, three
+%%     analyst-facing. Pure read-out, like the engine's
 %%
 %% Swap this file to retarget the engine; the polyscene encodings
 %% (interface.lp among them) never change.

@@ -239,11 +239,13 @@ class CameoScenario(Scenario):
         'Belarus':            'Minsk',
     }
 
-    def __init__(self, task, plan, shown=None, horizon=None, cost=None):
-        """The engine's digest (cost, charges, stated premise) comes
-        from super(); everything read here is geopolitics vocabulary —
-        the roles, the drivenBy reasons, the relief truth marks."""
-        super().__init__(task, plan, shown, horizon=horizon, cost=cost)
+    def __init__(self, task, plan, model, horizon=None, cost=None):
+        """The engine's digest (cost, charges, stated premise, the
+        feature vector) comes from super(), which is also what unpacks
+        `model` into self.shown; everything read here is geopolitics
+        vocabulary — the roles, the drivenBy reasons, the relief truth
+        marks."""
+        super().__init__(task, plan, model, horizon=horizon, cost=cost)
         shown = self.shown
 
         # the roles: the protagonist, the opposition cast against it,
@@ -486,9 +488,12 @@ class CameoScenario(Scenario):
     @staticmethod
     def _economy_band(x):
         """A word for the economy index. The lower cuts are the gates
-        the encodings actually read (geopolitics.lp: <=0 exploitable,
-        <=1 strain / <=3 weak, >=4 sound enough to
-        hold a ceasefire); the steady/strong split at 6 is cosmetic —
-        no encoding looks above 4."""
+        the rules actually read: <=0 is the domain's `exhaustion` (what
+        surrender, occupation and liberation need) and the engine's
+        kick_when_down floor; <=1 is geopolitics.lp's `strain` driver,
+        <=3 its `mutual_hurt`; and at >=4 BOTH sides are too comfortable
+        for a ripe ceasefire, which is what the doctrine family's
+        unripe_peace charges. The steady/strong split at 6 is cosmetic —
+        no rule looks above 4."""
         return ('collapsed' if x <= 0 else 'reeling' if x <= 1 else
                 'strained' if x <= 3 else 'steady' if x <= 6 else 'strong')

@@ -213,11 +213,11 @@
 %%
 %%   reification.lp -- the occurs/2 and holds/3 vocabulary:
 %%     holds1(N,A,t)        a unary boolean fluent, by name         (4)
-%%     holds2(N,A,B,t)      a dyadic boolean fluent, by name       (60)
+%%     holds2(N,A,B,t)      a dyadic boolean fluent, by name       (65)
 %%     event1(N,A,t)        a 1-arg beat, name + actor              (1)
 %%     event2(N,A,B,t)      a 2-arg beat                           (31)
 %%     event3(N,A,B,C,t)    a 3-arg beat                           (22)
-%%     event4(N,A,B,C,D,t)  a 4-arg beat                            (3)
+%%     event4(N,A,B,C,D,t)  a 4-arg beat                            (7)
 %%
 %%   shapes.lp -- shared derived shapes:
 %%     interacted(S,T,t)    S and T both stood in the beat at t     (4)

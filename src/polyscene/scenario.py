@@ -2,12 +2,16 @@
 ScenarioSet: the tellings of one run, read back together.
 
 This is the ENGINE's half of the model digest — everything derivable
-without knowing what the world is about. It reads exactly three shown
+without knowing what the world is about. It reads exactly four shown
 predicates, all engine-owned:
 
   implausibility(Family, Reason, Beat, Weight)   the budget bus
   assumption(Premise)                            abduction's stated premise
   feature(Axis, Value)                           the diversity read-out
+  behaviour(Axis, Value)                         the same, cut to the spread
+                                                 axes: this telling's
+                                                 fingerprint, which the engine
+                                                 bans to get the next one
 
 Everything else a telling carries — who the protagonist was, why a beat
 happened, how a relation reads in prose — is topic vocabulary, and lives
@@ -235,11 +239,14 @@ class ScenarioSet:
         return [axis for axis, values in self.features().items()
                 if len({str(v) for v in values}) > 1]
 
-    def feature_table(self, every_axis=False):
+    def feature_table(self):
         """The diversity as a table: one row per telling, one column per
-        axis — the spread axes (starred) and any other that varies,
-        which is what makes the table readable when a program declares a
-        dozen. `every_axis` keeps the constant ones too."""
+        SPREAD axis — the axes the run actually asked its tellings to
+        differ on, which is what keeps the table readable when a program
+        declares a dozen and the only claim the set is making. The rest
+        of the vector is still there to be read (`features`, `varying`);
+        it just does not earn a column. Empty text when no spread axis
+        reached the model — there is then no difference to claim."""
         wanted = list(filter(lambda e: e in self.spread, self.features()))
         if not self.scenarios or not wanted:
             return ''

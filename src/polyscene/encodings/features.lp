@@ -8,9 +8,10 @@
 %% priority level -- it is pure read-out.
 %%
 %% Every feature is a WHOLE-STORY property, so every rule lives in
-%% check(t) and is guarded by query(t): the driver grounds several check
-%% horizons at once, and an unguarded feature would compute once per
-%% grounded horizon instead of once per story.
+%% check(t) and is guarded by query(t): the guard ties the vector to the
+%% horizon the story is actually judged at, so a check(t) instantiated at
+%% more than one horizon still yields one vector per story rather than
+%% one per grounded horizon.
 %%
 %% Only the ENGINE-GENERIC axes live here -- rules reading nothing but
 %% the reification schema (eventName via the interface) and
@@ -42,9 +43,20 @@
 %% axis declares itself with a featureAxis/1 fact beside its rule
 %% (topics declare theirs the same way); the driver raises the
 %% spreadAxis/1 external for the chosen axes and behaviour/2 unifies
-%% their values -- the ONE atom set the #project directive makes the
-%% solver enumerate distinct assignments of. With no axis raised the
-%% directives are inert and the solve is the ordinary single-story one.
+%% their values into ONE atom set -- the telling's fingerprint on the
+%% axes asked for. The driver enumerates by BAN-AND-RE-SOLVE: it reads
+%% each round's behaviour/2 back off the model, adds an integrity
+%% constraint forbidding exactly that fingerprint, and solves again, so
+%% every round is a full optimizing solve over what is left. Each
+%% telling is therefore the best story with a NEW fingerprint, not a
+%% story told with the objectives switched off. With no axis raised
+%% behaviour/2 is empty, the driver stops after one round, and the
+%% solve is the ordinary single-story one.
+%%
+%% #project below is for the OTHER consumer: a standalone projective
+%% enumeration (`clingo --project ...`) of the distinct fingerprints.
+%% clingo does not project unless asked, so the directive is inert in
+%% the driver's own loop.
 
 %% ========================================================================
 %% the behaviour contract (base: static axis table, projection kernel)

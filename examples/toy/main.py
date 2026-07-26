@@ -78,11 +78,12 @@ if __name__ == '__main__':
                    help='generate MANY scenarios, each distinct on these '
                         'feature axes (featureAxis/1: story_length, '
                         'class_variety, cast_size, dyads_touched, '
-                        'relation_kinds, protagonist, antagonist); the '
-                        'story tiers stand down, admissibility still gates')
+                        'relation_kinds, protagonist, antagonist); each '
+                        'round re-solves the full objective stack with the '
+                        'fingerprints already told forbidden')
     p.add_argument('--scenarios', type=int, metavar='K',
                    help='cap on how many scenarios come back, cheapest first: '
                         'with --spread, K distinct-behaviour ones (default: '
-                        'all of them); without it, the best story and its K-1 '
-                        'runners-up (default: just the best)')
+                        'all of them). Without --spread there is nothing to '
+                        'enumerate: one story, and K is ignored')
     main(p.parse_args())

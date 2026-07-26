@@ -33,11 +33,11 @@ python examples/toy/main.py --horizon 8 --protagonist hooli
 | `facts()` | `topic.py` — the stake table and the role questions |
 | `scenario_class` | `narration.py` — seven sentences and a share table |
 
-`toy-launch.lp` is 90 lines and `narration.py` is 80. Compare
+`toy-launch.lp` is 96 lines and `narration.py` is 90. Compare
 [`examples/cameo/`](../cameo/), which fills the *same* four members with
-a 1000-line PDDL domain, a 700-line topic encoding, a GDELT grounder and
-50-odd narration templates. Both are topics; the engine cannot tell them
-apart.
+a 1000-line PDDL domain, a 1000-line topic encoding, a GDELT grounder
+and 50-odd narration templates. Both are topics; the engine cannot tell
+them apart.
 
 ## What it is built to provoke
 
@@ -63,10 +63,21 @@ which families were charged and what each cost.
 `standalone/toy-task.lp` hand-writes the reification the PDDL compiler
 would otherwise emit (`action`, `precondition`, `postcondition`,
 `numEffect`, `initialState`), and `standalone/toy-roles.lp` names the
-roles. Together with `toy-launch.lp` and the engine's `encodings/*.lp`
-they solve under plain `clingo`, no Python and no planner in the loop —
+roles. Together with `toy-launch.lp`, the engine's `encodings/*.lp` and
+the planner's own `sequential-horizon.lp` (from `aspplanners`, which
+supplies `holds/3` and the precondition checks) they solve under plain
+`clingo` — no Python, no PDDL parse, no planner process — which is
 useful for reading the engine's ground program directly.
+
+```sh
+clingo src/polyscene/encodings/*.lp \
+       venv/lib/python*/site-packages/aspplanners/plasp/encodings/sequential-horizon.lp \
+       examples/toy/toy-launch.lp examples/toy/standalone/*.lp
+```
 
 They are **not** loaded by `ToyTopic`, which builds the same world from
 `domain.pddl` instead. The two paths agree: both reach the optimum
-`[-7, -9, -19, -3, 20]`.
+`[-7, -9, -19, -3, 21]`. (The standalone keeps the planner's
+exactly-one-action rule, which the driver strips in favour of the
+engine's at-most-one pacing choice; here the winning telling fills all
+five beats either way, so the two paths land on the same story.)

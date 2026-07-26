@@ -34,8 +34,10 @@ class ToyScenario(Scenario):
         'talks':    'talking',
     }
 
-    def __init__(self, task, plan, shown=None, horizon=None, cost=None):
-        super().__init__(task, plan, shown, horizon=horizon, cost=cost)
+    def __init__(self, task, plan, model, horizon=None, cost=None):
+        # super() digests the model (cost, charges, premise, features)
+        # into self.shown; only the role read-back is this topic's
+        super().__init__(task, plan, model, horizon=horizon, cost=cost)
         self.protagonist = next((s.arguments[0].string for s in self.shown
                                  if s.match('protagonistFirm', 1)), None)
         self.antagonist = next((s.arguments[0].string for s in self.shown

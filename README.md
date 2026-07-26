@@ -37,7 +37,8 @@ print(stories.narrate())                     # under the story tiers, many
 ```
 src/polyscene/          the engine
   encodings/*.lp        the engine itself — 13 rule groups
-  engine.py             ScenarioEngine: compile → load → deepen → solve
+  engine.py             ScenarioEngine: compile → load → ground → solve,
+                        once per telling under a spread
   topic.py              the Topic ABC — the extension point
   scenario.py           Scenario, the engine's half of the model digest,
                         and ScenarioSet, a run's tellings read together
@@ -60,6 +61,11 @@ GDELT:
 ```sh
 venv/bin/python examples/cameo/main.py --gdelt USA CHN RUS UKR POL BLR
 ```
+
+To see what a topic actually costs to build — what the engine supplies
+and what geopolitics had to write itself — read
+[`examples/cameo/TUTORIAL.md`](examples/cameo/TUTORIAL.md), which walks
+one real run end to end.
 
 ## The two halves
 
@@ -137,15 +143,25 @@ With no objectives grounded the solve is pure satisfaction and the first
 sound admissible story stands — one admissible story is as good as
 another.
 
-The solve is **anytime** and it **deepens**: the horizon is reached in
-stages (5 beats, then +4 per stage — one grounding, one `check`
-instantiation per stage, the `query` externals raised stage by stage),
-the budget split across the remaining stages. The horizon is a maximum,
-not a quota, so every stage's best telling is complete in itself: a
-long-horizon run holds a full story after its first slice, and each
-deeper stage may only replace it with a lexicographically better one.
-The best story found within the budget stands in if the optimum is not
-proven.
+**One grounding, then rounds.** `base`, `step(1..horizon)` and
+`check(horizon)` are grounded once; raising the `query(horizon)`
+external starts the solve. The horizon is a maximum, not a quota —
+`scenario-core.lp` lets the telling stop early — so a story is complete
+whatever length it comes back at.
+
+The solve is **anytime**: `budget` seconds per round, and the best story
+found stands in if the optimum was not proven in time
+(`Scenario.optimality_proven` records which).
+
+Asking for a **spread** turns one solve into several. Each round is a
+full lexicographic solve; the engine then reads the round's
+`behaviour/2` fingerprint — its values on the axes the topic named — off
+the model, adds an integrity constraint forbidding exactly that
+fingerprint, and solves again. So every telling after the first is *the
+best story that differs on the axes you asked about*, not an unranked
+one: the objectives never stand down, they simply run out of ways to
+tell the same shape twice. Without a spread there is no fingerprint to
+ban, and a run is one round and one story.
 
 `engine.lp_program` is the complete program as text, directly runnable —
 `clingo <dump>.lp` reproduces the driver's story exactly — and it carries
@@ -183,11 +199,17 @@ because every engine read-back is declared `#defined`.
   cannot be a `Topic` — it can only be run against the encodings with
   plain `clingo` (see `examples/toy/standalone/`). Admitting a
   pre-compiled topic is a small extension, not yet made.
-- **One story per solve.** `features.lp` derives the vector a *set* of
-  scenarios could be spread across, but nothing consumes it yet. The
-  spread loop is deliberately absent: the axes are all constant across
-  the strict optimal set, so a spread has to accept knowingly
-  sub-optimal tellings rather than enumerate optima.
+- **A spread costs one solve per story, and every story after the first
+  is knowingly sub-optimal.** That is not a bug but it is the price:
+  every feature axis measured constant across the strict optimal set, so
+  diversity does not live in the optimal set at all. Round 2 onward buys
+  its difference by giving up cost, and the budget is spent per round —
+  `k` scenarios can take up to `k` budgets.
+- **Which axes are worth spreading on is unmeasured.** The engine
+  enumerates what the chosen axes distinguish and says nothing about
+  whether that reads as a genuinely different future to an analyst. The
+  `varying()` read-out is the honest report: what the solver actually
+  delivered, as against what was asked.
 
 ## The road to maturity
 
@@ -218,22 +240,25 @@ remains, in the order it should happen:
   weeks indicts the budgets. Add one blind ablation study: full
   system vs one-family-off, pairwise human preference — every
   family earns its complexity or loses it.
-- [ ] **Diversity: from the best story to the space of stories.**
-  The analyst's question is a portfolio of k genuinely different
-  plausible futures, not the argmax. *Half-landed:* `features.lp`
-  now derives one `feature(Axis,Value)` vector per telling — 18
-  axes, each classified FREE / CONTESTED / NOT-AN-AXIS against the
-  objective stack by a forbid-and-resolve probe
-, and verified not
-  to change which stories are generated. **What remains is the
-  consumer**: nothing in Python reads `feature/2` yet. The probe's
-  own headline finding sets the shape of that work — *every* axis
-  was constant across the strict optimal set (40 optima on the toy,
-  9 on the example), so the optimum is a single point in feature
-  space and **diversity does not live in the optimal set at all**.
-  A driver that only enumerates optima will see none of it; the
-  loop must forbid a seen vector and re-solve, accepting tellings
-  that are `@-1`-suboptimal for the tone and timing axes.
+- [x] **Diversity: from the best story to the space of stories**
+  (landed 2026-07-26). The analyst's question is a portfolio of k
+  genuinely different plausible futures, not the argmax. 18 axes are
+  implemented, 15 of them enrolled — 7 generic (`features.lp`) and 8
+  in the cameo topic, five tonal and three analyst-facing
+  (`focal_terminal_relation`, `settlement_mode`, `third_party_entry`);
+  three more sit parked and commented in `geopolitics.lp`. Each was
+  classified FREE / CONTESTED against the objective stack by a
+  forbid-and-resolve probe, and the read-out was verified not to
+  change which stories are generated. The probe's headline finding
+  shaped the consumer: *every* axis was constant across the strict
+  optimal set (40 optima on the toy, 9 on the example), so **diversity
+  does not live in the optimal set at all** — `outcome(k=…)` therefore
+  forbids each telling's `behaviour/2` fingerprint and re-solves,
+  accepting `@-1`-suboptimal tellings, and `ScenarioSet` states the
+  board once and tabulates what actually varied. *What remains is
+  evaluation*: nothing yet says whether a k-story spread reads as k
+  genuinely different futures to an analyst, or which axes are worth
+  the budget they cost.
 - [ ] **Calibrate from the archive, not by hand.** The bids (4 / 2 /
   8), the family budgets, flip-flop's two-beat window, the
   half-max coverage gate — all first guesses. The principled
@@ -241,12 +266,14 @@ remains, in the order it should happen:
   families while shuffled weeks score badly, and the constants
   that best separate them win. The cross-week campaign generates
   exactly this data.
-- [x] **Engineering hygiene** (landed 2026-07-22): incremental
-  horizon deepening (staged `check` instantiations + `query`
-  externals; a horizon-15 run now holds a complete story after its
-  first budget slice), the `--ledger` sidecar (machine-readable
-  cost/roles/drivers/charges — the campaign's triage instrument),
-  and question-stamped dump names. Remaining seam, documented:
+- [x] **Engineering hygiene** (landed 2026-07-22): the `--ledger`
+  sidecar (machine-readable cost/roles/drivers/charges — the
+  campaign's triage instrument) and question-stamped dump names.
+  Incremental horizon deepening landed with them and was **retired**
+  on 2026-07-26 when the spread loop arrived: the driver now grounds
+  one `check(horizon)` and re-solves per scenario instead, which is
+  the simpler protocol and the one the standalone dump reproduces.
+  Remaining seam, documented:
   doctrine constant names live in the PDDL, values in
   `GdeltGrounder.DOCTRINE` (upstream aspplanner can't mix two
   fluents on one numeric side).
