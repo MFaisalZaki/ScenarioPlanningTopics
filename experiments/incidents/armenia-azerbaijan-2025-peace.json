@@ -1,0 +1,28 @@
+{
+    "name": "armenia-azerbaijan-2025-peace",
+    "title": "The August 2025 Armenia-Azerbaijan peace declaration",
+    "description": "On 2025-08-08 Armenia and Azerbaijan signed a joint peace declaration at the White House, with the treaty text initialed and the Zangezur corridor arrangement agreed. The searched-for telling: a conciliatory beat between the two (negotiation, summit or mediated talks) and a dyad that closes at tense or better — a THAW incident, the guard against an engine that only ever predicts war.",
+    "onset": "2025-08-08",
+    "panel": ["ARM", "AZE", "USA", "RUS", "TUR", "IRN"],
+    "as_of": ["2025-08-01", "2025-07-25", "2025-07-11"],
+    "engine": {
+        "horizon": 5,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "negotiate", "actor": "ARM", "target": "AZE",
+             "either_direction": true,
+             "note": "the settlement — negotiate and form-alliance are the root-05 siblings"},
+            {"action": "mediate", "actor": "USA", "optional": true,
+             "note": "Washington brokered it"}
+        ],
+        "terminal": [
+            {"pair": ["ARM", "AZE"], "any_of": ["neutral", "tense"]}
+        ]
+    },
+    "notes": "The one incident of the set where the base-rate reading of a tense dyad (more tension) is WRONG and the realized future is the thaw. Note the era tables: by these leads Armenia's CSTO tie to Russia is dated out, so nothing on the board obliges Moscow's blessing."
+}

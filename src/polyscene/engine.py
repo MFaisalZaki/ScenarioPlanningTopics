@@ -34,11 +34,16 @@ class ScenarioEngine:
     # no engine, only a driver
     ENCODINGS_DIR = os.path.join(HERE, 'encodings')
 
-    def __init__(self, topic, horizon=5):
+    def __init__(self, topic, horizon=5, solver_args=()):
         """Ground the topic's instance and compile the solver. `horizon`
-        is a MAXIMUM, not a quota — the telling may stop early."""
+        is a MAXIMUM, not a quota — the telling may stop early.
+        `solver_args` extends the clingo flags AFTER the pinned
+        defaults (single thread, bb,lin), so an evaluation harness can
+        run the same program as its own null arm — objectives ignored,
+        polarity randomized — without a second engine. Leave empty for
+        the engine's reproducible defaults."""
         self.topic = topic
-        self._compile(topic.ground(), horizon)
+        self._compile(topic.ground(), horizon, solver_args)
 
     # --- the encoding -----------------------------------------------------
 
@@ -72,7 +77,7 @@ class ScenarioEngine:
 
     # --- compilation ------------------------------------------------------
 
-    def _compile(self, task, horizon):
+    def _compile(self, task, horizon, solver_args=()):
         """Compile the task with PLASPPlanner and build the clingo
         control. Keeps the exact program handed to clingo as
         self.lp_program — directly runnable standalone (see the header)."""
@@ -155,7 +160,8 @@ class ScenarioEngine:
         # top tier to proof and never descends, so free lower-tier
         # gains (a supporter election, an extra exchange) went
         # uncollected in every anytime incumbent
-        self.ctl = clingo.Control(['-t', '1', '--opt-strategy=bb,lin'])
+        self.ctl = clingo.Control(['-t', '1', '--opt-strategy=bb,lin',
+                                   *solver_args])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], topic_facts)
         self.ctl.add('base', [], base_terms)

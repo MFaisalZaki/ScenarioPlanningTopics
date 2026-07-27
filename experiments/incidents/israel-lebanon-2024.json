@@ -1,0 +1,26 @@
+{
+    "name": "israel-lebanon-2024",
+    "title": "The September 2024 Israel-Hezbollah escalation",
+    "description": "After a year of cross-border exchanges, Israel escalated sharply in mid-September 2024 (the pager operation on 09-17, the air campaign from 09-23, the ground incursion on 10-01). GDELT codes the war on the ISR-LBN dyad. The searched-for telling: an Israeli war beat against Lebanon and a dyad at war at the close.",
+    "onset": "2024-09-17",
+    "panel": ["ISR", "LBN", "IRN", "USA", "SYR", "EGY"],
+    "as_of": ["2024-09-10", "2024-09-03", "2024-08-20"],
+    "engine": {
+        "horizon": 6,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "attack", "actor": "ISR", "target": "LBN",
+             "note": "the escalation — if the opening board already reads in-conflict, the realized beat is the sibling `offensive`, which the class bar accepts"}
+        ],
+        "terminal": [
+            {"pair": ["ISR", "LBN"], "any_of": ["in-conflict"],
+             "note": "the war ran to the 11-27 ceasefire, past every horizon here"}
+        ]
+    },
+    "notes": "The hardest verdict call of the interstate set: the dyad had been exchanging fire since October 2023, so the opening board may already read in-conflict — in which case the expectation is an intensification the class bar (root 19) still catches. A non-state antagonist read through its host state's dyad; the panel deliberately omits PSE, which the vocabulary does not carry."
+}

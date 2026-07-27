@@ -1,7 +1,21 @@
-;; cameo-toy v16: simplified geopolitical event domain loosely based on the
+;; cameo-toy v17: simplified geopolitical event domain loosely based on the
 ;; CAMEO event ontology (Conflict and Mediation Event Observations),
 ;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
 ;; Each action is tagged with the CAMEO top-level category it abstracts.
+;;
+;; Changes from v16: STRIKE REACH. (major-power ?c) had two meanings
+;; folded into one name: the great-power STANDING the encodings read
+;; (shared-orbit geometry, restraint pricing) and the long-range
+;; strike CAPABILITY the strike action gated on. The June 2025
+;; Iran-Israel war is the counterexample on the record: two
+;; non-adjacent regional powers striking each other, neither a great
+;; power — inexpressible under v16, where a war beat needed a border
+;; (attack) or P5 standing (strike). (strike-reach ?c) now carries
+;; the capability meaning — strike gates on it, and the grounder
+;; grants it to every major power plus the curated regional strike
+;; forces — while major-power keeps the standing meaning the
+;; encodings read. Starts false everywhere, so problem files and the
+;; grounder parse unchanged (the initiated/fresh-alliance precedent).
 ;;
 ;; Changes from v15: DEMANDS ON RECORD, PATRONAGE DOWNHILL. Encoding
 ;; sessions against v15 found the plausibility layer repeatedly
@@ -231,7 +245,13 @@
     ;; (balancing, bandwagoning, renunciation)
     (allied      ?a - country ?b - country)
     ;; static traits (set once in :init, never changed)
-    (major-power ?c - country)               ; long-range strike reach
+    (major-power ?c - country)               ; great-power standing (the
+                                             ; encodings' read: orbits,
+                                             ; restraint)
+    (strike-reach ?c - country)              ; long-range strike capability
+                                             ; (strike's gate, v17): every
+                                             ; major power plus the curated
+                                             ; regional strike forces
     (adjacent    ?a - country ?b - country)  ; symmetric: write both ways
     (revisionist ?c - country)               ; initiates disputes from neutral
     (dependent   ?a - country ?b - country)  ; directed: ?a's economy leans
@@ -477,12 +497,12 @@
                  (decrease (economy ?s) (heavy-toll))
                  (decrease (economy ?t) (heavy-toll))))
 
-  ;; CAMEO 19: Fight — long-range strike, major powers only (no border
-  ;; needed, higher price tag); same consequences, deterrence gate and
-  ;; aggression record as attack
+  ;; CAMEO 19: Fight — long-range strike, strike-reach powers only (no
+  ;; border needed, higher price tag); same consequences, deterrence
+  ;; gate and aggression record as attack
   (:action strike
     :parameters (?s ?t - country ?p - group)
-    :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (major-power ?s)
+    :precondition (and (hostile ?s ?t) (mobilized ?s ?t) (strike-reach ?s)
                        (population-of ?p ?t) (not (= ?s ?t))
                        (>= (economy ?s) (strike-chest))
                        (or (not (mobilized ?t ?s))

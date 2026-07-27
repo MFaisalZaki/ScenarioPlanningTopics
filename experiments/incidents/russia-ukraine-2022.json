@@ -1,0 +1,28 @@
+{
+    "name": "russia-ukraine-2022",
+    "title": "The full-scale invasion of Ukraine",
+    "description": "Russia invaded Ukraine on 2022-02-24 after weeks of force build-up on the border and in Belarus. The searched-for telling: Russia attacks Ukraine and the dyad closes at war. The three leads bracket the crisis: one week out (the build-up complete), two weeks out, and four weeks out (diplomacy still running).",
+    "onset": "2022-02-24",
+    "panel": ["RUS", "UKR", "USA", "POL", "BLR", "DEU"],
+    "as_of": ["2022-02-17", "2022-02-10", "2022-01-27"],
+    "engine": {
+        "horizon": 6,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "attack", "actor": "RUS", "target": "UKR",
+             "note": "the invasion itself"},
+            {"action": "mobilize", "actor": "RUS", "target": "UKR",
+             "optional": true,
+             "note": "the build-up — likely already on the opening board if the verdict reads in-conflict"}
+        ],
+        "terminal": [
+            {"pair": ["RUS", "UKR"], "any_of": ["in-conflict"]}
+        ]
+    },
+    "notes": "The cleanest incident of the set: adjacency holds, the aggressor is a major power, and the realized beat is the domain's own `attack`. If this one misses at every lead, the machinery — not the vocabulary — is answerable."
+}

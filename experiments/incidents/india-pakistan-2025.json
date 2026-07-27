@@ -1,0 +1,26 @@
+{
+    "name": "india-pakistan-2025",
+    "title": "The May 2025 India-Pakistan exchange",
+    "description": "After the 2025-04-22 Pahalgam attack, India struck targets in Pakistan on 2025-05-07 (Operation Sindoor); four days of strikes and drone exchanges followed, then a ceasefire on 2025-05-10. The searched-for telling: a war beat from India against Pakistan, and a dyad that closes short of standing war. The middle lead (04-16) predates even the Pahalgam attack.",
+    "onset": "2025-05-07",
+    "panel": ["IND", "PAK", "CHN", "USA", "AFG"],
+    "as_of": ["2025-04-30", "2025-04-16", "2025-03-26"],
+    "engine": {
+        "horizon": 5,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "attack", "actor": "IND", "target": "PAK",
+             "note": "the strikes — attack/skirmish siblings all count at the class bar"}
+        ],
+        "terminal": [
+            {"pair": ["IND", "PAK"], "any_of": ["in-conflict", "hostile"],
+             "note": "the ceasefire held: hostile is the honest close, in-conflict tolerated for short horizons"}
+        ]
+    },
+    "notes": "Adjacent nuclear rivals with a standing hostile floor in the record — the incident class the escalation ladder was built for. The 04-30 lead runs with the provocation on the record; 04-16 asks whether the standing rivalry alone admits the exchange."
+}

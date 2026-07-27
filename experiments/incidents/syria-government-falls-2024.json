@@ -1,0 +1,27 @@
+{
+    "name": "syria-government-falls-2024",
+    "title": "The fall of the Assad government",
+    "description": "The opposition offensive launched on 2024-11-27 took Aleppo within days, and the government fell on 2024-12-08 as Damascus was entered without a battle. The searched-for telling: Syria's domestic ladder runs to `government-falls` and the country closes reformed. The leads: mid-offensive (12-01), just before it (11-24), and two weeks earlier.",
+    "onset": "2024-12-08",
+    "panel": ["SYR", "TUR", "RUS", "IRN", "ISR", "IRQ"],
+    "as_of": ["2024-12-01", "2024-11-24", "2024-11-10"],
+    "engine": {
+        "horizon": 4,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "government-falls", "country": "SYR",
+             "note": "the collapse itself"},
+            {"action": "rise-up", "country": "SYR", "optional": true,
+             "note": "the domestic ladder's road there"}
+        ],
+        "terminal": [
+            {"country": "SYR", "flag": "reformed"}
+        ]
+    },
+    "notes": "A domestic-ladder incident: the realized driver was an armed opposition the vocabulary reads as the domestic track (discontent -> protest -> uprising -> collapse), not an interstate war beat. The grounder can seed only `discontent` on the opening board, so the telling must climb the whole ladder inside the horizon — which is exactly the containment question worth asking of a four-beat window."
+}

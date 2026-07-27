@@ -1,0 +1,4 @@
+results/
+slurm/
+local-logs/
+__pycache__/

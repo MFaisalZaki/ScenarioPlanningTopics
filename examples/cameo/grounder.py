@@ -40,7 +40,7 @@ verdict folds to neutral on the security ladder and joins the
 On top of the data-derived relations, the grounding sets the cameo
 conventions from curated tables on the class (modelling knobs, not
 measurements — edit them in place or override them in a subclass):
-  major-power / adjacent / allied / revisionist   static traits
+  major-power / strike-reach / adjacent / allied / revisionist   static traits
   (= (economy c) n)      max(2, round((log2(GDP$B) + 2*log2(milex$B)) / 3.5))
                          — a war-capability ladder: 2:1 milex:GDP log blend
   (sanctions s t)        standing sanctions regimes (directed)
@@ -147,15 +147,42 @@ class GdeltGrounder:
         "ROU": "romania", "HUN": "hungary", "SVK": "slovakia", "MDA": "moldova",
         "CZE": "czechia", "MNG": "mongolia", "VNM": "vietnam", "MMR": "myanmar",
         "NPL": "nepal", "BGD": "bangladesh", "AFG": "afghanistan",
-        "IRQ": "iraq", "AZE": "azerbaijan", "JOR": "jordan", "LBN": "lebanon",
+        "IRQ": "iraq", "AZE": "azerbaijan", "ARM": "armenia",
+        "JOR": "jordan", "LBN": "lebanon",
         "SYR": "syria", "MEX": "mexico", "PHL": "philippines",
         "AUS": "australia",
     }
 
+    # --- validity-dated curated entries -------------------------------
+    # Several curated tables state facts OF AN ERA, not of the world as
+    # such: an alliance signed in 2024, a sanctions regime lifted in
+    # 2016 and reimposed in 2020. A grounding is anchored at `as_of`,
+    # so any entry in the tables below may carry a validity span —
+    # (record, valid_from, valid_to), ISO dates or None for open-ended
+    # — and __init__ filters each table down to the entries whose span
+    # covers as_of, shadowing the class table with the filtered
+    # instance view in the classic shape (set / dict / list) every
+    # reader already expects. Bare records (no span) are valid always,
+    # so a subclass overriding a table in the plain old shape keeps
+    # working. Dates are era-level — month precision is plenty: the
+    # tables are editorial, and what a backtest needs is that a 2019
+    # board not carry 2022's sanctions, not the day a measure entered
+    # force.
+
     # --- curated trait tables (modelling knobs, CAMEO/ISO-3 codes) ---
 
-    # long-range strike reach (P5-style power projection)
+    # great-power standing (P5-style; the encodings read this for
+    # shared-orbit geometry and restraint pricing)
     MAJOR_POWERS = {"USA", "CHN", "RUS", "GBR", "FRA"}
+
+    # beyond-border strike capability WITHOUT great-power standing:
+    # regional missile and air forces that have actually reached
+    # non-adjacent targets. Feeds the domain's strike-reach trait
+    # (strike's gate since cameo v17) alongside every major power —
+    # under the v16 gates the June 2025 Iran-Israel war was literally
+    # unexpressible: no border, no P5 standing, no war beat.
+    # Editorial, like MAJOR_POWERS
+    STRIKE_REACH = {"ISR", "IRN", "IND", "PAK", "PRK"}
 
     # willing to initiate disputes from neutral; deliberately editorial —
     # CHN is arguable (add it for Taiwan-strait analyses)
@@ -177,19 +204,27 @@ class GdeltGrounder:
         ("PAK", "AFG"), ("PAK", "IRN"),
         ("PRK", "KOR"),
         ("IRN", "IRQ"), ("IRN", "TUR"), ("IRN", "AFG"), ("IRN", "AZE"),
+        ("ARM", "AZE"), ("ARM", "TUR"), ("ARM", "GEO"), ("ARM", "IRN"),
+        ("AZE", "GEO"), ("AZE", "TUR"), ("AZE", "RUS"),
         ("ISR", "EGY"), ("ISR", "JOR"), ("ISR", "LBN"), ("ISR", "SYR"),
         ("USA", "CAN"), ("USA", "MEX"),
     ]}
 
-    # mutual-defence-grade alignments (NATO abbreviated to common members)
-    ALLIED = {frozenset(p) for p in [
+    # mutual-defence-grade alignments (NATO abbreviated to common
+    # members). The dated entries are treaties with a date of their
+    # own: Moscow and Pyongyang signed mutual defence in June 2024;
+    # Yerevan froze its CSTO participation in February 2024
+    ALLIED = [frozenset(p) for p in [
         ("USA", "POL"), ("USA", "GBR"), ("USA", "FRA"), ("USA", "DEU"),
         ("USA", "CAN"), ("USA", "TUR"), ("USA", "JPN"), ("USA", "KOR"),
         ("USA", "PHL"), ("USA", "AUS"), ("USA", "ISR"),
         ("GBR", "FRA"), ("GBR", "POL"), ("FRA", "DEU"), ("DEU", "POL"),
-        ("RUS", "BLR"), ("RUS", "PRK"),
+        ("RUS", "BLR"),
         ("CHN", "PRK"), ("CHN", "PAK"),
-    ]}
+    ]] + [
+        (frozenset(("RUS", "PRK")), "2024-06-19", None),
+        (frozenset(("RUS", "ARM")), None, "2024-02-23"),
+    ]
 
     # aggressor of record for STANDING wars, directed (initiator,
     # victim): a war already running when the window opens carries no
@@ -198,8 +233,10 @@ class GdeltGrounder:
     # reads in-conflict — the on-record victim of a standing war is
     # then not condemnable (cameo-v15's condemn-aggression guard).
     # Standing wars among the usual scenario actors only; extend as
-    # needed
-    WAR_AGGRESSORS = {("RUS", "UKR")}
+    # needed. Dated from Crimea: the mark is verdict-gated anyway (it
+    # seeds only where the window still reads in-conflict), but a
+    # 2013 board should not carry it at all
+    WAR_AGGRESSORS = [(("RUS", "UKR"), "2014-02-20", None)]
 
     # standing rivalries the event stream undercounts: enmity that
     # lives in arms flows and severed embassies rather than weekly
@@ -207,12 +244,13 @@ class GdeltGrounder:
     # crowned Ukraine the honest broker of a US-Iran mediation. The
     # window verdict never reads BETTER than this floor, and no
     # partnership is minted across the dyad. Editorial, like
-    # WAR_AGGRESSORS — extend in place; canonical sorted ISO pairs
-    RIVAL_FLOORS = {
-        ("IRN", "UKR"): 'hostile',  # Tehran arms Russia's war on
-                                    # Ukraine; Kyiv severed relations
-                                    # over the drones
-    }
+    # WAR_AGGRESSORS — extend in place; each record is
+    # ((sorted ISO pair), floor), dated like every curated table
+    RIVAL_FLOORS = [
+        # Tehran arms Russia's war on Ukraine; Kyiv severed relations
+        # over the drones (September 2022)
+        (((("IRN", "UKR")), 'hostile'), "2022-09-23", None),
+    ]
 
     # standing trade partnerships: top-tier bilateral goods trade
     # (~$100B+/yr scale) or dominant-partner ties among the usual scenario
@@ -235,27 +273,64 @@ class GdeltGrounder:
     # dominant-partner ties, not mere trade-share differences — and
     # STRICTLY one direction per pair. Entangled peers (USA-CHN: stark
     # dependence both ways) get no entry: mutual dependence is not
-    # asymmetry, so severing them stays symmetric pain.
-    DEPENDENT = {
-        ("BLR", "RUS"), ("PRK", "CHN"), ("RUS", "CHN"),
+    # asymmetry, so severing them stays symmetric pain. Moscow's
+    # stark tilt toward Beijing is a fact of the sanctions era, not
+    # of the 2010s — dated accordingly
+    DEPENDENT = [
+        ("BLR", "RUS"), ("PRK", "CHN"),
         ("CAN", "USA"), ("MEX", "USA"),
         ("AUS", "CHN"), ("KOR", "CHN"), ("TWN", "CHN"), ("VNM", "CHN"),
         ("POL", "DEU"),
-    }
+        (("RUS", "CHN"), "2022-03-01", None),
+    ]
 
     # standing sanctions regimes, directed (imposer, target); major
-    # long-running programmes only — the point is that the world does not
-    # start sanctions-free, not completeness
-    SANCTIONS = {
-        ("USA", "RUS"), ("GBR", "RUS"), ("FRA", "RUS"), ("DEU", "RUS"),
-        ("POL", "RUS"), ("CAN", "RUS"), ("JPN", "RUS"), ("AUS", "RUS"),
-        ("UKR", "RUS"), ("RUS", "UKR"),
-        ("USA", "BLR"), ("GBR", "BLR"), ("FRA", "BLR"), ("DEU", "BLR"),
-        ("POL", "BLR"), ("CAN", "BLR"),
+    # long-running programmes only — the point is that the world does
+    # not start sanctions-free, not completeness. Dated where the
+    # regime has an era: the Russia programmes begin with Crimea; the
+    # western Belarus measures were suspended or lifted mid-decade
+    # (Washington October 2015, the EU February 2016, Ottawa mid-2017)
+    # and returned after the August 2020 election; the E3's Iran
+    # sanctions ran from 2010 to JCPOA Implementation Day and returned
+    # with the 2022 drone-transfer measures (the 2025 snapback keeps
+    # that end open), while Washington's and Ottawa's core programmes
+    # stood throughout
+    SANCTIONS = [
+        # Russia, from Crimea on
+        (("USA", "RUS"), "2014-03-17", None),
+        (("GBR", "RUS"), "2014-03-17", None),
+        (("FRA", "RUS"), "2014-03-17", None),
+        (("DEU", "RUS"), "2014-03-17", None),
+        (("POL", "RUS"), "2014-03-17", None),
+        (("CAN", "RUS"), "2014-03-17", None),
+        (("JPN", "RUS"), "2014-03-17", None),
+        (("AUS", "RUS"), "2014-03-17", None),
+        (("UKR", "RUS"), "2014-08-14", None),
+        (("RUS", "UKR"), "2015-12-30", None),
+        # Belarus: two eras with a lull between
+        (("USA", "BLR"), None, "2015-10-29"),
+        (("USA", "BLR"), "2021-04-19", None),
+        (("GBR", "BLR"), None, "2016-02-25"),
+        (("GBR", "BLR"), "2020-10-02", None),
+        (("FRA", "BLR"), None, "2016-02-25"),
+        (("FRA", "BLR"), "2020-10-02", None),
+        (("DEU", "BLR"), None, "2016-02-25"),
+        (("DEU", "BLR"), "2020-10-02", None),
+        (("POL", "BLR"), None, "2016-02-25"),
+        (("POL", "BLR"), "2020-10-02", None),
+        (("CAN", "BLR"), None, "2017-06-15"),
+        (("CAN", "BLR"), "2020-09-29", None),
+        # North Korea: standing through the whole record
         ("USA", "PRK"), ("JPN", "PRK"), ("KOR", "PRK"), ("AUS", "PRK"),
-        ("USA", "IRN"), ("GBR", "IRN"), ("FRA", "IRN"), ("DEU", "IRN"),
-        ("CAN", "IRN"),
-    }
+        # Iran
+        ("USA", "IRN"), ("CAN", "IRN"),
+        (("GBR", "IRN"), "2010-07-26", "2016-01-16"),
+        (("GBR", "IRN"), "2022-10-17", None),
+        (("FRA", "IRN"), "2010-07-26", "2016-01-16"),
+        (("FRA", "IRN"), "2022-10-17", None),
+        (("DEU", "IRN"), "2010-07-26", "2016-01-16"),
+        (("DEU", "IRN"), "2022-10-17", None),
+    ]
 
     # ISO-3 -> FIPS 10-4, the GKG's location coding; covers
     # COUNTRY_NAMES
@@ -268,8 +343,8 @@ class GdeltGrounder:
         "LTU": "LH", "NOR": "NO", "ROU": "RO", "HUN": "HU", "SVK": "LO",
         "MDA": "MD", "CZE": "EZ", "MNG": "MG", "VNM": "VM", "MMR": "BM",
         "NPL": "NP", "BGD": "BG", "AFG": "AF", "IRQ": "IZ", "AZE": "AJ",
-        "JOR": "JO", "LBN": "LE", "SYR": "SY", "MEX": "MX", "PHL": "RP",
-        "AUS": "AS",
+        "ARM": "AM", "JOR": "JO", "LBN": "LE", "SYR": "SY", "MEX": "MX",
+        "PHL": "RP", "AUS": "AS",
     }
 
     # what a dyad's news being ABOUT something implies each side plays
@@ -291,10 +366,9 @@ class GdeltGrounder:
     MOTIVES = [
         ("RUS", "allied",   ("UKR", "USA"), -20),  # keep Kyiv out of the west
         ("CHN", "partners", ("CHN", "RUS"), 10),   # keep the Moscow tie
-        ("IRN", "partners", ("IRN", "RUS"), 10),   # ...and Tehran's: the
-                                                   # arms-and-sanctions
-                                                   # partnership the event
-                                                   # stream undercounts
+        # Tehran's arms-and-sanctions partnership with Moscow is a
+        # fact of the war era the event stream undercounts
+        ((("IRN", "partners", ("IRN", "RUS"), 10)), "2022-07-01", None),
     ]
 
     # stated objectives of standing sanctions regimes (GSDB-style
@@ -318,7 +392,8 @@ class GdeltGrounder:
         "USA": 29200, "CHN": 18700, "DEU": 4700, "JPN": 4100, "IND": 4100,
         "GBR": 3600, "FRA": 3200, "CAN": 2300, "RUS": 2200, "KOR": 1800,
         "TUR": 1300, "POL": 900, "TWN": 800, "ISR": 540, "IRN": 430,
-        "PAK": 370, "EGY": 350, "UKR": 190, "BLR": 75, "PRK": 30,
+        "PAK": 370, "EGY": 350, "UKR": 190, "AZE": 78, "BLR": 75,
+        "PRK": 30, "ARM": 26,
     }
     DEFAULT_GDP_BILLIONS = 100   # unlisted countries: minor-economy default
 
@@ -330,9 +405,43 @@ class GdeltGrounder:
         "USA": 997, "CHN": 314, "RUS": 149, "DEU": 88, "IND": 86,
         "GBR": 82, "FRA": 65, "JPN": 55, "KOR": 48, "ISR": 47,
         "POL": 38, "UKR": 30, "CAN": 29, "TUR": 25, "TWN": 17,
-        "PAK": 10, "IRN": 8, "EGY": 6, "PRK": 5, "BLR": 1.5,
+        "PAK": 10, "IRN": 8, "EGY": 6, "AZE": 5, "PRK": 5,
+        "ARM": 1.7, "BLR": 1.5,
     }
     DEFAULT_MILEX_BILLIONS = 5   # unlisted countries: minor-military default
+
+    # the two tables above are ~2025-era readings; for a window before
+    # a cutoff the era's own figures stand in (IMF nominal GDP and
+    # SIPRI milex of the era, same rough precision). The log ladder
+    # forgives error but not a tripling: Ukraine's war-era budget must
+    # not arm a 2021 board. Cutoffs are applied newest first, so the
+    # OLDEST applicable era wins per country; a country an era does
+    # not name keeps the nearest newer figure, which on the log
+    # ladder is the same rung.
+    ECONOMY_VINTAGES = [
+        ("2022-02-24", {   # the pre-invasion world, ~2021 figures
+            "GDP": {"USA": 23300, "CHN": 17800, "JPN": 5000,
+                    "DEU": 4300, "IND": 3200, "GBR": 3140,
+                    "FRA": 2960, "CAN": 2000, "RUS": 1840,
+                    "KOR": 1810, "TUR": 820, "TWN": 775, "POL": 680,
+                    "ISR": 490, "EGY": 400, "IRN": 360, "PAK": 350,
+                    "UKR": 200, "BLR": 68, "AZE": 55, "PRK": 28,
+                    "ARM": 14},
+            "MILEX": {"USA": 801, "CHN": 293, "GBR": 68, "RUS": 66,
+                      "FRA": 57, "DEU": 56, "JPN": 54, "KOR": 50,
+                      "IND": 77, "CAN": 26, "IRN": 25, "ISR": 24,
+                      "TUR": 15.5, "POL": 13, "TWN": 13, "PAK": 11,
+                      "UKR": 5.9, "PRK": 5, "EGY": 4.5, "AZE": 2.7,
+                      "BLR": 0.8, "ARM": 0.7},
+        }),
+        ("2020-01-01", {   # the late 2010s, where a figure sits on a
+                           # different rung than its 2021 reading
+            "GDP": {"USA": 20500, "CHN": 13900, "IND": 2700,
+                    "RUS": 1660, "TUR": 780, "UKR": 130},
+            "MILEX": {"USA": 649, "CHN": 250, "IND": 66, "RUS": 61,
+                      "TUR": 19, "UKR": 4.8},
+        }),
+    ]
 
     def __init__(self, countries, days=7, as_of=None):
         """countries: CAMEO/ISO-3 codes or full names, either form.
@@ -346,10 +455,55 @@ class GdeltGrounder:
         self.days = days
         self.as_of = (date.fromisoformat(as_of) if isinstance(as_of, str)
                       else as_of) or date.today()
+        # the era's view of every dated table, in the classic shape
+        # its readers expect (see "validity-dated curated entries"
+        # above) — instance views shadow the class tables, so every
+        # reader and subclass override keeps working unchanged
+        self.ALLIED = {frozenset(p) for p in self._active(self.ALLIED)}
+        self.WAR_AGGRESSORS = set(self._active(self.WAR_AGGRESSORS))
+        self.SANCTIONS = set(self._active(self.SANCTIONS))
+        self.DEPENDENT = set(self._active(self.DEPENDENT))
+        self.MOTIVES = list(self._active(self.MOTIVES))
+        self.RIVAL_FLOORS = (dict(self.RIVAL_FLOORS)
+                             if isinstance(self.RIVAL_FLOORS, dict)
+                             else dict(self._active(self.RIVAL_FLOORS)))
+        gdp, milex = dict(self.GDP_BILLIONS), dict(self.MILEX_BILLIONS)
+        for cutoff, era in sorted(self.ECONOMY_VINTAGES, reverse=True):
+            if self.as_of < date.fromisoformat(cutoff):
+                gdp.update(era.get('GDP', {}))
+                milex.update(era.get('MILEX', {}))
+        self.GDP_BILLIONS, self.MILEX_BILLIONS = gdp, milex
         self._window_cache = {}  # one read per window (window()):
                                  # ground(), the relations and the
                                  # walk all share it
         self._day_cache = {}     # per-publish-day buckets (_day_buckets)
+
+    # --- the era filter (validity-dated curated entries, above) -----------
+
+    @staticmethod
+    def _dated(entry):
+        """(record, valid_from, valid_to) from a table entry. A dated
+        entry is a 3-tuple whose record is itself composite and whose
+        span is ISO strings or None; anything else is a bare record,
+        valid always."""
+        if (isinstance(entry, tuple) and len(entry) == 3
+                and isinstance(entry[0], (tuple, frozenset))
+                and all(e is None or isinstance(e, str)
+                        for e in entry[1:])):
+            return entry
+        return entry, None, None
+
+    def _active(self, table):
+        """The records of a possibly-dated table whose validity span
+        covers as_of — valid_from inclusive, valid_to exclusive."""
+        out = []
+        for entry in table:
+            record, frm, to = self._dated(entry)
+            if ((frm is None or date.fromisoformat(frm) <= self.as_of)
+                    and (to is None
+                         or self.as_of < date.fromisoformat(to))):
+                out.append(record)
+        return out
 
     # --- naming -----------------------------------------------------------
 
@@ -826,6 +980,12 @@ class GdeltGrounder:
 
         for c in majors:
             hold("major-power", c)
+        # beyond-border reach: every major power plus the curated
+        # regional strike forces (strike's gate since cameo v17;
+        # older domains lack the fluent and skip the grant)
+        if any(f.name == 'strike-reach' for f in task.fluents):
+            for c in sorted(cset & (self.MAJOR_POWERS | self.STRIKE_REACH)):
+                hold("strike-reach", c)
         for c in revis:
             hold("revisionist", c)
         for a, b in adj:

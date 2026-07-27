@@ -1,0 +1,27 @@
+{
+    "name": "bangladesh-uprising-2024",
+    "title": "The July uprising and the fall of the Hasina government",
+    "description": "The quota-reform protests of July 2024 were met with a crackdown that killed hundreds; the movement returned as a non-cooperation campaign, and on 2024-08-05 the prime minister fled and the government fell. The searched-for telling: Bangladesh's domestic ladder runs protest -> crackdown -> uprising -> government-falls, closing reformed. All three leads sit inside the visible protest wave — the question is the OUTCOME, not the unrest.",
+    "onset": "2024-08-05",
+    "panel": ["BGD", "IND", "CHN", "USA", "PAK", "MMR"],
+    "as_of": ["2024-07-29", "2024-07-22", "2024-07-08"],
+    "engine": {
+        "horizon": 4,
+        "budget": 300,
+        "scenarios": 6,
+        "spread": ["focal_terminal_relation", "settlement_mode", "third_party_entry"],
+        "history_weeks": 4
+    },
+    "expect": {
+        "beats": [
+            {"action": "government-falls", "country": "BGD",
+             "note": "the fall of the government"},
+            {"action": "crackdown", "country": "BGD", "optional": true,
+             "note": "the repression on the road there"}
+        ],
+        "terminal": [
+            {"country": "BGD", "flag": "reformed"}
+        ]
+    },
+    "notes": "The companion domestic case to Syria's, with the opposite shape: here the unrest is loud in the record (the discontent floor should trip at every lead) and the incident is the ladder running to its top rather than settling. A telling that ends in `crush-uprising` or `concede` instead is the interesting near-miss to read."
+}
