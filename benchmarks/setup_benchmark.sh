@@ -94,7 +94,13 @@ ask() {
 
 [ -n "$TIME_LIMIT" ]   || TIME_LIMIT="$(ask 'Time limit per cell' '1h')"
 [ -n "$MEMORY_LIMIT" ] || MEMORY_LIMIT="$(ask 'Memory limit per cell' '16GB')"
-[ -n "$TOPICS" ]       || TOPICS="$(ask 'Topics to sweep' 'outbreak')"
+# All three topics have oracles, so all three are the default. cameo is
+# much the most expensive to warm — GDELT is one file per day, against
+# whole-history files for the other two — so the warm step says what
+# that costs before it starts, rather than the default quietly leaving
+# it out.
+[ -n "$TOPICS" ]       || TOPICS="$(ask 'Topics to sweep' \
+                                       'outbreak macrofin cameo')"
 
 # ----------------------------------------------------------------------
 say "==> virtualenv: $VENV"
@@ -114,36 +120,6 @@ say "==> installing polyscene (editable) and polybench"
 import polyscene, polybench, clingo
 print(f'  polyscene ok, polybench {polybench.__version__}, clingo {clingo.__version__}')
 PY
-
-# ----------------------------------------------------------------------
-# The compute nodes must never touch the network: an array of hundreds of
-# tasks all fetching a 44 MB policy panel at once is both slow and rude,
-# and a node without egress would fail every cell for a reason that has
-# nothing to do with the experiment. Warming here downloads each source
-# ONCE, into the caches beside the topics.
-if [ "$WARM_CACHE" = 1 ]; then
-    say "==> warming the data caches (one download per source, not per cell)"
-    for topic in $TOPICS; do
-        "$VENV/bin/python" - "$topic" <<'PY'
-import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath('.')), 'examples'))
-topic = sys.argv[1]
-try:
-    if topic == 'outbreak':
-        sys.path.insert(0, 'examples')
-        from outbreak.grounder import OutbreakGrounder
-        g = OutbreakGrounder(['KR', 'IT', 'VN', 'TH', 'SG', 'US'],
-                             as_of='2021-01-15')
-        g.cases(); g.policy(); g.denominators(); g.outbreak_news()
-        print('  outbreak: OxCGRT, JHU, World Bank and WHO DON cached')
-    else:
-        print(f'  {topic}: no warm step wired up; cells will fetch on first use')
-except Exception as error:
-    print(f'  {topic}: warm failed ({type(error).__name__}: {error}); '
-          f'cells will fetch on first use')
-PY
-    done
-fi
 
 # ----------------------------------------------------------------------
 say "==> experiment: $EXP_DIR"
@@ -189,6 +165,20 @@ print(f'  limits {cfgs["timelimit"]} / {cfgs["memorylimit"]}; '
 PY
 
 # ----------------------------------------------------------------------
+# AFTER the experiment exists, so the warm reads the grid that will
+# actually be swept rather than a hardcoded guess — and warming the
+# GROUNDER is not enough: a cell reads the board at T *and* the record
+# over (T, T+h], which for a per-day source like GDELT are different
+# files. `polybench warm` does exactly what a cell does, minus the solve.
+if [ "$WARM_CACHE" = 1 ]; then
+    say "==> warming the data caches (once here, never on a compute node)"
+    "$VENV/bin/polybench" warm --exp-dir "$EXP_DIR" --topics $TOPICS \
+        || echo "  warning: some sources did not cache; those cells will try
+  the network from the compute node and fail there if it has none. Re-run
+  '$VENV/bin/polybench warm --exp-dir $EXP_DIR' to retry." >&2
+fi
+
+# ----------------------------------------------------------------------
 say "==> generating the sweep into $SANDBOX"
 GENERATE_ARGS=(generate --exp-dir "$EXP_DIR" --sandbox-dir "$SANDBOX"
                --venv-dir "$VENV")
@@ -207,6 +197,7 @@ $(say '==> ready')
   then             : $VENV/bin/polybench analyze --sandbox-dir $SANDBOX
   and              : $VENV/bin/polybench report  --sandbox-dir $SANDBOX
 
-  the cost question, separately:
-                     $VENV/bin/polybench profile --topic outbreak --horizon 10
+  re-cache later   : $VENV/bin/polybench warm  --exp-dir $EXP_DIR
+  oracle coverage  : $VENV/bin/polybench check
+  the cost question: $VENV/bin/polybench profile --topic outbreak --horizon 10
 EOF

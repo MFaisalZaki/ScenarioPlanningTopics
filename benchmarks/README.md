@@ -18,17 +18,57 @@ cd benchmarks
 ./setup_benchmark.sh          # asks for the limits, then does everything
 ```
 
-That creates the virtualenv, installs polyscene and this harness,
-**warms the data caches so the compute nodes never touch the network**,
-writes an experiment with the limits you gave, and generates the slurm
-job arrays. It ends by printing the `sbatch` command that starts the
-sweep. Everything it asks for also has a flag:
+That creates the virtualenv, installs polyscene and this harness, writes
+an experiment with the limits you gave, **warms the data caches so the
+compute nodes never touch the network**, and generates the slurm job
+arrays. It ends by printing the `sbatch` command that starts the sweep.
+Everything it asks for also has a flag:
 
 ```bash
 ./setup_benchmark.sh --time-limit 1h --memory-limit 16GB \
-                     --topics outbreak --horizons "4 8 12" \
+                     --topics "outbreak macrofin cameo" --horizons "4 8 12" \
                      --budgets "30 120 600" --partition compute --yes
 ```
+
+The warm step runs **after** the experiment is written, so it reads the
+grid that will actually be swept rather than a hardcoded guess. It is
+also the step to re-run after widening a grid:
+
+```bash
+polybench warm --exp-dir experiment                 # everything the grid needs
+polybench warm --exp-dir experiment --topics cameo  # just the expensive one
+```
+
+**Warming the grounder is not enough**, which is why this is a command
+and not four lines of shell. A cell reads the board at `T` *and* the
+record over `(T, T+h]` — two different reads, and for a per-day source
+they are different files. So `warm` does exactly what a cell does, minus
+the solve: `Topic(...).ground()` then `oracle.realized(T, h, panel)`.
+
+The three topics cost wildly different amounts to cache:
+
+| topic | sources | cost |
+|---|---|---|
+| `outbreak` | OxCGRT (~44 MB), JHU, World Bank, WHO DON | whole-history files; one pass covers every as-of |
+| `macrofin` | four BIS bulk zips, World Bank | likewise, ~4 s per window once warm |
+| `cameo` | GDELT | **one file per day** — the default window set needs 175 daily exports at horizon 12 |
+
+All three are swept by default. Because `cameo` is two orders of
+magnitude more expensive to cache than the other two, `warm` counts the
+days it needs and how many are already cached **before** it starts
+downloading — an estimate that arrives afterwards is not an estimate:
+
+```
+cameo: 5 window(s), panel USA CHN RUS UKR IRN ISR, deepest horizon 12
+  GDELT is one file per day: 175 day(s) needed across 5 window(s) of 91 days,
+  120 still to download.
+  that is roughly 12-36 GB and can take a while; ^C is safe, the cache is
+  per-day and resumes.
+```
+
+Interrupting is safe and re-running resumes: the cache is per publish-day
+and shared between overlapping windows, and a day counts as cached if
+either the raw export or this panel's parsed aggregate is present.
 
 ## The five stages
 
@@ -37,6 +77,7 @@ polybench init      → an experiment directory (limits + the grid + the arms)
 polybench plan      → what cells that grid would produce, without writing
 polybench generate  → one run command per cell, plus slurm arrays
 polybench run       → run ONE cell: generate, score, dump JSON  (slurm calls this)
+polybench warm      → fetch every source the grid needs, once, up front
 polybench analyze   → results.csv + the accuracy and cost tables
 polybench rescore   → re-judge a finished sweep after an oracle change
 polybench report    → paper-ready tables (text + LaTeX) and figures

@@ -43,7 +43,7 @@ import sys
 import time
 import traceback
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 # statuses this harness reports
 SCORED = 'SCORED'              # scenarios generated and scored
@@ -170,6 +170,23 @@ def run(args) -> int:
 
 def _topic(args, axes, params=None):
     """The topic, grounded at the as-of date on the cell's panel."""
+    return build_topic(args.topic, args.as_of, args.panel, axes, params)
+
+
+def build_topic(topic: str, as_of: str, panel: Optional[Sequence[str]],
+                axes: Sequence[str] = (), params: Optional[Dict] = None):
+    """Construct a Topic the way a cell does.
+
+    Public because the setup script warms its caches by doing exactly
+    what a cell does, minus the solve — which is the only way to
+    guarantee it fetches what the sweep will actually need and nothing
+    else.
+    """
+    class _Args:
+        pass
+
+    args = _Args()
+    args.topic, args.as_of, args.panel = topic, as_of, list(panel or [])
     _add_examples_to_path()
     params = params or {}
     if args.topic == 'outbreak':

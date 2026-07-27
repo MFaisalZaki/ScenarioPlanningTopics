@@ -155,6 +155,17 @@ def _build_parser() -> argparse.ArgumentParser:
     oracle.add_argument('--json', dest='as_json', action='store_true')
     oracle.set_defaults(func=_oracle)
 
+    # -- warm ----------------------------------------------------------
+    warm = subparsers.add_parser(
+        'warm', help='fetch every source the grid needs, once, so the '
+                     'compute nodes never touch the network')
+    warm.add_argument('--exp-dir', required=True)
+    warm.add_argument('--topics', nargs='+', default=None)
+    warm.add_argument('--horizons', nargs='+', type=int, default=None,
+                      help='warm only up to these horizons (default: the '
+                           'deepest the grid asks for)')
+    warm.set_defaults(func=_warm)
+
     # -- check ---------------------------------------------------------
     check = subparsers.add_parser(
         'check', help='does every oracle still cover the domain it answers '
@@ -321,6 +332,11 @@ def _oracle(args) -> int:
         for gap in record.gaps[:20]:
             print(f'  - {gap}')
     return 0
+
+
+def _warm(args) -> int:
+    from .warm import warm
+    return warm(args)
 
 
 def _check(args) -> int:
