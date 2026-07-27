@@ -1,0 +1,8 @@
+{
+    "arm-tag": "polyscene-trendy",
+    "generator": "polyscene",
+    "params": {
+        "clingo-args": ["-t", "1", "--opt-strategy=bb,lin",
+                        "--configuration=trendy"]
+    }
+}

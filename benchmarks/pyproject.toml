@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polybench"
+version = "0.1.0"
+description = "Backtest and profiling harness for polyscene"
+requires-python = ">=3.9"
+# Everything but `run` and `profile` is stdlib-only, on purpose: a sweep
+# is planned on a laptop and only the compute nodes carry the engine.
+dependencies = []
+
+[project.optional-dependencies]
+# the figures only; the tables need nothing
+plots = ["matplotlib>=3.7"]
+
+[project.scripts]
+polybench = "polybench.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["polybench*"]
