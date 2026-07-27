@@ -56,10 +56,17 @@ DEFAULT_EXP_DETAILS: Dict[str, Any] = {
         'horizons': [4, 6, 8, 10, 12],
         'budgets': [30, 120, 600],
         'scenarios': 8,               # k: how many tellings per cell
-        # the feature axes each cell spreads on. A list of lists: every
-        # entry is one FEATURE SET, swept as its own arm-independent
-        # dimension, because "which axes are worth spreading on" is the
-        # open question the roadmap names.
+        # The feature axes each cell spreads on: every entry is one
+        # FEATURE SET, swept as its own arm-independent dimension,
+        # because "which axes are worth spreading on" is the open
+        # question the roadmap names.
+        #
+        # This list is the DEFAULT. A topic that names its own
+        # `feature-sets` under `windows.<topic>` overrides it, and one
+        # generally must: an axis is a name in that topic's own program,
+        # so asking macrofin to spread on `terminal_transmission` fails
+        # the engine's featureAxis check rather than merely thinning the
+        # sweep.
         'feature-sets': [
             {'name': 'terminal',
              'axes': ['terminal_transmission', 'terminal_stringency']},
@@ -77,14 +84,48 @@ DEFAULT_EXP_DETAILS: Dict[str, Any] = {
                 'as-of': ['2020-02-15', '2020-03-01', '2020-03-15',
                           '2020-04-01', '2020-05-01', '2020-06-15',
                           '2020-09-01', '2021-01-15'],
+                'feature-sets': [
+                    {'name': 'terminal',
+                     'axes': ['terminal_transmission', 'terminal_stringency']},
+                    {'name': 'response',
+                     'axes': ['containment_mode', 'closure_beats',
+                              'easing_beats']},
+                    {'name': 'wide',
+                     'axes': ['terminal_transmission', 'containment_mode',
+                              'spread_reach', 'net_transmission_drift']},
+                ],
             },
             'cameo': {
                 'panel': ['USA', 'CHN', 'RUS', 'UKR', 'IRN', 'ISR'],
-                'as-of': [],          # filled by --auto-windows
+                # A cameo beat is a WEEK, and both the board and the
+                # record read daily GDELT — so an as-of date is usable
+                # only where the cache (or the network) covers the week
+                # BEFORE it and every week of the horizon after it.
+                # `--auto-windows cameo=START:STOP:7` fills a campaign;
+                # these are a starting set.
+                'as-of': ['2026-02-07', '2026-02-28', '2026-03-21',
+                          '2026-04-11', '2026-05-01'],
+                'feature-sets': [
+                    {'name': 'relation',
+                     'axes': ['focal_terminal_relation', 'net_stance_drift']},
+                    {'name': 'tone',
+                     'axes': ['coercive_beats', 'conciliatory_beats',
+                              'net_stance_drift']},
+                ],
             },
             'macrofin': {
-                'panel': ['TR', 'ES', 'US', 'DE', 'GB'],
-                'as-of': ['2018-Q2', '2011-Q4', '2012-Q2'],
+                'panel': ['ES', 'IT', 'DE', 'GB', 'US'],
+                # a beat is a QUARTER here, so a horizon-8 window spans
+                # two years and the as-of dates have to be spaced to match
+                'as-of': ['2008-Q2', '2009-Q4', '2011-Q2', '2011-Q4',
+                          '2012-Q2', '2014-Q4', '2018-Q2'],
+                'feature-sets': [
+                    {'name': 'funding',
+                     'axes': ['terminal_funding_state', 'terminal_condition']},
+                    {'name': 'drift',
+                     'axes': ['net_confidence_drift', 'opening_condition',
+                              'terminal_condition']},
+                ],
             },
         },
     },

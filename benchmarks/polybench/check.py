@@ -78,48 +78,68 @@ def check_topic(topic: str) -> Tuple[List[str], List[str]]:
 
     actions = domain_actions(path)
     module = sys.modules[type(oracle).__module__]
-    observable = getattr(module, 'OBSERVABLE', None)
     why = getattr(module, 'UNOBSERVABLE_WHY', {}) or {}
-    family = getattr(module, 'FAMILY', {}) or {}
+    declared = getattr(module, 'OBSERVABLE', None)
 
-    if observable is None:
-        return [f'{topic}: the oracle module declares no OBSERVABLE set, so '
-                f'every beat would score as visible — which silently '
-                f'flatters the record'], []
+    # Ask the ORACLE, not its tables. An oracle is free to derive
+    # observability however it likes — cameo reads the topic's own
+    # OBSERVABLE table at construction rather than restating it — and
+    # what matters is the answer the scorer will actually get.
+    observable, hidden, unfamilied, rootless = [], [], [], []
+    scores_by_root = 'beat-root' in (getattr(oracle, 'beat_modes', ()) or ())
+    for action in actions:
+        try:
+            seen = bool(oracle.observable(action, ()))
+        except Exception as error:                       # noqa: BLE001
+            problems.append(f'{topic}: observable({action!r}) raised '
+                            f'{type(error).__name__}: {error}')
+            continue
+        (observable if seen else hidden).append(action)
+        try:
+            if oracle.family_of(action, ()) in (None, '', 'other'):
+                unfamilied.append(action)
+        except Exception:                                # noqa: BLE001
+            unfamilied.append(action)
+        if seen and scores_by_root and not oracle.root_of(action):
+            rootless.append(action)
 
-    classified = set(observable) | set(why)
-    unclassified = [a for a in actions if a not in classified]
-    if unclassified:
+    if not hidden and not declared and len(observable) == len(actions):
+        notes.append(
+            f'{topic}: every action is observable — defensible only if the '
+            f'record really can see all of them; check this is not an '
+            f'oracle that forgot to say what it cannot see')
+
+    unexplained = [a for a in hidden if a not in why]
+    if unexplained:
         problems.append(
-            f'{topic}: {len(unclassified)} domain action(s) no table '
-            f'classifies — they would score as unobservable and drop out '
-            f'of the denominator without saying so: '
-            f'{", ".join(unclassified)}')
+            f'{topic}: {len(unexplained)} action(s) excluded from scoring '
+            f'with no stated reason in UNOBSERVABLE_WHY — an exclusion has '
+            f'to be auditable, not asserted: {", ".join(sorted(unexplained))}')
 
-    phantom = sorted(classified - set(actions))
+    if unfamilied:
+        problems.append(
+            f'{topic}: {len(unfamilied)} action(s) with no family — they '
+            f'would score as "other" forever, which makes beat-family '
+            f'meaningless for them: {", ".join(sorted(unfamilied))}')
+
+    if rootless:
+        problems.append(
+            f'{topic}: scores in beat-root but {len(rootless)} observable '
+            f'action(s) have no root, so they can never match anything: '
+            f'{", ".join(sorted(rootless))}')
+
+    named = set(why) | set(declared or ())
+    phantom = sorted(named - set(actions))
     if phantom:
         problems.append(
             f'{topic}: {len(phantom)} name(s) in the oracle tables that the '
             f'domain does not declare (typo, or the domain moved on): '
             f'{", ".join(phantom)}')
 
-    unfamilied = [a for a in actions if a not in family]
-    if unfamilied:
-        problems.append(
-            f'{topic}: {len(unfamilied)} action(s) with no family — they '
-            f'would score as "other" forever, which makes beat-family '
-            f'meaningless for them: {", ".join(unfamilied)}')
-
-    unexplained = sorted(a for a in actions
-                         if a not in observable and a not in why)
-    if unexplained:
-        problems.append(
-            f'{topic}: {len(unexplained)} action(s) excluded from scoring '
-            f'with no stated reason: {", ".join(unexplained)}')
-
+    modes = ', '.join(getattr(oracle, 'beat_modes', ()) or ('—',))
     notes.append(f'{topic}: {len(actions)} domain actions — '
-                 f'{len(observable & set(actions))} observable, '
-                 f'{len(set(why) & set(actions))} not, all with reasons')
+                 f'{len(observable)} observable, {len(hidden)} not, all '
+                 f'with reasons; beat modes: {modes}')
     return problems, notes
 
 

@@ -91,9 +91,6 @@ def cells(grid: Dict[str, Any], arms: Sequence, *,
     k = int(grid.get('scenarios', 8))
 
     wanted_sets = set(feature_sets or ())
-    sets = [fs for fs in grid['feature-sets']
-            if not wanted_sets or fs['name'] in wanted_sets]
-
     horizon_cap = date.fromisoformat(today) if today else date.today()
 
     out: List[Cell] = []
@@ -101,6 +98,16 @@ def cells(grid: Dict[str, Any], arms: Sequence, *,
         window = (grid.get('windows') or {}).get(topic) or {}
         panel = list(window.get('panel') or [])
         dates = [d for d in (as_of or window.get('as-of') or [])]
+
+        # Feature sets are PER TOPIC when the topic names them, because a
+        # spread axis is a name in that topic's own program: asking
+        # macrofin to spread on `terminal_transmission` is not a thin
+        # sweep, it is an assertion failure inside the engine. A topic
+        # that names none falls back to the grid-level list, which keeps
+        # a single-topic experiment as short as it was.
+        sets = window.get('feature-sets') or grid.get('feature-sets') or []
+        sets = [fs for fs in sets
+                if not wanted_sets or fs['name'] in wanted_sets]
         for when in dates:
             for arm in arms:
                 if not arm.runs_topic(topic):

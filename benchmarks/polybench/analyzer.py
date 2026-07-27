@@ -32,7 +32,8 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from .runner import (ERROR, KILLED, MEMOUT, MISSING, NO_RECORD, NO_STORY,
                      SCORED, TIMEOUT)
 
-MODES = ('beat-exact', 'beat-class', 'beat-family', 'terminal', 'feature')
+MODES = ('beat-exact', 'beat-class', 'beat-root', 'beat-family',
+         'terminal', 'feature')
 STATUSES = (SCORED, NO_STORY, NO_RECORD, TIMEOUT, MEMOUT, ERROR, KILLED, MISSING)
 
 
@@ -86,6 +87,8 @@ def analyze(args) -> int:
     say(_mode_table(rows, primary_threshold, report))
     say('')
     say(_feature_set_table(rows, primary_mode, primary_threshold, report))
+    say('')
+    say(_topic_table(rows, thresholds, report))
     say('')
     say(_cost_table(rows, report))
     say('')
@@ -221,7 +224,7 @@ def flatten(payload: Dict[str, Any]) -> Dict[str, Any]:
         # "cannot say" into "said no"
         row[f'best-{mode}'] = None if value is None else float(value)
     # the ordered (subsequence) score, best over the cell's tellings
-    for mode in ('beat-exact', 'beat-class', 'beat-family'):
+    for mode in ('beat-exact', 'beat-class', 'beat-root', 'beat-family'):
         values = [((s.get('verdict') or {}).get('ordered') or {}).get(mode)
                   for s in payload.get('scenarios') or []]
         values = [v for v in values if v is not None]
@@ -462,6 +465,81 @@ def _feature_set_table(rows, mode, threshold, report) -> str:
         '\n  Reading: which axes are worth spreading on. A feature set '
         'whose cells\n  hit no more often than another is not buying '
         'diversity that pays.')
+
+
+#: when a record is beat-poor, the modes worth reporting, best first;
+#: when it is beat-rich, likewise. Ties on denominator are broken by
+#: this order rather than by whichever mode happens to be first in MODES.
+_BEAT_RICH = ('beat-class', 'beat-root', 'beat-family', 'terminal',
+              'feature', 'beat-exact')
+_BEAT_POOR = ('terminal', 'feature', 'beat-class', 'beat-root',
+              'beat-family', 'beat-exact')
+
+
+def _supported_mode(rows: Sequence[Dict[str, Any]]) -> str:
+    """The mode this topic's record can actually judge it in.
+
+    Denominator first — a mode nothing is scoreable in is no use. Ties
+    are broken on whether the record is beat-RICH or beat-POOR, because
+    a nonzero denominator is not the same as a meaningful comparison: a
+    macrofin window yields two or three typed beats over six quarters,
+    so its beat modes are technically scoreable and substantively empty,
+    and its real question is the closing board.
+    """
+    beats = [r.get('realized-beats') for r in rows]
+    beats = [int(b) for b in beats if b is not None]
+    horizons = [r.get('horizon') for r in rows if r.get('horizon')]
+    median_beats = statistics.median(beats) if beats else 0
+    median_horizon = statistics.median(horizons) if horizons else 1
+    order = _BEAT_RICH if median_beats >= median_horizon else _BEAT_POOR
+
+    best, best_key = order[0], (-1, 0)
+    for mode in MODES:
+        _rate_, _hits, n = _rate(rows, mode, 0.5)
+        key = (n, -order.index(mode) if mode in order else -99)
+        if key > best_key:
+            best, best_key = mode, key
+    return best
+
+
+def _topic_table(rows, thresholds, report) -> str:
+    """Per topic, in the mode that topic's record can actually support.
+
+    Averaging topics together would be meaningless. An outbreak record
+    carries dozens of typed beats a week and `beat-class` discriminates;
+    a macrofin record is BIS levels read quarterly, yields two or three
+    beats over a whole window, and its real question is whether the
+    closing board was called right. So each topic is reported under the
+    mode its sources support, and the mode is named in the row rather
+    than assumed.
+    """
+    per = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        per[row.get('topic')][row['arm']].append(row)
+
+    body, detail = [], {}
+    for topic in sorted(per, key=lambda t: str(t)):
+        pooled = [r for cells in per[topic].values() for r in cells]
+        best_mode = _supported_mode(pooled)
+        for arm in sorted(per[topic]):
+            cells = per[topic][arm]
+            line = [topic, arm, best_mode]
+            detail.setdefault(f'{topic}/{arm}', {'mode': best_mode})
+            for threshold in thresholds:
+                rate, hits, total = _rate(cells, best_mode, threshold)
+                line.append(f'{100 * rate:5.1f}% ({hits}/{total})'
+                            if total else '        n/a')
+                detail[f'{topic}/{arm}'][threshold] = (rate if total else None)
+            body.append(line)
+    report['by-topic'] = detail
+    return _table(['topic', 'arm', 'mode'] + [f'>= {t:g}' for t in thresholds],
+                  body,
+                  'PER TOPIC, in the mode that topic\'s record supports.\n'
+                  '  Chosen as the mode with the largest scoreable '
+                  'denominator — a macrofin record is\n  quarterly BIS '
+                  'levels and yields a handful of beats, so `terminal` is '
+                  'its real question;\n  an outbreak record is dense in '
+                  'typed beats and `beat-class` discriminates there.')
 
 
 def _cost_table(rows, report) -> str:

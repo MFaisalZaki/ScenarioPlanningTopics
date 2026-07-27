@@ -168,17 +168,26 @@ def run(args) -> int:
 # Generating
 # ----------------------------------------------------------------------
 
-def _topic(args, axes):
+def _topic(args, axes, params=None):
     """The topic, grounded at the as-of date on the cell's panel."""
     _add_examples_to_path()
+    params = params or {}
     if args.topic == 'outbreak':
         from outbreak import OutbreakTopic
         return OutbreakTopic(countries=args.panel or None, as_of=args.as_of,
                              spread=axes)
     if args.topic == 'cameo':
         from cameo import CameoTopic
+        # `history_weeks` is a real modelling input — it prices per-root
+        # rarity and the drift gate — and it is also the one knob that
+        # decides whether a cell touches the network: the topic's own
+        # default of 26 walks half a year of daily GDELT back from T,
+        # which a compute node with a cold cache cannot do. Defaulted low
+        # and set per arm, so the choice is recorded in the result rather
+        # than buried.
         return CameoTopic(args.panel, as_of=args.as_of,
-                          history_weeks=26, spread=axes)
+                          history_weeks=int(params.get('history-weeks', 4)),
+                          spread=axes)
     if args.topic == 'macrofin':
         from macrofin import MacrofinTopic
         return MacrofinTopic(countries=args.panel or None, as_of=args.as_of,
@@ -227,7 +236,7 @@ def _generate_engine(generator, args, params, result):
     original = clingo.Control
     clingo.Control = lambda _ignored, _argv=clingo_args: original(_argv)
     try:
-        topic = _topic(args, axes)
+        topic = _topic(args, axes, params)
         ground_start = time.monotonic()
         engine = ScenarioEngine(topic, horizon=args.horizon)
         timings['build-seconds'] = time.monotonic() - ground_start
@@ -370,12 +379,21 @@ def _score(args, panel, axes, ledgers, result):
             ledger['terminal'] = {}
         verdict = score_one(ledger, record, family_of=oracle.family_of,
                             axes=axes, observable=oracle.observable,
+                            root_of=oracle.root_of,
+                            beat_modes=oracle.beat_modes,
                             record_features=oracle.feature_record(ledger, record))
+        # every whole-story field the topic contributed, kept verbatim.
+        # `focal` alone is not enough: cameo's focal_terminal_relation is
+        # relative to the ANTAGONIST too, and a rescore that rebuilt the
+        # ledger without it would silently drop the axis rather than
+        # fail — which is the failure mode this harness exists to avoid.
+        bulky = ('beats', 'implausibility', 'features', 'terminal', 'cost')
         result['scenarios'].append({
             'index': index,
             'cost': ledger.get('cost'),
             'focal': ledger.get('focal'),
             'optimality-proven': ledger.get('optimality-proven'),
+            'extras': {k: v for k, v in ledger.items() if k not in bulky},
             'beats': ledger.get('beats'),
             'features': ledger.get('features'),
             'terminal': ledger.get('terminal'),
@@ -390,8 +408,8 @@ def _score(args, panel, axes, ledgers, result):
     # it down. A cell where EVERY telling was unobservable keeps None,
     # and the analyzer leaves it out of the denominator.
     best = {}
-    for mode in ('beat-exact', 'beat-class', 'beat-family',
-                 'terminal', 'feature'):
+    for mode in ('beat-exact', 'beat-class', 'beat-root',
+                 'beat-family', 'terminal', 'feature'):
         values = [s['verdict']['scores'].get(mode)
                   for s in result['scenarios']]
         values = [v for v in values if v is not None]
@@ -500,12 +518,20 @@ def _finish(result, result_file, marker_file, started) -> int:
             os.remove(marker_file)
         except OSError:
             pass
-    best = (result['metrics'].get('best-score') or {}).get('beat-class')
+    # report a mode this topic's record can actually express: `beat-class`
+    # is "no opinion" for every oracle whose sources are coarser than the
+    # domain, and printing a dash for every cameo cell says nothing
+    scores = result['metrics'].get('best-score') or {}
+    shown = next(((mode, scores[mode])
+                  for mode in ('beat-class', 'beat-root', 'terminal',
+                               'beat-family', 'feature')
+                  if scores.get(mode) is not None), (None, None))
+    headline = (f'best {shown[0]}={shown[1]:.3f}' if shown[0]
+                else 'no scoreable mode')
     print(f"{result['status']:<10} {result['cell']['cell-id']} "
           f"[{result['timings']['total-seconds']:.1f}s, "
           f"{result['metrics']['peak-memory-mb']:.0f}MB] "
-          f"best beat-class={best if best is not None else '-'} "
-          f"-> {result_file}")
+          f"{headline} -> {result_file}")
     # exit 0 whatever happened: a recorded TIMEOUT is a successful
     # measurement, and a non-zero exit would fail the rest of the array
     return 0

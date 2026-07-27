@@ -114,9 +114,16 @@ the way a telling that called a thaw is wrong.
 |---|---|
 | `beat-exact` | the action **and its arguments** occurred |
 | `beat-class` | the action occurred, arguments ignored |
+| `beat-root` | something of that **root class** occurred, between those parties — for records whose vocabulary is coarser than the domain's |
 | `beat-family` | something of that kind occurred (tighten / ease / spread / recede / aid / signal) |
 | `terminal` | the closing ladders match the record's |
 | `feature` | the telling's feature vector matches the record's, on the axes the record can settle |
+
+**An oracle declares which beat modes its record can express** (`beat_modes`),
+and the rest return "no opinion" rather than a number. GDELT publishes a
+CAMEO root, so asking it whether a telling named the right *action* is a
+question it cannot answer — and answering `0.0` would read as "it named
+the wrong one".
 
 Every mode is computed for every scenario and written to the result, so
 the threshold sweep happens at **analysis** time: re-scoring a finished
@@ -403,22 +410,124 @@ and it is recorded here because two of its findings are about the
   means: at `n=12` with a 0.5 bar, this design has no discriminating
   power. Run the full grid before reading anything into the numbers.
 
+## The three oracles, and what each can actually judge
+
+An oracle is not a lookup — it is a reading of lossy sources, and what it
+can settle differs sharply by topic. That is why `analyze` reports each
+topic **in the mode its own record supports**, chosen by whether the
+record is beat-rich or beat-poor, rather than averaging them together.
+
+| topic | realized stream | observable | judges |
+|---|---|---|---|
+| `outbreak` | OxCGRT + JHU case series, **fetched** | 35/50 actions | `beat-class` — dozens of typed beats per window |
+| `macrofin` | BIS levels, quarterly, **fetched** | 9/41 actions | `terminal` — a handful of beats, but a full closing board |
+| `cameo` | GDELT, **fetched** | 54/54, **at root level only** | `beat-root` — the vocabulary is not invertible |
+
+`analyze` picks each topic's mode by whether its record is beat-rich or
+beat-poor, so a cameo row is never read as though it meant what an
+outbreak row means.
+
+### `outbreak` — the richest, and the one the roadmap put first
+
+For the reason the roadmap gives: **OxCGRT is the realized action stream
+and it is fetched, not vendored.** Indicator floor-crossings map
+essentially one-to-one to policy actions, and the case series gives the
+epidemic ladder. This is the only topic where beat-level scoring
+genuinely discriminates.
+
+### `macrofin` — state-only, deliberately
+
+`MacrofinGrounder._at()` already takes the quarter as a parameter, so
+reading the panel at T+1 … T+h is the same code with a later `as_of`.
+One grounder is walked forward by moving its `as_of`, because `_bis`
+memoizes each parsed bulk CSV on the instance and a fresh grounder per
+quarter would re-parse tens of megabytes h+1 times over.
+
+What it **cannot** do is beats, and that is a property of the sources:
+BIS publishes *levels*, and the two sources carrying the action stream
+(IMF iMaPP, Laeven–Valencia) are vendored spreadsheets that
+`examples/macrofin/data/` does not hold. So 32 of 41 actions are
+unobservable with a stated reason, and the beat modes correctly come
+back as "no opinion" rather than as zeros.
+
+Nine actions survive, because some ladder transitions have exactly one
+action in the domain that produces them — `calm`→`boom` is
+`loosen-borrower` and nothing else. The rest are reported as gaps rather
+than guessed:
+
+```
+funding-open -> wary      reprice / reprice-calm / reprice-peer   (3 ways)
+space-ample  -> tight     guarantee-deposits / recapitalize       (2 ways)
+space-tight  -> exhausted guarantee-deposits-tight /
+                          recapitalize-tight / nationalize        (3 ways)
+```
+
+**Without `laeven-valencia.csv` the record can never report `in-crisis`,
+`resolved`, `shut-out` or `in-default`** — they are set only from the
+crisis catalogue. Drop the file in and the ladder deepens on *both*
+sides at once, because both sides go through the same classifier. The
+record says so as a gap on every window.
+
+A macrofin beat is a **quarter**, so a horizon-8 window spans two years
+and the as-of list is spaced accordingly. Statistical power is
+structurally lower than outbreak's.
+
+### `cameo` — root-level, because the vocabulary is not invertible
+
+`window_frequencies(anchor, days)` and `window_relations()` already take
+an arbitrary anchor, so the forward walk is the same call with a later
+date, over a cache that is warm per publish-day. The data is not the
+problem. **The mapping is.**
+
+`tables.OBSERVABLE` sends 54 domain actions to 15 CAMEO roots, and
+inverting it is not a function:
+
+| root | actions sharing it |
+|---|---|
+| `08` | 12 — ceasefire, surrender, concede, deescalate, lift-sanctions, withdraw, demobilize, … |
+| `17` | 8 — impose-sanctions, counter-sanctions, crackdown, crush-uprising, … |
+| `19` | 7 — attack, strike, offensive, occupy, liberate, join-war, skirmish |
+
+**51 of 54 (94%) share a root**; only `summit`, `threaten` and
+`reject-mediation` are uniquely recoverable. Scoring at action level
+would not merely be noisy, it would be wrong in a specific direction: a
+telling that named the right kind of move between the right parties
+would be marked a miss for picking the wrong sibling. So cameo scores
+`beat-root` and `beat-family`, and returns "no opinion" for the rest.
+
+**The salience threshold is the other load-bearing choice, and the one
+to check first if a sweep looks too easy.** GDELT is a census of news
+*mentions*: measured on six major countries, every dyad-week carries
+about fifteen active roots and the median root holds 3.5% of the pair's
+traffic. A first pass at "floor 8 events, 6% share" kept **638 of 3394**
+observations — four fifths of everything sayable — and against that
+record any telling, including a random one, scores near 1.0.
+
+What the distribution actually shows is a clear dominant mode per
+dyad-week, and it is the true reading: Russia–Ukraine runs 29% root-19
+(material conflict); China–Israel ran 60% root-04 (consultation) in a
+week it was talking. So the record keeps the **top 2 roots per pair-week**,
+each holding ≥ 20% of that pair's traffic and ≥ 10 coded events —
+145 of 3394, which discriminates. All three numbers are first guesses,
+and every run reports how many observations survived.
+
+`history_weeks` is set per arm (default 4, not the topic's own 26): it
+is a real modelling input *and* the one knob that decides whether a cell
+touches the network, since 26 walks half a year of daily GDELT back
+from T.
+
 ## Adding a topic
 
 Write an `Oracle`: `realized()`, `family_of()`, `observable()`,
-`terminal_of()`, `base_rates()`, and register it. The registry is lazy,
-so a harness with no data dependencies installed can still generate a
-sweep.
+`terminal_of()`, `feature_record()`, `base_rates()`, and register it. The
+registry is lazy, so a harness with no data dependencies installed can
+still generate a sweep — and `polybench check` will tell you the moment
+a table stops covering its domain.
 
-`outbreak` is done and is the one the roadmap put first, for the reason
-the roadmap gives: **OxCGRT is the realized action stream and it is
-fetched, not vendored.** `cameo` is next and is tractable —
-`GdeltGrounder.window_frequencies(anchor, days)` and `window_relations()`
-already take an arbitrary anchor, so a forward walk is the same call with
-a later date, and `tables.OBSERVABLE` inverts from CAMEO root to
-candidate actions. `macrofin` needs its typed action stream vendored by
-hand (IMF iMaPP, Laeven–Valencia for the crisis dating), which is the
-blocker the roadmap already names.
+Feature sets are **per topic** (`windows.<topic>.feature-sets`), because
+a spread axis is a name in that topic's own program: asking macrofin to
+spread on `terminal_transmission` is not a thin sweep, it is an
+assertion failure inside the engine.
 
 ## Known limits of the outbreak oracle
 

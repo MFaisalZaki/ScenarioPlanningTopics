@@ -118,15 +118,23 @@ def _record(oracle, payload, args) -> Realized:
 def _rescore_one(payload, record, oracle) -> None:
     cell = payload.get('cell') or {}
     axes = cell.get('axes') or []
-    modes = ('beat-exact', 'beat-class', 'beat-family', 'terminal', 'feature')
+    modes = ('beat-exact', 'beat-class', 'beat-root', 'beat-family',
+             'terminal', 'feature')
 
     for entry in payload.get('scenarios') or []:
-        ledger = {'beats': entry.get('beats') or [],
+        # `extras` carries the topic's own whole-story fields (roles, and
+        # whatever else its Scenario subclass contributes). Rebuilding the
+        # ledger without them drops every protagonist- or
+        # antagonist-relative axis SILENTLY, which is worse than failing.
+        ledger = {**(entry.get('extras') or {}),
+                  'beats': entry.get('beats') or [],
                   'features': entry.get('features') or {},
                   'terminal': entry.get('terminal') or {},
                   'focal': entry.get('focal')}
         verdict = score_one(ledger, record, family_of=oracle.family_of,
                             axes=axes, observable=oracle.observable,
+                            root_of=oracle.root_of,
+                            beat_modes=oracle.beat_modes,
                             record_features=oracle.feature_record(ledger, record))
         entry['verdict'] = verdict.to_dict()
 

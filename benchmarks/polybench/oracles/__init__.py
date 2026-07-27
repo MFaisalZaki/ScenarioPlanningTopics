@@ -50,7 +50,16 @@ FAMILIES = ('tighten', 'ease', 'spread', 'recede', 'aid', 'signal',
 
 @dataclass(frozen=True)
 class Beat:
-    """One typed thing that happened, at one beat index."""
+    """One typed thing that happened, at one beat index.
+
+    `root` is for records whose vocabulary is COARSER than the domain's.
+    GDELT publishes a CAMEO root, and 51 of the cameo topic's 54 actions
+    share a root with at least one other — root 08 alone covers twelve —
+    so the record can say "a root-08 cooperative move happened between
+    these two" and cannot say which of the twelve it was. Scoring such a
+    record at action level would be inventing precision it does not
+    have, so those oracles score at root level and say so.
+    """
 
     index: int                       # 1..horizon
     action: str                      # a PDDL action name of the topic's domain
@@ -58,18 +67,25 @@ class Beat:
     family: str = 'other'
     source: str = ''                 # which series said so
     confidence: float = 1.0          # 1.0 recorded, <1 inferred
+    root: Optional[str] = None       # the record's own coarser class
 
     def key(self, mode: str):
         if mode == 'beat-exact':
             return (self.action, self.args)
         if mode == 'beat-class':
             return self.action
+        if mode == 'beat-root':
+            return (self.root, self.args)
         return self.family
 
     def to_dict(self) -> Dict[str, Any]:
+        # `root` must round-trip: a record reloaded without it scores 0
+        # in beat-root rather than "no opinion", which reads as the
+        # telling having been wrong when nothing was even compared
         return {'beat': self.index, 'action': self.action,
                 'args': list(self.args), 'family': self.family,
-                'source': self.source, 'confidence': self.confidence}
+                'source': self.source, 'confidence': self.confidence,
+                'root': self.root}
 
 
 @dataclass
@@ -124,7 +140,8 @@ class Realized:
                         args=tuple(b.get('args') or ()),
                         family=b.get('family', 'other'),
                         source=b.get('source', ''),
-                        confidence=float(b.get('confidence') or 1.0))
+                        confidence=float(b.get('confidence') or 1.0),
+                        root=b.get('root'))
                    for b in payload.get('beats') or []],
             terminal=payload.get('terminal') or {},
             features=payload.get('features') or {},
@@ -199,7 +216,8 @@ class Verdict:
 def score(scenario_ledger: Dict[str, Any], realized: Realized,
           family_of=None, axes: Sequence[str] = (),
           record_features: Optional[Dict[str, Any]] = None,
-          observable=None) -> Verdict:
+          observable=None, root_of=None,
+          beat_modes: Sequence[str] = ()) -> Verdict:
     """Score one scenario's ledger against the record.
 
     `scenario_ledger` is what `Scenario.ledger()` returns — the beats
@@ -215,9 +233,12 @@ def score(scenario_ledger: Dict[str, Any], realized: Realized,
     """
     family_of = family_of or (lambda action, args: 'other')
     observable = observable or (lambda action, args: True)
+    root_of = root_of or (lambda action: None)
+    beat_modes = tuple(beat_modes or ('beat-exact', 'beat-class', 'beat-family'))
     told = [Beat(index=b['beat'], action=b['action'],
                  args=tuple(b.get('args') or ()),
-                 family=family_of(b['action'], tuple(b.get('args') or ())))
+                 family=family_of(b['action'], tuple(b.get('args') or ())),
+                 root=root_of(b['action']))
             for b in scenario_ledger.get('beats') or []]
 
     # ------------------------------------------------------------------
@@ -251,7 +272,16 @@ def score(scenario_ledger: Dict[str, Any], realized: Realized,
     verdict.detail['observable-fraction'] = (
         len(visible) / len(told) if told else 0.0)
 
-    for mode in ('beat-exact', 'beat-class', 'beat-family'):
+    for mode in ('beat-exact', 'beat-class', 'beat-root', 'beat-family'):
+        # a mode this oracle's record cannot express is `None`, not zero:
+        # GDELT publishes a CAMEO root, so asking it whether the telling
+        # named the right ACTION is a question it has no way to answer,
+        # and answering 0.0 would read as "it named the wrong one"
+        if mode not in beat_modes:
+            verdict.scores[mode] = None
+            verdict.ordered[mode] = None
+            verdict.recall[mode] = None
+            continue
         mine = [b.key(mode) for b in visible]
         theirs = [b.key(mode) for b in realized.beats]
         # no observable beat at all: the record has no opinion on this
@@ -328,6 +358,17 @@ class Oracle:
     def family_of(self, action: str, args: Tuple[str, ...]) -> str:
         """One of FAMILIES, for the coarse score."""
         return 'other'
+
+    #: the beat modes this oracle's record can express. An oracle whose
+    #: sources are coarser than the domain overrides this — scoring in a
+    #: mode the record cannot express manufactures precision.
+    beat_modes: Tuple[str, ...] = ('beat-exact', 'beat-class', 'beat-family')
+
+    def root_of(self, action: str) -> Optional[str]:
+        """The record's own coarser class for a domain action, if its
+        vocabulary is coarser than the domain's. `None` where they
+        match, which is the ordinary case."""
+        return None
 
     def observable(self, action: str, args: Tuple[str, ...]) -> bool:
         """Could the sources behind this oracle SEE a beat like this?
