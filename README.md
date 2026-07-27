@@ -49,6 +49,10 @@ examples/
   macrofin/             a second full-size world: a funding squeeze,
                         grounded in live BIS and World Bank series
                         as of a chosen quarter
+  outbreak/             a third: an epidemic and the response to it, on the
+                        OxCGRT and WHO PHSM instruments, grounded in a
+                        case series and WHO Disease Outbreak News
+                        as of a chosen date
 ```
 
 ## Try it
@@ -74,6 +78,17 @@ one real run end to end. Then
 same for a *second* full-size world, and answers the sharper question:
 having built one, does the next come cheaper, and does the engine bend?
 (It did not.)
+
+[`examples/outbreak/`](examples/outbreak/) is the third, and it is the
+one that tested a claim the first two could not. Its antagonist is not a
+state or a market but a **pathogen** — an agent with a register of moves
+and no interests at all — and the engine took it without a line of
+change, including the parts that price self-interest, which simply go
+quiet where there is no self to serve. It also found the first genuine
+gap in `Topic.check()`: a rule written with `t` inside `#program base`
+names a *constant*, grounds cleanly, and fires never, and no
+cross-reference against the compiled task can see it because every name
+in it is real.
 
 ## The two halves
 
@@ -211,9 +226,10 @@ Most changes touch one layer.
 `ground()` and `facts()`. Nothing in `src/polyscene/` changes. See
 [`examples/toy/`](examples/toy/) for a small worked one,
 [`examples/cameo/`](examples/cameo/) for the same shape at full size, and
-[`examples/macrofin/`](examples/macrofin/) for a second full-size world —
-which is also the evidence for the genericity claim, since it was built
-against the engine without changing a line of it.
+[`examples/macrofin/`](examples/macrofin/) and
+[`examples/outbreak/`](examples/outbreak/) for two more full-size worlds —
+which are also the evidence for the genericity claim, since both were
+built against the engine without changing a line of it.
 
 **A different standing question** — each objective lives in the module
 that owns its concern: `roles.lp` (@4 depth, @3 the spine),
@@ -273,17 +289,25 @@ remains, in the order it should happen:
   weeks indicts the budgets. Add one blind ablation study: full
   system vs one-family-off, pairwise human preference — every
   family earns its complexity or loses it.
-  **Do this on `macrofin` first, not on `cameo`**, and the
-  groundwork is now in place. The blocker has always been that the
-  realized window must exist as typed beats, and for news that
-  means hand-coding it; `MacrofinGrounder` already builds a
-  vintage-correct board from BIS and World Bank series for any
-  quarter (`--bis TR ES US DE GB --as-of 2018-Q2`), which is
-  exactly the as-of grounding a backtest needs. What remains is the
-  two vendored sources — IMF iMaPP for the typed action stream and
-  Laeven–Valencia for the crisis dating — after which replaying
-  Iceland 2008, Ireland 2010, Cyprus 2013 or Sri Lanka 2022 as
-  candidate tellings is a script rather than a research programme.
+  **Do this on `outbreak` first, then `macrofin`, and not on
+  `cameo`.** The blocker has always been that the realized window
+  must exist as typed beats, and for news that means hand-coding
+  it. `MacrofinGrounder` builds a vintage-correct board from BIS
+  and World Bank series for any quarter (`--bis TR ES US DE GB
+  --as-of 2018-Q2`), which is exactly the as-of grounding a
+  backtest needs — but its typed action stream is one of the two
+  sources that must be vendored by hand (IMF iMaPP; Laeven–Valencia
+  for the crisis dating).
+  `outbreak` has no such gap, which is why it now goes first:
+  **OxCGRT is the realized action stream and it is fetched, not
+  vendored.** It records policy levels daily per indicator for ~185
+  jurisdictions, so the beats that actually happened after T are
+  already typed and dated, and a JHU-style case series supplies the
+  state they moved through. Replaying Korea's February 2020, Italy's
+  March, or New Zealand's elimination campaign as candidate tellings
+  is a script today. The one caveat is scope: the panel covers
+  2020–2022 and one pathogen, so it tests the machinery against a
+  single pandemic rather than against a century of them.
 - [x] **Diversity: from the best story to the space of stories**
   (landed 2026-07-26). The analyst's question is a portfolio of k
   genuinely different plausible futures, not the argmax. 18 axes are
