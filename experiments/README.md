@@ -153,7 +153,7 @@ One command on a cluster, one without:
 
 ```sh
 experiments/campaign.sh --partition <p>            # generate + warm, print the submit
-experiments/campaign.sh --partition <p> --submit   # ...and submit it
+experiments/campaign.sh --partition <p> --qos <q> --submit   # ...and submit it
 experiments/run_local.sh -j 2                      # no scheduler: same campaign, locally
 ```
 
@@ -169,7 +169,7 @@ run.py on its own self-contained file, covering every lead under the
 chosen arms:
 
 ```sh
-python experiments/gen_slurm.py --arm all --partition <p>   # -> slurm/
+python experiments/gen_slurm.py --arm all --partition <p> --qos <q>   # -> slurm/
 venv/bin/python experiments/run.py experiments/incidents/*.json --warm  # networked node!
 experiments/slurm/submit.sh
 ```

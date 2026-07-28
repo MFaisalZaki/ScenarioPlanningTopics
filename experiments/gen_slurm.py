@@ -9,6 +9,7 @@ the engine.
 
     python experiments/gen_slurm.py                          # all of incidents/
     python experiments/gen_slurm.py --arm all --mem 16G --partition compute
+    python experiments/gen_slurm.py --partition compute --qos normal
     python experiments/gen_slurm.py incidents/russia-*.json --time 08:00:00
 
 writes slurm/
@@ -110,6 +111,7 @@ def main():
                    help='memory per task (default 16G)')
     p.add_argument('--partition', help='slurm partition')
     p.add_argument('--account', help='slurm account')
+    p.add_argument('--qos', help='slurm quality of service')
     p.add_argument('--python', metavar='PATH',
                    help='python the tasks run (default: the repo venv '
                         'beside this script)')
@@ -171,7 +173,8 @@ def main():
 
     extra = ''.join(f'#SBATCH --{k}={v}\n'
                     for k, v in (('partition', args.partition),
-                                 ('account', args.account)) if v)
+                                 ('account', args.account),
+                                 ('qos', args.qos)) if v)
     sbatch_path = os.path.join(slurm_dir, 'incidents.sbatch')
     with open(sbatch_path, 'w') as f:
         f.write(SBATCH.format(last=len(cmds) - 1,

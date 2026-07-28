@@ -2,8 +2,8 @@
 # The whole campaign, one command: generate the slurm array (one task
 # per incident), warm the caches, and print — or with --submit, run —
 # the sbatch. Everything else passes through to gen_slurm.py
-# (--partition, --account, --time, --mem, --budget, --scenarios,
-# --arm, --slurm-dir, ...; see gen_slurm.py --help).
+# (--partition, --account, --qos, --time, --mem, --budget,
+# --scenarios, --arm, --slurm-dir, ...; see gen_slurm.py --help).
 #
 #   ./campaign.sh --partition compute            # generate + warm, print the submit
 #   ./campaign.sh --partition compute --submit   # ...and submit it
