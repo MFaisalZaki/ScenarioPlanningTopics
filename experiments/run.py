@@ -108,14 +108,41 @@ def terminal_state(scenario, grounder):
         return None, f'{type(e).__name__}: {e}'  # sink the run
 
 
-def engine_rows(topic, grounder, horizon, budget, k, solver_args=()):
+def nominees(panel, k, seed):
+    """One nominated protagonist per scenario: the panel shuffled on
+    the cell's seed, then dealt round-robin. Distinct while the panel
+    lasts, wrapping when k outruns it — so the k tellings are k
+    different countries' stories rather than k versions of whichever
+    country the record shouts loudest about."""
+    order = list(panel)
+    _random.Random(seed).shuffle(order)
+    return [order[i % len(order)] for i in range(k)]
+
+
+def engine_rows(make_topic, grounder, horizon, budget, k, picks,
+                solver_args=()):
     """Generate with the engine (the treatment arm, or — with the
     objectives ignored — the sharp null) and digest every telling into
-    the validator's shape."""
-    from polyscene import ScenarioEngine
-    engine = ScenarioEngine(topic, horizon=horizon,
-                            solver_args=solver_args)
-    scenarios = engine.outcome(budget=budget, k=k)
+    the validator's shape.
+
+    One solve per nominee, each its own grounding: `focalCountry` is
+    written into the task, so the role is fixed before compilation and
+    a spread of protagonists cannot come out of one solve. Each telling
+    is therefore the best story about ITS country, and the k are
+    independent — no banned-behaviour constraint carries between them,
+    because there is no shared control to carry it."""
+    from polyscene import ScenarioEngine, ScenarioSet
+    told = []
+    for focal in picks:
+        topic = make_topic(focal)
+        engine = ScenarioEngine(topic, horizon=horizon,
+                                solver_args=solver_args)
+        got = engine.outcome(budget=budget, k=1)
+        if len(got):
+            told.append(got[0])
+        else:
+            print(f"     nominee {focal}: no story in budget")
+    scenarios = ScenarioSet(told, spread=topic.spread if picks else ())
     rows = []
     for s in scenarios:
         terminal, term_err = terminal_state(s, grounder)
@@ -204,6 +231,15 @@ def run_incident(spec, args):
                            history_weeks=history, spread=spread)
         grounder = topic.grounder
 
+        # one topic per nominee, all sharing this cell's grounder: the
+        # GDELT windows are parsed once and memoized there, so the k
+        # groundings cost a PDDL re-parse each and no network at all
+        def make_topic(focal, _panel=spec['panel'], _as_of=as_of):
+            t = CameoTopic(_panel, as_of=_as_of, history_weeks=history,
+                           spread=spread, focal=focal)
+            t.grounder = grounder
+            return t
+
         # the era's view of the static gates, for the expressibility
         # check — BEFORE any network or solving, so a vocabulary gap
         # is announced in the first second, not after a cluster-hour
@@ -233,17 +269,18 @@ def run_incident(spec, args):
         for arm in arms:
             print(f"  -- {as_of} (lead {lead}d) [{arm}]: running...")
             scenarios = None
+            # the same nominees for both engine arms: the null is the
+            # same program with the objectives switched off, so it must
+            # answer the same question — whose story, held constant
+            picks = nominees(spec['panel'], k, seed)
+            if arm in ('polyscene', 'random'):
+                print(f"     nominees: {', '.join(picks)}")
             if arm == 'polyscene':
-                rows, scenarios = engine_rows(topic, grounder, horizon,
-                                              budget, k)
+                rows, scenarios = engine_rows(make_topic, grounder, horizon,
+                                              budget, k, picks)
             elif arm == 'random':
-                # a fresh topic: the engine grounds on construction,
-                # and the treatment arm's control must stay untouched
-                null_topic = CameoTopic(spec['panel'], as_of=as_of,
-                                        history_weeks=history,
-                                        spread=spread)
                 rows, scenarios = engine_rows(
-                    null_topic, null_topic.grounder, horizon, budget, k,
+                    make_topic, grounder, horizon, budget, k, picks,
                     solver_args=('--opt-mode=ignore', '--sign-def=rnd',
                                  f'--seed={seed}'))
             else:
@@ -259,6 +296,8 @@ def run_incident(spec, args):
                       'lead_days': lead, 'panel': spec['panel'],
                       'engine': {'horizon': horizon, 'budget': budget,
                                  'scenarios': k, 'spread': spread,
+                                 'nominees': (picks if arm in
+                                              ('polyscene', 'random') else []),
                                  'history_weeks': history,
                                  'seed': seed},
                       'expect': spec['expect'], 'traits': traits,

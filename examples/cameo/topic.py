@@ -41,7 +41,8 @@ class CameoTopic(Topic):
                         'concessionClass', 'gateWeight', 'sustainedClass',
                         'symmetricClass', 'brokerSymClass', 'dyadExempt')
 
-    def __init__(self, countries, as_of=None, history_weeks=26, spread=()):
+    def __init__(self, countries, as_of=None, history_weeks=26, spread=(),
+                 focal=None):
         """The window.
 
         `countries` is the grounded cast (ISO-3 codes or full names) and
@@ -56,14 +57,25 @@ class CameoTopic(Topic):
         (coercive_beats, conciliatory_beats, net_stance_drift,
         opening_sign, terminal_sign).
 
-        The roles are not inputs: the solver elects the protagonist,
-        the opposition and the supporting cast itself, record-gated
-        (geopolitics.lp). The assumption license needs no argument
-        either: `abduction.lp` stands while the engine loads it, and a
-        premise is stated only if no premise-free story matches the
-        story tiers."""
+        `focal` NOMINATES the protagonist — one country (ISO-3 or full
+        name), and the story is that country's. It rides the topic's
+        own `focalCountry` input (geopolitics.lp), so naming it
+        short-circuits the record-gated election entirely: `namedFocal`
+        fires and the nominee/choice rules go inert. A caller that
+        wants a spread of protagonists grounds once per nominee — the
+        role is fixed at ground time, not per solve.
+
+        Left None, the roles are not inputs at all: the solver elects
+        the protagonist, the opposition and the supporting cast itself,
+        record-gated (geopolitics.lp). The opposition and the
+        supporting cast stay elected either way — nominating the focal
+        says whose story it is, not who opposes them. The assumption
+        license needs no argument either: `abduction.lp` stands while
+        the engine loads it, and a premise is stated only if no
+        premise-free story matches the story tiers."""
         super().__init__(spread=spread)
         self.history_weeks = history_weeks
+        self.focal = focal
         self.grounder = GdeltGrounder(countries, as_of=as_of)
 
     # --- the instance -----------------------------------------------------
@@ -74,9 +86,18 @@ class CameoTopic(Topic):
         adds the curated tables the event stream cannot see, and writes
         all of it into the init state of a task parsed from the domain
         PDDL — so solving, validation and narration see the same world
-        by construction."""
-        return self.grounder.ground(self.domain,
+        by construction.
+
+        A nominated `focal` is written in as the one extra fact the
+        board carries beyond the record: the task-vocabulary spelling
+        wrapped in @q, like every other driver fact."""
+        task = self.grounder.ground(self.domain,
                                     history_weeks=self.history_weeks)
+        if self.focal:
+            name = self.grounder.pddl_name(self.grounder.to_code(self.focal))
+            task.extra_facts = list(getattr(task, 'extra_facts', None) or [])
+            task.extra_facts.append(f'focalCountry(constant(@q("{name}"))).')
+        return task
 
     def facts(self, task):
         """The observed records, dumped raw — task-vocabulary values

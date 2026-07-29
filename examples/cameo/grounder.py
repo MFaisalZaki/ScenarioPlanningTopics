@@ -76,6 +76,18 @@ from pathlib import Path
 from unified_planning.io import PDDLReader
 from unified_planning.model import Object
 
+# A GKG row's themes/locations lists are one field each and on a busy
+# day run past csv's default 128 KB cap — the reader then raises
+# csv.Error mid-iteration, which no per-row guard can catch and which
+# takes the whole grounding with it. The limit is process-global, so
+# raise it once, here, as high as this platform's C long allows.
+for _lim in (sys.maxsize, 2 ** 31 - 1, 2 ** 27):
+    try:
+        csv.field_size_limit(_lim)
+        break
+    except OverflowError:
+        continue
+
 # GDELT 1.0 daily export, 0-based column indices
 COL_SQLDATE, COL_A1_COUNTRY, COL_A2_COUNTRY = 1, 7, 17
 COL_CODE, COL_ROOT, COL_QUAD, COL_GOLDSTEIN = 26, 28, 29, 30
