@@ -218,6 +218,61 @@ story is *admissible* against its world, sound as a telling, maximal in
 stakes and breadth; its probability the engine deliberately does not
 compute.
 
+## The cost of a horizon
+
+Each added beat multiplies the solve. On a compiled three-country cameo
+board the proven optimum costs 10s at horizon 5, 96s at 6, 380s at 7
+(single thread, the engine's pinned `bb,lin`), and the time goes into
+**finding admissible stories**, not into the optimality proof — the
+first model alone took 7s / 76s / 294s of those, and the final
+refutation under a second. That shape says why: the whole-story
+constraints (the pool caps, the opposition ticket, a supporter's
+obligations) only bite near a complete telling, so the solver learns
+them late, and no per-step rule can teach them earlier.
+
+The one lever that robustly moves it is already a knob:
+**`--opt-strategy=usc,k`** via `solver_args` (a pinned default the
+caller re-specifies is replaced, not duplicated — clingo rejects
+repeated options) reached the proven optimum at least twice as fast at
+every horizon measured — 5s / 60s / 167s on the same board — at the
+price `bb,lin` was pinned to avoid: unsat-core optimization emits
+almost no intermediate models, so a budget that cuts the round short
+keeps a much weaker incumbent, and the `random` null arm's
+`--opt-mode=ignore` is unaffected either way. Campaign runs that wait
+for proofs want it; interactive runs that live on anytime incumbents do
+not.
+
+Encoding-side surgery was tried and did not survive its own benchmark:
+linearizing the quadratic step joins (the retold memory, the campaign
+and prelude shapes, the standing-mark provenance), a redundant
+depth-vs-beats bound, and `#heuristic` orderings (silence-first,
+time-ordered) each reproduced the exact optima and none beat the
+current encodings at the horizons the engine actually runs — the
+auxiliary atoms they add cost the search more than the smaller
+grounding saves. The grounding wall at deep horizons (12.5M ground
+rules at horizon 13 on that same board) sits in the vendored planner's
+numeric layer — `numValue`'s assignment aggregates ground once per
+reachable value, and value ranges widen with the horizon — which is
+[ASPPlanner](https://github.com/MFaisalZaki/ASPPlanners)'s to fix, not
+this repository's.
+
+What the engine deliberately does **not** ship is the classical
+planner's symmetry breaking — forbid one interleaving of adjacent
+commuting actions, keep a canonical representative per multiset. That
+transformation is sound where a plan is judged by its final state; here
+the ORDER is judged content. The contact and bad-faith windows, the
+stutter adjacency, and every charge that reads the state a beat found
+(`capacity`, `tie`, the stance ladder) price the same multiset
+differently under reordering, and the pool caps make those prices hard
+— pruning an ordering can prune the only admissible representative, or
+the only optimal one. The symmetries a sequential telling does have are
+already broken by construction: silence is absorbing (told beats form a
+prefix), at most one beat a step, and the current compiler leaves no
+interchangeable action pair to canonicalize (disjunctive preconditions
+ride `orGroup`/`orGroupHolds`, which the state decides — there is no
+choice left to break; the old compiler's `name_0`/`name_1` disjunct
+variants, which WERE such a pair, no longer exist to prune).
+
 ## Extending
 
 Most changes touch one layer.

@@ -12,6 +12,19 @@
 %%
 %% chainEdge/2 is a shared bus: this module writes the mechanical edge
 %% (supports); the topic writes narrative edges. Both feed depth/2.
+%%
+%% Known seam: precondition/3 lists only an action's CONJUNCTIVE
+%% preconditions, so a beat licensed through a disjunctive condition
+%% (the compiler's orGroup/orDisjunct vocabulary) grounds no support
+%% edge from that condition. The old variant-splitting compiler
+%% surfaced each disjunct as ordinary precondition facts on a name_N
+%% action variant and those edges existed; the current native-orGroup
+%% compilation does not, so e.g. a cut-aid licensed by standing
+%% hostility no longer answers the beat that opened the hostility.
+%% Deriving the missing edge would read the HOLDING disjuncts
+%% (orDisjunct/5 against the state at t-1) here -- a semantic widening
+%% (deeper chains, fewer episodic charges), deliberately not made in
+%% passing.
 
 %% ========================================================================
 #program base.

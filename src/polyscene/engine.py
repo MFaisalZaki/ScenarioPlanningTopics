@@ -37,11 +37,14 @@ class ScenarioEngine:
     def __init__(self, topic, horizon=5, solver_args=()):
         """Ground the topic's instance and compile the solver. `horizon`
         is a MAXIMUM, not a quota — the telling may stop early.
-        `solver_args` extends the clingo flags AFTER the pinned
-        defaults (single thread, bb,lin), so an evaluation harness can
-        run the same program as its own null arm — objectives ignored,
-        polarity randomized — without a second engine. Leave empty for
-        the engine's reproducible defaults."""
+        `solver_args` extends the clingo flags after the pinned
+        defaults (single thread, bb,lin), and a pinned default it
+        re-specifies is replaced rather than duplicated (clingo
+        rejects repeated options) — so an evaluation harness can run
+        the same program as its own null arm (objectives ignored,
+        polarity randomized), and a campaign can trade the anytime
+        incumbents for speed with ('--opt-strategy=usc,k',). Leave
+        empty for the engine's reproducible defaults."""
         self.topic = topic
         self._compile(topic.ground(), horizon, solver_args)
 
@@ -159,9 +162,30 @@ class ScenarioEngine:
         # optimization: the default hierarchical strategy grinds the
         # top tier to proof and never descends, so free lower-tier
         # gains (a supporter election, an extra exchange) went
-        # uncollected in every anytime incumbent
-        self.ctl = clingo.Control(['-t', '1', '--opt-strategy=bb,lin',
-                                   *solver_args])
+        # uncollected in every anytime incumbent.
+        #
+        # bb,lin is the ANYTIME choice, not the fastest to a proof:
+        # on a compiled three-country cameo board, solver_args =
+        # ('--opt-strategy=usc,k',) reached the proven optimum at
+        # least twice as fast at every horizon measured (h5 10s->5s,
+        # h6 96s->60s, h7 380s->167s), but unsat-core optimization
+        # emits almost no intermediate models, so a budget that cuts
+        # the round short keeps a much weaker incumbent. Campaign runs
+        # that wait for proofs want the override; interactive runs
+        # that live on incumbents do not.
+        #
+        # clingo REJECTS a repeated option rather than letting the
+        # later occurrence win, so a pinned default the caller
+        # re-specifies (under either of its spellings) is dropped in
+        # its favour -- without this, overriding the optimization
+        # strategy (the knob above) would be a hard error rather than
+        # an override.
+        pinned = [(('-t', '--parallel-mode'), ['-t', '1']),
+                  (('--opt-strategy',), ['--opt-strategy=bb,lin'])]
+        given = {a.split('=', 1)[0] for a in solver_args}
+        defaults = [tok for keys, toks in pinned
+                    if not given.intersection(keys) for tok in toks]
+        self.ctl = clingo.Control([*defaults, *solver_args])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], topic_facts)
         self.ctl.add('base', [], base_terms)
