@@ -27,7 +27,7 @@ Everything a `Topic` has to supply, at full size:
 
 | `Topic` member | here |
 |---|---|
-| `domain` | `domain.pddl` — 54 actions abstracting CAMEO: demand, threaten, impose-sanctions, attack, occupy, liberate, ceasefire, form-alliance, summit, protest, government-falls, … |
+| `domain` | `domain.pddl` — 57 actions abstracting CAMEO: demand, threaten, impose-sanctions, attack, covert-op, occupy, liberate, ceasefire, form-alliance, summit, protest, government-falls, … |
 | `encodings` | `geopolitics.lp` — the escalation ladder, the doctrine family, the family→pool map and caps, the `drivenBy` narration ledger |
 | `ground()` | `grounder.py` — downloads GDELT, aggregates per dyad, classifies every pair onto the ladder, writes it all into the task's init state |
 | `facts()` | `topic.py` — the tables and counts the rules read: `observable/3`, `escalationLevel/2`, `severity/2` (from `tables.py`) and `observed/4`, `rootRate/2`, `driftRate/2`, `motive/3` (from the window) |

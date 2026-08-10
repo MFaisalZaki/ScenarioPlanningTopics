@@ -148,6 +148,7 @@ liveMark(F,S,T,0) :- holds2(F,S,T,0), pressureMark(F).
 
 % the concession classes (coher family)
 concessionClass("concede_demand"). concessionClass("yield_to_pressure").
+concessionClass("concede_under_duress").
 
 %% ---- template fills the engine's generic families read ------------------
 % conciliation gate: which sign-neg classes are priced, and at what
@@ -266,6 +267,7 @@ directed(N,S,T,t) :- dyad(N,S,T,t).
 % the relief templates' truth condition, shown for the renderer
 moodSettled(t) :- event3("deescalate_relief",S,T,P,t), holds2("discontent",P,T,t-1).
 moodSettled(t) :- event3("lift_sanctions",S,T,P,t),    holds2("discontent",P,T,t-1).
+moodSettled(t) :- event3("withdraw_relief",S,T,P,t),   holds2("discontent",P,T,t-1).
 #show moodSettled/1.
 
 %% ==================== conciliation: the driver menu =====================
@@ -448,6 +450,7 @@ drivenBy(t,ally_solidarity(U))   :- escBeat(S,T,t), friendlyTie(S,U,t),
 drivenBy(t,arming_enemy(T,U))    :- escBeat(S,T,t), holds2("aid",T,U,t-1), foe(S,U,t).
 
 concilBeat(S,T,t) :- event2("concede_demand",S,T,t), country(S), country(T).
+concilBeat(S,T,t) :- event2("concede_under_duress",S,T,t), country(S), country(T).
 concilBeat(S,T,t) :- event3("yield_to_pressure",S,T,P,t), country(S), country(T).
 concilBeat(S,T,t) :- event2("surrender",S,T,t), country(S), country(T).
 drivenBy(t,told_pressure(T,S))   :- concilBeat(S,T,t), dyad(N,T,S,TT),
@@ -529,6 +532,7 @@ deescalationBeat(S,T,t) :- event2("ceasefire",S,T,t).
 deescalationBeat(S,T,t) :- event2("demobilize",S,T,t).
 deescalationBeat(S,T,t) :- event2("surrender",S,T,t).
 deescalationBeat(S,T,t) :- event2("concede_demand",S,T,t).
+deescalationBeat(S,T,t) :- event2("concede_under_duress",S,T,t).
 deescalationBeat(S,T,t) :- event3("yield_to_pressure",S,T,P,t).
 
 % flip_flop: re-escalating within two beats of a de-escalation (either
@@ -568,8 +572,12 @@ answered(S,T,TT) :- deescalationBeat(T,S,t),  dyad(_,S,T,TT), TT < t.
 implausibility(rational, punish_concession(S,T), t, 4) :-
     dyad(N,S,T,t), escalationLevel(N,L), L >= 2,
     event2("concede_demand",T,S,TT), TT >= t-2, TT < t.
+implausibility(rational, punish_concession(S,T), t, 4) :-
+    dyad(N,S,T,t), escalationLevel(N,L), L >= 2,
+    event2("concede_under_duress",T,S,TT), TT >= t-2, TT < t.
 
 capitulated(S,T,t) :- event2("concede_demand",S,T,t).
+capitulated(S,T,t) :- event2("concede_under_duress",S,T,t).
 capitulated(S,T,t) :- event2("surrender",S,T,t).
 implausibility(rational, lurch(S,T), t, 6) :-
     dyad(N,S,T,t), escalationLevel(N,L), L >= 3, capitulated(S,T,TT), TT >= t-2, TT < t.
@@ -612,6 +620,7 @@ implausibility(rational, wrong_side(N,S,T,U), t, 6) :-
 
 reliefBeat(S,T,t) :- event3("deescalate_relief",S,T,P,t).
 reliefBeat(S,T,t) :- event3("lift_sanctions",S,T,P,t).
+reliefBeat(S,T,t) :- event3("withdraw_relief",S,T,P,t).
 implausibility(rational, leverage_for_nothing(S,T), t, 5) :-
     reliefBeat(S,T,t), motive(S, variable((F,T)), W), W > 0,
     not holds(variable((F,T)), value(variable((F,T)),true), t).
@@ -622,6 +631,7 @@ implausibility(doctrine, unripe_peace(S,T), t, 3) :-
     event2("ceasefire",S,T,t), economy(S,XS,t-1), economy(T,XT,t-1), XS >= 4, XT >= 4.
 
 climbDown(S,T,t) :- event2("concede_demand",S,T,t).
+climbDown(S,T,t) :- event2("concede_under_duress",S,T,t).
 climbDown(S,T,t) :- event2("deescalate",S,T,t).
 hurt(S,TT,t) :- economy(S,X1,TT), economy(S,X2,t-1), X2 < X1.
 loudTalk(S,T,TT) :- event2("threaten",S,T,TT).
@@ -704,6 +714,8 @@ disloyal(C,t) :- dyad("form_alliance",A,C,t), antagonist(A).
 % disqualifies a clash the protagonist buys off within two beats --
 % scripted opposition punches no ticket
 dismissedClash(A,TT) :- roleClash(A,TT), event2("concede_demand",F,A,T2),
+                        protagonist(F), T2 > TT, T2 <= TT+2.
+dismissedClash(A,TT) :- roleClash(A,TT), event2("concede_under_duress",F,A,T2),
                         protagonist(F), T2 > TT, T2 <= TT+2.
 
 %% ========================================================================

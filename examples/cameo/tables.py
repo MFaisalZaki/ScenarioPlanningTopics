@@ -15,7 +15,9 @@ all three as plain data (`observable/3`, `escalationLevel/2`,
 # actor. Dumped as observable/3 facts.
 # attack/strike/join-war/liberate all read as root-19 war events;
 # every sanction variant — the occupier's squeeze included — is
-# root 17.
+# root 17; covert-op is the lone root-18 class (unconventional
+# violence: sabotage, deniable strikes), which is how the envelope
+# tells it apart from its overt sibling skirmish.
 OBSERVABLE = {
     'demand':            ('10', 'dyadic'),
     'press-demands':     ('10', 'dyadic'),
@@ -42,6 +44,7 @@ OBSERVABLE = {
     'liberate':          ('19', 'dyadic'),
     'exploit-occupation': ('17', 'dyadic'),
     'skirmish':          ('19', 'dyadic'),
+    'covert-op':         ('18', 'dyadic'),
     'expel-diplomats':   ('16', 'dyadic'),
     'cut-aid':           ('16', 'dyadic'),
     'reject-mediation':  ('12', 'dyadic'),
@@ -55,6 +58,7 @@ OBSERVABLE = {
     'deescalate':        ('08', 'dyadic'),
     'deescalate-relief': ('08', 'dyadic'),
     'concede-demand':    ('08', 'dyadic'),
+    'concede-under-duress': ('08', 'dyadic'),
     'negotiate':         ('05', 'dyadic'),
     'provide-aid':       ('07', 'dyadic'),
     'sustain-ally':      ('07', 'dyadic'),
@@ -76,6 +80,7 @@ OBSERVABLE = {
     'lift-sanctions':    ('08', 'dyadic'),
     'reward-reform':     ('08', 'dyadic'),
     'withdraw':          ('08', 'dyadic'),
+    'withdraw-relief':   ('08', 'dyadic'),
 }
 
 # the escalation-ladder level per event class (unlisted = 0) and
@@ -87,7 +92,7 @@ OBSERVABLE = {
 LADDER_LEVEL = {
     'attack': 4, 'strike': 4, 'offensive': 4, 'occupy': 4,
     'join-war': 4, 'liberate': 4, 'crush-uprising': 4,
-    'skirmish': 3,
+    'skirmish': 3, 'covert-op': 3,
     'impose-sanctions': 2, 'counter-sanctions': 2,
     'sanction-dependent': 2,
     'sanction-supplier': 2, 'threaten': 2, 'demand': 2,
@@ -103,7 +108,8 @@ SEVERITY = {
     'attack': 2, 'liberate': 2, 'offensive': 1,
     'defect-to': 4, 'renounce-alliance': 2,
     'crush-uprising': 3, 'backslide': 1, 'exploit-occupation': 1,
-    'concede-demand': 4, 'yield-to-pressure': 2,
+    'concede-demand': 4, 'concede-under-duress': 4,
+    'yield-to-pressure': 2,
     'form-alliance': 2, 'ceasefire': 1, 'lift-sanctions': 1,
     'reward-reform': 1, 'provide-aid': 1, 'sustain-ally': 1,
 }
