@@ -38,6 +38,7 @@ class CameoScenario(Scenario):
         'counter-sanctions': "{0} answers with counter-sanctions on {1} — reciprocity on the record, little material bite",
         'sanction-dependent': "{0} cuts off {1}, weaponizing a trade tie {1} cannot afford to lose",
         'sanction-supplier': "{0} sanctions {1}, its own economic lifeline, paying a premium to cut a tie it depends on",
+        'targeted-sanctions': "{0} levies targeted sanctions on {1} — measures aimed at elites, the trade left flowing",
         'mobilize':         "{0} masses forces against {1}",
         'sustain-ally':     "{0} keeps aid flowing to {1}, funding its front against {2}",
         ('demobilize', 2):  "{0} stands down the forces it had massed against {1}",
@@ -72,6 +73,7 @@ class CameoScenario(Scenario):
         'covert-op':        "{0} strikes {1} from the shadows — sabotage below the threshold of war, never avowed",
         'expel-diplomats':  "{0} expels {1}'s diplomats, closing the channels between them",
         'arm-ally':         "{0} arms {1} against {2}, putting it on a war footing",
+        'arm-partner':      "{0} arms its partner {1} against {2} — security assistance without a treaty",
         'protest':          "protests break out across {1}",
         'rise-up':          "the protests in {1} boil over into open uprising",
         'yield-to-pressure': "under pressure from the streets, {0} accepts a ceasefire with {1}",
@@ -85,6 +87,7 @@ class CameoScenario(Scenario):
         'recover':          "{0} turns to rebuilding at home",
         'lift-sanctions':   "{0} lifts its sanctions on {1}",
         'cut-aid':          "{0} cuts off its aid to {1}",
+        'cut-ties':         "{0} winds down its economic ties with {1} — deliberate decoupling",
         'reward-reform':    "{0} lifts its sanctions on {1}, rewarding the reforms",
     }
 
@@ -106,6 +109,7 @@ class CameoScenario(Scenario):
         'offensive':        "{0} keeps up its offensive against {1}",
         'strike':           "{0} launches a fresh wave of strikes against {1}",
         'impose-sanctions': "{0} imposes sanctions of its own on {1}",
+        'targeted-sanctions': "{0} rolls out targeted sanctions of its own on {1}",
         'expel-diplomats':  "{0} in turn expels {1}'s diplomats",
         'mobilize':         "{0} in turn masses forces against {1}",
         'lift-sanctions':   "{0} in turn lifts its sanctions on {1}",

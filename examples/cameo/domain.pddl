@@ -1,7 +1,50 @@
-;; cameo-toy v18: simplified geopolitical event domain loosely based on the
+;; cameo-toy v19: simplified geopolitical event domain loosely based on the
 ;; CAMEO event ontology (Conflict and Mediation Event Observations),
 ;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
 ;; Each action is tagged with the CAMEO top-level category it abstracts.
+;;
+;; Changes from v18: PATRONAGE WITHOUT TREATY, PRESSURE BELOW
+;; HOSTILITY, DECOUPLING ON PURPOSE. Three patterns that carry whole
+;; eras of the record were still untellable — each is a sibling of a
+;; standing action (the action-split idiom), discriminated by
+;; precondition, and none needs a new predicate or constant, so
+;; problem files and the grounder parse unchanged:
+;;   - arm-partner ?s ?t ?adv (CAMEO 07): arm-ally's TREATY-FREE
+;;     sibling — security assistance to a threatened trade partner
+;;     that is not a treaty ally: the defining patronage pattern of
+;;     the era (Washington arming Kyiv before 2022, or Taipei — no
+;;     alliance in the curated table, no way to buy either a war
+;;     footing under v18; sustain-ally only funds a front already
+;;     standing). Same gates as arm-ally with the alliance license
+;;     swapped for the partner tie: (not (allied ?s ?t)) keeps the
+;;     split crisp, the workable-terms idiom keeps the dyad below
+;;     hostility (partners survives hostility — the US-China shape —
+;;     and arming a partner you are hostile with is no patronage),
+;;     and the v18 friction guard carries over: no arming anyone
+;;     against the patron's own treaty ally.
+;;   - targeted-sanctions ?s ?t ?p (CAMEO 17): the imposing family's
+;;     TENSE sibling — Magnitsky-style measures: sanctions news is
+;;     everyday fare on merely-tense dyads, yet the whole imposing
+;;     family gated on hostile, so the record's commonest root-17
+;;     story could not be told below the threshold. Tense ONLY (at
+;;     hostile the heavier family applies — the split stays crisp):
+;;     the marker goes on the books and the target's street sours,
+;;     but the trade tie is NOT severed and no economy moves —
+;;     measures aimed at elites, not decoupling. Boolean-only
+;;     effects, so the no-vacuous-steps check forbids re-imposition
+;;     with no numeric loophole; the standing relief arcs
+;;     (lift-sanctions, deescalate-relief after an escalation)
+;;     already read the marker, so the package has its terminals.
+;;   - cut-ties ?s ?t (CAMEO 16): cut-aid's PARTNERS sibling — the
+;;     deliberate decoupling: a standing partnership wound down once
+;;     the dyad sours, no sanctions regime needed. Severing was
+;;     reachable only as a side effect of the imposing family or of
+;;     war entry, so de-risking — the era's signature economic story
+;;     — read as nothing at all. The coercion rung below sanctions on
+;;     the economic track: the tie ends both ways, nothing else
+;;     moves. Either partner may cut, whatever the gradient —
+;;     diversifying away from a supplier is decoupling too.
+;; v18 remains frozen as the previous reference model.
 ;;
 ;; Changes from v17: THE SHADOW WAR, FOLDING UNDER PRESSURE, LEAVING
 ;; CLEAN. A realism pass against v17 found two arcs the record tells
@@ -483,6 +526,28 @@
                  (decrease (economy ?s) (heavy-toll))
                  (decrease (economy ?t) (light-toll))))
 
+  ;; CAMEO 17: Targeted sanctions — the imposing family's TENSE
+  ;; sibling (the action-split idiom, v19): Magnitsky-style measures
+  ;; aimed at elites, short of decoupling. Sanctions news is everyday
+  ;; fare on merely-tense dyads, but the whole imposing family gated
+  ;; on hostile — the record's commonest root-17 story had no telling
+  ;; below the threshold. Tense ONLY: at hostile the heavier family
+  ;; applies, so the split stays crisp and the measured package never
+  ;; undercuts the priced one. The marker goes on the books and the
+  ;; target's street sours; the trade tie is NOT severed and no
+  ;; economy moves (counter-sanctions' precedent: a package can be
+  ;; real diplomacy at little material weight). Boolean-only effects,
+  ;; so the no-vacuous-steps check forbids re-imposition with no
+  ;; numeric loophole. The standing relief arcs already read the
+  ;; marker: lift-sanctions below hostility, deescalate-relief if the
+  ;; dyad escalates first — and a standing package blocks new ties
+  ;; (relief first, ties second), exactly as the heavy regimes do
+  (:action targeted-sanctions
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (tense ?s ?t) (population-of ?p ?t)
+                       (not (sanctions ?s ?t)) (not (= ?s ?t)))
+    :effect (and (sanctions ?s ?t) (discontent ?p ?t)))
+
   ;; CAMEO 15: Exhibit force posture — guns vs butter, per front. ?t is
   ;; the AIMING: forces are massed against ?t specifically, and only
   ;; deter (and enable war) on that front. A country can open several
@@ -844,6 +909,32 @@
     :effect (and (mobilized ?t ?adv)
                  (decrease (economy ?s) (tribute))))
 
+  ;; CAMEO 07: Arm a partner — arm-ally's TREATY-FREE sibling (the
+  ;; action-split idiom, v19): security assistance to a threatened
+  ;; trade partner that is no treaty ally — the defining patronage
+  ;; pattern of the era (arming Kyiv before the invasion, arming
+  ;; Taipei: no alliance on the books, and sustain-ally only funds a
+  ;; front already standing). Same gates as arm-ally with the
+  ;; alliance license swapped for the partner tie: (not (allied ?s
+  ;; ?t)) keeps the split crisp — allies go through arm-ally. The
+  ;; workable-terms idiom guards the dyad itself: partners survives
+  ;; hostility (the US-China shape), and arming a partner you are
+  ;; hostile or at war with is no patronage. The arming still runs
+  ;; DOWN the economy gradient, and never against the patron's own
+  ;; treaty ally (v18's friction guard, carried over)
+  (:action arm-partner
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (partners ?s ?t) (not (allied ?s ?t))
+                       (not (mobilized ?t ?adv))
+                       (not (allied ?s ?adv))
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (or (hostile ?t ?adv) (in-conflict ?t ?adv))
+                       (> (economy ?s) (economy ?t))
+                       (>= (economy ?s) (spare-point))
+                       (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
+    :effect (and (mobilized ?t ?adv)
+                 (decrease (economy ?s) (tribute))))
+
   ;; CAMEO 057: Form an alliance — BALANCING: two countries on
   ;; workable terms align against a shared threat. The threat
   ;; parameter is the cause — both members must be hostile-or-worse
@@ -1048,6 +1139,24 @@
                        (or (tense ?s ?t) (hostile ?s ?t)
                            (in-conflict ?s ?t)))
     :effect (not (aid ?s ?t)))
+
+  ;; CAMEO 16: Cut ties — cut-aid's PARTNERS sibling (v19): the
+  ;; deliberate decoupling. A standing partnership is wound down once
+  ;; the dyad sours — no sanctions regime needed. Severing was
+  ;; reachable only as a side effect of the imposing family or of war
+  ;; entry, so de-risking, the era's signature economic story, read
+  ;; as nothing at all. The coercion rung below sanctions on the
+  ;; economic track: the tie ends both ways, nothing else moves.
+  ;; Either partner may cut, whatever the gradient — diversifying
+  ;; away from a supplier is decoupling too. Boolean-only effects,
+  ;; so the no-vacuous-steps check forbids re-severing; rebuilding
+  ;; the tie is forge-ties' arc, back at neutral
+  (:action cut-ties
+    :parameters (?s ?t - country)
+    :precondition (and (partners ?s ?t) (not (= ?s ?t))
+                       (or (tense ?s ?t) (hostile ?s ?t)
+                           (in-conflict ?s ?t)))
+    :effect (and (not (partners ?s ?t)) (not (partners ?t ?s))))
 
   ;; CAMEO 0841: Reward reform — the payoff event: the imposer lifts
   ;; sanctions on a target that reformed, even under standing

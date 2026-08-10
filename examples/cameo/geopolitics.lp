@@ -465,6 +465,7 @@ drivenBy(t,standing_claim(T,S))  :- concilBeat(S,T,t), holds2("demanded",T,S,t-1
 
 patronBeat(S,T,U,t) :- event3("sustain_ally",S,T,U,t).
 patronBeat(S,T,U,t) :- event3("arm_ally",S,T,U,t).
+patronBeat(S,T,U,t) :- event3("arm_partner",S,T,U,t).
 patronBeat(S,T,U,t) :- event3("back_ally",S,U,T,t).
 patronBeat(S,T,U,t) :- event4("join_war",S,U,T,P,t).
 drivenBy(t,treaty_tie(S,T))    :- patronBeat(S,T,U,t), holds2("allied",S,T,t-1).
@@ -591,9 +592,12 @@ implausibility(rational, upstream_aid(S,T), t, 7) :-
     event3("sustain_ally",S,T,P,t), economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
 implausibility(rational, upstream_aid(S,T), t, 7) :-
     event3("arm_ally",S,T,P,t),     economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
+implausibility(rational, upstream_aid(S,T), t, 7) :-
+    event3("arm_partner",S,T,P,t),  economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
 
 warSupport(S,U,t) :- event3("sustain_ally",S,T,U,t).
 warSupport(S,U,t) :- event3("arm_ally",S,T,U,t).
+warSupport(S,U,t) :- event3("arm_partner",S,T,U,t).
 warSupport(S,U,t) :- event3("back_ally",S,U,T,t).
 warSupport(S,U,t) :- event4("join_war",S,U,T,P,t).
 crossAligned(S,U,stake,t)  :- warSupport(S,U,t), affiliativeStake(S,U).
@@ -609,7 +613,8 @@ implausibility(rational, coerce_stake(S,T), t, 5) :-
     dyad(N,S,T,t), escalationLevel(N,L), L >= 2, affiliativeStake(S,T), not pressed(S,T,t).
 
 % warming to your friend's live enemy. cross_purposes above covers the
-% patron classes (arm_ally/sustain_ally/back_ally/join_war) but reads
+% patron classes (arm_ally/arm_partner/sustain_ally/back_ally/
+% join_war) but reads
 % warSupport, which the plain conciliatory register never enters -- so
 % provide_aid, forge_ties and form_alliance could cross a war front for
 % free. Weight 6 saturates p_rational: a story may tell this, but then
@@ -695,7 +700,7 @@ helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(S).
 helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(T).
 helpBeat(C,t) :- dyad(N,C,A,t), escalationLevel(N,L), L >= 2,
                  antagonist(A), not supportiveDyad(N).
-supportiveDyad("arm_ally").
+supportiveDyad("arm_ally"). supportiveDyad("arm_partner").
 spineHelp(C,t) :- patronBeat(C,F,U,t), protagonist(F), antagonist(U).
 spineHelp(C,t) :- brokerBeat(C,S,T,t), protagonist(S), antagonist(T).
 spineHelp(C,t) :- brokerBeat(C,S,T,t), protagonist(T), antagonist(S).
