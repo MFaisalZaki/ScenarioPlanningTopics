@@ -79,16 +79,30 @@ Two scenarios are the same class when they agree on the fingerprint
 - `allyOf(C)` — C **became** the focal's ally: `allied` held at some
   beat and did not hold on the opening board.
 
-`run.py` enumerates by the engine's own ban-and-re-solve protocol
-(features.lp documents it for spreads): solve under
-`--opt-mode=ignore`, read the witness's fingerprint, forbid exactly
-that truth assignment over the fingerprint vocabulary with one nogood,
-solve again; **UNSAT ends it, and that UNSAT is the exhaustiveness
-proof**. Each class keeps one witness telling, shown in `results.md`.
-(clasp's native projective enumeration, `--project`, asks the same
-question, but its backtracking algorithm did not return within minutes
-on this 2.6M-rule program; the ban loop streams a class every couple of
-seconds.)
+`run.py` decides the space as a **candidate matrix**: over six
+countries the fingerprint has 6 × 2⁵ × 2⁵ = 6144 candidates, and each
+is decided by one assumption-pinned solve — the 18 fingerprint atoms
+fixed as solver assumptions, the answer SAT (with a witness telling)
+or UNSAT, under `--opt-mode=ignore`. The per-candidate UNSAT verdicts
+are the absence proofs, candidate by candidate. Worker processes sweep
+round-robin shards on their own incremental controls; a fast
+per-candidate budget plus one long retry keeps a pathological
+refutation from stalling the sweep, and a candidate that outlives both
+is reported **UNDECIDED** — the result is three-valued and says so,
+which is the honest shape of a bounded decision procedure.
+
+Two protocols were tried first and retired on the evidence. clasp's
+native projective enumeration (`--project`) did not return within
+minutes on this 2.6M-rule program. The engine's own ban-and-re-solve
+loop (features.lp documents it for spreads) streamed 125 classes in an
+hour and then spent three more inside the search for a 126th without
+deciding it: with nothing pinned, each next class is a needle-search
+over the whole story space against every accumulated ban, so the loop
+is fast exactly until the space nears exhaustion — the opposite of
+what a completeness claim needs. The matrix pins the needle instead:
+the easy verdicts land in fractions of a second (the extremes refute
+by propagation — five wars do not fit ten beats), and the hard middle
+is bounded per candidate rather than unbounded at the end.
 
 ## Reading the result
 
