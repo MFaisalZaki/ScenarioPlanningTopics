@@ -52,7 +52,15 @@ written(V,t)     :- modified(V,t), not numVariable(V).
 standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
 standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
 supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
-wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
+% a nonzero delta writes an UNBOUNDED variable unconditionally; on a
+% declared scale (numBound -> bounded, scale.lp) the delta saturates,
+% so the write only counts where the number actually moved -- a beat
+% pounding a saturated bound left no mark for a later beat to answer.
+% #defined so a load set without scale.lp keeps the legacy reading.
+#defined bounded/1.
+wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
+wroteNumeric(V,t)  :- caused(V,Val,t), numVariable(V), bounded(V),
+                      not holds(V,Val,t-1).
 wroteNumeric(V,t)  :- occurs(A,t), numAssign(A,V,_).
 % a numeric read grounds the beat on the earlier beat that moved it --
 % EXCEPT a SELF-INFLICTED one: a repeat actor reading its OWN resource

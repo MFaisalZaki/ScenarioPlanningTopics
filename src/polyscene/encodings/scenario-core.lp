@@ -33,9 +33,15 @@ stopped(t) :- not acted(t).
 
 % no vacuous steps: a beat must move the world -- some fluent flips or
 % a number moves; without this a beat can retell a standing fact as
-% news
+% news. A nonzero delta counts as movement only on an UNBOUNDED
+% variable: on a declared scale (numBound -> bounded, scale.lp) the
+% delta saturates, so a beat pounding a number already at its bound
+% moved nothing -- there the first clause judges it, by whether the
+% caused value was already standing. #defined so a load set without
+% scale.lp keeps the legacy reading.
+#defined bounded/1.
 beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
-beatMoved(t) :- occurs(A,t), numEffect(A,_,D), D != 0.
+beatMoved(t) :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
 beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 :- acted(t), not beatMoved(t).
 
