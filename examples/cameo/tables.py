@@ -22,8 +22,10 @@ OBSERVABLE = {
     'demand':            ('10', 'dyadic'),
     'press-demands':     ('10', 'dyadic'),
     'divert':            ('10', 'dyadic'),
+    'appeal-for-support': ('02', 'dyadic'),
     'condemn':           ('11', 'dyadic'),
     'condemn-aggression': ('11', 'dyadic'),
+    'open-investigation': ('09', 'dyadic'),
     'threaten':          ('13f', 'dyadic'),  # threats of FORCE
                                              # only (138x/139) —
                                              # diplomatic warnings
@@ -46,6 +48,7 @@ OBSERVABLE = {
     'exploit-occupation': ('17', 'dyadic'),
     'skirmish':          ('19', 'dyadic'),
     'covert-op':         ('18', 'dyadic'),
+    'atrocity':          ('20', 'dyadic'),
     'expel-diplomats':   ('16', 'dyadic'),
     'cut-aid':           ('16', 'dyadic'),
     'cut-ties':          ('16', 'dyadic'),
@@ -65,6 +68,7 @@ OBSERVABLE = {
     'negotiate':         ('05', 'dyadic'),
     'provide-aid':       ('07', 'dyadic'),
     'sustain-ally':      ('07', 'dyadic'),
+    'answer-appeal':     ('07', 'dyadic'),
     'forge-ties':        ('06', 'dyadic'),
     'form-alliance':     ('05', 'dyadic'),
     'defect-to':         ('16', 'dyadic'),
@@ -77,6 +81,7 @@ OBSERVABLE = {
     'backslide':         ('17', 'country-pop'),
     'concede':           ('08', 'country-pop'),
     'ease-repression':   ('08', 'country-pop'),
+    'promise-reforms':   ('01', 'country-pop'),
     'government-falls':  ('14', 'country-pop'),
     'demobilize':        ('08', 'front'),
     'recover':           ('06', 'solo'),
@@ -94,7 +99,7 @@ OBSERVABLE = {
 # family read them as data, like observable/3
 LADDER_LEVEL = {
     'attack': 4, 'strike': 4, 'offensive': 4, 'occupy': 4,
-    'join-war': 4, 'liberate': 4, 'crush-uprising': 4,
+    'join-war': 4, 'liberate': 4, 'crush-uprising': 4, 'atrocity': 4,
     'skirmish': 3, 'covert-op': 3,
     'impose-sanctions': 2, 'counter-sanctions': 2,
     'sanction-dependent': 2,
@@ -108,7 +113,7 @@ LADDER_LEVEL = {
 }
 
 SEVERITY = {
-    'government-falls': 6, 'rise-up': 2,
+    'government-falls': 6, 'rise-up': 2, 'atrocity': 6,
     'join-war': 4, 'surrender': 5, 'occupy': 3, 'strike': 3,
     'attack': 2, 'liberate': 2, 'offensive': 1,
     'defect-to': 4, 'renounce-alliance': 2, 'cut-ties': 1,

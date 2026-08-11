@@ -137,7 +137,7 @@ momentum(A,B) :- observedCoop(A,B,C1), observedCoop(B,A,C2),
 thawClass("negotiate").         thawClass("deescalate").
 thawClass("deescalate_relief"). thawClass("lift_sanctions").
 thawClass("forge_ties").        thawClass("provide_aid").
-thawClass("form_alliance").
+thawClass("form_alliance").     thawClass("answer_appeal").
 talkClass("consult"). talkClass("summit").
 settlingClass(N) :- thawClass(N).
 settlingClass("ceasefire").
@@ -158,7 +158,7 @@ concessionClass("concede_under_duress").
 gateWeight("negotiate",5).        gateWeight("deescalate",5).
 gateWeight("deescalate_relief",5). gateWeight("lift_sanctions",5).
 gateWeight("forge_ties",5).       gateWeight("provide_aid",5).
-gateWeight("form_alliance",5).
+gateWeight("form_alliance",5).    gateWeight("answer_appeal",5).
 gateWeight("consult",3).
 
 % dramaturgy exemptions: genuinely repeatable classes (stutter/retold),
@@ -380,6 +380,11 @@ chainEdge(TT,t) :- thawBeat(S,T,t), friendlyTie(S,U,t), U != T,
 
 thawDriver(S,T,standing_claim(T,S),t) :- thawBeat(S,T,t), holds2("demanded",T,S,t-1).
 
+% the plea on record: T has appealed to S for support, so S's warmth
+% toward T rides a stated reason (v20 — answer_appeal's own driver,
+% and any other thaw on the dyad may cite it too)
+thawDriver(S,T,appeal_on_record(T,S),t) :- thawBeat(S,T,t), holds2("appealed",T,S,t-1).
+
 thawDriver(S,T,reform(T),t) :- thawBeat(S,T,t), holds1("reformed",T,t-1).
 
 thawDriver(S,T,record_momentum(S,T),t) :- thawBeat(S,T,t), momentum(S,T).
@@ -589,6 +594,8 @@ implausibility(rational, wartime_recovery(C), t, 2) :-
 implausibility(rational, upstream_aid(S,T), t, 7) :-
     event2("provide_aid",S,T,t),    economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
 implausibility(rational, upstream_aid(S,T), t, 7) :-
+    event2("answer_appeal",S,T,t),  economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
+implausibility(rational, upstream_aid(S,T), t, 7) :-
     event3("sustain_ally",S,T,P,t), economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
 implausibility(rational, upstream_aid(S,T), t, 7) :-
     event3("arm_ally",S,T,P,t),     economy(S,XS,t-1), economy(T,XT,t-1), XS+3 <= XT.
@@ -694,6 +701,7 @@ drivenBy(t,A) :- premiseDriver(_,_,A,t).
 % stay here, and the supporter's own bid rides the engine's @3 tier)
 helpBeat(C,t) :- patronBeat(C,F,U,t), protagonist(F).
 helpBeat(C,t) :- event2("provide_aid",C,F,t), protagonist(F).
+helpBeat(C,t) :- event2("answer_appeal",C,F,t), protagonist(F).
 helpBeat(C,t) :- dyad("form_alliance",C,F,t), protagonist(F).
 helpBeat(C,t) :- dyad("form_alliance",F,C,t), protagonist(F).
 helpBeat(C,t) :- brokerBeat(C,S,T,t), protagonist(S).
@@ -710,6 +718,7 @@ disloyal(C,t) :- dyad(N,C,F,t), escalationLevel(N,L), L >= 2,
                  protagonist(F), not supportiveDyad(N).
 disloyal(C,t) :- patronBeat(C,A,U,t), antagonist(A).
 disloyal(C,t) :- event2("provide_aid",C,A,t), antagonist(A).
+disloyal(C,t) :- event2("answer_appeal",C,A,t), antagonist(A).
 disloyal(C,t) :- dyad("form_alliance",C,A,t), antagonist(A).
 disloyal(C,t) :- dyad("form_alliance",A,C,t), antagonist(A).
 :- supporter(C), disloyal(C,t).

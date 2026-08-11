@@ -1,6 +1,6 @@
 """The CAMEO topic: last week's news as a world the engine can tell.
 
-This is the geopolitics half of the contract — the PDDL domain whose 60
+This is the geopolitics half of the contract — the PDDL domain whose 65
 actions abstract the CAMEO event taxonomy, the `geopolitics.lp` rules
 that make it a world (the escalation ladder, the doctrine family, the
 narration ledger), a GDELT grounder that fills the opening state from
@@ -24,7 +24,7 @@ class CameoTopic(Topic):
 
     name = 'cameo'
 
-    #: the world model — 60 actions abstracting the CAMEO taxonomy
+    #: the world model — 65 actions abstracting the CAMEO taxonomy
     domain = os.path.join(HERE, 'domain.pddl')
 
     #: the rules that make it a world rather than a state machine

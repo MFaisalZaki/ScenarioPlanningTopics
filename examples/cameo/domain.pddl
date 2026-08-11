@@ -1,7 +1,53 @@
-;; cameo-toy v19: simplified geopolitical event domain loosely based on the
+;; cameo-toy v20: simplified geopolitical event domain loosely based on the
 ;; CAMEO event ontology (Conflict and Mediation Event Observations),
 ;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
 ;; Each action is tagged with the CAMEO top-level category it abstracts.
+;;
+;; Changes from v19: THE FULL TAXONOMY. Every CAMEO top-level root now
+;; has at least one action: the four roots still uncovered (01 make
+;; public statement, 02 appeal, 09 investigate, 20 use unconventional
+;; mass violence) close with five actions and ONE new predicate —
+;; (appealed ?s ?t), directed, starts false everywhere, so problem
+;; files and the grounder parse unchanged (the demanded/initiated
+;; precedent):
+;;   - appeal-for-support ?s ?t ?adv (CAMEO 02) and answer-appeal
+;;     ?s ?t (CAMEO 07): the plea and its payoff — the non-coercive
+;;     mirror of demand/concede-demand. A power facing a
+;;     hostile-or-worse adversary lays a public appeal before a third
+;;     party on workable terms; the appeal goes ON RECORD and the
+;;     answer is provide-aid's sibling freed of the neutral gate: aid
+;;     to a TENSE friend was unreachable (provide-aid opens ties at
+;;     neutral, sustain-ally needs a standing front), so the era's
+;;     commonest patronage arc — the embattled power's appeal,
+;;     answered in aid — was untellable. The answer mints the tie,
+;;     moves the tribute and clears the appeal; while it stands, the
+;;     appeal also drives any thaw on the dyad (the driver menu reads
+;;     it), so the plea is a REASON in the story, not just a beat.
+;;   - promise-reforms ?g ?p (CAMEO 01): the statement act with real
+;;     mechanics — the empty-promise protest defusal: the street
+;;     pauses on words alone and the grievance STAYS (concede's
+;;     verbal sibling: no reform, no relief). Protest now has three
+;;     answers — yield (concede), force (crackdown), words — and the
+;;     promise-then-nothing scam arc tells itself: the discontent
+;;     stands, so the protests can return.
+;;   - open-investigation ?x ?s ?t (CAMEO 09): condemn-aggression's
+;;     judicial sibling (the action-split idiom) — a neutral
+;;     bystander opens a formal inquiry into a warring power's
+;;     conduct and relations sour one rung. Gated on (initiated ?s
+;;     ?t) POSITIVELY: investigations follow documented aggression —
+;;     condemnation stays available for unrecorded wars, where
+;;     pricing decides. Carries condemn-aggression's bystander
+;;     guards (v16).
+;;   - atrocity ?s ?t ?p (CAMEO 20): mass violence against the
+;;     population, in open war or under occupation — no chest floor
+;;     (collapsing forces commit them), a heavy toll on the target
+;;     and nothing material on the perpetrator: the price is carried
+;;     entirely by the envelope — root 20 prices at the record's
+;;     rarity cap in any ordinary week, plus the taxonomy's top
+;;     severity offset — so the beat is tellable only where the
+;;     record actually reports such violence, and even there it
+;;     crowds the story's whole rarity budget.
+;; v19 remains frozen as the previous reference model.
 ;;
 ;; Changes from v18: PATRONAGE WITHOUT TREATY, PRESSURE BELOW
 ;; HOSTILITY, DECOUPLING ON PURPOSE. Three patterns that carry whole
@@ -326,6 +372,17 @@
                                              ; ?t — set by demand, met
                                              ; by concede-demand,
                                              ; dropped by negotiate.
+                                             ; Starts false everywhere
+    (appealed    ?s - country ?t - country)  ; directed: ?s has an open
+                                             ; appeal for support
+                                             ; standing with ?t — set by
+                                             ; appeal-for-support, met
+                                             ; and cleared by
+                                             ; answer-appeal; while it
+                                             ; stands it drives any thaw
+                                             ; on the dyad (demanded
+                                             ; read the other way: a
+                                             ; plea, not a claim; v20).
                                              ; Starts false everywhere
     (initiated   ?s - country ?t - country)  ; directed: ?s started the
                                              ; current war with ?t — set
@@ -655,6 +712,26 @@
                  (decrease (economy ?s) (light-toll))
                  (decrease (economy ?t) (heavy-toll))))
 
+  ;; CAMEO 20: Use unconventional mass violence — the taxonomy's
+  ;; darkest root (v20): mass violence against the population, in
+  ;; open war or under occupation. No chest floor and no cost to the
+  ;; perpetrator — collapsing forces commit atrocities, which is
+  ;; exactly what makes them cheap militarily; the price is carried
+  ;; entirely by the ENVELOPE (the standing mechanics-vs-pricing
+  ;; idiom): root 20 prices at the record's rarity cap in any
+  ;; ordinary week, plus the taxonomy's top severity offset, so the
+  ;; beat is tellable only where the record actually reports such
+  ;; violence — and even there one beat crowds the story's whole
+  ;; rarity budget. The blow radicalizes the population and lands a
+  ;; heavy toll; the grave-move pricing (kick-when-down) reads it
+  ;; like any top-rung act
+  (:action atrocity
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (or (in-conflict ?s ?t) (occupies ?s ?t))
+                       (population-of ?p ?t) (not (= ?s ?t)))
+    :effect (and (discontent ?p ?t)
+                 (decrease (economy ?t) (heavy-toll))))
+
   ;; CAMEO 04: Consult — open talks
   (:action consult
     :parameters (?s ?t - country)
@@ -780,6 +857,49 @@
                        (>= (economy ?s) (spare-point)) (not (= ?s ?t))
                        (not (= ?s ?adv)) (not (= ?t ?adv)))
     :effect (and (aid ?s ?t)
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
+
+  ;; CAMEO 02: Appeal for support — the plea goes on record (v20):
+  ;; the non-coercive mirror of demand. A power facing a
+  ;; hostile-or-worse adversary publicly appeals to a third party it
+  ;; is on workable terms with; (appealed ?s ?t) is demanded read
+  ;; the other way — a plea, not a claim — met and cleared by
+  ;; answer-appeal, and read by the driver menu while it stands: the
+  ;; appeal is a REASON for any later thaw on the dyad, not just a
+  ;; beat. Appealing to the adversary's own ally is not forbidden
+  ;; (Kyiv appeals to Beijing) — pricing decides how that reads.
+  ;; Boolean-only effect, so the no-vacuous-steps check forbids
+  ;; re-appealing while the plea stands; appeals to SEVERAL powers
+  ;; are separate beats on separate dyads
+  (:action appeal-for-support
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (or (hostile ?s ?adv) (in-conflict ?s ?adv))
+                       (not (appealed ?s ?t))
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
+    :effect (appealed ?s ?t))
+
+  ;; CAMEO 07: Answer an appeal — the plea's payoff (v20):
+  ;; provide-aid's sibling (the action-split idiom), freed of the
+  ;; neutral gate by the appeal on record — aid to a TENSE friend
+  ;; was unreachable (provide-aid opens ties at neutral,
+  ;; sustain-ally needs a standing front), so the embattled power's
+  ;; appeal answered in aid — the era's commonest patronage arc —
+  ;; was untellable. Same material shape as provide-aid: the tie is
+  ;; minted (adding a held fluent is a no-op), the tribute moves,
+  ;; and the appeal is met and cleared. Workable terms and the
+  ;; relief-first rule still hold: no answering across hostility or
+  ;; a sanctions wall
+  (:action answer-appeal
+    :parameters (?s ?t - country)
+    :precondition (and (appealed ?t ?s)
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
+    :effect (and (aid ?s ?t)
+                 (partners ?s ?t) (partners ?t ?s)
+                 (not (appealed ?t ?s))
                  (decrease (economy ?s) (tribute))
                  (increase (economy ?t) (tribute))))
 
@@ -1014,6 +1134,20 @@
                  (not (protesting ?p ?g))
                  (not (discontent ?p ?g))))
 
+  ;; CAMEO 01: Promise reforms — the statement act with real
+  ;; mechanics (v20): the empty-promise protest defusal. The
+  ;; government answers the street with words alone — the protests
+  ;; pause, the grievance STAYS: concede's verbal sibling (the
+  ;; action-split idiom — no reform, no relief, nothing material
+  ;; moves). Protest now has three answers: yield (concede), force
+  ;; (crackdown), words. The promise-then-nothing scam arc tells
+  ;; itself — the discontent stands, so the protests can return,
+  ;; and a promise kept is simply concede told later
+  (:action promise-reforms
+    :parameters (?g - country ?p - group)
+    :precondition (protesting ?p ?g)
+    :effect (not (protesting ?p ?g)))
+
   ;; CAMEO 08: Yield to pressure — the street ends wars: a government
   ;; at war, facing protests at home, takes the ceasefire because of
   ;; the pressure (ceasefire's mechanics, a domestic reader — the
@@ -1077,6 +1211,29 @@
                        (not (initiated ?t ?s))
                        (not (hostile ?x ?t))
                        (not (in-conflict ?x ?t)))
+    :effect (and (tense ?x ?s) (tense ?s ?x)
+                 (not (neutral ?x ?s)) (not (neutral ?s ?x))))
+
+  ;; CAMEO 09: Open an investigation — condemn-aggression's judicial
+  ;; sibling (the action-split idiom, v20): a neutral bystander opens
+  ;; a formal inquiry into a warring power's conduct, and relations
+  ;; sour one rung. Gated on the aggressor being ON RECORD —
+  ;; (initiated ?s ?t) POSITIVELY, not merely the victim excluded:
+  ;; investigations follow documented aggression, while condemnation
+  ;; stays available for unrecorded wars, where pricing decides.
+  ;; Same bystander guards as condemn-aggression (v16): no
+  ;; investigating your own treaty ally without renouncing first,
+  ;; and no rostrum for the victim's own enemies. The envelope
+  ;; discriminates the siblings by root — 11 is outrage, 09 is
+  ;; process — priced by what the week's record shows
+  (:action open-investigation
+    :parameters (?x ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (initiated ?s ?t)
+                       (neutral ?x ?s)
+                       (not (allied ?x ?s))
+                       (not (hostile ?x ?t))
+                       (not (in-conflict ?x ?t))
+                       (not (= ?x ?s)) (not (= ?x ?t)) (not (= ?s ?t)))
     :effect (and (tense ?x ?s) (tense ?s ?x)
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))))
 
