@@ -65,8 +65,10 @@ import csv
 import io
 import json
 import math
+import os
 import re
 import sys
+import urllib.error
 import urllib.request
 import zipfile
 from collections import defaultdict, namedtuple
@@ -98,6 +100,32 @@ COL_ARTICLES = 33
 Window = namedtuple('Window', 'dyads protests volume codes')
 
 
+class GroundingCoverageError(RuntimeError):
+    """The archive could not be read for days a grounding depends on.
+
+    A missing day contributes ZERO events to its window, and a window
+    thin enough defaults every dyad to neutral -- so an unreadable
+    archive does not fail, it fabricates a plausible peaceful board.
+    This error is the refusal that prevents that: grounding a
+    historical window (one old enough that GDELT must have published
+    every file) raises it rather than stating a world it did not
+    read. ground(allow_incomplete=True) accepts the degraded board
+    explicitly, and task.coverage_record says what it stood on."""
+
+
+# _fetch's classification of an absent file, decided where the HTTP
+# response is (a 404 is GDELT's spelling of "not published (yet)";
+# anything else is a failure to read what may well exist). Internal:
+# callers translate them into the coverage record or -- for the GKG,
+# whose absence is documented degradation -- into None.
+class _Unpublished(Exception):
+    pass
+
+
+class _FetchFailed(Exception):
+    pass
+
+
 class GdeltGrounder:
     """One grounding request: countries and a lookback window in, a
     populated unified-planning task out. The curated trait tables are
@@ -110,6 +138,11 @@ class GdeltGrounder:
     GDELT_URL = "http://data.gdeltproject.org/events/{day}.export.CSV.zip"
     GKG_URL = "http://data.gdeltproject.org/gkg/{day}.gkg.csv.zip"
     CACHE_DIR = Path(__file__).resolve().parent / "gdelt-cache"
+
+    # a daily export publishes the morning after its day; only past
+    # this lag is an absent file evidence of failure rather than of
+    # the archive not having caught up (ground()'s coverage gate)
+    PUBLICATION_LAG_DAYS = 2
 
     # the doctrine constants: every numeric threshold and toll the
     # domain's preconditions and effects read BY NAME (domain.pddl
@@ -489,6 +522,11 @@ class GdeltGrounder:
                                  # ground(), the relations and the
                                  # walk all share it
         self._day_cache = {}     # per-publish-day buckets (_day_buckets)
+        self.coverage = {}       # export day -> 'cached'|'fetched'|
+                                 # 'unpublished'|'failed': every archive
+                                 # day this instance tried to read and
+                                 # how it went. ground() gates on it and
+                                 # attaches it as task.coverage_record
 
     # --- the era filter (validity-dated curated entries, above) -----------
 
@@ -546,20 +584,59 @@ class GdeltGrounder:
 
     # --- GDELT plumbing -----------------------------------------------------
 
+    def _http_get(self, url):
+        """The raw download -- the one seam between this class and the
+        network. A test (or a proxy-bound variant) overrides this and
+        nothing else; classification of what a failure MEANS stays in
+        _download, where the policy is."""
+        with urllib.request.urlopen(url, timeout=90) as resp:
+            return resp.read()
+
+    def _download(self, url, cached):
+        """Download url into the cache path, atomically. Raises
+        _Unpublished on HTTP 404 (GDELT has no such file, yet or
+        ever), _FetchFailed on everything else -- the distinction
+        ground()'s coverage gate turns into lag-tolerance vs error.
+        The temp-file rename is what keeps an interrupted run from
+        leaving a corrupt zip a later run would trust."""
+        try:
+            data = self._http_get(url)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                print(f"  {cached.name}: not published", file=sys.stderr)
+                raise _Unpublished(cached.name) from e
+            raise _FetchFailed(f"{cached.name}: HTTP {e.code}") from e
+        except Exception as e:
+            raise _FetchFailed(f"{cached.name}: {e}") from e
+        part = cached.with_name(cached.name + ".part")
+        part.write_bytes(data)
+        os.replace(part, cached)
+
     def _fetch(self, url, name):
-        """Return a GDELT file's raw CSV bytes, downloading into the
-        cache on miss. Returns None when GDELT has no such file (yet)."""
+        """(raw CSV bytes, 'cached'|'fetched') for a GDELT file,
+        downloading into the cache on miss. Raises _Unpublished /
+        _FetchFailed when the file cannot be had. A corrupt cached
+        zip -- the residue of an interrupted run predating the atomic
+        write -- is deleted and refetched once rather than trusted."""
         self.CACHE_DIR.mkdir(exist_ok=True)
         cached = self.CACHE_DIR / name
+        status = 'cached'
         if not cached.exists():
+            self._download(url, cached)
+            status = 'fetched'
+        try:
+            with zipfile.ZipFile(cached) as zf:
+                return zf.read(zf.namelist()[0]), status
+        except zipfile.BadZipFile:
+            if status == 'fetched':
+                raise _FetchFailed(f"{name}: corrupt download")
+            cached.unlink()
+            self._download(url, cached)
             try:
-                with urllib.request.urlopen(url, timeout=90) as resp:
-                    cached.write_bytes(resp.read())
-            except Exception as e:
-                print(f"  {name}: unavailable ({e})", file=sys.stderr)
-                return None
-        with zipfile.ZipFile(cached) as zf:
-            return zf.read(zf.namelist()[0])
+                with zipfile.ZipFile(cached) as zf:
+                    return zf.read(zf.namelist()[0]), 'fetched'
+            except zipfile.BadZipFile:
+                raise _FetchFailed(f"{name}: corrupt download")
 
     # one parse per daily file, ever: each publish day's rows for this
     # panel, bucketed by EVENT date (daily files carry re-mentions of
@@ -585,6 +662,7 @@ class GdeltGrounder:
         cached = (self.CACHE_DIR /
                   f"agg{self.AGG_CACHE_VERSION}-{panel}-{day}.json")
         if cached.exists():
+            self.coverage.setdefault(day, 'cached')
             with open(cached) as f:
                 stored = json.load(f)
             buckets = {int(ed): {t: (tbl if t == 'volume' else
@@ -593,11 +671,19 @@ class GdeltGrounder:
                                  for t, tbl in b.items()}
                        for ed, b in stored.items()}
         else:
-            raw = self._fetch(self.GDELT_URL.format(day=day),
-                              f"{day}.export.CSV.zip")
-            if raw is None:
+            try:
+                raw, status = self._fetch(self.GDELT_URL.format(day=day),
+                                          f"{day}.export.CSV.zip")
+            except _Unpublished:
+                self.coverage.setdefault(day, 'unpublished')
                 self._day_cache[day] = None
                 return None
+            except _FetchFailed as e:
+                print(f"  {e}", file=sys.stderr)
+                self.coverage.setdefault(day, 'failed')
+                self._day_cache[day] = None
+                return None
+            self.coverage.setdefault(day, status)
             wanted = set(self.countries)
             buckets = {}
             reader = csv.reader(
@@ -742,9 +828,16 @@ class GdeltGrounder:
             with open(cached) as f:
                 return {tuple(k.split('|')): v
                         for k, v in json.load(f).items()}
-        raw = self._fetch(self.GKG_URL.format(day=day),
-                          f"{day}.gkg.csv.zip")
-        if raw is None:
+        # GKG absence is documented degradation (motives fall back to
+        # the board and the curated table), so neither outcome joins
+        # the coverage gate
+        try:
+            raw, _ = self._fetch(self.GKG_URL.format(day=day),
+                                 f"{day}.gkg.csv.zip")
+        except _Unpublished:
+            return None
+        except _FetchFailed as e:
+            print(f"  {e}", file=sys.stderr)
             return None
         of_fips = {self.FIPS[c]: c for c in self.countries
                    if c in self.FIPS}
@@ -939,7 +1032,7 @@ class GdeltGrounder:
 
     # --- task assembly ----------------------------------------------------
 
-    def ground(self, domain, history_weeks=0):
+    def ground(self, domain, history_weeks=0, allow_incomplete=False):
         """Parse the domain PDDL file into an empty task (named for
         the window: cameo-<as_of>) and write the COMPLETE opening
         state: the curated traits (the tables plus economies and
@@ -958,7 +1051,15 @@ class GdeltGrounder:
         task.transition_record carries the week-over-week ladder
         moves the driver dumps as net drift (driftRate/2); 0 skips
         the walk and prices rarity from the instance week alone.
-        Returns the task."""
+        Returns the task.
+
+        The task carries task.coverage_record -- every archive day
+        this grounding read and how (cached/fetched), or why not
+        (unpublished/failed). A day that FAILED, or one unpublished
+        past the publication lag, means the board understates what
+        happened: that raises GroundingCoverageError unless
+        allow_incomplete=True accepts the degraded board (with a
+        stderr warning)."""
         countries = self.countries
         w = self.window()
         cset    = set(countries)
@@ -1085,7 +1186,40 @@ class GdeltGrounder:
         top = max(counts.values(), default=0)
         task.freq_record = {root: min(8, 1 + round(math.log2(top / k)))
                             for root, k in counts.items() if k > 0}
+
+        # last, so it judges every read this grounding made -- the
+        # instance window, the relations, and the walk alike
+        self._check_coverage(allow_incomplete)
+        task.coverage_record = dict(sorted(self.coverage.items()))
         return task
+
+    def _check_coverage(self, allow_incomplete):
+        """The coverage gate: refuse (or explicitly accept) a board
+        grounded on an archive that could not be read. 'failed' is
+        always a hole; 'unpublished' is one only past the publication
+        lag, where GDELT must have the file and 404 means the read --
+        not the archive -- fell short."""
+        stale = (date.today()
+                 - timedelta(days=self.PUBLICATION_LAG_DAYS)
+                 ).strftime('%Y%m%d')
+        missing = sorted(
+            d for d, s in self.coverage.items()
+            if s == 'failed' or (s == 'unpublished' and d <= stale))
+        if not missing:
+            return
+        detail = ', '.join(f'{d} ({self.coverage[d]})' for d in missing)
+        if allow_incomplete:
+            print(f"  WARNING: grounding on incomplete archive "
+                  f"coverage -- missing {detail}. The board "
+                  f"understates what happened.", file=sys.stderr)
+            return
+        raise GroundingCoverageError(
+            f"the archive could not be read for {len(missing)} day(s) "
+            f"this grounding depends on: {detail}. A missing day "
+            f"contributes zero events, so the board would understate "
+            f"what happened rather than fail. Retry if the failures "
+            f"look transient, or pass allow_incomplete=True to "
+            f"ground() to accept the degraded board explicitly.")
 
     # --- the history walk (the data-derived rates) -------------------------
 
