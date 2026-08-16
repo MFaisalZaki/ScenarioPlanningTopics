@@ -202,14 +202,19 @@ inPool(doctrine, p_doctrine).
 
 %% ---- roles: the protagonist (record-gated election) --------------------
 protagonist(C) :- focalCountry(C).
-newsWeight(C,N) :- country(C),
-    N = #sum{ K,B,R,out : observed(C,B,R,K) ;
-              K,B,R,in  : observed(B,C,R,K) }.
-topNewsWeight(M) :- M = #max{ N : newsWeight(_,N) }.
-focalNominee(C) :- newsWeight(C,N), topNewsWeight(M), 2*N >= M.
-namedFocal :- focalCountry(_).
-someFocalNominee :- focalNominee(_).
-1 { electedFocal(C) : focalNominee(C) } 1 :- not namedFocal, someFocalNominee.
+% newsWeight(C,N) :- country(C),
+%     N = #sum{ K,B,R,out : observed(C,B,R,K) ;
+%               K,B,R,in  : observed(B,C,R,K) }.
+% topNewsWeight(M) :- M = #max{ N : newsWeight(_,N) }.
+% focalNominee(C) :- newsWeight(C,N), topNewsWeight(M), 2*N >= M.
+% namedFocal :- focalCountry(_).
+% someFocalNominee :- focalNominee(_).
+% 1 { electedFocal(C) : focalNominee(C) } 1 :- not namedFocal, someFocalNominee.
+% free election: every board country is a nominee, the solver elects
+% exactly one — without this the unconditional choice below ranges
+% over an empty set and 1{}1 makes the whole program UNSAT.
+focalNominee(C) :- country(C).
+1 { electedFocal(C) : focalNominee(C) } 1.
 protagonist(C) :- electedFocal(C).
 :- focalCountry(C), not country(C).
 #show focalCountry(@pddl(C)) : protagonist(C).
