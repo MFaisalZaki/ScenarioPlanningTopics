@@ -170,7 +170,7 @@ A `Topic` answers four questions, and CAMEO answers them in five files:
 
 | Question | `Topic` member | CAMEO's answer |
 |---|---|---|
-| What CAN happen | `domain` | [`domain.pddl`](domain.pddl) — 54 actions abstracting the CAMEO taxonomy |
+| What CAN happen | `domain` | [`domain.pddl`](domain.pddl) — 65 actions abstracting the CAMEO taxonomy |
 | What SHOULD happen | `encodings` | [`geopolitics.lp`](geopolitics.lp) — ~965 lines: the ladder, the driver menu, four topical charge families, the elections, the budget pools |
 | What IS the case | `ground()` | [`grounder.py`](grounder.py) — GDELT in, a finished board out |
 | What was OBSERVED | `facts()` | [`topic.py`](topic.py) — six families of raw integer facts |
@@ -206,7 +206,7 @@ stops being allowed to assume things.
 
 ## 3. What CAN happen — the PDDL domain
 
-54 actions, each tagged with the CAMEO root it abstracts. The state
+65 actions, each tagged with the CAMEO root it abstracts. The state
 space is small enough to state in full:
 
 - **the escalation ladder**, per country pair, exactly one rung holding
@@ -390,7 +390,7 @@ honest and thin:
 
 | fact | what it carries | in this run |
 |---|---|---|
-| `observable/3` | which CAMEO root each action reads as in the feed | 54 facts, from `tables.py` |
+| `observable/3` | which CAMEO root each action reads as in the feed | 65 facts, from `tables.py` |
 | `escalationLevel/2`, `severity/2` | the ladder rung and within-root severity of each class | topic knowledge the root data cannot see |
 | `observed/4` | how often each (actor, target, root) was reported | 556 facts |
 | `rootRate/2` | per-root rarity, priced from the record | 15 facts |
@@ -730,7 +730,7 @@ The point of the exercise, in one table.
 
 | | |
 |---|---|
-| the domain | 54 CAMEO-tagged actions, the ladder, the ties, the domestic strand, the doctrine constants |
+| the domain | 65 CAMEO-tagged actions, the ladder, the ties, the domestic strand, the doctrine constants |
 | the grounder | GDELT fetch, aggregation, the verdict rules and their calibration, the curated tables, the motive layer |
 | the driver menu | ~30 reasons a country might make peace |
 | four charge families | `coher`, `dynam`, `rational`, `doctrine` — everything that reads a named class or a named theory |

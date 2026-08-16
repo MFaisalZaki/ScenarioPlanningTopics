@@ -1,7 +1,157 @@
-;; cameo-toy v17: simplified geopolitical event domain loosely based on the
+;; cameo-toy v20: simplified geopolitical event domain loosely based on the
 ;; CAMEO event ontology (Conflict and Mediation Event Observations),
 ;; the coding scheme used for news-derived event data (e.g. GDELT/ICEWS).
 ;; Each action is tagged with the CAMEO top-level category it abstracts.
+;;
+;; Changes from v19: THE FULL TAXONOMY. Every CAMEO top-level root now
+;; has at least one action: the four roots still uncovered (01 make
+;; public statement, 02 appeal, 09 investigate, 20 use unconventional
+;; mass violence) close with five actions and ONE new predicate —
+;; (appealed ?s ?t), directed, starts false everywhere, so problem
+;; files and the grounder parse unchanged (the demanded/initiated
+;; precedent):
+;;   - appeal-for-support ?s ?t ?adv (CAMEO 02) and answer-appeal
+;;     ?s ?t (CAMEO 07): the plea and its payoff — the non-coercive
+;;     mirror of demand/concede-demand. A power facing a
+;;     hostile-or-worse adversary lays a public appeal before a third
+;;     party on workable terms; the appeal goes ON RECORD and the
+;;     answer is provide-aid's sibling freed of the neutral gate: aid
+;;     to a TENSE friend was unreachable (provide-aid opens ties at
+;;     neutral, sustain-ally needs a standing front), so the era's
+;;     commonest patronage arc — the embattled power's appeal,
+;;     answered in aid — was untellable. The answer mints the tie,
+;;     moves the tribute and clears the appeal; while it stands, the
+;;     appeal also drives any thaw on the dyad (the driver menu reads
+;;     it), so the plea is a REASON in the story, not just a beat.
+;;   - promise-reforms ?g ?p (CAMEO 01): the statement act with real
+;;     mechanics — the empty-promise protest defusal: the street
+;;     pauses on words alone and the grievance STAYS (concede's
+;;     verbal sibling: no reform, no relief). Protest now has three
+;;     answers — yield (concede), force (crackdown), words — and the
+;;     promise-then-nothing scam arc tells itself: the discontent
+;;     stands, so the protests can return.
+;;   - open-investigation ?x ?s ?t (CAMEO 09): condemn-aggression's
+;;     judicial sibling (the action-split idiom) — a neutral
+;;     bystander opens a formal inquiry into a warring power's
+;;     conduct and relations sour one rung. Gated on (initiated ?s
+;;     ?t) POSITIVELY: investigations follow documented aggression —
+;;     condemnation stays available for unrecorded wars, where
+;;     pricing decides. Carries condemn-aggression's bystander
+;;     guards (v16).
+;;   - atrocity ?s ?t ?p (CAMEO 20): mass violence against the
+;;     population, in open war or under occupation — no chest floor
+;;     (collapsing forces commit them), a heavy toll on the target
+;;     and nothing material on the perpetrator: the price is carried
+;;     entirely by the envelope — root 20 prices at the record's
+;;     rarity cap in any ordinary week, plus the taxonomy's top
+;;     severity offset — so the beat is tellable only where the
+;;     record actually reports such violence, and even there it
+;;     crowds the story's whole rarity budget.
+;; v19 remains frozen as the previous reference model.
+;;
+;; Changes from v18: PATRONAGE WITHOUT TREATY, PRESSURE BELOW
+;; HOSTILITY, DECOUPLING ON PURPOSE. Three patterns that carry whole
+;; eras of the record were still untellable — each is a sibling of a
+;; standing action (the action-split idiom), discriminated by
+;; precondition, and none needs a new predicate or constant, so
+;; problem files and the grounder parse unchanged:
+;;   - arm-partner ?s ?t ?adv (CAMEO 07): arm-ally's TREATY-FREE
+;;     sibling — security assistance to a threatened trade partner
+;;     that is not a treaty ally: the defining patronage pattern of
+;;     the era (Washington arming Kyiv before 2022, or Taipei — no
+;;     alliance in the curated table, no way to buy either a war
+;;     footing under v18; sustain-ally only funds a front already
+;;     standing). Same gates as arm-ally with the alliance license
+;;     swapped for the partner tie: (not (allied ?s ?t)) keeps the
+;;     split crisp, the workable-terms idiom keeps the dyad below
+;;     hostility (partners survives hostility — the US-China shape —
+;;     and arming a partner you are hostile with is no patronage),
+;;     and the v18 friction guard carries over: no arming anyone
+;;     against the patron's own treaty ally.
+;;   - targeted-sanctions ?s ?t ?p (CAMEO 17): the imposing family's
+;;     TENSE sibling — Magnitsky-style measures: sanctions news is
+;;     everyday fare on merely-tense dyads, yet the whole imposing
+;;     family gated on hostile, so the record's commonest root-17
+;;     story could not be told below the threshold. Tense ONLY (at
+;;     hostile the heavier family applies — the split stays crisp):
+;;     the marker goes on the books and the target's street sours,
+;;     but the trade tie is NOT severed and no economy moves —
+;;     measures aimed at elites, not decoupling. Boolean-only
+;;     effects, so the no-vacuous-steps check forbids re-imposition
+;;     with no numeric loophole; the standing relief arcs
+;;     (lift-sanctions, deescalate-relief after an escalation)
+;;     already read the marker, so the package has its terminals.
+;;   - cut-ties ?s ?t (CAMEO 16): cut-aid's PARTNERS sibling — the
+;;     deliberate decoupling: a standing partnership wound down once
+;;     the dyad sours, no sanctions regime needed. Severing was
+;;     reachable only as a side effect of the imposing family or of
+;;     war entry, so de-risking — the era's signature economic story
+;;     — read as nothing at all. The coercion rung below sanctions on
+;;     the economic track: the tie ends both ways, nothing else
+;;     moves. Either partner may cut, whatever the gradient —
+;;     diversifying away from a supplier is decoupling too.
+;; v18 remains frozen as the previous reference model.
+;;
+;; Changes from v17: THE SHADOW WAR, FOLDING UNDER PRESSURE, LEAVING
+;; CLEAN. A realism pass against v17 found two arcs the record tells
+;; in ordinary weeks that the mechanics could not, one relief still
+;; missing its street, and three doors standing open that the
+;; alliance-friction and relief-first idioms had already closed
+;; everywhere else. No new predicates and no new constants, so
+;; problem files and the grounder parse unchanged:
+;;   - covert-op ?s ?t ?p (CAMEO 18): the SHADOW WAR — skirmish's
+;;     non-adjacent sibling (the action-split idiom): sabotage, cyber
+;;     attacks and deniable strikes between hostile powers that share
+;;     no border. skirmish gates on adjacency and strike OPENS a war
+;;     (and needs strike reach) — so the years-long IRN-ISR shadow
+;;     campaign, the very norm the June 2025 war broke FROM, was
+;;     untellable: a non-adjacent hostile dyad had no move between
+;;     words and war. Same sub-threshold doctrine as skirmish: no
+;;     mobilization, no deterrence margin, no ladder move — the
+;;     target pays a point, its public radicalizes, the incident can
+;;     be answered. The envelope discriminates the siblings by root:
+;;     a border clash reads as root 19, covert action as root 18 —
+;;     priced by what the week's record actually shows.
+;;   - concede-under-duress ?s ?t (CAMEO 08): concede-demand's
+;;     HOSTILE sibling (the action-split idiom). v16 let claims be
+;;     pressed on hostile dyads (press-demands) but the answering
+;;     move, concede-demand, still gates on tense — so an ultimatum
+;;     under hostility could only be folded to after a de-escalation,
+;;     which needs the mediated talks the fold itself makes
+;;     unnecessary. Same mechanics one rung up: UNILATERAL and
+;;     MATERIAL — no talks (capitulation is unilateral,
+;;     yield-to-pressure's precedent), the standing demand met and
+;;     cleared, a point of economy changes hands, and the ladder
+;;     settles ONE rung in the winner's favor (hostile -> tense; the
+;;     tense -> neutral settling remains concede-demand's).
+;;   - withdraw SPLITS (the deescalate/deescalate-relief pattern):
+;;     v14 taught lift-sanctions and reward-reform that relief calms
+;;     the street, v15 taught deescalate — but the occupation's own
+;;     ending never learned it: withdraw deleted the occupation and
+;;     left the discontent it had sown standing forever. withdraw now
+;;     covers the calm-street case (one population group per country
+;;     by convention, so (not (discontent ?p ?t)) states it) and
+;;     withdraw-relief ?s ?t ?p the discontented one, clearing the
+;;     grievance with its cause — the same approximation as every
+;;     other relief: one relief clears it whatever mix of causes
+;;     sowed it.
+;;   - form-alliance gains (not (sanctions ?a ?b)) and (not
+;;     (sanctions ?b ?a)): relief first, ties second (v16's rule for
+;;     forge-ties and provide-aid). A package survives the dyad's
+;;     cooling — the target-initiated path down leaves the imposer's
+;;     sanctions standing at tense and below — so two countries could
+;;     seal mutual defense straight through a standing sanctions
+;;     wall. The third member of the tie-forming family now carries
+;;     the family's guard.
+;;   - arm-ally and sustain-ally gain (not (allied ?s ?adv)):
+;;     alliance friction (v15's rule) — siding against a treaty ally
+;;     passes through renounce-alliance first. Both actions guarded
+;;     the client but never the FRONT: a patron allied to both sides
+;;     could mass one ally's forces against the other, or bankroll a
+;;     war on its own treaty partner, with both pacts standing.
+;;     Priced before (cross-purposes); forbidden now — back-ally's
+;;     precedent, the fourth road closed.
+;; v17 remains frozen as the previous reference model.
 ;;
 ;; Changes from v16: STRIKE REACH. (major-power ?c) had two meanings
 ;; folded into one name: the great-power STANDING the encodings read
@@ -223,6 +373,17 @@
                                              ; by concede-demand,
                                              ; dropped by negotiate.
                                              ; Starts false everywhere
+    (appealed    ?s - country ?t - country)  ; directed: ?s has an open
+                                             ; appeal for support
+                                             ; standing with ?t — set by
+                                             ; appeal-for-support, met
+                                             ; and cleared by
+                                             ; answer-appeal; while it
+                                             ; stands it drives any thaw
+                                             ; on the dyad (demanded
+                                             ; read the other way: a
+                                             ; plea, not a claim; v20).
+                                             ; Starts false everywhere
     (initiated   ?s - country ?t - country)  ; directed: ?s started the
                                              ; current war with ?t — set
                                              ; by attack/strike/join-war,
@@ -422,6 +583,28 @@
                  (decrease (economy ?s) (heavy-toll))
                  (decrease (economy ?t) (light-toll))))
 
+  ;; CAMEO 17: Targeted sanctions — the imposing family's TENSE
+  ;; sibling (the action-split idiom, v19): Magnitsky-style measures
+  ;; aimed at elites, short of decoupling. Sanctions news is everyday
+  ;; fare on merely-tense dyads, but the whole imposing family gated
+  ;; on hostile — the record's commonest root-17 story had no telling
+  ;; below the threshold. Tense ONLY: at hostile the heavier family
+  ;; applies, so the split stays crisp and the measured package never
+  ;; undercuts the priced one. The marker goes on the books and the
+  ;; target's street sours; the trade tie is NOT severed and no
+  ;; economy moves (counter-sanctions' precedent: a package can be
+  ;; real diplomacy at little material weight). Boolean-only effects,
+  ;; so the no-vacuous-steps check forbids re-imposition with no
+  ;; numeric loophole. The standing relief arcs already read the
+  ;; marker: lift-sanctions below hostility, deescalate-relief if the
+  ;; dyad escalates first — and a standing package blocks new ties
+  ;; (relief first, ties second), exactly as the heavy regimes do
+  (:action targeted-sanctions
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (tense ?s ?t) (population-of ?p ?t)
+                       (not (sanctions ?s ?t)) (not (= ?s ?t)))
+    :effect (and (sanctions ?s ?t) (discontent ?p ?t)))
+
   ;; CAMEO 15: Exhibit force posture — guns vs butter, per front. ?t is
   ;; the AIMING: forces are massed against ?t specifically, and only
   ;; deter (and enable war) on that front. A country can open several
@@ -527,6 +710,26 @@
                        (>= (economy ?s) (campaign-chest)))
     :effect (and (discontent ?p ?t)
                  (decrease (economy ?s) (light-toll))
+                 (decrease (economy ?t) (heavy-toll))))
+
+  ;; CAMEO 20: Use unconventional mass violence — the taxonomy's
+  ;; darkest root (v20): mass violence against the population, in
+  ;; open war or under occupation. No chest floor and no cost to the
+  ;; perpetrator — collapsing forces commit atrocities, which is
+  ;; exactly what makes them cheap militarily; the price is carried
+  ;; entirely by the ENVELOPE (the standing mechanics-vs-pricing
+  ;; idiom): root 20 prices at the record's rarity cap in any
+  ;; ordinary week, plus the taxonomy's top severity offset, so the
+  ;; beat is tellable only where the record actually reports such
+  ;; violence — and even there one beat crowds the story's whole
+  ;; rarity budget. The blow radicalizes the population and lands a
+  ;; heavy toll; the grave-move pricing (kick-when-down) reads it
+  ;; like any top-rung act
+  (:action atrocity
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (or (in-conflict ?s ?t) (occupies ?s ?t))
+                       (population-of ?p ?t) (not (= ?s ?t)))
+    :effect (and (discontent ?p ?t)
                  (decrease (economy ?t) (heavy-toll))))
 
   ;; CAMEO 04: Consult — open talks
@@ -640,16 +843,63 @@
   ;; only while the receiver has forces massed on some front (?adv is
   ;; the front being funded), so there is no peacetime aid-spam.
   ;; Patronage runs down the economy gradient (v16), arm-ally's rule:
-  ;; patrons fund clients, never the reverse
+  ;; patrons fund clients, never the reverse. Not against the patron's
+  ;; own treaty ally (v18, alliance friction): bankrolling a front
+  ;; aimed at a country you are sworn to defend passes through
+  ;; renounce-alliance first, like every other crossing
   ;; (numeric effects exempt an action from the no-vacuous-steps
   ;; check; the narrative repetition cap bounds the rest)
   (:action sustain-ally
     :parameters (?s ?t ?adv - country)
     :precondition (and (partners ?s ?t) (mobilized ?t ?adv)
+                       (not (allied ?s ?adv))
                        (> (economy ?s) (economy ?t))
                        (>= (economy ?s) (spare-point)) (not (= ?s ?t))
                        (not (= ?s ?adv)) (not (= ?t ?adv)))
     :effect (and (aid ?s ?t)
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
+
+  ;; CAMEO 02: Appeal for support — the plea goes on record (v20):
+  ;; the non-coercive mirror of demand. A power facing a
+  ;; hostile-or-worse adversary publicly appeals to a third party it
+  ;; is on workable terms with; (appealed ?s ?t) is demanded read
+  ;; the other way — a plea, not a claim — met and cleared by
+  ;; answer-appeal, and read by the driver menu while it stands: the
+  ;; appeal is a REASON for any later thaw on the dyad, not just a
+  ;; beat. Appealing to the adversary's own ally is not forbidden
+  ;; (Kyiv appeals to Beijing) — pricing decides how that reads.
+  ;; Boolean-only effect, so the no-vacuous-steps check forbids
+  ;; re-appealing while the plea stands; appeals to SEVERAL powers
+  ;; are separate beats on separate dyads
+  (:action appeal-for-support
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (or (hostile ?s ?adv) (in-conflict ?s ?adv))
+                       (not (appealed ?s ?t))
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
+    :effect (appealed ?s ?t))
+
+  ;; CAMEO 07: Answer an appeal — the plea's payoff (v20):
+  ;; provide-aid's sibling (the action-split idiom), freed of the
+  ;; neutral gate by the appeal on record — aid to a TENSE friend
+  ;; was unreachable (provide-aid opens ties at neutral,
+  ;; sustain-ally needs a standing front), so the embattled power's
+  ;; appeal answered in aid — the era's commonest patronage arc —
+  ;; was untellable. Same material shape as provide-aid: the tie is
+  ;; minted (adding a held fluent is a no-op), the tribute moves,
+  ;; and the appeal is met and cleared. Workable terms and the
+  ;; relief-first rule still hold: no answering across hostility or
+  ;; a sanctions wall
+  (:action answer-appeal
+    :parameters (?s ?t - country)
+    :precondition (and (appealed ?t ?s)
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
+                       (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
+    :effect (and (aid ?s ?t)
+                 (partners ?s ?t) (partners ?t ?s)
+                 (not (appealed ?t ?s))
                  (decrease (economy ?s) (tribute))
                  (increase (economy ?t) (tribute))))
 
@@ -724,6 +974,28 @@
     :effect (and (discontent ?p ?t)
                  (decrease (economy ?t) (light-toll))))
 
+  ;; CAMEO 18: Covert operation — the shadow war: skirmish's
+  ;; non-adjacent sibling (the action-split idiom, v18). Sabotage,
+  ;; cyber attacks, deniable strikes: war-like texture between
+  ;; hostile powers that share no border, without war — the move a
+  ;; non-adjacent hostile dyad was missing between words and war
+  ;; (skirmish needs the border, strike opens the war). Same
+  ;; sub-threshold doctrine as skirmish: no mobilization, no
+  ;; deterrence margin, no ladder move — deniability is what keeps
+  ;; it an incident and not an attack. The target pays a point of
+  ;; economy and the blow radicalizes its public, so the incident
+  ;; can be ANSWERED (protest, crackdown, diversion, condemnation —
+  ;; skirmish's readers). Adjacent rivals may run covert campaigns
+  ;; too; the envelope discriminates the siblings by root — border
+  ;; clashes read as root 19, covert action as root 18 — priced by
+  ;; what the week's record actually shows
+  (:action covert-op
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (hostile ?s ?t)
+                       (population-of ?p ?t) (not (= ?s ?t)))
+    :effect (and (discontent ?p ?t)
+                 (decrease (economy ?t) (light-toll))))
+
   ;; CAMEO 16: Reduce relations — expel diplomats: cut the channels
   ;; without climbing the ladder (threaten escalates AND cuts talks;
   ;; expulsion signals displeasure in place). Requires standing talks:
@@ -742,10 +1014,40 @@
   ;; runs DOWN the economy gradient (v15): patrons arm clients,
   ;; never the reverse — without the gate the solver armed the
   ;; United States twice. Equal-economy peers cannot arm each other;
-  ;; their aid flows through provide-aid/sustain-ally instead
+  ;; their aid flows through provide-aid/sustain-ally instead. And
+  ;; not against the patron's own treaty ally (v18, alliance
+  ;; friction): massing one ally's forces against another you are
+  ;; still sworn to defend passes through renounce-alliance first
   (:action arm-ally
     :parameters (?s ?t ?adv - country)
     :precondition (and (allied ?s ?t) (not (mobilized ?t ?adv))
+                       (not (allied ?s ?adv))
+                       (or (hostile ?t ?adv) (in-conflict ?t ?adv))
+                       (> (economy ?s) (economy ?t))
+                       (>= (economy ?s) (spare-point))
+                       (not (= ?s ?t)) (not (= ?t ?adv)) (not (= ?s ?adv)))
+    :effect (and (mobilized ?t ?adv)
+                 (decrease (economy ?s) (tribute))))
+
+  ;; CAMEO 07: Arm a partner — arm-ally's TREATY-FREE sibling (the
+  ;; action-split idiom, v19): security assistance to a threatened
+  ;; trade partner that is no treaty ally — the defining patronage
+  ;; pattern of the era (arming Kyiv before the invasion, arming
+  ;; Taipei: no alliance on the books, and sustain-ally only funds a
+  ;; front already standing). Same gates as arm-ally with the
+  ;; alliance license swapped for the partner tie: (not (allied ?s
+  ;; ?t)) keeps the split crisp — allies go through arm-ally. The
+  ;; workable-terms idiom guards the dyad itself: partners survives
+  ;; hostility (the US-China shape), and arming a partner you are
+  ;; hostile or at war with is no patronage. The arming still runs
+  ;; DOWN the economy gradient, and never against the patron's own
+  ;; treaty ally (v18's friction guard, carried over)
+  (:action arm-partner
+    :parameters (?s ?t ?adv - country)
+    :precondition (and (partners ?s ?t) (not (allied ?s ?t))
+                       (not (mobilized ?t ?adv))
+                       (not (allied ?s ?adv))
+                       (not (hostile ?s ?t)) (not (in-conflict ?s ?t))
                        (or (hostile ?t ?adv) (in-conflict ?t ?adv))
                        (> (economy ?s) (economy ?t))
                        (>= (economy ?s) (spare-point))
@@ -763,15 +1065,19 @@
   ;; the allied-and-at-war state v14 closed. And no pacts
   ;; MID-DISPUTE (v15): tense is excluded outright — the partners
   ;; disjunct let two tense trade partners seal mutual defense (a
-  ;; tense USA-CHN allied against Iran in a grounded run). The pact
-  ;; goes on record as fresh (alliance dwell): formed this window,
-  ;; not renounceable this window
+  ;; tense USA-CHN allied against Iran in a grounded run). No pacts
+  ;; through a sanctions wall either (v18): a standing package in
+  ;; either direction survives the dyad's cooling, and decoupling is
+  ;; not papered over — relief first, ties second, forge-ties and
+  ;; provide-aid's rule. The pact goes on record as fresh (alliance
+  ;; dwell): formed this window, not renounceable this window
   (:action form-alliance
     :parameters (?a ?b ?c - country)
     :precondition (and (not (allied ?a ?b))
                        (or (neutral ?a ?b) (partners ?a ?b))
                        (not (tense ?a ?b))
                        (not (hostile ?a ?b)) (not (in-conflict ?a ?b))
+                       (not (sanctions ?a ?b)) (not (sanctions ?b ?a))
                        (or (hostile ?a ?c) (in-conflict ?a ?c))
                        (or (hostile ?b ?c) (in-conflict ?b ?c))
                        (not (= ?a ?b)) (not (= ?a ?c)) (not (= ?b ?c)))
@@ -827,6 +1133,20 @@
     :effect (and (reformed ?g)
                  (not (protesting ?p ?g))
                  (not (discontent ?p ?g))))
+
+  ;; CAMEO 01: Promise reforms — the statement act with real
+  ;; mechanics (v20): the empty-promise protest defusal. The
+  ;; government answers the street with words alone — the protests
+  ;; pause, the grievance STAYS: concede's verbal sibling (the
+  ;; action-split idiom — no reform, no relief, nothing material
+  ;; moves). Protest now has three answers: yield (concede), force
+  ;; (crackdown), words. The promise-then-nothing scam arc tells
+  ;; itself — the discontent stands, so the protests can return,
+  ;; and a promise kept is simply concede told later
+  (:action promise-reforms
+    :parameters (?g - country ?p - group)
+    :precondition (protesting ?p ?g)
+    :effect (not (protesting ?p ?g)))
 
   ;; CAMEO 08: Yield to pressure — the street ends wars: a government
   ;; at war, facing protests at home, takes the ceasefire because of
@@ -894,6 +1214,29 @@
     :effect (and (tense ?x ?s) (tense ?s ?x)
                  (not (neutral ?x ?s)) (not (neutral ?s ?x))))
 
+  ;; CAMEO 09: Open an investigation — condemn-aggression's judicial
+  ;; sibling (the action-split idiom, v20): a neutral bystander opens
+  ;; a formal inquiry into a warring power's conduct, and relations
+  ;; sour one rung. Gated on the aggressor being ON RECORD —
+  ;; (initiated ?s ?t) POSITIVELY, not merely the victim excluded:
+  ;; investigations follow documented aggression, while condemnation
+  ;; stays available for unrecorded wars, where pricing decides.
+  ;; Same bystander guards as condemn-aggression (v16): no
+  ;; investigating your own treaty ally without renouncing first,
+  ;; and no rostrum for the victim's own enemies. The envelope
+  ;; discriminates the siblings by root — 11 is outrage, 09 is
+  ;; process — priced by what the week's record shows
+  (:action open-investigation
+    :parameters (?x ?s ?t - country)
+    :precondition (and (in-conflict ?s ?t) (initiated ?s ?t)
+                       (neutral ?x ?s)
+                       (not (allied ?x ?s))
+                       (not (hostile ?x ?t))
+                       (not (in-conflict ?x ?t))
+                       (not (= ?x ?s)) (not (= ?x ?t)) (not (= ?s ?t)))
+    :effect (and (tense ?x ?s) (tense ?s ?x)
+                 (not (neutral ?x ?s)) (not (neutral ?s ?x))))
+
   ;; CAMEO 0873: Surrender — the military war terminal: a warring side
   ;; whose war chest is empty capitulates unilaterally (ceasefire's
   ;; mechanics, a battlefield reader — the action-split idiom). No
@@ -954,6 +1297,24 @@
                            (in-conflict ?s ?t)))
     :effect (not (aid ?s ?t)))
 
+  ;; CAMEO 16: Cut ties — cut-aid's PARTNERS sibling (v19): the
+  ;; deliberate decoupling. A standing partnership is wound down once
+  ;; the dyad sours — no sanctions regime needed. Severing was
+  ;; reachable only as a side effect of the imposing family or of war
+  ;; entry, so de-risking, the era's signature economic story, read
+  ;; as nothing at all. The coercion rung below sanctions on the
+  ;; economic track: the tie ends both ways, nothing else moves.
+  ;; Either partner may cut, whatever the gradient — diversifying
+  ;; away from a supplier is decoupling too. Boolean-only effects,
+  ;; so the no-vacuous-steps check forbids re-severing; rebuilding
+  ;; the tie is forge-ties' arc, back at neutral
+  (:action cut-ties
+    :parameters (?s ?t - country)
+    :precondition (and (partners ?s ?t) (not (= ?s ?t))
+                       (or (tense ?s ?t) (hostile ?s ?t)
+                           (in-conflict ?s ?t)))
+    :effect (and (not (partners ?s ?t)) (not (partners ?t ?s))))
+
   ;; CAMEO 0841: Reward reform — the payoff event: the imposer lifts
   ;; sanctions on a target that reformed, even under standing
   ;; hostility. lift-sanctions' complement (the action-split idiom):
@@ -992,12 +1353,35 @@
   ;; missing, and resolution futures' landmark. Gated on the war
   ;; being over (withdrawal under fire would be retreat — a
   ;; different event this fragment does not tell). The VOLUNTARY
-  ;; ending of an occupation; the contested one is liberate (v15)
+  ;; ending of an occupation; the contested one is liberate (v15).
+  ;; SPLIT since v18 (the deescalate/deescalate-relief pattern):
+  ;; this is the calm-street branch — one population group per
+  ;; country by convention, so the guard states it; where the
+  ;; occupation's discontent still stands, the step out is
+  ;; withdraw-relief, below
   (:action withdraw
-    :parameters (?s ?t - country)
-    :precondition (and (occupies ?s ?t)
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (occupies ?s ?t) (population-of ?p ?t)
+                       (not (discontent ?p ?t))
                        (not (in-conflict ?s ?t)) (not (= ?s ?t)))
     :effect (not (occupies ?s ?t)))
+
+  ;; CAMEO 0874: Withdraw with relief — withdraw's sibling (the
+  ;; action-split idiom, v18): the occupier leaves AND the occupied
+  ;; street stands down. v14 taught lift-sanctions and reward-reform
+  ;; that relief calms the street, v15 taught deescalate — but the
+  ;; occupation's own ending never learned it: withdraw deleted the
+  ;; occupation and left the discontent it had sown standing
+  ;; forever, so an ended occupation could never close its arc. Same
+  ;; approximation as the other reliefs: one relief clears the
+  ;; discontent whatever mix of causes sowed it
+  (:action withdraw-relief
+    :parameters (?s ?t - country ?p - group)
+    :precondition (and (occupies ?s ?t) (population-of ?p ?t)
+                       (discontent ?p ?t)
+                       (not (in-conflict ?s ?t)) (not (= ?s ?t)))
+    :effect (and (not (occupies ?s ?t))
+                 (not (discontent ?p ?t))))
 
   ;; CAMEO 172: Backslide — the reforms are rolled back: (reformed ?g)
   ;; stops being a one-way eternal mark, and the reneging re-sows
@@ -1061,6 +1445,30 @@
                        (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
     :effect (and (neutral ?s ?t) (neutral ?t ?s)
                  (not (tense ?s ?t)) (not (tense ?t ?s))
+                 (not (demanded ?t ?s))
+                 (decrease (economy ?s) (tribute))
+                 (increase (economy ?t) (tribute))))
+
+  ;; CAMEO 08: Concede under duress — concede-demand's HOSTILE
+  ;; sibling (the action-split idiom, v18): the target folds to an
+  ;; ultimatum without a de-escalation first. v16 let claims be
+  ;; pressed on hostile dyads (press-demands) but the answering move
+  ;; gated on tense, so a hostile pair's demand -> concession arc
+  ;; ran through the mediated talks the fold itself makes
+  ;; unnecessary. Same mechanics one rung up: UNILATERAL and
+  ;; MATERIAL — no talks needed (capitulation is unilateral,
+  ;; yield-to-pressure's precedent), the standing demand is met and
+  ;; cleared, a point of economy changes hands, and the ladder
+  ;; settles ONE rung in the winner's favor (hostile -> tense; the
+  ;; tense -> neutral settling remains concede-demand's). The floor
+  ;; keeps the concession voluntary: an empty treasury cannot buy
+  ;; peace
+  (:action concede-under-duress
+    :parameters (?s ?t - country)
+    :precondition (and (hostile ?s ?t) (demanded ?t ?s)
+                       (>= (economy ?s) (spare-point)) (not (= ?s ?t)))
+    :effect (and (tense ?s ?t) (tense ?t ?s)
+                 (not (hostile ?s ?t)) (not (hostile ?t ?s))
                  (not (demanded ?t ?s))
                  (decrease (economy ?s) (tribute))
                  (increase (economy ?t) (tribute))))
