@@ -105,9 +105,10 @@ class ScenarioEngine:
         # scenario-core.lp substitutes an at-most-one pacing choice for the
         # vendored planner's exactly-one-action rule
         # (`1 {occurs(Action, t) : action(Action)} 1.`), so that rule is
-        # stripped from sequential-horizon.lp here -- clingo offers no way to
-        # load a file selectively, and this survives a dependency upgrade
-        # where forking the file would not.
+        # stripped from the vendored encoding (core.lp of the layered seq
+        # family) here -- clingo offers no way to load a file selectively,
+        # and this survives a dependency upgrade where forking the file
+        # would not.
         #
         # The match is deliberately TOLERANT (any choice-rule head that
         # mentions occurs) rather than a literal-string match, so upstream
@@ -118,21 +119,32 @@ class ScenarioEngine:
         head = lambda term: getattr(term, 'head', None) or ''
         all_terms = list(self.planner.encoding_terms())
         to_strip  = list(filter(lambda t: '{' in head(t) and 'occurs' in head(t), all_terms))
-        assert len(to_strip) == 1, "sequential-horizon strip: expected exactly ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners sequential-horizon.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
+        assert len(to_strip) == 1, "core strip: expected exactly ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners encodings/seq/core.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
 
         # the same seam swaps the planner's unbounded constant-delta rule
         # (caused(V, value(V, X+D), t) :- ..., numEffect(A, V, D), ...) for
         # scale.lp's pair: verbatim for variables with no declared scale,
         # saturating where the topic states numBound/3. The match keys on
         # numEffect in the BODY (numEffectExpr excluded -- expression
-        # deltas stay the planner's), and fails loudly unless unique for
-        # the same reason the occurs strip does: a silent no-match would
-        # leave the unbounded rule standing beside scale.lp's restatement,
-        # and a declared scale would then clamp nothing.
+        # deltas stay the planner's; the conditional forms feed numDelta,
+        # not caused, so they never match), and fails loudly unless unique
+        # for the same reason the occurs strip does: a silent no-match
+        # would leave the unbounded rule standing beside scale.lp's
+        # restatement, and a declared scale would then clamp nothing.
+        #
+        # The vendored encoding is layered per task (aspplanners
+        # plasp/layers.py): the rule lives in numeric.lp, which is loaded
+        # only when the task's facts need it. A topic with no numeric
+        # fluents therefore has nothing to strip -- and scale.lp is inert
+        # for it too, so requiring a match there would reject exactly the
+        # tasks the seam does not apply to.
         numeff = list(filter(lambda t: 'caused' in head(t)
                              and 'numEffect(' in str(t)
                              and 'numEffectExpr' not in str(t), all_terms))
-        assert len(numeff) == 1, "sequential-horizon strip: expected exactly ONE constant-delta numEffect rule to remove (scale.lp restates it), found {}. Matched: {}".format(len(numeff), [str(t) for t in numeff])
+        if 'numeric' in self.planner.layers:
+            assert len(numeff) == 1, "numeric strip: expected exactly ONE constant-delta numEffect rule to remove (scale.lp restates it), found {}. The vendored encoding (aspplanners encodings/seq/numeric.lp) may have changed shape. Matched: {}".format(len(numeff), [str(t) for t in numeff])
+        else:
+            assert len(numeff) == 0, "numeric strip: the numeric layer is not loaded, yet {} numEffect rule(s) matched -- the vendored encoding's layering may have changed shape. Matched: {}".format(len(numeff), [str(t) for t in numeff])
         to_strip += numeff
         terms = list(filter(lambda t: not t in to_strip, all_terms))
 
