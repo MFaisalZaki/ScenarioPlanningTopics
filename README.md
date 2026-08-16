@@ -36,7 +36,7 @@ print(stories.narrate())                     # under the story tiers, many
 
 ```
 src/polyscene/          the engine
-  encodings/*.lp        the engine itself — 13 rule groups
+  encodings/*.lp        the engine itself — 14 rule groups
   engine.py             ScenarioEngine: compile → load → ground → solve,
                         once per telling under a spread
   topic.py              the Topic ABC — the extension point, and
@@ -136,7 +136,7 @@ predicate it may read back.
 
 ## What the engine ships
 
-`encodings/`, 13 files, loaded before your topic:
+`encodings/`, 14 files, loaded before your topic:
 
 | file | job |
 |---|---|
@@ -145,6 +145,7 @@ predicate it may read back.
 | `scenario-core.lp` | at-most-one-beat mechanics, stop rules, the horizon fence |
 | `reification.lp` | compiled task facts → beat shapes (`event1..4`, `holds1/2`) |
 | `interface.lp` | the two-way contract, all `#defined` |
+| `scale.lp` | the declared numeric scale: constant-delta effects saturate at a topic's `numBound` — inert until one is declared |
 | `shapes.lp` | contact and motion: `interacted`, `campaign`, `up`/`downshift` |
 | `chain.lp` | the causal track: `supports`, `grounded`, `chainEdge`, `depth` |
 | `roles.lp` | protagonist, opposition, the spine (**@4**, **@3**) |
@@ -217,6 +218,72 @@ And no number claims to say how likely any of it is. By design: the
 story is *admissible* against its world, sound as a telling, maximal in
 stakes and breadth; its probability the engine deliberately does not
 compute.
+
+## The cost of a horizon
+
+Each added beat used to multiply the solve by nearly an order of
+magnitude: on a compiled three-country cameo board the proven optimum
+cost 10s at horizon 5, 96s at 6, 380s at 7 (single thread, the pinned
+`bb,lin`), with the first admissible story alone taking 7s / 76s / 294s
+of those. Profiling found the wall in the **vendored planner's numeric
+layer**: every numeric comparison joined two reified `numValue` atoms,
+each grounded once per reachable value — and reachable ranges widen
+with the horizon — so comparison grounding grew with the value-range
+SQUARED. The fix landed in
+[ASPPlanner](https://github.com/MFaisalZaki/ASPPlanners) (the
+`claude/numeric-grounding` commit `pyproject.toml` pins): comparisons
+ground as one difference `#sum` per guard and step, and values reify
+only for the expression effects that must bind them as terms. Same
+optima at every horizon, and the wall simply fell:
+
+| | h5 | h6 | h7 | h10 | ground at h13 |
+|---|---|---|---|---|---|
+| before | 10.3s | 96.2s | 380.4s | — | 12.49M rules, 54s |
+| after | 0.8s | 1.1s | 2.3s | 137s proven | 0.67M rules, 3.6s |
+
+For numeric variables whose scale a topic can vouch for, `scale.lp`
+goes one step further: declare `numBound(V, LB, UB)` and constant-delta
+effects on V **saturate** at the scale's ends, which also caps the
+value range the grounder enumerates at the scale's width instead of
+growing it with the horizon. That is a semantic claim, not a hint — a
+rule comparing V against another fluent sees the clamp — so it is
+opt-in per variable and inert when undeclared (the shipped topics
+declare none, and their stories are bit-identical with the module
+loaded). On the three-country board the declaration is cost-neutral at
+practical horizons — the planner-side fix already removed the numeric
+wall there — so its audience is deep horizons and wide-range numeric
+worlds (an outbreak's case counts, say), not a tuning step every topic
+owes.
+
+Two roads were surveyed and closed, and stay closed on their evidence.
+Encoding-side surgery elsewhere did not survive its own benchmark:
+linearizing the quadratic step joins (the retold memory, the campaign
+and prelude shapes, the standing-mark provenance), a redundant
+depth-vs-beats bound, and `#heuristic` orderings each reproduced the
+exact optima and none beat the shipped encodings in range — the
+auxiliary atoms they add cost the search more than the smaller
+grounding saves. (`--opt-strategy=usc,k` via `solver_args`, which
+halved solve times against the OLD numeric grounding, loses its case
+against the new one — `bb,lin` stays pinned, and `solver_args` now
+replaces rather than duplicates a re-specified pinned default, so the
+override stays expressible where an evaluation wants it.)
+
+And what the engine deliberately does **not** ship is the classical
+planner's symmetry breaking — forbid one interleaving of adjacent
+commuting actions, keep a canonical representative per multiset. That
+transformation is sound where a plan is judged by its final state; here
+the ORDER is judged content. The contact and bad-faith windows, the
+stutter adjacency, and every charge that reads the state a beat found
+(`capacity`, `tie`, the stance ladder) price the same multiset
+differently under reordering, and the pool caps make those prices hard
+— pruning an ordering can prune the only admissible representative, or
+the only optimal one. The symmetries a sequential telling does have are
+already broken by construction: silence is absorbing (told beats form a
+prefix), at most one beat a step, and the current compiler leaves no
+interchangeable action pair to canonicalize (disjunctive preconditions
+ride `orGroup`/`orGroupHolds`, which the state decides — there is no
+choice left to break; the old compiler's `name_0`/`name_1` disjunct
+variants, which WERE such a pair, no longer exist to prune).
 
 ## Extending
 

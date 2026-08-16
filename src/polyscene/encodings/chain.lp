@@ -12,6 +12,19 @@
 %%
 %% chainEdge/2 is a shared bus: this module writes the mechanical edge
 %% (supports); the topic writes narrative edges. Both feed depth/2.
+%%
+%% Known seam: precondition/3 lists only an action's CONJUNCTIVE
+%% preconditions, so a beat licensed through a disjunctive condition
+%% (the compiler's orGroup/orDisjunct vocabulary) grounds no support
+%% edge from that condition. The old variant-splitting compiler
+%% surfaced each disjunct as ordinary precondition facts on a name_N
+%% action variant and those edges existed; the current native-orGroup
+%% compilation does not, so e.g. a cut-aid licensed by standing
+%% hostility no longer answers the beat that opened the hostility.
+%% Deriving the missing edge would read the HOLDING disjuncts
+%% (orDisjunct/5 against the state at t-1) here -- a semantic widening
+%% (deeper chains, fewer episodic charges), deliberately not made in
+%% passing.
 
 %% ========================================================================
 #program base.
@@ -39,7 +52,15 @@ written(V,t)     :- modified(V,t), not numVariable(V).
 standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
 standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
 supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
-wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0.
+% a nonzero delta writes an UNBOUNDED variable unconditionally; on a
+% declared scale (numBound -> bounded, scale.lp) the delta saturates,
+% so the write only counts where the number actually moved -- a beat
+% pounding a saturated bound left no mark for a later beat to answer.
+% #defined so a load set without scale.lp keeps the legacy reading.
+#defined bounded/1.
+wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
+wroteNumeric(V,t)  :- caused(V,Val,t), numVariable(V), bounded(V),
+                      not holds(V,Val,t-1).
 wroteNumeric(V,t)  :- occurs(A,t), numAssign(A,V,_).
 % a numeric read grounds the beat on the earlier beat that moved it --
 % EXCEPT a SELF-INFLICTED one: a repeat actor reading its OWN resource

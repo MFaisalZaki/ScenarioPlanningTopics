@@ -92,10 +92,23 @@
 %%     merely because the same actor spent, then read, its own resource
 %%     across the two. Absent it, no numeric edge is excluded.
 %%
+%%   numBound(V, LB, UB)
+%%     The compiled numeric variable V's declared scale: constant-delta
+%%     effects on V SATURATE at LB and UB (scale.lp) instead of running
+%%     off the scale. Declaring it is a SEMANTIC claim about the world
+%%     -- an economy measured 0..9 stays 0..9, a further blow at the
+%%     floor is absorbed -- and it is also what caps the value range
+%%     the grounder must enumerate, which otherwise widens with every
+%%     step of horizon. Declare it only where saturation is the world's
+%%     truth: any rule comparing V against another fluent (not a mere
+%%     threshold) will SEE the clamp. Absent it, numeric effects ground
+%%     exactly as the planner wrote them.
+%%
 #defined stanceAt/4.
 #defined pressureStanding/3.
 #defined driftRate/2.
 #defined resourceOf/2.
+#defined numBound/3.
 
 %% ========================================================================
 %% Template fills -- content menus for engine templates. Same

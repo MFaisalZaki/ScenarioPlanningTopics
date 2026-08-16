@@ -18,7 +18,14 @@ dependencies = [
     # A direct git reference, so `pip install polyscene` needs no extra —
     # note that PyPI rejects direct references, so a release to PyPI will
     # need aspplanners published there (or vendored) first.
-    "aspplanners @ git+https://github.com/MFaisalZaki/ASPPlanners.git",
+    #
+    # Pinned to the numeric-grounding commit (claude/numeric-grounding):
+    # comparisons ground as difference #sums instead of joins of reified
+    # value pairs, which is what makes horizons past ~6 affordable — on
+    # the three-country cameo board, solve-to-proven-optimum fell 96s->1.2s
+    # at horizon 6 and 380s->2.3s at 7, identical optima. The engine also
+    # assumes this commit's shape for the numEffect strip (engine.py).
+    "aspplanners @ git+https://github.com/MFaisalZaki/ASPPlanners.git@7d21dc2729b0a2d1a36b4ff1ad010a89825ee7b0",
 ]
 
 [tool.setuptools.packages.find]

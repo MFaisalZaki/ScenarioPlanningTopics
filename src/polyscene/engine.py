@@ -37,11 +37,14 @@ class ScenarioEngine:
     def __init__(self, topic, horizon=5, solver_args=()):
         """Ground the topic's instance and compile the solver. `horizon`
         is a MAXIMUM, not a quota — the telling may stop early.
-        `solver_args` extends the clingo flags AFTER the pinned
-        defaults (single thread, bb,lin), so an evaluation harness can
-        run the same program as its own null arm — objectives ignored,
-        polarity randomized — without a second engine. Leave empty for
-        the engine's reproducible defaults."""
+        `solver_args` extends the clingo flags after the pinned
+        defaults (single thread, bb,lin), and a pinned default it
+        re-specifies is replaced rather than duplicated (clingo
+        rejects repeated options) — so an evaluation harness can run
+        the same program as its own null arm (objectives ignored,
+        polarity randomized) or trial another optimization strategy
+        without a second engine. Leave empty for the engine's
+        reproducible defaults."""
         self.topic = topic
         self._compile(topic.ground(), horizon, solver_args)
 
@@ -116,6 +119,21 @@ class ScenarioEngine:
         all_terms = list(self.planner.encoding_terms())
         to_strip  = list(filter(lambda t: '{' in head(t) and 'occurs' in head(t), all_terms))
         assert len(to_strip) == 1, "sequential-horizon strip: expected exactly ONE exactly-one occurs choice rule to remove, found {}. The vendored planner encoding (aspplanners sequential-horizon.lp) may have changed shape; the engine's pacing layer depends on this strip. Matched heads: {}".format(len(to_strip), [str(t) for t in to_strip])
+
+        # the same seam swaps the planner's unbounded constant-delta rule
+        # (caused(V, value(V, X+D), t) :- ..., numEffect(A, V, D), ...) for
+        # scale.lp's pair: verbatim for variables with no declared scale,
+        # saturating where the topic states numBound/3. The match keys on
+        # numEffect in the BODY (numEffectExpr excluded -- expression
+        # deltas stay the planner's), and fails loudly unless unique for
+        # the same reason the occurs strip does: a silent no-match would
+        # leave the unbounded rule standing beside scale.lp's restatement,
+        # and a declared scale would then clamp nothing.
+        numeff = list(filter(lambda t: 'caused' in head(t)
+                             and 'numEffect(' in str(t)
+                             and 'numEffectExpr' not in str(t), all_terms))
+        assert len(numeff) == 1, "sequential-horizon strip: expected exactly ONE constant-delta numEffect rule to remove (scale.lp restates it), found {}. Matched: {}".format(len(numeff), [str(t) for t in numeff])
+        to_strip += numeff
         terms = list(filter(lambda t: not t in to_strip, all_terms))
 
         topic_facts = self.topic.facts(self.task)
@@ -159,9 +177,27 @@ class ScenarioEngine:
         # optimization: the default hierarchical strategy grinds the
         # top tier to proof and never descends, so free lower-tier
         # gains (a supporter election, an extra exchange) went
-        # uncollected in every anytime incumbent
-        self.ctl = clingo.Control(['-t', '1', '--opt-strategy=bb,lin',
-                                   *solver_args])
+        # uncollected in every anytime incumbent.
+        #
+        # (Against the OLD aspplanners numeric grounding, usc,k halved
+        # solve times and was worth documenting as an override; against
+        # the numeric-grounding commit pyproject now pins, bb,lin wins
+        # outright on the same boards -- horizons 5-7 solve in seconds
+        # and h10 proves in ~137s where usc,k did not finish -- so
+        # bb,lin stays the pinned default on the anytime grounds above.)
+        #
+        # clingo REJECTS a repeated option rather than letting the
+        # later occurrence win, so a pinned default the caller
+        # re-specifies (under either of its spellings) is dropped in
+        # its favour -- without this, re-specifying the strategy or the
+        # thread count through solver_args would be a hard error rather
+        # than an override.
+        pinned = [(('-t', '--parallel-mode'), ['-t', '1']),
+                  (('--opt-strategy',), ['--opt-strategy=bb,lin'])]
+        given = {a.split('=', 1)[0] for a in solver_args}
+        defaults = [tok for keys, toks in pinned
+                    if not given.intersection(keys) for tok in toks]
+        self.ctl = clingo.Control([*defaults, *solver_args])
         self.ctl.add('base', [], self.planner.task_facts)
         self.ctl.add('base', [], topic_facts)
         self.ctl.add('base', [], base_terms)

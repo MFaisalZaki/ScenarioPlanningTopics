@@ -1,0 +1,810 @@
+{
+ "as_of": "2025-12-01",
+ "horizon": 10,
+ "candidates": 60,
+ "budget_s": 5.0,
+ "classes": [
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(israel, iran, iran-pop)",
+    "2. protest(iran-pop, iran)",
+    "3. recover(israel)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. demand(russia, china)",
+    "2. consult(russia, china)",
+    "3. consult(russia, united-states)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [
+    "iran"
+   ],
+   "ally": [],
+   "beats": [
+    "1. threaten(russia, united-states)",
+    "2. mediate(china, russia, united-states)",
+    "3. expel-diplomats(united-states, russia)",
+    "4. mediate(china, united-states, russia)",
+    "5. threaten(united-kingdom, iran)",
+    "6. mobilize(united-kingdom, iran)",
+    "7. strike(united-kingdom, iran, iran-pop)",
+    "8. deescalate-relief(united-states, russia, russia-pop)",
+    "9. protest(iran-pop, iran)",
+    "10. yield-to-pressure(iran, united-kingdom, iran-pop)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [
+    "china"
+   ],
+   "beats": [
+    "1. provide-aid(russia, israel)",
+    "2. impose-sanctions(israel, iran, iran-pop)",
+    "3. protest(iran-pop, iran)",
+    "4. mobilize(israel, iran)",
+    "5. divert(iran, china, iran-pop)",
+    "6. threaten(china, united-states)",
+    "7. demobilize(israel, iran)",
+    "8. consult(china, iran)",
+    "9. negotiate(china, iran)",
+    "10. form-alliance(iran, china, united-states)"
+   ]
+  },
+  {
+   "focal": "united-states",
+   "war": [],
+   "ally": [
+    "china"
+   ],
+   "beats": [
+    "1. press-demands(china, united-states)",
+    "2. concede-demand(united-states, china)",
+    "3. consult(united-states, russia)",
+    "4. expel-diplomats(russia, united-states)",
+    "5. provide-aid(china, israel)",
+    "6. summit(united-states, china)",
+    "7. provide-aid(china, iran)",
+    "8. defect-to(united-states, united-kingdom, china)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(israel, iran, iran-pop)",
+    "2. protest(iran-pop, iran)",
+    "3. recover(israel)"
+   ]
+  },
+  {
+   "focal": "united-states",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. demand(russia, china)",
+    "2. consult(russia, china)",
+    "3. consult(russia, united-states)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [
+    "united-kingdom"
+   ],
+   "beats": [
+    "1. recover(iran)",
+    "2. provide-aid(russia, iran)",
+    "3. recover(iran)",
+    "4. provide-aid(iran, china)",
+    "5. recover(iran)",
+    "6. provide-aid(china, united-kingdom)",
+    "7. recover(china)",
+    "8. arm-ally(united-states, united-kingdom, russia)",
+    "9. defect-to(united-kingdom, united-states, china)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [
+    "china"
+   ],
+   "ally": [],
+   "beats": [
+    "1. threaten(china, united-states)",
+    "2. impose-sanctions(united-states, china, china-pop)",
+    "3. protest(china-pop, china)",
+    "4. provide-aid(china, israel)",
+    "5. divert(china, iran, china-pop)",
+    "6. provide-aid(israel, russia)",
+    "7. threaten(china, iran)",
+    "8. mobilize(china, iran)",
+    "9. press-demands(iran, china)",
+    "10. strike(china, iran, iran-pop)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [
+    "united-states"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mobilize(united-states, iran)",
+    "2. strike(united-states, iran, iran-pop)",
+    "3. consult(china, united-states)",
+    "4. negotiate(united-states, china)",
+    "5. defect-to(united-states, israel, china)",
+    "6. back-ally(china, iran, united-states)",
+    "7. recover(iran)",
+    "8. demobilize(united-states, iran)",
+    "9. mobilize(iran, china)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [
+    "russia"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mobilize(russia, united-kingdom)",
+    "2. strike(russia, united-kingdom, united-kingdom-pop)",
+    "3. condemn-aggression(china, russia, united-kingdom)",
+    "4. mediate-conflict(china, russia, united-kingdom)",
+    "5. reject-mediation(united-kingdom, russia)",
+    "6. mobilize(united-states, iran)",
+    "7. threaten(china, russia)",
+    "8. mobilize(china, russia)",
+    "9. attack(china, russia, russia-pop)",
+    "10. demobilize(china, russia)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [
+    "russia"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mobilize(united-kingdom, russia)",
+    "2. strike(united-kingdom, russia, russia-pop)",
+    "3. protest(russia-pop, russia)",
+    "4. divert(russia, israel, russia-pop)",
+    "5. threaten(israel, russia)",
+    "6. recover(israel)",
+    "7. mobilize(russia, israel)",
+    "8. mediate-conflict(china, russia, united-kingdom)",
+    "9. strike(russia, israel, israel-pop)",
+    "10. reject-mediation(russia, united-kingdom)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [
+    "united-states"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mediate(china, united-kingdom, russia)",
+    "2. deescalate(russia, united-kingdom)",
+    "3. threaten(united-states, russia)",
+    "4. mobilize(russia, united-states)",
+    "5. counter-sanctions(russia, united-states)",
+    "6. lift-sanctions(united-kingdom, russia, russia-pop)",
+    "7. strike(russia, united-states, united-states-pop)",
+    "8. condemn-aggression(china, russia, united-states)",
+    "9. threaten(russia, china)",
+    "10. demobilize(russia, united-states)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [
+    "israel"
+   ],
+   "ally": [],
+   "beats": [
+    "1. provide-aid(china, iran)",
+    "2. impose-sanctions(iran, israel, israel-pop)",
+    "3. counter-sanctions(israel, iran)",
+    "4. mobilize(israel, iran)",
+    "5. protest(israel-pop, israel)",
+    "6. divert(israel, united-kingdom, israel-pop)",
+    "7. demobilize(israel, iran)",
+    "8. threaten(israel, united-kingdom)",
+    "9. arm-ally(united-states, united-kingdom, israel)",
+    "10. strike(united-kingdom, israel, israel-pop)"
+   ]
+  },
+  {
+   "focal": "united-states",
+   "war": [],
+   "ally": [
+    "iran"
+   ],
+   "beats": [
+    "1. provide-aid(china, iran)",
+    "2. impose-sanctions(iran, israel, israel-pop)",
+    "3. mediate(china, united-states, iran)",
+    "4. mobilize(israel, iran)",
+    "5. protest(israel-pop, israel)",
+    "6. divert(israel, united-kingdom, israel-pop)",
+    "7. deescalate-relief(united-states, iran, iran-pop)",
+    "8. negotiate(iran, united-states)",
+    "9. provide-aid(united-states, iran)",
+    "10. defect-to(united-states, israel, iran)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(israel, iran, iran-pop)",
+    "2. protest(iran-pop, iran)",
+    "3. recover(israel)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [
+    "united-states"
+   ],
+   "beats": [
+    "1. mobilize(israel, iran)",
+    "2. strike(israel, iran, iran-pop)",
+    "3. threaten(china, united-states)",
+    "4. mediate(united-kingdom, united-states, china)",
+    "5. protest(iran-pop, iran)",
+    "6. deescalate(united-states, china)",
+    "7. negotiate(china, united-states)",
+    "8. defect-to(united-states, israel, china)",
+    "9. demobilize(israel, iran)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [
+    "united-kingdom"
+   ],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(russia, united-kingdom, united-kingdom-pop)",
+    "2. protest(united-kingdom-pop, united-kingdom)",
+    "3. crackdown(united-kingdom, united-kingdom-pop)",
+    "4. condemn(china, united-kingdom, united-kingdom-pop)",
+    "5. threaten(china, united-kingdom)",
+    "6. mobilize(united-kingdom, china)",
+    "7. mobilize(china, united-kingdom)",
+    "8. demobilize(united-kingdom, china)",
+    "9. strike(china, united-kingdom, united-kingdom-pop)",
+    "10. mobilize(united-kingdom, russia)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [
+    "israel"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mobilize(israel, iran)",
+    "2. summit(russia, iran)",
+    "3. strike(israel, iran, iran-pop)",
+    "4. protest(iran-pop, iran)",
+    "5. divert(iran, russia, iran-pop)",
+    "6. threaten(russia, iran)",
+    "7. offensive(israel, iran, iran-pop)",
+    "8. surrender(iran, israel)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [
+    "russia"
+   ],
+   "ally": [],
+   "beats": [
+    "1. mobilize(iran, united-states)",
+    "2. press-demands(united-states, russia)",
+    "3. concede-demand(russia, united-states)",
+    "4. arm-ally(united-states, united-kingdom, russia)",
+    "5. strike(united-kingdom, russia, russia-pop)",
+    "6. recover(russia)",
+    "7. demobilize(iran, united-states)",
+    "8. mediate-conflict(united-states, russia, united-kingdom)",
+    "9. ceasefire(russia, united-kingdom)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [
+    "iran"
+   ],
+   "beats": [
+    "1. threaten(china, united-states)",
+    "2. mobilize(united-states, china)",
+    "3. demobilize(united-states, china)",
+    "4. form-alliance(iran, china, united-states)",
+    "5. impose-sanctions(united-states, china, china-pop)",
+    "6. protest(china-pop, china)",
+    "7. crackdown(china, china-pop)",
+    "8. condemn(iran, china, china-pop)",
+    "9. impose-sanctions(china, united-states, united-states-pop)",
+    "10. arm-ally(united-states, israel, iran)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [
+    "russia"
+   ],
+   "beats": [
+    "1. mobilize(russia, united-kingdom)",
+    "2. strike(russia, united-kingdom, united-kingdom-pop)",
+    "3. condemn-aggression(iran, russia, united-kingdom)",
+    "4. back-ally(united-states, russia, united-kingdom)",
+    "5. demobilize(russia, united-kingdom)",
+    "6. threaten(russia, iran)",
+    "7. mediate(china, iran, russia)",
+    "8. deescalate(iran, russia)",
+    "9. negotiate(russia, iran)",
+    "10. form-alliance(iran, russia, united-states)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [],
+   "ally": [
+    "china"
+   ],
+   "beats": [
+    "1. provide-aid(united-states, israel)",
+    "2. mobilize(united-states, iran)",
+    "3. sustain-ally(china, united-states, iran)",
+    "4. provide-aid(israel, united-kingdom)",
+    "5. provide-aid(united-kingdom, china)",
+    "6. recover(israel)",
+    "7. provide-aid(israel, china)",
+    "8. defect-to(israel, united-states, china)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [
+    "united-kingdom"
+   ],
+   "ally": [],
+   "beats": [
+    "1. provide-aid(china, iran)",
+    "2. provide-aid(china, united-kingdom)",
+    "3. mobilize(united-kingdom, russia)",
+    "4. impose-sanctions(russia, united-kingdom, united-kingdom-pop)",
+    "5. protest(united-kingdom-pop, united-kingdom)",
+    "6. divert(united-kingdom, israel, united-kingdom-pop)",
+    "7. threaten(united-kingdom, israel)",
+    "8. mobilize(israel, united-kingdom)",
+    "9. strike(israel, united-kingdom, united-kingdom-pop)",
+    "10. demobilize(united-kingdom, russia)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [
+    "israel"
+   ],
+   "beats": [
+    "1. provide-aid(israel, russia)",
+    "2. recover(russia)",
+    "3. mobilize(russia, united-kingdom)",
+    "4. sustain-ally(china, russia, united-kingdom)",
+    "5. demobilize(russia, united-kingdom)",
+    "6. recover(russia)",
+    "7. impose-sanctions(israel, iran, iran-pop)",
+    "8. arm-ally(united-states, israel, iran)",
+    "9. impose-sanctions(iran, israel, israel-pop)",
+    "10. defect-to(israel, united-states, russia)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [
+    "iran"
+   ],
+   "ally": [],
+   "beats": [
+    "1. summit(russia, iran)",
+    "2. demand(russia, iran)",
+    "3. threaten(iran, russia)",
+    "4. mobilize(iran, russia)",
+    "5. mobilize(russia, iran)",
+    "6. strike(russia, iran, iran-pop)",
+    "7. recover(iran)",
+    "8. offensive(iran, russia, russia-pop)",
+    "9. offensive(russia, iran, iran-pop)",
+    "10. demobilize(russia, iran)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [],
+   "ally": [
+    "china"
+   ],
+   "beats": [
+    "1. mobilize(united-states, iran)",
+    "2. provide-aid(china, united-kingdom)",
+    "3. strike(united-states, iran, iran-pop)",
+    "4. defect-to(united-kingdom, united-states, china)",
+    "5. condemn-aggression(united-kingdom, united-states, iran)",
+    "6. threaten(united-kingdom, united-states)",
+    "7. mediate(china, united-states, united-kingdom)",
+    "8. demobilize(united-states, iran)",
+    "9. deescalate(united-states, united-kingdom)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(israel, iran, iran-pop)",
+    "2. protest(iran-pop, iran)",
+    "3. recover(israel)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [
+    "united-states"
+   ],
+   "ally": [],
+   "beats": [
+    "1. demand(russia, china)",
+    "2. threaten(china, russia)",
+    "3. sanction-supplier(russia, china, china-pop)",
+    "4. protest(china-pop, china)",
+    "5. crackdown(china, china-pop)",
+    "6. condemn(iran, china, china-pop)",
+    "7. threaten(china, united-states)",
+    "8. mobilize(china, united-states)",
+    "9. impose-sanctions(united-states, china, china-pop)",
+    "10. strike(china, united-states, united-states-pop)"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [
+    "russia"
+   ],
+   "ally": [],
+   "beats": [
+    "1. summit(russia, iran)",
+    "2. demand(russia, iran)",
+    "3. threaten(iran, russia)",
+    "4. impose-sanctions(russia, iran, iran-pop)",
+    "5. mobilize(iran, russia)",
+    "6. impose-sanctions(israel, iran, iran-pop)",
+    "7. mobilize(russia, iran)",
+    "8. protest(iran-pop, iran)",
+    "9. counter-sanctions(iran, russia)",
+    "10. strike(russia, iran, iran-pop)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [
+    "united-states"
+   ],
+   "ally": [],
+   "beats": [
+    "1. provide-aid(china, iran)",
+    "2. impose-sanctions(iran, israel, israel-pop)",
+    "3. protest(israel-pop, israel)",
+    "4. crackdown(israel, israel-pop)",
+    "5. condemn(united-states, israel, israel-pop)",
+    "6. renounce-alliance(united-states, israel)",
+    "7. threaten(israel, united-states)",
+    "8. mobilize(united-states, israel)",
+    "9. strike(united-states, israel, israel-pop)",
+    "10. demobilize(united-states, israel)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [
+    "united-kingdom"
+   ],
+   "beats": [
+    "1. mediate(china, united-kingdom, russia)",
+    "2. deescalate-relief(united-kingdom, russia, russia-pop)",
+    "3. negotiate(russia, united-kingdom)",
+    "4. provide-aid(united-kingdom, russia)",
+    "5. recover(iran)",
+    "6. recover(russia)",
+    "7. impose-sanctions(israel, iran, iran-pop)",
+    "8. recover(russia)",
+    "9. arm-ally(united-states, israel, iran)",
+    "10. defect-to(united-kingdom, united-states, russia)"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [
+    "israel"
+   ],
+   "ally": [],
+   "beats": [
+    "1. summit(israel, russia)",
+    "2. demand(russia, israel)",
+    "3. threaten(russia, israel)",
+    "4. impose-sanctions(russia, israel, israel-pop)",
+    "5. mobilize(israel, iran)",
+    "6. strike(israel, iran, iran-pop)",
+    "7. mobilize(russia, israel)",
+    "8. demobilize(israel, iran)",
+    "9. counter-sanctions(israel, russia)",
+    "10. strike(russia, israel, israel-pop)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [
+    "china"
+   ],
+   "ally": [],
+   "beats": [
+    "1. threaten(united-states, china)",
+    "2. mobilize(china, united-states)",
+    "3. strike(china, united-states, united-states-pop)",
+    "4. back-ally(united-kingdom, china, united-states)",
+    "5. mobilize(china, united-kingdom)",
+    "6. strike(china, united-kingdom, united-kingdom-pop)",
+    "7. protest(united-states-pop, united-states)",
+    "8. yield-to-pressure(united-states, china, united-states-pop)",
+    "9. demobilize(china, united-kingdom)"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [
+    "united-states"
+   ],
+   "ally": [],
+   "beats": [
+    "1. impose-sanctions(russia, united-kingdom, united-kingdom-pop)",
+    "2. protest(united-kingdom-pop, united-kingdom)",
+    "3. crackdown(united-kingdom, united-kingdom-pop)",
+    "4. condemn(united-states, united-kingdom, united-kingdom-pop)",
+    "5. renounce-alliance(united-kingdom, united-states)",
+    "6. threaten(united-states, united-kingdom)",
+    "7. mobilize(united-states, united-kingdom)",
+    "8. strike(united-states, united-kingdom, united-kingdom-pop)",
+    "9. mediate-conflict(china, united-kingdom, united-states)",
+    "10. reject-mediation(united-kingdom, united-states)"
+   ]
+  },
+  {
+   "focal": "united-states",
+   "war": [],
+   "ally": [
+    "russia"
+   ],
+   "beats": [
+    "1. threaten(russia, united-states)",
+    "2. mobilize(russia, united-states)",
+    "3. counter-sanctions(russia, united-states)",
+    "4. demand(russia, china)",
+    "5. mediate(china, russia, united-states)",
+    "6. deescalate-relief(russia, united-states, united-states-pop)",
+    "7. negotiate(russia, united-states)",
+    "8. lift-sanctions(united-states, russia, russia-pop)",
+    "9. provide-aid(united-states, russia)",
+    "10. defect-to(united-states, israel, russia)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [
+    "israel"
+   ],
+   "beats": [
+    "1. provide-aid(russia, israel)",
+    "2. mobilize(united-kingdom, russia)",
+    "3. impose-sanctions(russia, united-kingdom, united-kingdom-pop)",
+    "4. protest(united-kingdom-pop, united-kingdom)",
+    "5. divert(united-kingdom, china, united-kingdom-pop)",
+    "6. provide-aid(israel, china)",
+    "7. recover(israel)",
+    "8. sustain-ally(united-states, united-kingdom, russia)",
+    "9. defect-to(israel, united-states, china)"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [
+    "iran"
+   ],
+   "ally": [],
+   "beats": [
+    "1. summit(china, iran)",
+    "2. demand(iran, china)",
+    "3. threaten(iran, china)",
+    "4. mobilize(china, iran)",
+    "5. strike(china, iran, iran-pop)",
+    "6. protest(iran-pop, iran)",
+    "7. mediate-conflict(russia, china, iran)",
+    "8. yield-to-pressure(iran, china, iran-pop)",
+    "9. demobilize(china, iran)",
+    "10. expel-diplomats(iran, china)"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [
+    "china"
+   ],
+   "ally": [],
+   "beats": [
+    "1. threaten(united-states, china)",
+    "2. mobilize(china, united-states)",
+    "3. strike(china, united-states, united-states-pop)",
+    "4. condemn-aggression(israel, china, united-states)",
+    "5. threaten(israel, china)",
+    "6. mobilize(china, israel)",
+    "7. press-demands(israel, china)",
+    "8. strike(china, israel, israel-pop)",
+    "9. mediate-conflict(united-kingdom, china, united-states)",
+    "10. reject-mediation(united-states, china)"
+   ]
+  }
+ ],
+ "undecided": [
+  {
+   "focal": "china",
+   "war": [],
+   "ally": [
+    "russia"
+   ]
+  },
+  {
+   "focal": "china",
+   "war": [
+    "israel"
+   ],
+   "ally": []
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [
+    "united-states"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [
+    "united-kingdom"
+   ],
+   "ally": []
+  },
+  {
+   "focal": "israel",
+   "war": [],
+   "ally": [
+    "russia"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [
+    "iran"
+   ],
+   "ally": []
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [
+    "china"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [
+    "united-states"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [
+    "united-kingdom"
+   ],
+   "ally": []
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [],
+   "ally": [
+    "israel"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [
+    "israel"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [],
+   "ally": [
+    "united-kingdom"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [],
+   "ally": [
+    "iran"
+   ]
+  },
+  {
+   "focal": "russia",
+   "war": [
+    "china"
+   ],
+   "ally": []
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [],
+   "ally": [
+    "russia"
+   ]
+  },
+  {
+   "focal": "iran",
+   "war": [],
+   "ally": [
+    "united-kingdom"
+   ]
+  },
+  {
+   "focal": "israel",
+   "war": [],
+   "ally": [
+    "iran"
+   ]
+  },
+  {
+   "focal": "united-kingdom",
+   "war": [],
+   "ally": [
+    "iran"
+   ]
+  }
+ ]
+}
