@@ -142,6 +142,23 @@ class CameoTopic(Topic):
             lines += [f'rootRate("{root}", {rate.get(root, 8)}).'
                       for root in roots]
 
+        # the same rarity read per dyad (task.dyad_freq_record, priced
+        # by the grounder against what the board's own split predicts
+        # for a pair this size). Directions are pooled, because the
+        # verdict rules read a dyad symmetrically, so the fact goes out
+        # for both orders and a beat matches whichever way it is told.
+        # A (pair, root) the walk never saw is simply absent and the
+        # class falls back to the board-wide rootRate/2. Read only
+        # under -c dyad_rarity=1 (geopolitics.lp); inert otherwise, so
+        # the dump stays comparable with runs made before the switch.
+        dyad_rate = getattr(task, 'dyad_freq_record', None) or {}
+        lines += [f'rootRateOn("{root}", '
+                  f'constant(@q("{name_of[x]}")), '
+                  f'constant(@q("{name_of[y]}")), {w}).'
+                  for (a, b, root), w in sorted(dyad_rate.items())
+                  if a in name_of and b in name_of
+                  for x, y in ((a, b), (b, a))]
+
         # the ladder's net weekly drift in the walked record: thaw
         # and souring nearly balance in the archive, so the encoding
         # gates a story's net ladder drift (either direction) against

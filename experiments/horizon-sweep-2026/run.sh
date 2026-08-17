@@ -7,6 +7,11 @@
 # per week-beat length. Every run enumerates a SPREAD of scenarios
 # distinct on the axes the paper differentiates by:
 #
+#   protagonist              WHO the focal country is -- without this
+#                            axis two tellings with different focal
+#                            countries but the same relation readings
+#                            count as the same scenario and the second
+#                            is never sought
 #   focal_terminal_relation  where the focal pair STANDS when the story
 #                            closes (in_conflict .. allied), the value
 #                            naming the pair -- so "ends at war with X"
@@ -36,9 +41,15 @@
 #   - first run downloads GDELT daily exports for the window (Oct 2025 -
 #     Jan 2026) into topics/cameo/gdelt-cache/; copy that directory from
 #     a warmed machine to run offline, or let it fetch (network needed).
-#   - BUDGET is seconds of solving PER SCENARIO; a spread run may take
-#     up to K budgets per horizon. Override for a bigger machine:
-#     BUDGET=900 sh run.sh
+#   - BUDGET is seconds of solving PER SCENARIO, not per horizon: with
+#     SCENARIOS unset the enumeration runs one budgeted round per
+#     distinct scenario the board admits, plus one closing round that
+#     comes back empty (the proof the axes are exhausted). A horizon
+#     that yields N scenarios therefore costs up to (N+1)*BUDGET of
+#     solving -- at BUDGET=300 and, say, 8 scenarios, ~45min per
+#     horizon and several hours for the sweep. Bound the wall clock
+#     with SCENARIOS=K (K rounds max) or a smaller BUDGET, not by
+#     killing the run. Override for a bigger machine: BUDGET=900 sh run.sh
 #   - horizons run longest-last; a partial sweep still leaves complete
 #     artifacts for every finished horizon.
 
@@ -48,11 +59,10 @@ cd "$(dirname "$0")/../.."   # repo root
 AS_OF=2026-01-01
 HISTORY_WEEKS=13             # three months of GDELT history
 COUNTRIES="USA ISR IRN RUS CHN UKR"
-SPREAD="focal_terminal_relation antagonist third_party_entry"
+SPREAD="protagonist focal_terminal_relation antagonist third_party_entry"
 HORIZONS="${HORIZONS:-5 6 7 8 9 10}"
 BUDGET="${BUDGET:-300}"      # seconds of solving per scenario
-SCENARIOS="${SCENARIOS:-}"   # empty = enumerate ALL distinct scenarios
-                             # within budget; set K to cap (cheapest first)
+SCENARIOS="${SCENARIOS:-20}" # within budget; set K to cap (cheapest first)
 
 OUT="experiments/horizon-sweep-2026/results"
 SANDBOX="topics/cameo/sandbox"

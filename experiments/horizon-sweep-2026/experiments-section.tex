@@ -1,0 +1,473 @@
+\section{Experiments}
+\label{sec:experiments}
+
+In this section, we evaluate the generator on a single geopolitical board
+held fixed while the horizon varies. We address two research questions.
+\textbf{RQ1:} \textit{Does a spread of scenarios stay genuinely distinct
+as the horizon lengthens?} \textbf{RQ2:} \textit{Does the record that
+followed fall inside the spread?}
+%
+The experiment is deliberately narrow in one respect and wide in another:
+one board, one grounding date, and one cast of countries, solved at six
+horizons. Holding the world fixed isolates the horizon as the only
+independent variable, at the cost of saying nothing about how the
+generator behaves on a different week or a different cast. We return to
+that limitation at the end of the section.
+
+\paragraph{\textbf{Setup.}}
+We used a six-power board (i.e., the United States, Israel, Iran, Russia,
+China, and Ukraine) grounded as of 1 January 2026, with 13 weeks of
+archive history behind the data-derived rates. Each beat of a scenario
+represents one week, and we solved the board at horizons
+$\horizon\in\{5,6,7,8,9,10\}$, so the shortest run tells a month and the
+longest a quarter. Every run was asked for a spread of at most ten
+scenarios along four axes: \texttt{protagonist} (who the focal country
+is), \texttt{focal\_terminal\_relation} (where the focal quarrel stands
+when the story closes, and with whom), \texttt{antagonist} (who the
+opposition is), and \texttt{third\_party\_entry} (the deepest outside
+entry and the side it served). The solver was given a budget of 300
+seconds per scenario, not per horizon, since each scenario is a full
+lexicographic solve of its own. All runs were executed on
+\textbf{[HARDWARE: CPU model, cores, and memory limit to be filled in]},
+single-threaded. Every horizon returned all ten scenarios requested, and
+the artefacts for the six horizons are spaced approximately 50 minutes
+apart, which is consistent with all ten rounds consuming their full
+budget. This suggests the rounds were anytime-truncated throughout rather
+than proven optimal, so the tellings should be read as the best stories
+found within the budget rather than as optima.
+
+Each run leaves three reproducibility artefacts. The first is the
+complete logic program handed to the solver, which is directly
+re-runnable standalone. The second is the narrated scenarios. The third
+is a machine-readable ledger carrying the cost vector, the roles, the
+per-beat drivers, and every implausibility charge
+levied.\footnote{The run script, the artefacts for all six horizons, and
+the archive cache required to reproduce them offline are in the
+repository under \texttt{experiments/horizon-sweep-2026/}.}
+
+\subsection{Generating the Initial State}
+\label{sec:experiments-grounding}
+
+The generator does not derive the opening state in-program. It is written
+into the planning task before solving begins, so that validation and
+narration see the same world by construction. The state has two halves,
+and it is worth separating them, because they carry different kinds of
+warrant.
+
+The first half is \emph{inferred} from the news archive. We download the
+daily event exports for the window and aggregate every event onto its
+symmetric country pair, retaining the event count, the summed Goldstein
+tone, the material-conflict and verbal-conflict counts, and the
+consultation count. Each pair is then classified onto the domain's
+escalation ladder (i.e., the four-rung scale
+$\texttt{neutral}\rightarrow\texttt{tense}\rightarrow\texttt{hostile}
+\rightarrow\texttt{in-conflict}$) by a set of threshold rules over those
+aggregates. A pair reads \texttt{in-conflict} only when material-conflict
+events reach three tenths of its window, the tone agrees, and the
+absolute volume clears a floor; tone alone suffices for \texttt{hostile}.
+The volume condition matters, because a share alone lets a thin dyad with
+a handful of violent codings read as a war. Channels
+(\texttt{talks}) are recorded only on tense-or-worse pairs whose
+consultation share reaches one fifth, since consultation between friendly
+states is not a crisis channel. A pair too thin to classify in its own
+week is given one longer look before defaulting to \texttt{neutral}, so
+that a pair which merely went quiet keeps its standing reading rather
+than being reset.
+
+The second half is \emph{curated}, because the event stream cannot see
+it: borders, standing alliances, standing sanctions regimes, trade ties,
+an economy score per country blending output and military spending, and
+the aggressor of record for wars that predate the window. The last of
+these seeds the domain's \texttt{initiated} mark wherever the verdict
+still reads \texttt{in-conflict}, which prevents a bystander from
+condemning the invaded side of a war it did not start. For the 1 January
+2026 board, this procedure wrote 658 initial-state facts into the task,
+alongside 543 observed event counts, 16 motive entries, and 20 per-root
+rarity weights.
+
+The rarity weights and the drift gate come from a separate walk over the
+13 preceding windows. The walk classifies each past week with exactly the
+same rules that set the opening state, then pools two things. The first
+is the archive's per-root event volume, from which the per-root rarity
+weights are priced. The second is each pair's week-over-week ladder move,
+whose net drift bounds how far the board may travel in a single beat. Using one
+classification path for both the opening state and the history is a
+deliberate choice: it means a scenario's plausibility is judged against
+the same reading of the world that produced the board it starts from. The
+cost of that choice is that the two are not independent, which we take up
+in \Cref{sec:experiments-containment}.
+
+The resulting board is the running example for the rest of this section.
+It reads four pairs as \texttt{hostile}: Russia and Ukraine, with open
+channels and sanctions in both directions; Iran and Israel; China and
+Israel; and Iran and Ukraine, with open channels. On the cooperative
+side, the United States and Israel are allies and trading partners, and
+China is a trading partner of Iran, Russia, and the United States alike.
+Domestically, only Iran carries popular discontent.
+
+\subsection{The Generated Scenarios}
+\label{sec:experiments-scenarios}
+
+\Cref{tbl:horizon-axes} reports what the spread delivered. The first four
+columns count the distinct values the ten scenarios took on each axis we
+asked to be differentiated by. The \emph{axes varying} column counts how
+many of the 15 read-out axes actually took more than one value, which
+includes axes we did not ask for and which the solver varied
+incidentally. The premises column counts abduced assumptions (i.e.,
+facts the generator had to suppose in order to tell the story at all).
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+$\horizon$ & protag. & terminal & antag. & 3rd party & axes varying & premises \\
+\midrule
+5  & 4 & 5  & 5 & 8 & 13 & 0 \\
+6  & 3 & 6  & 4 & 6 & 14 & 0 \\
+7  & 5 & 8  & 5 & 7 & 14 & 1 \\
+8  & 6 & 9  & 5 & 6 & 15 & 0 \\
+9  & 5 & 9  & 5 & 7 & 15 & 0 \\
+10 & 5 & 10 & 5 & 8 & 15 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Distinct values taken by ten scenarios per horizon on the four
+requested axes, the number of read-out axes that varied at all, and the
+number of abduced premises used across the ten scenarios.}
+\label{tbl:horizon-axes}
+\end{table}
+
+Two results stand out. First, the spread widens with the horizon on the
+axis that matters most to an analyst. The ten scenarios at $\horizon=10$
+end in ten distinct focal relations. At $\horizon=5$ they end in only
+five, with the same ending repeated across four tellings. The mechanism
+is that a longer story has room to arrive somewhere, and the endings
+available lengthen with it. At $\horizon=5$ every terminal
+reading is \texttt{hostile} or \texttt{tense}; from $\horizon=7$ onward
+the spread also reaches \texttt{talks} and \texttt{partners}, and at
+$\horizon=8$ and $\horizon=10$ it reaches \texttt{in-conflict}. Second,
+premises are almost never needed. Across all 60 scenarios, exactly one
+required an abduced assumption, which indicates that the board as
+grounded already admits the whole spread without supposing anything the
+archive did not report.
+
+\Cref{tbl:horizon-shape} reports the shape of the tellings rather than
+their endings. The clearest trend in the sweep is the exchange of
+coercive beats for conciliatory ones as the horizon lengthens. The mean
+scenario at $\horizon=5$ carries 4.0 coercive beats against 0.3
+conciliatory. At $\horizon=9$ the ratio has inverted, to 1.6 against 3.9.
+The net stance drift follows, falling from $-0.6$ to $-3.6$ rungs.
+
+The reason is not the objective stack but the realism budget, and one
+pool of it in particular. Every implausibility charge is levied into a
+family pool with a cap, and the frequency pool, which holds the novelty
+family's base-rate charges, is capped at $\mathtt{b\_freq}+2\horizon$.
+\Cref{tbl:freqpool} reports what each spread actually spent against that
+ceiling. Not one scenario in the sweep has headroom, and 51 of the 60 sit
+exactly at the cap. The cap therefore did not merely constrain the
+tellings, it selected them.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrl}
+\toprule
+$\horizon$ & cap & frequency-pool spend, per scenario \\
+\midrule
+5  & 16 & 14, 15, 16, 16, 16, 16, 16, 16, 16, 16 \\
+6  & 18 & 17, 17, 17, 17, 17, 17, 18, 18, 18, 18 \\
+7  & 20 & 19, 19, 20, 20, 20, 20, 20, 20, 20, 20 \\
+8  & 22 & 20, 21, 21, 22, 22, 22, 22, 22, 22, 22 \\
+9  & 24 & 23, 23, 23, 24, 24, 24, 24, 24, 24, 24 \\
+10 & 26 & 23, 25, 25, 26, 26, 26, 26, 26, 26, 26 \\
+\bottomrule
+\end{tabular}
+\caption{The novelty family's charges summed per scenario, against the
+frequency pool's cap. Every telling in the sweep is at or within three
+of the ceiling; none has room to spare.}
+\label{tbl:freqpool}
+\end{table}
+
+The composition follows from the prices. A coercive beat is charged 6 to
+8 by the novelty family on this board (\texttt{mobilize} 6,
+\texttt{strike} 6, \texttt{join-war} 7, \texttt{threaten} 7,
+\texttt{surrender} 8), whereas a conciliatory one is charged 1 or 2
+(\texttt{mediate} 1, \texttt{consult} 1, \texttt{negotiate} 2). The cap
+grows by 2 for each beat added, which is less than the cheapest coercive
+beat costs. A telling can therefore afford roughly one coercive beat per
+three beats of length, and the longer it runs the smaller that fraction
+becomes. The drift towards settlement in \Cref{tbl:horizon-shape} is that
+arithmetic, not a preference: at a longer horizon, conciliation is what
+the budget still buys. This is a property of the encoding, and it should
+be read as a caution: a lengthening horizon in this system does not
+sample a longer future uniformly, it favours futures with a settlement in
+them.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+$\horizon$ & mean len. & coercive & concil. & drift & dyads & implaus. \\
+\midrule
+5  & 5.0 & 4.0 & 0.3 & $-0.6$ & 3.1 & 24.7 \\
+6  & 6.0 & 3.7 & 1.1 & $-1.2$ & 4.1 & 26.5 \\
+7  & 7.0 & 2.5 & 2.9 & $-3.2$ & 4.9 & 29.9 \\
+8  & 7.8 & 2.1 & 3.0 & $-2.2$ & 5.8 & 32.4 \\
+9  & 8.5 & 1.6 & 3.9 & $-3.4$ & 5.8 & 33.9 \\
+10 & 8.7 & 2.3 & 3.6 & $-3.6$ & 6.1 & 37.1 \\
+\bottomrule
+\end{tabular}
+\caption{Per-horizon means over the ten scenarios: story length, coercive
+and conciliatory beats, net stance drift in ladder rungs, the number of
+country pairs touched, and the total implausibility weight charged.}
+\label{tbl:horizon-shape}
+\end{table}
+
+Note that the mean length falls below the horizon from $\horizon=8$
+onward (7.8 against 8, and 8.7 against 10). The horizon is a maximum
+rather than a quota, and the generator is permitted to stop early, so a
+scenario that has said what it has to say closes short. Note also that
+the total implausibility charge grows with the horizon, from 24.7 to
+37.1. This is expected, since charges are levied per beat and there are
+more beats; the per-beat rate is close to flat, moving from 4.9 at
+$\horizon=5$ to 4.3 at $\horizon=10$.
+
+\subsection{Containment: What the Record Then Did}
+\label{sec:experiments-containment}
+
+The generator attaches no probability to any scenario, so it cannot be
+scored for accuracy. What can be asked is a weaker and better-posed
+question: was the future that actually occurred inside the space the
+generator described? We ran the ten weeks following the board through the
+same classification rules that set the opening state. This gives a
+realised reading of every country pair for each week from 1 January to 11
+March 2026. For each scenario, we then asked whether the relation at
+which it closed its focal pair was a reading the record gave that
+pair. Note that
+this is containment and not accuracy: a scenario is not credited with
+having called the future, only with having described a future the record
+went on to occupy.
+
+\Cref{tbl:containment} reports the result under two criteria: the
+realised reading at week $\horizon$ exactly, and the realised reading at
+any week up to $\horizon$. The second criterion is the fairer one. A
+scenario's beats are not dated, and the generator never claims that beat
+$i$ falls in week $i$. A telling that reaches its ending in week six of a
+ten-week story has still told what happened.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+$\horizon$ & scenarios scored & realised at week $\horizon$ & realised by week $\horizon$ \\
+\midrule
+5  & 10 & 9 & 10 \\
+6  & 10 & 5 & 9  \\
+7  & 10 & 2 & 7  \\
+8  & 9  & 4 & 7  \\
+9  & 9  & 2 & 3  \\
+10 & 10 & 3 & 8  \\
+\bottomrule
+\end{tabular}
+\caption{Containment of each scenario's terminal focal relation in the
+realised record, classified by the same verdict rules that set the
+opening state. Scenarios whose protagonist closed with no focal relation
+are not scored, which is why $\horizon=8$ and $\horizon=9$ score nine.}
+\label{tbl:containment}
+\end{table}
+
+Containment is high at short horizons and degrades with length: all ten
+five-week endings were realised at some point in the window, against
+three of nine at $\horizon=9$. The mechanism is the trend reported in
+\Cref{sec:experiments-scenarios}. Long tellings end in settlement, and
+the ten weeks after 1 January 2026 contained little settlement. The
+conciliatory endings that dominate the long spreads were therefore mostly
+not realised, whereas the short spreads, which end where they started but
+worse, were. The floor at $\horizon=9$ is the sharpest case: six of the
+nine scored endings there are partnership or de-escalation readings
+among Iran, Ukraine, and Russia, and the record produced none of them in
+ten weeks. The recovery at $\horizon=10$ is not a reversal of the trend
+but a consequence of which endings that spread happened to carry. Both
+horizons close on the same four country pairs, but $\horizon=9$ spends
+four of its ten endings on \texttt{partners}, whereas $\horizon=10$
+distributes its endings across five relation kinds, including the one
+\texttt{in-conflict} ending in the sweep. Since the record kept these
+pairs at \texttt{hostile} or \texttt{tense} for most of the window, a
+spread weighted towards partnership has little chance of containment
+regardless of its diversity.
+
+\paragraph{\textbf{A scenario that happened.}}
+The clearest case is scenario 10 at $\horizon=10$. Its opening two beats
+are Russia massing forces against Ukraine and then launching long-range
+strikes, which takes the pair from \texttt{hostile} to open war. Israel
+then opens a formal investigation into that war and its relations with
+Moscow sour. The remaining beats are a sequence of brokered wartime
+talks in which mediation collapses once and is picked up by a second
+broker. The record reads the Russia-Ukraine pair as \texttt{in-conflict}
+in each of the first three weeks of January 2026, having read it
+\texttt{hostile} on the board itself. Its war-class codings (CAMEO root
+19) across those three weeks are 930, 992, and 644. Channels
+between the two close over exactly that stretch and reopen in week four,
+which is the collapse-and-resumption the scenario tells. Israel and
+Russia, neutral on the board, read \texttt{hostile} by week two and again
+in weeks seven, nine, and ten, with formal-investigation codings (CAMEO
+root 09) appearing on the pair in each of weeks seven through ten.
+
+Two further points make this scenario the one worth reporting. It is the
+only telling in the entire sweep that puts Russia and Ukraine at open war
+with Russia as the initiating party. The sweep's one other war ending, at
+$\horizon=8$, reverses the roles and has Ukrainian forces crossing into
+Russia, which the record does not support. And it carries the lowest
+implausibility charge of the ten scenarios at its horizon, at 30 against
+a horizon mean of 37.1, so it is the telling the system itself rated most
+ordinary.
+
+\paragraph{\textbf{The wars the sweep does not tell.}}
+The sweep's clearest failure runs the other way, and it is not confined
+to one pair. Across all 60 scenarios there are eight war-class beats, and
+every one of them falls on Russia and Ukraine. No other pair on the board
+reaches open war in any telling at any horizon. The record did not
+cooperate. It reads Iran and Israel as \texttt{in-conflict} in the weeks
+of 26 February and 5 March 2026, with war-class codings on the pair
+rising from 107 in the preceding week to 1867 and then 2699. The
+closest the sweep comes on that pair is a covert operation, one rung
+below, in four tellings out of 60. Iran and Israel are the most worked
+pair in the sweep, carrying 45 coercive beats, and the generator still
+never lets the quarrel arrive.
+
+The two obvious explanations do not survive inspection. The first would
+be that the archive never taught the generator that this pair travels.
+However, the walk over the 13 preceding windows reads the Iran-Israel
+pair as \texttt{in-conflict} in three of them, so the drift gate was
+priced on a history containing exactly this transition. The second would
+be that the board denies the action. However, Israel and Iran both hold
+the beyond-border reach that \texttt{strike} requires, and only
+Russia-Ukraine and China-Russia hold the adjacency that \texttt{attack}
+and \texttt{skirmish} require. The \texttt{strike} action was therefore
+available on the pair at every horizon.
+
+To locate the cause we ran a series of probes, each taking the
+$\horizon=5$ program exactly as the sweep dumped it and adding one
+constraint requiring a named action to occur. The Iran-Israel war is
+admissible in both directions, and cheaply: Israel striking Iran returns
+a proven optimum in 8.0 seconds, and Iran striking Israel in 7.0 seconds.
+In the latter, Iran cannot afford the war alone, and the telling supplies
+a patron: Russia extends aid to Iran and China arms it, and only then
+does Iran strike. Its terminal reading is \texttt{in-conflict(israel,
+iran)}, which is the reading the record gave that pair five weeks later.
+The board admits this future at the shortest horizon in the sweep, and
+the solver reaches it in seconds once the beat is requested.
+
+What kept it out of the spread is the ordinariness tiebreak. The probe's
+telling carries a total implausibility charge of 32, whereas the ten
+scenarios returned at $\horizon=5$ carry between 18 and 28. Each round of
+the spread returns the best remaining telling under the objective stack,
+before the diversity constraint bans its fingerprint. At the bottom of
+that stack sits a preference for the least implausible story among those
+that have tied above. A telling costing 32 is therefore reached only
+after every cheaper distinct combination of the four axes has been
+exhausted, and ten rounds did not get that far. For this pair, then, the
+sweep gives no evidence that the board excludes the future. It shows only
+that the enumeration, capped at ten, did not reach it, which is a
+limitation of how the experiment was bounded rather than of the approach.
+
+\paragraph{\textbf{A future the board rules out.}}
+The Iran-United States pair fails differently, and the difference is
+worth stating because it is a property of the encoding rather than of the
+experiment. Requiring a war-class beat on that pair is
+\emph{unsatisfiable}, in both directions, at $\horizon=5$ and again at
+$\horizon=7$. No budget, no ordering, and no number of rounds would
+produce it. Probing the preconditions separately shows that the pair can
+reach \texttt{hostile}, that either side can mobilise against the other,
+and that either can mount a covert operation; only the war beat itself is
+refused.
+
+Raising each implausibility pool cap in turn identifies the binding
+constraint as the frequency pool, which holds the novelty family's
+charges and is capped at $\mathtt{b\_freq}+2\horizon$, or 16 at
+$\horizon=5$. The arithmetic is then decisive. Iran and the United States
+open the board at \texttt{tense}, one rung below Iran and Israel. The
+only action that climbs that rung is \texttt{threaten}, which the archive
+prices at 7, because threats of force (CAMEO 138x/139) are among its
+rarest codings. Adding \texttt{mobilize} at 6 and \texttt{strike} at 6
+gives 19 before any other beat is told, against a ceiling of 16. The
+Iran-Israel pair escapes this because it opens at \texttt{hostile} and
+needs no climb: both admissible war tellings we found spend exactly 16,
+sitting precisely at the cap.
+
+We believe this is the most consequential finding in the experiment, and
+it is a criticism of the encoding rather than of the run. The frequency
+budget is meant to stop a telling from stringing together more
+unprecedented events than a week plausibly holds. Its interaction with
+the escalation ladder is another matter. A pair one rung further from war
+is not merely less likely to reach it, but structurally unable to at
+short horizons, because the rung it must climb is itself charged as rare.
+The generator is therefore blind to escalation on exactly the quiet dyads
+where an analyst would most value the warning, and it is least blind on
+the dyads already at war, where the warning is least needed.
+
+\paragraph{\textbf{Pricing rarity on the pair.}}
+The diagnosis suggests its own remedy. The novelty family prices a class
+by how rare it is across the whole board, through a per-root rate the
+archive walk pools over every dyad. It does this even though the walk
+already knows the counts per dyad, which the topic dumps but the family
+never reads. A threat of force between Iran and Israel is thereby charged
+at the same 7 as a threat of force between China and Ukraine, though the
+first is routine in the record and the second unheard of.
+
+We therefore added a second, more specific price. Where a topic can say
+how rare a class is \emph{on a given pair}, it supplies
+\texttt{rarityOn(Class, A, B, W)}, and a beat whose leading arguments are
+that pair is charged at the pair's own rate instead of the board's. The
+rate is priced from the same walk, against what the board's own split of
+event classes predicts for a dyad of that size: a class the pair runs at
+or above the expected share costs 1, and every halving below it costs one
+more. Normalising against the expectation rather than against the pair's
+own busiest class matters, because a dyad whose record is dominated by
+consultation would otherwise have every other class read as rare. The
+mechanism is opt-in and inert when a topic supplies no such facts, so
+every result above stands unchanged.
+
+The effect on the case at hand is decisive. Under the shipped
+board-wide pricing, requiring the United States to enter an Iran-Israel
+war is unsatisfiable at $\horizon=7$. Under the dyad-relative pricing,
+with every pool cap left exactly as shipped, the same query returns a
+proven optimum in 42 seconds: Israel mobilises against Iran, Iran imposes
+sanctions, Israel strikes, the United States backs Israel and mobilises,
+Iran mounts a covert operation against the United States, and the United
+States joins the war. It spends 20 in the frequency pool against the cap
+of 20. The beats that carry a story into war are mostly three- and
+four-argument classes, so the engine reads the acting pair off the front
+of a beat of any arity; keying only on two-argument beats, which we tried
+first, leaves \texttt{strike}, \texttt{join-war} and \texttt{arm-ally}
+priced board-wide and changes nothing.
+
+\paragraph{\textbf{Threats to validity.}}
+Three qualifications bound what this experiment shows. First, the
+containment check classifies the realised weeks with the same rules that
+set the opening state, so it tests whether the generator's stories are
+consistent with its own reading of the world, not with an independent
+one. A genuinely independent check requires a realised action stream
+typed by a different hand, which for news data means coding it manually.
+Second, the spread was capped at ten scenarios per horizon rather than
+run to exhaustion, so \Cref{tbl:horizon-axes} reports what ten rounds
+delivered and not what the board admits; the counts are lower bounds on
+the achievable diversity. Third, and following from the anytime
+truncation reported in the setup, every round consumed its full budget.
+The tellings after the first are therefore suboptimal by an unmeasured
+margin, and a larger budget could change both the spread and the
+containment figures.
+
+This section evaluated the generator on one board at six horizons.
+Regarding \textbf{RQ1}, the spread widens with the horizon on the
+analyst-facing axes, but it also shifts systematically towards
+settlement, so the added diversity is not neutral in content. Regarding
+\textbf{RQ2}, the realised record fell inside the short-horizon spreads
+and outside most of the long ones. The two futures the sweep missed were
+missed for different reasons, and the distinction matters. The
+Iran-Israel war was admissible and merely unreached, whereas the
+Iran-United States war is refused by the frequency budget and could not
+have been reached at all. Diagnosing the second gave the experiment's
+most useful result: the frequency pool binds every telling in the sweep,
+and pricing base-rate novelty on the acting pair rather than on the whole
+board admits the escalation the record produced without relaxing a single
+budget. The next section discusses what these results imply for choosing
+a horizon in practice, and for how the enumeration should be ordered.

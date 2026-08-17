@@ -1168,13 +1168,17 @@ class GdeltGrounder:
             (self.pddl_name(c), fluent,
              tuple(self.pddl_name(a) for a in args), w)
             for c, fluent, args, w in self._motives(ladder)]
-        counts = None
+        counts = pair_counts = None
         if history_weeks:
-            counts, task.transition_record = self._estimate(history_weeks)
+            counts, task.transition_record, pair_counts = \
+                self._estimate(history_weeks)
         if counts is None:
             counts = defaultdict(int)
-            for (_a, _b, root), n in task.event_record.items():
+            pair_counts = defaultdict(lambda: defaultdict(int))
+            for (a, b, root), n in task.event_record.items():
                 counts[root] += n
+                if a != b:
+                    pair_counts[tuple(sorted((a, b)))][root] += n
         # per-root rarity of the record — the driver dumps it as
         # rootRate/2, the frequency family's data-derived base rates:
         # the commonest root in the record costs 1 and every halving
@@ -1186,6 +1190,31 @@ class GdeltGrounder:
         top = max(counts.values(), default=0)
         task.freq_record = {root: min(8, 1 + round(math.log2(top / k)))
                             for root, k in counts.items() if k > 0}
+
+        # the same rarity read PER DYAD, for the frequency family's
+        # dyad-relative price (rootRateOn/4, opt-in at -c dyad_rarity=1).
+        # Not the pair's own commonest root as the denominator -- that
+        # punishes a pair with one dominant root, so a dyad whose week
+        # is mostly consultation ends up paying MORE for a strike than
+        # the board-wide rate charges. The denominator is what the
+        # board's own split predicts for a pair of this size: a class
+        # the pair runs at or above the board's share costs 1, and
+        # every halving below that expectation costs one more, capped
+        # at 8 like its board-wide sibling. So "rare" means rare FOR
+        # THESE TWO, which is the question the family meant to ask.
+        grand = sum(counts.values())
+        task.dyad_freq_record = {}
+        for pair, row in (pair_counts or {}).items():
+            tot = sum(row.values())
+            if not (tot and grand):
+                continue
+            for root, k in row.items():
+                if k <= 0:
+                    continue
+                expected = tot * counts.get(root, 0) / grand
+                w = (1 if expected <= 0
+                     else max(1, min(8, 1 + round(math.log2(expected / k)))))
+                task.dyad_freq_record[(pair[0], pair[1], root)] = w
 
         # last, so it judges every read this grounding made -- the
         # instance window, the relations, and the walk alike
@@ -1224,10 +1253,13 @@ class GdeltGrounder:
     # --- the history walk (the data-derived rates) -------------------------
 
     def _estimate(self, history_weeks):
-        """(root event counts, ladder transitions) for the walk — raw
-        integers: {root: n}, the archive's per-root event volume, and
-        {from-level: {to-level: n}}, each dyad's week-over-week
-        ladder move (persistence included), pooled per from-level.
+        """(root event counts, ladder transitions, per-dyad root counts)
+        for the walk — raw integers: {root: n}, the archive's per-root
+        event volume; {from-level: {to-level: n}}, each dyad's
+        week-over-week ladder move (persistence included), pooled per
+        from-level; and {(a, b): {root: n}} on canonical sorted pairs,
+        the same volume kept per dyad instead of pooled over the board,
+        which is what the dyad-relative rarity is priced from.
         The walk reads history_weeks consecutive windows, newest
         first, each classified with the same verdict rules that set
         a task's opening state (window_relations)."""
@@ -1241,13 +1273,17 @@ class GdeltGrounder:
 
         counts = defaultdict(int)                        # root -> n
         ladder = defaultdict(lambda: defaultdict(int))   # from -> to -> n
+        pairs = defaultdict(lambda: defaultdict(int))    # (a,b) -> root -> n
         for later, earlier in zip(windows, windows[1:]):
             (ladder_l, _, _), freq = later
             ladder_e = earlier[0][0]
-            for (_a, _b, root), n in freq.items():
+            for (a, b, root), n in freq.items():
                 counts[root] += n
+                if a != b:
+                    pairs[tuple(sorted((a, b)))][root] += n
             for p in self.pairs:
                 ladder[ladder_e.get(p, 'neutral')][
                     ladder_l.get(p, 'neutral')] += 1
         return (dict(counts),
-                {frm: dict(row) for frm, row in sorted(ladder.items())})
+                {frm: dict(row) for frm, row in sorted(ladder.items())},
+                {p: dict(row) for p, row in sorted(pairs.items())})

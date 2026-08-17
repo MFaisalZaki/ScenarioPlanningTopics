@@ -237,18 +237,25 @@ class ScenarioEngine:
     # --- solving ----------------------------------------------------------
 
     def outcome(self, budget=None, k=1):
-        """Generate the run's ScenarioSet: one telling, or k distinct
-        ones when the topic asked for a spread. `budget` is seconds of
-        solving PER ROUND — each scenario gets its own allowance, so a
-        k-scenario run may take up to k budgets. A round the budget cuts
-        short keeps its incumbent (optimality_proven False) and the
-        enumeration moves on: under a spread the ask is distinctness,
-        and an admissible unproven telling still answers it."""
-        k = k or 1
+        """Generate the run's ScenarioSet: one telling, or — when the
+        topic asked for a spread — k distinct ones, ALL of them on
+        k=None (the default): the enumeration then runs until the
+        spread axes admit no unseen value combination (UNSAT) or a
+        round's budget expires before its first model. Without a
+        spread there is no fingerprint to ban and k is moot: a run is
+        one round and one story either way. `budget` is seconds of
+        solving PER ROUND — each scenario gets its own allowance, so
+        an enumeration may take up to one budget per scenario found
+        (plus one for the round that comes back empty). A round the
+        budget cuts short keeps its incumbent (optimality_proven
+        False) and the enumeration moves on: under a spread the ask
+        is distinctness, and an admissible unproven telling still
+        answers it."""
+        k = k or None
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
         found = []
-        while len(found) < k:
+        while k is None or len(found) < k:
             best = None   # the round's incumbent; only IT counts toward k
             def _collect(m):
                 nonlocal best
