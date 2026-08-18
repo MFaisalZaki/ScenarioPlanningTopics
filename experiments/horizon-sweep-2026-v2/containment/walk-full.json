@@ -1,0 +1,1587 @@
+{
+ "0": {
+  "anchor": "2026-01-01",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "hostile",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "IRN-UKR",
+   "IRN-USA",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20251225": "cached",
+   "20251226": "cached",
+   "20251227": "cached",
+   "20251228": "cached",
+   "20251229": "cached",
+   "20251230": "cached",
+   "20251231": "cached"
+  }
+ },
+ "1": {
+  "anchor": "2026-01-08",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "hostile",
+   "RUS-USA": "tense",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "tense",
+   "CHN-IRN": "tense",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-IRN",
+   "CHN-ISR",
+   "CHN-USA",
+   "ISR-UKR"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-RUS",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260101": "cached",
+   "20260102": "cached",
+   "20260103": "cached",
+   "20260104": "cached",
+   "20260105": "cached",
+   "20260106": "cached",
+   "20260107": "cached"
+  }
+ },
+ "2": {
+  "anchor": "2026-01-15",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "hostile",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "tense",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-ISR",
+   "IRN-RUS",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20251218": "cached",
+   "20251219": "cached",
+   "20251220": "cached",
+   "20251221": "cached",
+   "20251222": "cached",
+   "20251223": "cached",
+   "20251224": "cached",
+   "20251225": "cached",
+   "20251226": "cached",
+   "20251227": "cached",
+   "20251228": "cached",
+   "20251229": "cached",
+   "20251230": "cached",
+   "20251231": "cached",
+   "20260101": "cached",
+   "20260102": "cached",
+   "20260103": "cached",
+   "20260104": "cached",
+   "20260105": "cached",
+   "20260106": "cached",
+   "20260107": "cached",
+   "20260108": "cached",
+   "20260109": "cached",
+   "20260110": "cached",
+   "20260111": "cached",
+   "20260112": "cached",
+   "20260113": "cached",
+   "20260114": "cached"
+  }
+ },
+ "3": {
+  "anchor": "2026-01-22",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "hostile",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-ISR",
+   "ISR-RUS",
+   "ISR-UKR",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260115": "cached",
+   "20260116": "cached",
+   "20260117": "cached",
+   "20260118": "cached",
+   "20260119": "cached",
+   "20260120": "cached",
+   "20260121": "cached"
+  }
+ },
+ "4": {
+  "anchor": "2026-01-29",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "hostile",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-RUS",
+   "ISR-UKR",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS",
+   "ISR-RUS",
+   "RUS-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260122": "cached",
+   "20260123": "cached",
+   "20260124": "cached",
+   "20260125": "cached",
+   "20260126": "cached",
+   "20260127": "cached",
+   "20260128": "cached"
+  }
+ },
+ "5": {
+  "anchor": "2026-02-05",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "hostile",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "IRN-ISR",
+   "IRN-USA",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS",
+   "ISR-UKR",
+   "RUS-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260129": "cached",
+   "20260130": "cached",
+   "20260131": "cached",
+   "20260201": "cached",
+   "20260202": "cached",
+   "20260203": "cached",
+   "20260204": "cached"
+  }
+ },
+ "6": {
+  "anchor": "2026-02-12",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "neutral",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "tense",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-ISR",
+   "CHN-UKR",
+   "IRN-ISR",
+   "IRN-UKR",
+   "ISR-RUS",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR",
+   "RUS-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260205": "cached",
+   "20260206": "cached",
+   "20260207": "cached",
+   "20260208": "cached",
+   "20260209": "cached",
+   "20260210": "cached",
+   "20260211": "cached"
+  }
+ },
+ "7": {
+  "anchor": "2026-02-19",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "neutral",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "tense",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "hostile",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-RUS",
+   "IRN-ISR",
+   "ISR-UKR",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-ISR",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260212": "cached",
+   "20260213": "cached",
+   "20260214": "cached",
+   "20260215": "cached",
+   "20260216": "cached",
+   "20260217": "cached",
+   "20260218": "cached"
+  }
+ },
+ "8": {
+  "anchor": "2026-02-26",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "IRN-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS",
+   "ISR-UKR",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260219": "cached",
+   "20260220": "cached",
+   "20260221": "cached",
+   "20260222": "cached",
+   "20260223": "cached",
+   "20260224": "cached",
+   "20260225": "cached"
+  }
+ },
+ "9": {
+  "anchor": "2026-03-05",
+  "ladder": {
+   "ISR-USA": "hostile",
+   "IRN-USA": "hostile",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "hostile",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-RUS",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260226": "cached",
+   "20260227": "cached",
+   "20260228": "cached",
+   "20260301": "cached",
+   "20260302": "cached",
+   "20260303": "cached",
+   "20260304": "cached"
+  }
+ },
+ "10": {
+  "anchor": "2026-03-12",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "hostile",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-ISR",
+   "CHN-RUS",
+   "CHN-UKR",
+   "ISR-UKR",
+   "ISR-USA",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260305": "cached",
+   "20260306": "cached",
+   "20260307": "cached",
+   "20260308": "cached",
+   "20260309": "cached",
+   "20260310": "cached",
+   "20260311": "cached"
+  }
+ },
+ "11": {
+  "anchor": "2026-03-19",
+  "ladder": {
+   "ISR-USA": "hostile",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "hostile"
+  },
+  "talks": [
+   "ISR-RUS",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260312": "fetched",
+   "20260313": "fetched",
+   "20260314": "fetched",
+   "20260315": "fetched",
+   "20260316": "fetched",
+   "20260317": "fetched",
+   "20260318": "fetched"
+  }
+ },
+ "12": {
+  "anchor": "2026-03-26",
+  "ladder": {
+   "ISR-USA": "hostile",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-UKR",
+   "IRN-UKR",
+   "IRN-USA",
+   "ISR-RUS"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260226": "cached",
+   "20260227": "cached",
+   "20260228": "cached",
+   "20260301": "cached",
+   "20260302": "cached",
+   "20260303": "cached",
+   "20260304": "cached",
+   "20260305": "cached",
+   "20260306": "cached",
+   "20260307": "cached",
+   "20260308": "cached",
+   "20260309": "cached",
+   "20260310": "cached",
+   "20260311": "cached",
+   "20260312": "cached",
+   "20260313": "cached",
+   "20260314": "cached",
+   "20260315": "cached",
+   "20260316": "cached",
+   "20260317": "cached",
+   "20260318": "cached",
+   "20260319": "fetched",
+   "20260320": "fetched",
+   "20260321": "fetched",
+   "20260322": "fetched",
+   "20260323": "fetched",
+   "20260324": "fetched",
+   "20260325": "fetched"
+  }
+ },
+ "13": {
+  "anchor": "2026-04-02",
+  "ladder": {
+   "ISR-USA": "hostile",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-UKR",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR"
+  ],
+  "coverage": {
+   "20260326": "fetched",
+   "20260327": "fetched",
+   "20260328": "fetched",
+   "20260329": "fetched",
+   "20260330": "fetched",
+   "20260331": "fetched",
+   "20260401": "fetched"
+  }
+ },
+ "14": {
+  "anchor": "2026-04-09",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "tense",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-ISR",
+   "CHN-USA",
+   "ISR-RUS"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260402": "fetched",
+   "20260403": "fetched",
+   "20260404": "fetched",
+   "20260405": "fetched",
+   "20260406": "fetched",
+   "20260407": "fetched",
+   "20260408": "fetched"
+  }
+ },
+ "15": {
+  "anchor": "2026-04-16",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "tense",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-ISR",
+   "IRN-USA",
+   "ISR-UKR",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260409": "fetched",
+   "20260410": "fetched",
+   "20260411": "fetched",
+   "20260412": "fetched",
+   "20260413": "fetched",
+   "20260414": "fetched",
+   "20260415": "fetched"
+  }
+ },
+ "16": {
+  "anchor": "2026-04-23",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "hostile",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-USA",
+   "ISR-RUS",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260416": "fetched",
+   "20260417": "fetched",
+   "20260418": "fetched",
+   "20260419": "fetched",
+   "20260420": "fetched",
+   "20260421": "fetched",
+   "20260422": "fetched"
+  }
+ },
+ "17": {
+  "anchor": "2026-04-30",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "tense",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-ISR",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-USA",
+   "ISR-RUS",
+   "ISR-UKR",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260423": "fetched",
+   "20260424": "fetched",
+   "20260425": "fetched",
+   "20260426": "fetched",
+   "20260427": "fetched",
+   "20260428": "fetched",
+   "20260429": "fetched"
+  }
+ },
+ "18": {
+  "anchor": "2026-05-07",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "hostile"
+  },
+  "talks": [
+   "CHN-ISR",
+   "ISR-UKR",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260430": "fetched",
+   "20260501": "fetched",
+   "20260502": "fetched",
+   "20260503": "fetched",
+   "20260504": "fetched",
+   "20260505": "fetched",
+   "20260506": "fetched"
+  }
+ },
+ "19": {
+  "anchor": "2026-05-14",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-ISR",
+   "ISR-RUS",
+   "ISR-UKR",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260507": "fetched",
+   "20260508": "fetched",
+   "20260509": "fetched",
+   "20260510": "fetched",
+   "20260511": "fetched",
+   "20260512": "fetched",
+   "20260513": "fetched"
+  }
+ },
+ "20": {
+  "anchor": "2026-05-21",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "IRN-UKR",
+   "ISR-UKR",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260514": "fetched",
+   "20260515": "fetched",
+   "20260516": "fetched",
+   "20260517": "fetched",
+   "20260518": "fetched",
+   "20260519": "fetched",
+   "20260520": "fetched"
+  }
+ },
+ "21": {
+  "anchor": "2026-05-28",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-UKR",
+   "IRN-USA",
+   "ISR-RUS",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260521": "fetched",
+   "20260522": "fetched",
+   "20260523": "fetched",
+   "20260524": "fetched",
+   "20260525": "fetched",
+   "20260526": "fetched",
+   "20260527": "fetched"
+  }
+ },
+ "22": {
+  "anchor": "2026-06-04",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "ISR-RUS",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260507": "cached",
+   "20260508": "cached",
+   "20260509": "cached",
+   "20260510": "cached",
+   "20260511": "cached",
+   "20260512": "cached",
+   "20260513": "cached",
+   "20260514": "cached",
+   "20260515": "cached",
+   "20260516": "cached",
+   "20260517": "cached",
+   "20260518": "cached",
+   "20260519": "cached",
+   "20260520": "cached",
+   "20260521": "cached",
+   "20260522": "cached",
+   "20260523": "cached",
+   "20260524": "cached",
+   "20260525": "cached",
+   "20260526": "cached",
+   "20260527": "cached",
+   "20260528": "fetched",
+   "20260529": "fetched",
+   "20260530": "fetched",
+   "20260531": "fetched",
+   "20260601": "fetched",
+   "20260602": "fetched",
+   "20260603": "fetched"
+  }
+ },
+ "23": {
+  "anchor": "2026-06-11",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "tense",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "tense",
+   "CHN-IRN": "tense",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-IRN",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-UKR",
+   "ISR-RUS",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR"
+  ],
+  "coverage": {
+   "20260514": "cached",
+   "20260515": "cached",
+   "20260516": "cached",
+   "20260517": "cached",
+   "20260518": "cached",
+   "20260519": "cached",
+   "20260520": "cached",
+   "20260521": "cached",
+   "20260522": "cached",
+   "20260523": "cached",
+   "20260524": "cached",
+   "20260525": "cached",
+   "20260526": "cached",
+   "20260527": "cached",
+   "20260528": "cached",
+   "20260529": "cached",
+   "20260530": "cached",
+   "20260531": "cached",
+   "20260601": "cached",
+   "20260602": "cached",
+   "20260603": "cached",
+   "20260604": "fetched",
+   "20260605": "fetched",
+   "20260606": "fetched",
+   "20260607": "fetched",
+   "20260608": "fetched",
+   "20260609": "fetched",
+   "20260610": "fetched"
+  }
+ },
+ "24": {
+  "anchor": "2026-06-18",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "neutral",
+   "RUS-USA": "neutral",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "hostile",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-USA",
+   "ISR-USA",
+   "RUS-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260521": "cached",
+   "20260522": "cached",
+   "20260523": "cached",
+   "20260524": "cached",
+   "20260525": "cached",
+   "20260526": "cached",
+   "20260527": "cached",
+   "20260528": "cached",
+   "20260529": "cached",
+   "20260530": "cached",
+   "20260531": "cached",
+   "20260601": "cached",
+   "20260602": "cached",
+   "20260603": "cached",
+   "20260604": "cached",
+   "20260605": "cached",
+   "20260606": "cached",
+   "20260607": "cached",
+   "20260608": "cached",
+   "20260609": "cached",
+   "20260610": "cached",
+   "20260611": "fetched",
+   "20260612": "fetched",
+   "20260613": "fetched",
+   "20260614": "fetched",
+   "20260615": "fetched",
+   "20260616": "fetched",
+   "20260617": "fetched"
+  }
+ },
+ "25": {
+  "anchor": "2026-06-25",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "neutral",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-RUS",
+   "IRN-USA",
+   "ISR-UKR"
+  ],
+  "coverage": {
+   "20260528": "cached",
+   "20260529": "cached",
+   "20260530": "cached",
+   "20260531": "cached",
+   "20260601": "cached",
+   "20260602": "cached",
+   "20260603": "cached",
+   "20260604": "cached",
+   "20260605": "cached",
+   "20260606": "cached",
+   "20260607": "cached",
+   "20260608": "cached",
+   "20260609": "cached",
+   "20260610": "cached",
+   "20260611": "cached",
+   "20260612": "cached",
+   "20260613": "cached",
+   "20260614": "cached",
+   "20260615": "cached",
+   "20260616": "cached",
+   "20260617": "cached",
+   "20260618": "fetched",
+   "20260619": "fetched",
+   "20260620": "fetched",
+   "20260621": "fetched",
+   "20260622": "fetched",
+   "20260623": "fetched",
+   "20260624": "fetched"
+  }
+ },
+ "26": {
+  "anchor": "2026-07-02",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "neutral",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "hostile",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-UKR"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260604": "cached",
+   "20260605": "cached",
+   "20260606": "cached",
+   "20260607": "cached",
+   "20260608": "cached",
+   "20260609": "cached",
+   "20260610": "cached",
+   "20260611": "cached",
+   "20260612": "cached",
+   "20260613": "cached",
+   "20260614": "cached",
+   "20260615": "cached",
+   "20260616": "cached",
+   "20260617": "cached",
+   "20260618": "cached",
+   "20260619": "cached",
+   "20260620": "cached",
+   "20260621": "cached",
+   "20260622": "cached",
+   "20260623": "cached",
+   "20260624": "cached",
+   "20260625": "fetched",
+   "20260626": "fetched",
+   "20260627": "fetched",
+   "20260628": "fetched",
+   "20260629": "fetched",
+   "20260630": "fetched",
+   "20260701": "fetched"
+  }
+ },
+ "27": {
+  "anchor": "2026-07-09",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "tense",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-ISR",
+   "IRN-USA",
+   "ISR-RUS",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260611": "cached",
+   "20260612": "cached",
+   "20260613": "cached",
+   "20260614": "cached",
+   "20260615": "cached",
+   "20260616": "cached",
+   "20260617": "cached",
+   "20260618": "cached",
+   "20260619": "cached",
+   "20260620": "cached",
+   "20260621": "cached",
+   "20260622": "cached",
+   "20260623": "cached",
+   "20260624": "cached",
+   "20260625": "cached",
+   "20260626": "cached",
+   "20260627": "cached",
+   "20260628": "cached",
+   "20260629": "cached",
+   "20260630": "cached",
+   "20260701": "cached",
+   "20260702": "fetched",
+   "20260703": "fetched",
+   "20260704": "fetched",
+   "20260705": "fetched",
+   "20260706": "fetched",
+   "20260707": "fetched",
+   "20260708": "fetched"
+  }
+ },
+ "28": {
+  "anchor": "2026-07-16",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "tense",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "tense",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "neutral"
+  },
+  "talks": [
+   "CHN-USA",
+   "IRN-RUS",
+   "ISR-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260618": "cached",
+   "20260619": "cached",
+   "20260620": "cached",
+   "20260621": "cached",
+   "20260622": "cached",
+   "20260623": "cached",
+   "20260624": "cached",
+   "20260625": "cached",
+   "20260626": "cached",
+   "20260627": "cached",
+   "20260628": "cached",
+   "20260629": "cached",
+   "20260630": "cached",
+   "20260701": "cached",
+   "20260702": "cached",
+   "20260703": "cached",
+   "20260704": "cached",
+   "20260705": "cached",
+   "20260706": "cached",
+   "20260707": "cached",
+   "20260708": "cached",
+   "20260709": "fetched",
+   "20260710": "fetched",
+   "20260711": "fetched",
+   "20260712": "fetched",
+   "20260713": "fetched",
+   "20260714": "fetched",
+   "20260715": "fetched"
+  }
+ },
+ "29": {
+  "anchor": "2026-07-23",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "neutral",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "tense",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "hostile"
+  },
+  "talks": [
+   "IRN-UKR",
+   "ISR-UKR",
+   "ISR-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS"
+  ],
+  "coverage": {
+   "20260625": "cached",
+   "20260626": "cached",
+   "20260627": "cached",
+   "20260628": "cached",
+   "20260629": "cached",
+   "20260630": "cached",
+   "20260701": "cached",
+   "20260702": "cached",
+   "20260703": "cached",
+   "20260704": "cached",
+   "20260705": "cached",
+   "20260706": "cached",
+   "20260707": "cached",
+   "20260708": "cached",
+   "20260709": "cached",
+   "20260710": "cached",
+   "20260711": "cached",
+   "20260712": "cached",
+   "20260713": "cached",
+   "20260714": "cached",
+   "20260715": "cached",
+   "20260716": "fetched",
+   "20260717": "fetched",
+   "20260718": "fetched",
+   "20260719": "fetched",
+   "20260720": "fetched",
+   "20260721": "fetched",
+   "20260722": "fetched"
+  }
+ },
+ "30": {
+  "anchor": "2026-07-30",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "hostile",
+   "RUS-USA": "neutral",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "tense",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "tense"
+  },
+  "talks": [
+   "CHN-RUS",
+   "CHN-UKR",
+   "CHN-USA",
+   "IRN-ISR",
+   "IRN-USA",
+   "ISR-RUS"
+  ],
+  "partners": [
+   "CHN-IRN",
+   "CHN-ISR",
+   "CHN-RUS",
+   "CHN-USA",
+   "IRN-RUS",
+   "ISR-UKR",
+   "UKR-USA"
+  ],
+  "coverage": {
+   "20260723": "fetched",
+   "20260724": "fetched",
+   "20260725": "fetched",
+   "20260726": "fetched",
+   "20260727": "fetched",
+   "20260728": "fetched",
+   "20260729": "fetched"
+  }
+ },
+ "31": {
+  "anchor": "2026-08-06",
+  "ladder": {
+   "ISR-USA": "neutral",
+   "IRN-USA": "tense",
+   "RUS-USA": "hostile",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "hostile",
+   "ISR-RUS": "hostile",
+   "CHN-ISR": "neutral",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "neutral",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "tense",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "hostile"
+  },
+  "talks": [
+   "CHN-USA",
+   "RUS-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA",
+   "ISR-UKR"
+  ],
+  "coverage": {
+   "20260730": "fetched",
+   "20260731": "fetched",
+   "20260801": "fetched",
+   "20260802": "fetched",
+   "20260803": "fetched",
+   "20260804": "fetched",
+   "20260805": "fetched"
+  }
+ },
+ "32": {
+  "anchor": "2026-08-13",
+  "ladder": {
+   "ISR-USA": "tense",
+   "IRN-USA": "tense",
+   "RUS-USA": "neutral",
+   "CHN-USA": "tense",
+   "UKR-USA": "neutral",
+   "IRN-ISR": "in-conflict",
+   "ISR-RUS": "neutral",
+   "CHN-ISR": "tense",
+   "ISR-UKR": "neutral",
+   "IRN-RUS": "neutral",
+   "CHN-IRN": "tense",
+   "IRN-UKR": "hostile",
+   "CHN-RUS": "neutral",
+   "RUS-UKR": "in-conflict",
+   "CHN-UKR": "hostile"
+  },
+  "talks": [
+   "CHN-IRN",
+   "CHN-USA",
+   "IRN-UKR",
+   "IRN-USA"
+  ],
+  "partners": [
+   "CHN-RUS",
+   "CHN-USA"
+  ],
+  "coverage": {
+   "20260716": "cached",
+   "20260717": "cached",
+   "20260718": "cached",
+   "20260719": "cached",
+   "20260720": "cached",
+   "20260721": "cached",
+   "20260722": "cached",
+   "20260723": "cached",
+   "20260724": "cached",
+   "20260725": "cached",
+   "20260726": "cached",
+   "20260727": "cached",
+   "20260728": "cached",
+   "20260729": "cached",
+   "20260730": "cached",
+   "20260731": "cached",
+   "20260801": "cached",
+   "20260802": "cached",
+   "20260803": "cached",
+   "20260804": "cached",
+   "20260805": "cached",
+   "20260806": "fetched",
+   "20260807": "fetched",
+   "20260808": "fetched",
+   "20260809": "cached",
+   "20260810": "cached",
+   "20260811": "cached",
+   "20260812": "cached"
+  }
+ }
+}

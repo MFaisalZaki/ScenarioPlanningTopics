@@ -18,8 +18,14 @@ stack of facts, and only the rules that are irreducibly its own (named
 theories, record-gated elections, domain-specific fluents).
 
 Both layers speak the same `interface.lp` contract, so **any v1 topic runs
-on v2 unchanged** (see *Compatibility* below), and the engine selects the
-layer per run: `ScenarioEngine(topic, encodings='v2')`.
+on v2 unchanged** (see *Compatibility* below). The engine reads its layer
+from the `ScenarioEngine.ENCODINGS_DIR` class attribute, so selecting v2
+is a one-line subclass, no engine edits:
+
+```python
+class V2Engine(ScenarioEngine):
+    ENCODINGS_DIR = os.path.join(ScenarioEngine.HERE, 'encodings-v2')
+```
 
 ## The files
 
@@ -141,7 +147,7 @@ cameo declares no `enable/1` and none of the new tables.
 
 ## Migrating a topic
 
-1. Point the engine at v2: `ScenarioEngine(topic, encodings='v2')`.
+1. Point the engine at v2 (the `ENCODINGS_DIR` subclass above).
 2. Delete the topic's copies of the hoisted projection/ledger rules and
    keep (or add) the tables: `tieRel`, `ladderRank`, `pressureMark`,
    `settlingClass`, `capacityFluent`, `tieFluent`, `dyadExempt`.
