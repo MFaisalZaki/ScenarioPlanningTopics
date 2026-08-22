@@ -62,6 +62,32 @@
                                % the answer may fall past the horizon
 #const w_loaded_gun     = 3.   % loaded_gun        (dynamics)
 
+%% ---- the foresight knobs (budget.lp; the borrowing is foresight.lp's) --
+%% Wild cards and black swans, as tuning rather than rules: CSF's
+%% Scenario Planning Plus keeps scenario planning at the core "but taps
+%% on a broader suite of tools ... for thinking about black swans and
+%% wild cards" -- here, the leash and the direction of the ordinariness
+%% machinery the engine already has. At the defaults both are
+%% bit-identical to the unknobbed engine.
+#const stress       = 100. % the realism leash, in percent: budget.lp
+                           % reads every declared poolCap as
+                           % (B*stress)/100. 100 = the domain's budgets
+                           % exactly; 0 = no pooled implausibility at
+                           % all (the most conventional telling the
+                           % world admits -- or UNSAT, itself a
+                           % finding: every sound story must spend);
+                           % 300 = triple leash, the wild-card sweep.
+#const polish_sign  = 1.   % the ordinariness tiebreak's direction:
+                           % 1 = among otherwise-tied tellings prefer
+                           % the LEAST implausible (the default); -1 =
+                           % prefer the MOST implausible the budgets
+                           % still admit -- the black-swan hunt. Only
+                           % tier_polish flips: the tiers above are
+                           % untouched, so the story stays as deep and
+                           % consequential as ever, merely told
+                           % through its strangest admissible variant.
+                           % Pair with stress above for a longer leash.
+
 %% ---- objective weights (v1 hardcoded these in the modules) -------------
 #const w_exchange       = 1.   % an answered spine beat        (@engage)
 #const w_engaged        = 4.   % an engaged antagonist         (@engage)
