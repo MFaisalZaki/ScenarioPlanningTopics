@@ -31,23 +31,15 @@
 % the ordinariness tiebreak, at the very bottom of the stack -- below
 % even premise parsimony, so a premise can never be stated just to buy
 % polish: among stories the tiers above have tied, prefer the one that
-% spends the least implausibility. polish_sign (tuning.lp) is the
-% wild-card switch: at -1 the same tiebreak prefers the MOST
-% implausible telling the budgets admit -- the black-swan hunt of
-% CSF's Scenario Planning Plus -- and the tiers above stand untouched.
-% At the default (1) the ground statement is the v2 one exactly.
-#minimize { W*polish_sign@tier_polish,F,R,TT : implausibility(F,R,TT,W) }.
+% spends the least implausibility
+#minimize { W@tier_polish,F,R,TT : implausibility(F,R,TT,W) }.
 
 % --- the budget schema --------------------------------------------------------
 % one hard cap per pool the domain declares; families never trade off
 % across pools. F rides in the tuple so pooling can never merge
-% charges that were distinct within a family. stress (tuning.lp) is
-% the leash: every declared cap is read at stress percent -- 100 (the
-% default) is the domain's own budgets to the unit, 0 forbids pooled
-% implausibility outright (the most conventional telling, or UNSAT --
-% itself a finding), 300 is the wild-card sweep's triple leash.
+% charges that were distinct within a family.
 :- query(t), poolCap(P,B,t),
-   #sum{ W,F,R,TT : implausibility(F,R,TT,W), inPool(F,P) } > (B*stress)/100.
+   #sum{ W,F,R,TT : implausibility(F,R,TT,W), inPool(F,P) } > B.
 
 % --- the canary ---------------------------------------------------------------
 % a family charged outside every pool, shown so a run wears the hole

@@ -1,5 +1,5 @@
 %% foresight.lp -- the analyst's instruments, borrowed from strategic
-%% foresight practice (v2, NEW).
+%% foresight practice (v3, NEW).
 %%
 %% The Centre for Strategic Futures' handbook "Thinking About Tomorrow:
 %% A Handbook for Strategic Foresight" (csf.gov.sg/thinking-about-tomorrow)

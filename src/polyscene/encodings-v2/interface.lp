@@ -253,50 +253,6 @@
 #defined afterCharge/7.
 
 %% ========================================================================
-%% The foresight instruments (NEW in v2, foresight.lp) -- the analyst's
-%% standing questions, as data. Borrowed from the Centre for Strategic
-%% Futures' handbook "Thinking About Tomorrow" (see foresight.lp's
-%% header): backcasting anchors and wind-tunnel pins, plus the signpost
-%% read-out they feed (declared with the read-backs below). These are
-%% PER-RUN facts -- their natural channel is the driver-facts side of a
-%% run (Topic.facts(), task.extra_facts), though a topic may ship
-%% standing ones -- and every one is inert when absent. Unlike the
-%% read-backs, a mis-spelled instrument fails LOUD (UNSAT), which is
-%% what a hard constraint owes its author.
-%%
-%%   anchor(V, true|false)  BACKCASTING: the telling must CLOSE with
-%%                          compiled variable V at this value -- V in
-%%                          the motive/3 spelling,
-%%                          variable((@q("fluent"), args...)). The
-%%                          engine then tells the soundest story that
-%%                          REACHES the named future (desired or
-%%                          feared); UNSAT is the answer "no sound
-%%                          path exists".
-%%   anchorAtLeast(V, K)    ...the numeric forms: V closes at/above K,
-%%   anchorAtMost(V, K)     respectively at/below K.
-%%   enact(A, TT)           WIND-TUNNELLING: the exact compiled action
-%%                          A is the beat at TT -- A in occurs/2
-%%                          spelling, action((@q("class"), args...)).
-%%                          A pin the world cannot execute is UNSAT:
-%%                          the strategy does not survive contact.
-%%   enactOn(C, S, T, TT)   the class-level pin, on directed/4's
-%%                          normal form: some C-class beat by S on T
-%%                          at beat TT.
-%%   refrain(C)             the forsworn move: no C-class beat is told.
-%%   refrainOn(C, S, T)     ...none by S on T.
-%%   mute(A)                the benched actor: A initiates no beat
-%%                          (the withdrawal probe).
-%%
-#defined anchor/2.
-#defined anchorAtLeast/2.
-#defined anchorAtMost/2.
-#defined enact/2.
-#defined enactOn/4.
-#defined refrain/1.
-#defined refrainOn/3.
-#defined mute/1.
-
-%% ========================================================================
 %% The abduction license (unchanged mechanism; premise_max in tuning.lp
 %% lifts the at-most-one ceiling where a domain wants several):
 %%
@@ -397,14 +353,6 @@
 %%     motiveDriven(t)      the beat at t was not priced by the
 %%                          motivation family (a driver candidate)
 %%
-%%   foresight.lp -- the monitoring read-out:
-%%     signpost(TT)         the story's close depends on the beat at
-%%                          TT: the anchored future's standing writes
-%%                          (the closing beat, when nothing is
-%%                          anchored), closed backwards over the
-%%                          causal chain -- the beats an analyst
-%%                          would watch for
-%%
 %%   abduction.lp -- the premise mechanism:
 %%     posit(A)             premise A was posited
 %%
@@ -438,7 +386,6 @@
 #defined motiveDriven/1.  % realism.lp
 #defined posit/1.         % abduction.lp
 #defined roleClash/2.     % roles.lp
-#defined signpost/1.      % foresight.lp
 
 %% The charge bus: many writers, one reader. WRITTEN by chain.lp
 %% (episodic), realism.lp (every family), patterns.lp (the packs) and

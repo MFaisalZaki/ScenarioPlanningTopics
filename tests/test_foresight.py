@@ -1,17 +1,18 @@
-"""Behavior tests for the foresight instruments (encodings-v2).
+"""Behavior tests for the foresight instruments (encodings-v3).
 
 The instruments borrowed from the Centre for Strategic Futures'
 handbook "Thinking About Tomorrow" -- backcasting anchors, wind-tunnel
 pins, the signpost read-out, and the stress / polish_sign knobs -- are
 exercised against the shipped horizon-sweep dump: the compiled
 six-power board of experiments/horizon-sweep-2026-v2, re-sectioned so
-the engine layer comes from the WORKING TREE. No network, no grounding
+the engine layer comes from the WORKING TREE's encodings-v3. No network, no grounding
 pipeline: the task facts are the dump's own, so the suite needs clingo
 and nothing else.
 
-The first assertion is the inertness contract: with nothing declared
-and the knobs at their defaults, the working-tree encodings must
-reproduce the shipped dump's proven optimum cost-for-cost. Everything
+The first assertion is the inertness contract — which here is also
+the v2->v3 compatibility claim: with nothing declared and the knobs
+at their defaults, the v3 working tree must reproduce the shipped v2
+dump's proven optimum cost-for-cost. Everything
 the foresight layer adds is opt-in, and this is where that claim is
 paid for.
 
@@ -32,7 +33,7 @@ clingo.script.enable_python()
 
 REPO = Path(__file__).resolve().parent.parent
 DUMP = REPO / 'experiments/horizon-sweep-2026-v2/results/2026-01-01-h5.lp'
-ENCODINGS = REPO / 'src' / 'polyscene' / 'encodings-v2'
+ENCODINGS = REPO / 'src' / 'polyscene' / 'encodings-v3'
 HORIZON = 3
 ENGINE_MARK = '%% ------- polyscene/'
 TOPIC_MARK = '%% ------- cameo/geopolitics.lp -------'
@@ -48,10 +49,10 @@ def shipped_program():
 
 
 def tree_program():
-    """The dump's board and topic around the WORKING-TREE engine: the
-    prefix (task facts, driver facts, base encoding) and the topic
+    """The dump's board and topic around the WORKING-TREE v3 engine:
+    the prefix (task facts, driver facts, base encoding) and the topic
     section are the dump's, the polyscene sections are re-read from
-    src/polyscene/encodings-v2."""
+    src/polyscene/encodings-v3."""
     text = DUMP.read_text()
     prefix = text[:text.index(ENGINE_MARK)]
     topic = text[text.index(TOPIC_MARK):]
@@ -120,8 +121,8 @@ class ForesightTest(unittest.TestCase):
     # --- the inertness contract ------------------------------------------
 
     def test_defaults_reproduce_the_shipped_optimum(self):
-        """Nothing declared, knobs at defaults: the working-tree engine
-        proves the same optimum the shipped encodings do. (Stories may
+        """Nothing declared, knobs at defaults: the working-tree v3
+        engine proves the same optimum the shipped v2 encodings do. (Stories may
         swap among cost-equal variants; the cost vector is the claim.)"""
         self.assertIsNotNone(self.tree_cost)
         self.assertEqual(self.tree_cost, self.shipped_cost)

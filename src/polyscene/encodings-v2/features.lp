@@ -60,9 +60,6 @@ featureAxis(story_length; class_variety; cast_size;
 featureAxis(coercive_beats; conciliatory_beats; net_stance_drift;
             opening_sign; terminal_sign; peak_intensity; premise).
 
-% the arc axis (NEW in v2; see the rule below)
-featureAxis(arc).
-
 somePosit :- posit(_).
 
 %% ========================================================================
@@ -123,19 +120,6 @@ feature(terminal_sign, G) :- query(t),
 % and a simmer can share an end-state and are different scenarios
 feature(peak_intensity, V) :- query(t),
     V = #max{ 0 ; L,TT : directed(C,_,_,TT), actionIntensity(C,L) }.
-
-% [unprobed; coarsens net_stance_drift] the ARC: which way the board
-% moved, as a categorical story shape -- the scenario-set craft (a
-% good set contrasts a rising future with a falling and a volatile
-% one, cf. CSF's "Thinking About Tomorrow") as one axis. Distinct
-% from net_stance_drift where motion cancels: churning tells gross
-% motion apart from steady's none.
-arcUp(U)   :- query(t), U = #count{ SS,T2,TT : shiftN(SS,T2,TT,up) }.
-arcDown(D) :- query(t), D = #count{ SS,T2,TT : shiftN(SS,T2,TT,down) }.
-feature(arc, escalating)   :- query(t), arcUp(U), arcDown(D), U > D.
-feature(arc, deescalating) :- query(t), arcUp(U), arcDown(D), D > U.
-feature(arc, churning)     :- query(t), arcUp(U), arcDown(D), U = D, U > 0.
-feature(arc, steady)       :- query(t), arcUp(U), arcDown(D), U = D, U = 0.
 
 %% ---- the world-reading ------------------------------------------------------
 
