@@ -114,8 +114,29 @@ implausibility(selfinterest, own_goal(C,V), t, WW) :-
     WW = (|W|+stake_unit-1)/stake_unit.
 
 % --- novelty: how rare is this kind of event? ------------------------------
-implausibility(novelty, base_rate(N), t, W)          :- eventName(N,t), rarity(N,W).
-implausibility(novelty, unlisted(N),  t, w_unlisted) :- eventName(N,t), not rarityListed(N).
+% Two prices, and the SPECIFIC one wins. A topic that can say how rare a
+% class is ON THIS PAIR supplies rarityOn/4, and a beat whose first two
+% arguments are its acting pair is charged at that pair's own base rate
+% instead of the class-wide one. The pair is read off the beat by
+% arity -- 3- and 4-arg beats carry their pair in front exactly as 2-arg
+% ones do (the trailing arguments are the affected population, the
+% adversary named, and so on), which matters because the classes that
+% carry a story into war are mostly 3- and 4-arg. A class whose leading
+% arguments are NOT an acting pair simply gets no rarityOn/4 fact from
+% the topic and falls back. So does every class a topic prices only
+% class-wide, and every topic that never defines rarityOn/4 at all --
+% there dyadPriced/2 is empty and the charge is exactly what it was.
+beatPair(N,A,B,t) :- event2(N,A,B,t).
+beatPair(N,A,B,t) :- event3(N,A,B,_,t).
+beatPair(N,A,B,t) :- event4(N,A,B,_,_,t).
+dyadPriced(N,t)   :- eventName(N,t), beatPair(N,A,B,t), rarityOn(N,A,B,_).
+
+implausibility(novelty, base_rate(N), t, W) :-
+    eventName(N,t), beatPair(N,A,B,t), rarityOn(N,A,B,W).
+implausibility(novelty, base_rate(N), t, W) :-
+    eventName(N,t), rarity(N,W), not dyadPriced(N,t).
+implausibility(novelty, unlisted(N),  t, w_unlisted) :-
+    eventName(N,t), not rarityListed(N), not dyadPriced(N,t).
 
 %% ========================================================================
 #program check(t).

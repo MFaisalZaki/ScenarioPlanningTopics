@@ -5,11 +5,22 @@ Russia, China, Ukraine) grounded from GDELT **as of 2026-01-01** with
 **13 weeks (three months) of history** behind the data-derived rates,
 solved at **horizons 5 through 10** (one week per beat). Each horizon
 enumerates a spread of scenarios distinct on the axes the paper
-differentiates by — where the focal quarrel ends and with whom
-(`focal_terminal_relation`), who the opposition is (`antagonist`), and
-who enters on which side (`third_party_entry`) — so "ends at war with
-X" / "ends allied with X" / "Y joins for the focal country" are
-different scenarios by construction.
+differentiates by — who the focal country is (`protagonist`), where
+the focal quarrel ends and with whom (`focal_terminal_relation`), who
+the opposition is (`antagonist`), and who enters on which side
+(`third_party_entry`) — so "ends at war with X" / "ends allied with
+X" / "Y joins for the focal country" / "the story centers on Z
+instead" are different scenarios by construction. With `SCENARIOS`
+unset the run enumerates ALL distinct combinations the board admits,
+until the axes are exhausted.
+
+**The budget is per scenario, not per horizon.** Every enumerated
+scenario gets its own `BUDGET` seconds of solving, and the closing
+round that proves exhaustion spends up to one more — so a horizon
+yielding N scenarios costs up to `(N+1) × BUDGET` of solve time. At
+the default 300s, plan for tens of minutes per horizon and hours for
+the full sweep; cap with `SCENARIOS=K` when wall clock matters more
+than completeness.
 
 ## Run
 

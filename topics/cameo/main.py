@@ -22,7 +22,13 @@ def main(args):
                        as_of=args.as_of,
                        history_weeks=args.history_weeks,
                        spread=args.spread or ())
-    generator = ScenarioEngine(topic, horizon=args.horizon)
+    # -c overrides go straight to clingo, ahead of the encodings'
+    # #const defaults: the tuning surface (weights, thresholds, pool
+    # caps) and the topic's own switches, so an ablation arm is a flag
+    # rather than an edit
+    consts = [a for c in (args.const or ()) for a in ('-c', c)]
+    generator = ScenarioEngine(topic, horizon=args.horizon,
+                               solver_args=consts)
 
     # before solving, the complete clingo-ready program lands in
     # sandbox/, named for the window it tells and its horizon so
@@ -82,4 +88,5 @@ if __name__ == '__main__':
     p.add_argument('--budget', type=float, default=300.0, help='seconds of solving PER SCENARIO — with --spread every round gets its own allowance, so K scenarios may take up to K budgets; the best story found stands in if a round\'s optimum is not proven in time (default 300)')
     p.add_argument('--spread', nargs='+', metavar='AXIS', help='generate MANY scenarios, each distinct on these feature axes (diversity is subjective — you pick the axes). The program\'s featureAxis/1 table names them: story_length, class_variety, cast_size, dyads_touched, relation_kinds, protagonist, antagonist (engine) + coercive_beats, conciliatory_beats, net_stance_drift, opening_sign, terminal_sign, focal_terminal_relation, settlement_mode, third_party_entry (this topic). Every round solves the full objective stack with the fingerprints already told forbidden, so each scenario is the BEST story left on unseen axis values, not an unranked one')
     p.add_argument('--scenarios', type=int, metavar='K', help='cap on how many scenarios come back, cheapest first: with --spread, K distinct-behaviour ones (default: all of them, within --budget). Without --spread there is nothing to enumerate — a run tells ONE story and K is ignored')
+    p.add_argument('--const', action='append', metavar='NAME=VALUE', help='override an encoding #const, repeatable — passed to clingo as -c NAME=VALUE. Covers the engine tuning surface (charge weights, thresholds) and this topic\'s switches: b_freq and the other pool caps, and dyad_rarity=1 to price base-rate novelty on the pair\'s own record instead of the archive-wide root rate')
     main(p.parse_args())

@@ -1,0 +1,304 @@
+  estimating rarity and drift from 13 windows of 7 days...
+program: /home/ma342/exp-run/topics/cameo/sandbox/2026-01-01-h9.lp
+ledger:  /home/ma342/exp-run/topics/cameo/sandbox/2026-01-01-h9.ledger.json
+story:   /home/ma342/exp-run/topics/cameo/sandbox/2026-01-01-h9.md
+The world today:
+  Between countries (row → column):
+  ┌───────────────────┬──────────────────┬─────────────────────────────────┬──────────────────────────┬──────────────────────────────────────────┬──────────────────────────────────────────┬──────────────────────────┐
+  │                   │ China            │ Iran                            │ Israel                   │ Russia                                   │ Ukraine                                  │ the United States        │
+  ├───────────────────┼──────────────────┼─────────────────────────────────┼──────────────────────────┼──────────────────────────────────────────┼──────────────────────────────────────────┼──────────────────────────┤
+  │ China             │ ·                │ trading partners                │ openly hostile           │ trading partners                         │                                          │ trading partners         │
+  │ Iran              │ trading partners │ ·                               │ openly hostile           │                                          │ openly hostile, open channels            │ tense, open channels     │
+  │ Israel            │ openly hostile   │ openly hostile                  │ ·                        │                                          │                                          │ allies, trading partners │
+  │ Russia            │ trading partners │                                 │                          │ ·                                        │ openly hostile, open channels, sanctions │                          │
+  │ Ukraine           │                  │ openly hostile, open channels   │                          │ openly hostile, open channels, sanctions │ ·                                        │ trading partners         │
+  │ the United States │ trading partners │ tense, open channels, sanctions │ allies, trading partners │ sanctions                                │ trading partners                         │ ·                        │
+  └───────────────────┴──────────────────┴─────────────────────────────────┴──────────────────────────┴──────────────────────────────────────────┴──────────────────────────────────────────┴──────────────────────────┘
+  Within countries:
+  ┌───────────────────┬─────────────────────┐
+  │ Country           │ Condition           │
+  ├───────────────────┼─────────────────────┤
+  │ Iran              │ popular discontent  │
+  │ China             │ strong economy (9)  │
+  │ Iran              │ steady economy (4)  │
+  │ Israel            │ steady economy (6)  │
+  │ Russia            │ strong economy (7)  │
+  │ Ukraine           │ steady economy (5)  │
+  │ the United States │ strong economy (10) │
+  └───────────────────┴─────────────────────┘
+
+────── scenario 1 of 20 ──────
+The story:
+   1. Ukraine expels Iran's diplomats, closing the channels between them.
+   2. Trading on its standing tie to Iran, China steps in to mediate between Tehran and Ukraine, reopening channels.
+   3. Through the channel China reopened, Ukraine steps back from confrontation with Iran.
+   4. Ukraine appeals publicly to Iran for support against Russia.
+   5. On the strength of what the story has opened, Ukraine and Iran talk their dispute back down to normal relations.
+   6. Through the channel China reopened, Ukraine extends aid to Iran, drawing the two closer.
+   7. Standing with China, Iran imposes sanctions on Israel, biting into its economy and stoking popular discontent.
+   8. Answering Iran's pressure on the record, Israel answers with counter-sanctions on Tehran — reciprocity on the record, little material bite.
+   9. Stepping into the crisis on stage, this time Ukraine steps in between Iran and Israel, reopening channels.
+The quarter's story centers on Iran. Opposite it: Israel, Ukraine.
+
+────── scenario 2 of 20 ──────
+The story:
+   1. Iran appeals publicly to China for support against Ukraine.
+   2. With Iran's appeal for help on the record, China sends aid and support to Tehran.
+   3. Ukraine imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   4. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   5. Iran appeals publicly to Ukraine for support against Israel.
+   6. On the strength of what the story has opened, Ukraine sends aid and support to Iran.
+   7. Israel imposes sanctions of its own on Iran.
+   8. Pressing its declared quarrel with Iran, the United States arms Israel against Tehran, putting it on a war footing.
+   9. In China's shared orbit, the United States and Iran talk their dispute back down to normal relations.
+The quarter's story centers on Iran. Opposite it: Israel.
+
+────── scenario 3 of 20 ──────
+The story:
+   1. Trading on its standing tie to China, Russia steps in to mediate between Beijing and Israel, reopening channels.
+   2. Through the channel Russia reopened, China steps back from confrontation with Israel.
+   3. Standing with Iran, China issues open threats against Israel — relations turn hostile and channels close.
+   4. With interests of its own at stake in China, this time the United States steps in between Beijing and Israel, reopening channels.
+   5. Through the channel the United States reopened, Israel in turn steps back from confrontation with China.
+   6. Answering China's outstretched hand, Israel and Beijing talk their dispute back down to normal relations.
+   7. Israel appeals publicly to China for support against Iran.
+   8. Trading on its standing tie to Iran, this time China steps in between Tehran and Israel, reopening channels.
+   9. Through the channel China reopened, Iran in turn steps back from confrontation with Israel.
+The quarter's story centers on Israel. Opposite it: China. Beside it: Russia, the United States.
+
+────── scenario 4 of 20 ──────
+The story:
+   1. With Ukraine a threat to both, Russia extends aid to Iran, drawing the two closer.
+   2. Ukraine imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   3. Israel imposes sanctions of its own on Iran.
+   4. Trading on its standing tie to Iran, Russia steps in to mediate between Israel and Tehran, reopening channels.
+   5. Answering Israel's pressure on the record, Iran answers with counter-sanctions on Israel — reciprocity on the record, little material bite.
+   6. Through the channel Russia reopened, Israel steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   7. Iran appeals publicly to Israel for support against Ukraine.
+   8. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions.
+   9. Answering Ukraine's outstretched hand, Iran and Kyiv talk their dispute back down to normal relations.
+The quarter's story centers on Iran. Opposite it: Israel, Ukraine. Beside it: Russia.
+
+────── scenario 5 of 20 ──────
+The story:
+   1. Iran appeals publicly to China for support against Ukraine.
+   2. With Iran's appeal for help on the record, China sends aid and support to Tehran.
+   3. Ukraine imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   4. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   5. Ukraine appeals publicly to Iran for support against Russia.
+   6. With Ukraine's appeal for help on the record, Iran sends aid and support to Kyiv.
+   7. Iran winds down its economic ties with Ukraine — deliberate decoupling.
+   8. Answering Ukraine's outstretched hand, Iran and Kyiv talk their dispute back down to normal relations.
+The quarter's story centers on Iran. Opposite it: Ukraine.
+
+────── scenario 6 of 20 ──────
+The story:
+   1. Trading on its standing tie to China, Russia steps in to mediate between Israel and Beijing, reopening channels.
+   2. Through the channel Russia reopened, China steps back from confrontation with Israel.
+   3. Israel appeals publicly to China for support against Iran.
+   4. Israel levies targeted sanctions on China — measures aimed at elites, the trade left flowing.
+   5. Answering Israel's pressure on the record, China expels Israel's diplomats, closing the channels between them.
+   6. With Israel's sanctions biting, China rolls out targeted sanctions of its own on Israel.
+   7. With Israel's appeal for help on the record, China and Israel open direct talks.
+   8. Answering China's pressure on the record, Israel in turn expels Beijing's diplomats.
+   9. Winding down its own campaign, China and Israel talk again.
+The quarter's story centers on Israel. Opposite it: China. Beside it: Russia.
+
+────── scenario 7 of 20 ──────
+The story:
+   1. Trading on its standing tie to China, Russia steps in to mediate between Israel and Beijing, reopening channels.
+   2. Through the channel Russia reopened, Israel steps back from confrontation with China.
+   3. Standing with Iran, China expels Israel's diplomats, closing the channels between them.
+   4. China levies targeted sanctions on Israel — measures aimed at elites, the trade left flowing.
+   5. Israel appeals publicly to China for support against Iran.
+   6. Answering China's pressure on the record, Israel rolls out targeted sanctions of its own on Beijing.
+   7. With China's sanctions biting, Israel and Beijing open direct talks.
+   8. Answering Israel's pressure on the record, China lifts its sanctions on Israel.
+   9. With Israel's appeal for help on the record, China and Israel talk their dispute back down to normal relations.
+The quarter's story centers on China. Opposite it: Israel. Beside it: Russia.
+
+────── scenario 8 of 20 ──────
+The story:
+   1. Ukraine imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   2. With Israel a threat to both, China arms its partner Iran against Israel — security assistance without a treaty.
+   3. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   4. Iran appeals publicly to Ukraine for support against Israel.
+   5. Ukraine appeals publicly to Iran for support against Russia.
+   6. With Iran's appeal for help on the record, Ukraine and Tehran talk their dispute back down to normal relations.
+   7. In China's shared orbit, the United States and Iran in turn talk their dispute back down to normal relations.
+   8. On the strength of what the story has opened, Ukraine extends aid to Iran, drawing the two closer.
+   9. With Iran's forces massed, Israel imposes sanctions of its own on Tehran.
+The quarter's story centers on Iran. Opposite it: Ukraine.
+
+────── scenario 9 of 20 ──────
+The story:
+   1. Russia appeals publicly to Iran for support against Ukraine.
+   2. Iran appeals publicly to China for support against Israel.
+   3. With Iran's appeal for help on the record, China sends aid and support to Tehran.
+   4. With Russia's appeal for help on the record, Iran sends aid and support to Moscow.
+   5. Answering Iran's arming of Russia, Ukraine imposes sanctions on Tehran, biting into its economy and stoking popular discontent.
+   6. Iran turns to rebuilding at home.
+   7. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   8. Ukraine appeals publicly to Iran for support against Russia.
+   9. Iran appeals publicly to Ukraine for support against Israel.
+The quarter's story centers on Iran. Opposite it: Ukraine.
+
+────── scenario 10 of 20 ──────
+The story:
+   1. With interests of its own at stake in China, the United States steps in to mediate between Israel and Beijing, reopening channels.
+   2. Through the channel the United States reopened, China steps back from confrontation with Israel.
+   3. Israel appeals publicly to China for support against Iran.
+   4. Standing with Iran, China issues open threats against Israel — relations turn hostile and channels close.
+   5. China imposes sanctions on Israel, biting into its economy and stoking popular discontent.
+   6. Trading on its standing tie to China, this time Russia steps in between Beijing and Israel, reopening channels.
+   7. On the strength of what the story has opened, Israel extends aid to Russia, drawing the two closer.
+   8. Through the channel Russia reopened, China steps back from confrontation with Israel and lifts its sanctions; the public mood in Israel settles.
+The quarter's story centers on Israel. Opposite it: China. Beside it: Russia, the United States.
+
+────── scenario 11 of 20 ──────
+The story:
+   1. Ukraine expels Iran's diplomats, closing the channels between them.
+   2. Trading on its standing tie to Iran, China steps in to mediate between Ukraine and Tehran, reopening channels.
+   3. Through the channel China reopened, Ukraine steps back from confrontation with Iran.
+   4. Iran appeals publicly to Ukraine for support against Israel.
+   5. Ukraine appeals publicly to Iran for support against Russia.
+   6. With Iran's appeal for help on the record, Ukraine sends aid and support to Tehran.
+   7. Standing with China, Iran masses forces against Israel.
+   8. With Ukraine's appeal for help on the record, Iran and Kyiv talk their dispute back down to normal relations.
+The quarter's story centers on Iran. Opposite it: Ukraine. Beside it: China.
+
+────── scenario 12 of 20 ──────
+The story:
+   1. With Russia's sanctions biting, Ukraine steps back from confrontation with Moscow and lifts its sanctions.
+   2. Ukraine appeals publicly to China for support against Iran.
+   3. Answering Ukraine's outstretched hand, Russia and Kyiv talk their dispute back down to normal relations.
+   4. Ukraine appeals publicly to Russia for support against Iran.
+   5. With Ukraine's appeal for help on the record, China sends aid and support to Kyiv.
+   6. Ukraine imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   7. Answering Ukraine's pressure on the record, Iran answers with counter-sanctions on Kyiv — reciprocity on the record, little material bite.
+   8. Answering Iran's pressure on the record, Ukraine steps back from confrontation with Tehran and lifts its sanctions; the public mood in Tehran settles.
+   9. Iran appeals publicly to Ukraine for support against Israel.
+The quarter's story centers on Ukraine. Opposite it: Iran.
+
+────── scenario 13 of 20 ──────
+The story:
+   1. Hurting at home, Iran steps back from confrontation with Ukraine.
+   2. Ukraine appeals publicly to Iran for support against Russia.
+   3. Pressing its declared quarrel with Iran, the United States expels Tehran's diplomats, closing the channels between them.
+   4. Iran appeals publicly to Ukraine for support against Israel.
+   5. With Iran's appeal for help on the record, Ukraine and Tehran talk their dispute back down to normal relations.
+   6. With Ukraine's appeal for help on the record, Iran sends aid and support to Kyiv.
+   7. Israel imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   8. Trading on its standing tie to Iran, Ukraine steps in to mediate between Tehran and Israel, reopening channels.
+   9. Through the channel Ukraine reopened, Israel steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+The quarter's story centers on Iran. Opposite it: Israel.
+
+────── scenario 14 of 20 ──────
+The story:
+   1. Israel appeals publicly to the United States for support against Iran.
+   2. With the United States' sanctions biting, Iran issues open threats against Washington — relations turn hostile and channels close.
+   3. With interests of its own at stake in the United States, China steps in to mediate between Iran and Washington, reopening channels.
+   4. With Israel's appeal for help on the record, the United States sends aid and support to Israel.
+   5. Through the channel China reopened, the United States steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   6. Iran appeals publicly to the United States for support against Ukraine.
+   7. With Iran's appeal for help on the record, the United States sends aid and support to Tehran.
+   8. Iran appeals publicly to the United States for support against Israel.
+   9. With interests of its own at stake in Iran, this time the United States steps in between Tehran and Israel, reopening channels.
+The quarter's story centers on the United States.
+
+────── scenario 15 of 20 ──────
+The story:
+   1. Iran appeals publicly to Russia for support against Ukraine.
+   2. With Iran's appeal for help on the record, Russia sends aid and support to Tehran.
+   3. Iran appeals publicly to China for support against Ukraine.
+   4. Iran appeals publicly to Russia for support against Israel.
+   5. With Israel a threat to both, China arms its partner Iran against Israel — security assistance without a treaty.
+   6. Winding down its own campaign, China sends aid and support to Iran.
+   7. With Ukraine a threat to both, Russia sends aid and support to Iran.
+   8. With Iran's forces massed, Israel imposes sanctions on Tehran, biting into its economy and stoking popular discontent.
+   9. Iran stands down the forces it had massed against Israel.
+The quarter's story centers on Iran. Opposite it: Israel. Beside it: China.
+
+────── scenario 16 of 20 ──────
+The story:
+   1. With Russia's sanctions biting, Ukraine steps back from confrontation with Moscow and lifts its sanctions.
+   2. Pressing its declared quarrel with Russia, Ukraine issues open threats against Moscow — relations turn hostile and channels close.
+   3. With interests of its own at stake in Russia, China steps in to mediate between Moscow and Ukraine, reopening channels.
+   4. Through the channel China reopened, Russia steps back from confrontation with Ukraine and lifts its sanctions.
+   5. Ukraine appeals publicly to Russia for support against Iran.
+   6. With Ukraine's appeal for help on the record, Russia and Kyiv talk their dispute back down to normal relations.
+   7. Answering Russia's outstretched hand, Ukraine extends aid to Moscow, drawing the two closer.
+The quarter's story centers on Russia. Opposite it: Ukraine. Beside it: China.
+
+────── scenario 17 of 20 ──────
+The story:
+   1. Iran appeals publicly to Russia for support against Israel.
+   2. With Iran's appeal for help on the record, Russia sends aid and support to Tehran.
+   3. In the United States' shared orbit, China extends aid to Ukraine, drawing the two closer.
+   4. Israel imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+   5. Ukraine imposes sanctions of its own on Iran.
+   6. Winding down its own campaign, Ukraine steps back from confrontation with Iran and lifts its sanctions; the public mood in Tehran settles.
+   7. Iran appeals publicly to Ukraine for support against Israel.
+   8. Answering Ukraine's outstretched hand, Iran and Kyiv talk their dispute back down to normal relations.
+The quarter's story centers on Iran. Opposite it: Israel, Ukraine.
+
+────── scenario 18 of 20 ──────
+The story:
+   1. Hurting at home, Iran steps back from confrontation with Ukraine.
+   2. Iran appeals publicly to China for support against Israel.
+   3. Iran appeals publicly to Ukraine for support against Israel.
+   4. With Iran's appeal for help on the record, Ukraine sends aid and support to Tehran.
+   5. Iran appeals publicly to Ukraine for support against Israel.
+   6. Iran turns to rebuilding at home.
+   7. Ukraine appeals publicly to Iran for support against Russia.
+   8. With Ukraine's appeal for help on the record, Iran sends aid and support to Kyiv.
+   9. Israel imposes sanctions on Iran, biting into its economy and stoking popular discontent.
+The quarter's story centers on Iran. Opposite it: Israel.
+
+────── scenario 19 of 20 ──────
+The story:
+   1. With Ukraine's sanctions biting, Russia and Kyiv clash along their border — a skirmish, short of open war.
+   2. Its own street restive, Iran imposes sanctions on Ukraine, biting into its economy and stoking popular discontent.
+   3. Answering Russia's pressure on the record, Ukraine expels Moscow's diplomats, closing the channels between them.
+   4. Winding down its own campaign, Iran steps back from confrontation with Ukraine and lifts its sanctions; the public mood in Kyiv settles.
+   5. Answering Iran's outstretched hand, Ukraine and Tehran talk their dispute back down to normal relations.
+   6. Answering Ukraine's outstretched hand, Iran extends aid to Kyiv, drawing the two closer.
+   7. With interests of its own at stake in Russia, Iran steps in to mediate between Moscow and Ukraine, reopening channels.
+   8. Through the channel Iran reopened, Ukraine steps back from confrontation with Russia and lifts its sanctions.
+The quarter's story centers on Ukraine. Opposite it: Iran, Russia.
+
+────── scenario 20 of 20 ──────
+The story:
+   1. Hurting at home, Iran steps back from confrontation with Ukraine.
+   2. Ukraine issues open threats against Iran — relations turn hostile and channels close.
+   3. Answering Ukraine's pressure on the record, Iran strikes Kyiv from the shadows — sabotage below the threshold of war, never avowed.
+   4. Answering Iran's pressure on the record, Ukraine masses forces against Tehran.
+   5. Trading on its standing tie to Iran, China steps in to mediate between Tehran and Ukraine, reopening channels.
+   6. Ukraine stands down the forces it had massed against Iran.
+The quarter's story centers on Ukraine. Opposite it: Iran. Beside it: China.
+
+How they differ:
+  ┌──────────┬───────────────┬───────────────────────────┬────────────┬──────────────────────────────────────────┐
+  │ Scenario │ protagonist   │ focal_terminal_relation   │ antagonist │ third_party_entry                        │
+  ├──────────┼───────────────┼───────────────────────────┼────────────┼──────────────────────────────────────────┤
+  │ 1        │ iran          │ hostile(iran, ukraine)    │ israel     │ diplomatic(china, iran, ukraine)         │
+  │ 2        │ iran          │ hostile(iran, israel)     │ israel     │ material(united-states, israel)          │
+  │ 3        │ israel        │ talks(israel, china)      │ china      │ diplomatic(russia, israel, china)        │
+  │ 4        │ iran          │ tense(iran, ukraine)      │ israel     │ diplomatic(russia, iran, ukraine)        │
+  │ 5        │ iran          │ talks(iran, ukraine)      │ ukraine    │ none                                     │
+  │ 6        │ israel        │ tense(israel, china)      │ china      │ diplomatic(russia, israel, china)        │
+  │ 7        │ china         │ talks(china, israel)      │ israel     │ diplomatic(russia, china, israel)        │
+  │ 8        │ iran          │ partners(iran, ukraine)   │ ukraine    │ material(china, iran)                    │
+  │ 9        │ iran          │ tense(iran, ukraine)      │ ukraine    │ none                                     │
+  │ 10       │ israel        │ tense(israel, china)      │ china      │ diplomatic(united-states, israel, china) │
+  │ 11       │ iran          │ partners(iran, ukraine)   │ ukraine    │ diplomatic(china, iran, ukraine)         │
+  │ 12       │ ukraine       │ tense(ukraine, iran)      │ iran       │ none                                     │
+  │ 13       │ iran          │ tense(iran, israel)       │ israel     │ diplomatic(ukraine, iran, israel)        │
+  │ 14       │ united-states │ ·                         │ ·          │ ·                                        │
+  │ 15       │ iran          │ hostile(iran, israel)     │ israel     │ material(china, iran)                    │
+  │ 16       │ russia        │ partners(russia, ukraine) │ ukraine    │ diplomatic(china, russia, ukraine)       │
+  │ 17       │ iran          │ hostile(iran, ukraine)    │ israel     │ none                                     │
+  │ 18       │ iran          │ hostile(iran, israel)     │ israel     │ none                                     │
+  │ 19       │ ukraine       │ tense(ukraine, russia)    │ iran       │ diplomatic(iran, ukraine, russia)        │
+  │ 20       │ ukraine       │ hostile(ukraine, iran)    │ iran       │ diplomatic(china, ukraine, iran)         │
+  └──────────┴───────────────┴───────────────────────────┴────────────┴──────────────────────────────────────────┘

@@ -29,7 +29,7 @@ dependencies = [
     # occurs choice rule in core.lp and the constant-delta numEffect
     # rule in numeric.lp — the latter present only when the task
     # selects the numeric layer.
-    "aspplanners @ git+https://github.com/MFaisalZaki/ASPPlanners.git@2c03a14e4b3968fc25704d56866a581d0be85036",
+    "aspplanners @ git+https://github.com/MFaisalZaki/ASPPlanners.git",
 ]
 
 [tool.setuptools.packages.find]

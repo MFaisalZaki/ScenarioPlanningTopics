@@ -140,6 +140,17 @@
 %%                          domain's own record. Unlisted classes pay
 %%                          the engine's default: "forgot", never
 %%                          "free".
+%%   rarityOn(Class,A,B,W)  the same base rate priced ON THE PAIR, for
+%%                          domains whose record is per-dyad. Where it
+%%                          is defined it OVERRIDES rarity/2 for any
+%%                          beat whose LEADING arguments are (A,B) --
+%%                          2-, 3- and 4-arg alike -- so a class that
+%%                          is routine between these two is not charged
+%%                          as though it were routine everywhere. Omit
+%%                          it for a class whose first two arguments
+%%                          are not its acting pair. Optional: leave it
+%%                          undefined and rarity/2 alone prices every
+%%                          beat, as it always did.
 %%
 #defined gateWeight/2.
 #defined driven/3.
@@ -148,6 +159,7 @@
 #defined symmetricClass/1.
 #defined brokerSymClass/1.
 #defined rarity/2.
+#defined rarityOn/4.
 
 %% ========================================================================
 %% The abduction license -- the engine owns the mechanism (at most one

@@ -174,6 +174,29 @@ brokerSymClass("mediate"). brokerSymClass("mediate_conflict").
 rarity(N, W+D) :- observable(N, R, _), rootRate(R, W), severity(N, D).
 rarity(N, W)   :- observable(N, R, _), rootRate(R, W), not severity(N, _).
 
+% the SAME price, read off the pair's own record instead of the
+% archive's (rootRateOn/4, priced by the grounder against what the
+% board's split predicts for a dyad of that size). The engine prefers
+% it for any beat whose leading arguments are the acting pair, so a
+% strike between two powers who trade fire every week is charged as the
+% routine it is, while the same strike between two who never have stays
+% expensive.
+%
+% OFF by default (dyad_rarity=0): rarityOn/4 is then empty and every
+% beat pays the archive-wide rarity/2, which is the pricing every
+% result before this switch was generated under. Turn it on with
+% -c dyad_rarity=1.
+% dyadExempt classes are skipped: their first two arguments are not an
+% (actor, target) pair, so the pair the engine would join on is not the
+% pair the record would price.
+#const dyad_rarity = 0.
+rarityOn(N, A, B, W+D) :- dyad_rarity = 1, observable(N, R, _),
+                          not dyadExempt(N),
+                          rootRateOn(R, A, B, W), severity(N, D).
+rarityOn(N, A, B, W)   :- dyad_rarity = 1, observable(N, R, _),
+                          not dyadExempt(N),
+                          rootRateOn(R, A, B, W), not severity(N, _).
+
 %% ---- the abduction menu (the mechanism is the engine's) ----------------
 % the analyst may posit ONE unobservable premise; the engine owns the
 % at-most-one choice, the necessity minimize and the coverage floor.
