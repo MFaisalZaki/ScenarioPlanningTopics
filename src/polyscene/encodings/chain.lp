@@ -26,6 +26,13 @@
 %% (deeper chains, fewer episodic charges), deliberately not made in
 %% passing.
 
+% the numeric planner layer is loaded per task; a boolean-only topic
+% has none of these and the rules reading them must go quiet
+#defined numEffect/3.
+#defined numAssign/3.
+#defined numVariable/1.
+#defined numPrecondition/4.
+
 %% ========================================================================
 #program base.
 
