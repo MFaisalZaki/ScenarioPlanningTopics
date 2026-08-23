@@ -38,6 +38,10 @@
 %% Reads planner predicates (occurs/2, numEffect/3, holds/3) and the
 %% interface (numBound/3).
 
+% the numeric planner layer is loaded per task; a boolean-only topic
+% has none of these and the rules reading them must go quiet
+#defined numEffect/3.
+
 %% ========================================================================
 #program base.
 

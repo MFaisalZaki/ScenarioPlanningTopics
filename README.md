@@ -37,6 +37,12 @@ print(stories.narrate())                     # under the story tiers, many
 ```
 src/polyscene/          the engine
   encodings/*.lp        the engine itself — 14 rule groups
+  encodings-v2/*.lp     the second generation (its README): table-driven
+                        worlds, the driver bus, the opt-in packs
+  encodings-v3/*.lp     the third generation (its README): v2 plus the
+                        foresight instruments borrowed from CSF's
+                        "Thinking About Tomorrow" (backcasting anchors,
+                        wind-tunnel pins, signposts, wild-card knobs)
   engine.py             ScenarioEngine: compile → load → ground → solve,
                         once per telling under a spread
   topic.py              the Topic ABC — the extension point, and

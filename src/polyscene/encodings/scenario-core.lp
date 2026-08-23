@@ -12,6 +12,12 @@
 %% facts (variable/1, initialState/2, numVariable/1, numEffect/3,
 %% numAssign/3). Depends on tuning.lp (min_len).
 
+% the numeric planner layer is loaded per task; a boolean-only topic
+% has none of these and the rules reading them must go quiet
+#defined numEffect/3.
+#defined numAssign/3.
+#defined numVariable/1.
+
 %% ========================================================================
 #program base.
 

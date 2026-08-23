@@ -47,6 +47,14 @@ class Scenario:
         # chosen axis; empty when the topic named no spread
         self.behaviour = [s for s in self.shown if s.match('behaviour', 2)]
 
+        # the telling in the solver's own vocabulary: the grounded
+        # occurs/2 atoms in story order (scenario-core.lp's `#show
+        # occurs/2.`) — for callers that steer the control (bans,
+        # assumptions, seed externals), where the atoms must be the
+        # solver's own, never respelled from the plan
+        self.occurs = sorted((s for s in self.shown if s.match('occurs', 2)),
+                             key=lambda s: s.arguments[1].number)
+
         # the implausibility charges, for the ledger: every
         # (family, reason, beat, weight) the story paid
         self.charges = sorted(

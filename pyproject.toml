@@ -37,5 +37,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 # the engine itself ships with the package: without encodings/*.lp there is
-# no engine, only a driver
-polyscene = ["encodings/*.lp"]
+# no engine, only a driver — and every generation ships, since selecting
+# one is a one-line ENCODINGS_DIR subclass
+polyscene = ["encodings/*.lp", "encodings-v2/*.lp", "encodings-v3/*.lp"]
