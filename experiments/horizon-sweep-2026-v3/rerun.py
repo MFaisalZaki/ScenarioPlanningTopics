@@ -114,14 +114,23 @@ def digest(syms, cost, proven, seconds, rnd):
         elif s.match('signpost', 1):
             rec['signposts'].append(s.arguments[0].number)
         elif s.match('behaviour', 2):
-            rec['behaviour'][str(s.arguments[0])] = value(s.arguments[1])
+            rec['behaviour'].setdefault(str(s.arguments[0]), []).append(
+                value(s.arguments[1]))
         elif s.match('feature', 2):
-            rec['features'][str(s.arguments[0])] = value(s.arguments[1])
+            rec['features'].setdefault(str(s.arguments[0]), []).append(
+                value(s.arguments[1]))
         elif s.match('implausibility', 4):
             charges.append({'family': str(s.arguments[0]),
                             'reason': str(s.arguments[1]),
                             'beat': s.arguments[2].number,
                             'weight': s.arguments[3].number})
+    # a multi-valued axis (a telling with two antagonists) keeps every
+    # value: scalars stay scalars, plural axes become sorted lists --
+    # the ban always used the full atom set, this keeps the LEDGER as
+    # honest as the ban (the v1 protocol's dict collapsed them)
+    for d in (rec['behaviour'], rec['features']):
+        for a, vs in d.items():
+            d[a] = vs[0] if len(vs) == 1 else sorted(vs, key=str)
     for t in sorted(beats):
         beats[t]['drivenBy'] = sorted(driven.get(t, []))
         rec['beats'].append(beats[t])

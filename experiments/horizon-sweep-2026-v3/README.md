@@ -57,3 +57,11 @@ settle.
     sh run.sh                       # all horizons, serial
     HORIZONS="5" sh run.sh          # one horizon
     BUDGET=900 sh run.sh            # a bigger machine
+
+One format note: the h5–h7 ledgers were produced before a reporting
+fix — a multi-valued spread axis (a telling with two antagonists)
+collapses to one value in their `behaviour`/`features` maps, though the
+full set is in each scenario's `antagonists` field and the ban always
+used the full atom set (h5's rank-3/rank-19 pair, distinct only in the
+second antagonist, is the one place it shows). From h8 on, plural axes
+are kept as sorted lists.
