@@ -205,13 +205,22 @@ class ScenarioSet:
     exists.
     """
 
-    def __init__(self, scenarios, spread=()):
+    def __init__(self, scenarios, spread=(), exhausted=False):
         """`spread` is the axes the run asked its tellings to differ on
         (Topic.spread) — the table marks them, since an axis that was
         asked for and an axis that merely happened to vary are not the
-        same claim."""
+        same claim.
+
+        `exhausted` says the enumeration ran the pool dry rather than
+        stopping for any other reason, and it is a PROOF: the engine
+        sets it only on the solver's own UNSAT, never on a budget that
+        expired before a round's first model. The distinction is the
+        whole value of the field — a caller reading a short set needs
+        to know whether there was nothing left to tell or merely no
+        time to tell it, and only one of those is an answer."""
         self.scenarios = list(scenarios)
         self.spread = tuple(spread)
+        self.exhausted = bool(exhausted)
 
     # --- the sequence -----------------------------------------------------
 
@@ -226,7 +235,8 @@ class ScenarioSet:
 
     def __repr__(self):
         spread = ', '.join(self.spread) or 'no spread'
-        return f'<ScenarioSet: {len(self)} scenario(s), {spread}>'
+        dry = ', pool dry' if self.exhausted else ''
+        return f'<ScenarioSet: {len(self)} scenario(s), {spread}{dry}>'
 
     # --- the diversity ----------------------------------------------------
 

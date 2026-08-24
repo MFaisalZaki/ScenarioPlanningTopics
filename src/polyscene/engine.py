@@ -14,6 +14,7 @@ constant. Everything world-shaped arrives through the Topic.
 """
 
 import os
+import time
 import warnings
 
 import clingo
@@ -46,6 +47,12 @@ class ScenarioEngine:
         without a second engine. Leave empty for the engine's
         reproducible defaults."""
         self.topic = topic
+        # every ban this control carries, keyed by what it forbids so a
+        # re-ban is a no-op (the fork walk re-bans its seed on every
+        # call). The value is a retractable ban's guard literal, None
+        # where the ban is permanent
+        self._banned = {}
+        self._ban_serial = 0
         self._compile(topic.ground(), horizon, solver_args)
 
     # --- the encoding -----------------------------------------------------
@@ -235,6 +242,114 @@ class ScenarioEngine:
             self.ctl.assign_external(e, True)
 
     # --- solving ----------------------------------------------------------
+    #
+    # Two enumerations, one control, one pair of primitives. `outcome()`
+    # asks for the run's stories; `forks()` asks for the stories that
+    # fork one ALREADY TOLD. Both are ban-and-re-solve — take a model,
+    # forbid whatever would make the next one the same story, solve
+    # again — and both are budgeted per round. So the primitives (a
+    # budgeted round, a ban) live here once, and each loop keeps only
+    # what is genuinely its own policy.
+
+    def _round(self, budget):
+        """One budgeted solve. Returns (scenario, in_time, result): the
+        round's incumbent — None if the round found nothing — whether
+        the search finished inside `budget`, and clingo's own result.
+
+        `in_time` doubles as the optimality proof: the model-level flag
+        is always False, because on_model fires when an improving model
+        is FOUND and the proof runs after it, so a round that finished
+        within budget is itself the proof. And `result.unsatisfiable`
+        is the only honest evidence that a pool is dry — a cancelled
+        search that found nothing proves nothing."""
+        best = None
+
+        def _collect(m):
+            nonlocal best
+            best = self.topic.scenario_class(
+                self.task, self.planner._extract_plan(m.symbols(shown=True)),
+                m, horizon=self.horizon,
+                cost=list(m.cost))
+
+        with self.ctl.solve(on_model=_collect, async_=True) as handle:
+            in_time = handle.wait(budget)
+            if not in_time:
+                handle.cancel()
+            result = handle.get()
+        if best is not None:
+            best.optimality_proven = in_time
+        return best, in_time, result
+
+    def _ban(self, atoms, close_at=None, persist=True):
+        """Forbid this set of shown atoms from ever holding together
+        again: an integrity constraint added straight to the control's
+        backend, so it stands over every later round of every later
+        solve on this engine.
+
+        `close_at` closes the body with `not acted(N)`. A telling's
+        `occurs` set needs it — without it the constraint would also
+        ban every LONGER telling that merely begins with these beats,
+        which is a different story. A behaviour fingerprint does not:
+        it is the whole telling's coordinates already.
+
+        `persist` is the policy question a caller owns. True is
+        permanent, which is what run-wide novelty means — a telling
+        banned once stays banned everywhere, for the life of the
+        engine. False guards the constraint with an external, so
+        `_lift()` can take it back off and the ban lasts only as long
+        as the enumeration that wanted it.
+
+        Idempotent: a ban the control already carries is not added
+        twice. Returns a retractable ban's guard literal (None for a
+        permanent one) — `_lift()` takes those guards."""
+        if not atoms:
+            return None
+        key = (tuple(map(str, atoms)), close_at, persist)
+        if key in self._banned:
+            return self._banned[key]
+
+        guard = None
+        with self.ctl.backend() as backend:
+            body = [backend.add_atom(s) for s in atoms]
+            if close_at is not None:
+                body.append(-backend.add_atom(
+                    clingo.Function('acted', [clingo.Number(close_at)])))
+            if not persist:
+                # the switch rides IN the body: true, the constraint
+                # bites; assigned false, the rule can never fire and the
+                # ban is off. A backend rule cannot be retracted, which
+                # is exactly why the switch has to be an atom.
+                guard = backend.add_atom(clingo.Function(
+                    'banHeld', [clingo.Number(self._ban_serial)]))
+                self._ban_serial += 1
+                backend.add_external(guard, clingo.TruthValue.True_)
+                body.append(guard)
+            backend.add_rule([], body)
+
+        self._banned[key] = guard
+        return guard
+
+    def _ban_telling(self, occurs, persist=True):
+        """Ban a telling by its exact beats — `_ban` with the closing
+        `not acted(n+1)` worked out from the last beat, and dropped at
+        the horizon, where there is no further step to deny."""
+        if not occurs:
+            return None
+        n = occurs[-1].arguments[1].number
+        return self._ban(occurs, persist=persist,
+                         close_at=(n + 1 if n < self.horizon else None))
+
+    def _lift(self, guards):
+        """Take back the retractable bans `guards` names, and forget
+        them — so the same telling can be banned again later instead of
+        being silently skipped as one the control already carries."""
+        guards = {g for g in guards if g is not None}
+        if not guards:
+            return
+        for guard in guards:
+            self.ctl.assign_external(guard, False)
+        self._banned = {key: g for key, g in self._banned.items()
+                        if g not in guards}
 
     def outcome(self, budget=None, k=1):
         """Generate the run's ScenarioSet: one telling, or — when the
@@ -250,37 +365,160 @@ class ScenarioEngine:
         budget cuts short keeps its incumbent (optimality_proven
         False) and the enumeration moves on: under a spread the ask
         is distinctness, and an admissible unproven telling still
-        answers it."""
+        answers it.
+
+        The set's `.exhausted` says whether the spread was enumerated
+        to the end, and it is PROVEN: True only on the solver's own
+        UNSAT, never on a budget that ran out — and never for a run
+        with no spread, which stops after one story with the pool
+        untouched."""
         k = k or None
         self.ctl.assign_external(clingo.Function('query', [clingo.Number(self.horizon)]), True)
 
-        found = []
+        found, exhausted = [], False
         while k is None or len(found) < k:
-            best = None   # the round's incumbent; only IT counts toward k
-            def _collect(m):
-                nonlocal best
-                best = self.topic.scenario_class(
-                    self.task, self.planner._extract_plan(m.symbols(shown=True)),
-                    m, horizon=self.horizon,
-                    cost=list(m.cost))
-
-            with self.ctl.solve(on_model=_collect, async_=True) as handle:
-                in_time = handle.wait(budget)
-                if not in_time:
-                    handle.cancel()
-
+            best, _, result = self._round(budget)
             if best is None:
-                break   # UNSAT (every admissible behaviour is told), or
-                        # the budget ran out before this round's first model
-            # the model-level flag is always False here: on_model fires when
-            # an improving model is FOUND, the proof runs after it. A round
-            # that finished within budget is itself the proof
-            best.optimality_proven = in_time
+                # every admissible behaviour is told (UNSAT), or the
+                # budget ran out before this round's first model — and
+                # only the first of those proves the pool dry
+                exhausted = bool(result.unsatisfiable)
+                break
             found.append(best)
             if not best.behaviour:
                 break   # no spread: nothing to ban, nothing to enumerate
-            with self.ctl.backend() as backend:
-                backend.add_rule([], [backend.add_atom(s) for s in best.behaviour])
+            self._ban(best.behaviour)
 
         return ScenarioSet(sorted(found, key=lambda s: s.cost)[:k],
-                           spread=self.topic.spread)
+                           spread=self.topic.spread, exhausted=exhausted)
+
+    def forks(self, scenario, budget=None, k=1, ban_seed=True,
+              exact_fallback=True, persist=True, progress=None):
+        """Enumerate up to `k` tellings that FORK `scenario` — each
+        retelling it as far as a genuinely different story allows, and
+        diverging there.
+
+        `outcome()` enumerates by ban-and-re-solve, which promises
+        distinct fingerprints and nothing about shared states: two
+        tellings can part at beat one and never stand in the same state
+        again. A rewind game needs the opposite promise — every telling
+        out of a fork has lived the same prefix — and this is it.
+
+        The SOLVER picks each cut. The seed travels as `seedBeat(A, t)`
+        externals, raised for this enumeration and lowered after (false
+        is inert, so a solve with no seed raised behaves exactly as it
+        did before); a topic that wants deep cuts reads them and bids
+        the agreement depth above the engine's own stack — see the
+        `seedBeat/2` seam in `encodings/interface.lp`, and
+        `topics/winedark/winedark.lp` for a worked retell block. A
+        topic that declares no such external gets a WARNING and plain
+        seeded ban-and-re-solve, because that degradation is otherwise
+        silent.
+
+        What counts as DIFFERENT is not decided here: it is the run's
+        own diversity contract. Under a spread a fork must differ from
+        the seed on a raised axis — raise a fate axis for a new ending,
+        an arc axis for the same ending reached differently — and with
+        no spread raised, `exact_fallback` falls back to the exact
+        telling. Ban-and-re-solve then sweeps a seed's forks deepest
+        cut first.
+
+        Three policies the caller owns, defaulted to what a rewind game
+        wants:
+
+          ban_seed        ban the seed itself on entry, so a "fork" is
+                          never the seed told back
+          exact_fallback  with no spread raised, count a new EXACT
+                          telling as a new story (False: no spread,
+                          nothing to enumerate — one fork and stop,
+                          which is `outcome()`'s own policy)
+          persist         keep every ban for the life of the engine,
+                          which is what run-wide novelty means: a
+                          future told at one cut stays told at every
+                          other. False scopes them to this call
+
+        `budget` is seconds of solving PER ROUND, as in `outcome()`; a
+        round the budget cuts short keeps its incumbent unproven.
+        `progress` is an optional callable taking one line of text,
+        called per round — a long enumeration is otherwise silent.
+
+        Returns a ScenarioSet — short of `k`, or empty, when the pool
+        runs dry — whose `.exhausted` is True only on the solver's own
+        UNSAT proof. That emptiness is an ANSWER, not an error: a cut
+        with no untold future is a state a rewind game must show."""
+        say = progress if progress is not None else (lambda text: None)
+
+        # a seed the program cannot read is not a fork, it is
+        # ban-and-re-solve with extra steps — and nothing downstream
+        # could tell the difference, so it is said here
+        if next(iter(self.ctl.symbolic_atoms.by_signature('seedBeat', 2)),
+                None) is None:
+            warnings.warn(
+                f'topic {self.topic.name!r} declares no seedBeat/2 external, '
+                f'so forks() has no way to hand it the seed: the cut is not '
+                f'chosen and these are distinct tellings rather than forks. '
+                f'See the seedBeat/2 seam in encodings/interface.lp.',
+                stacklevel=2)
+
+        held = []
+        if ban_seed:
+            held.append(self._ban_telling(scenario.occurs, persist=persist))
+            if scenario.behaviour:
+                held.append(self._ban(scenario.behaviour, persist=persist))
+
+        seed = [clingo.Function('seedBeat', list(s.arguments))
+                for s in scenario.occurs]
+        for external in seed:
+            self.ctl.assign_external(external, True)
+        try:
+            return self._fork_rounds(budget, k, exact_fallback, persist,
+                                     held, say)
+        finally:
+            for external in seed:
+                self.ctl.assign_external(external, False)
+            self._lift(held)
+
+    def _fork_rounds(self, budget, k, exact_fallback, persist, held, say):
+        """forks()'s own ban-and-re-solve loop, run with the seed
+        raised. Every ban it adds joins `held`, so a non-persistent
+        enumeration can hand them all back on the way out."""
+        k = k or 1
+        self.ctl.assign_external(
+            clingo.Function('query', [clingo.Number(self.horizon)]), True)
+
+        found, exhausted = [], False
+        while len(found) < k:
+            say(f'    round {len(found) + 1}/{k}: solving'
+                + (f' (budget {budget:g}s)' if budget else '') + '...')
+            t0 = time.monotonic()
+            best, in_time, result = self._round(budget)
+            dt = time.monotonic() - t0
+
+            if best is None:
+                # no model: the pool is dry only if the solver PROVED
+                # it — a cancelled search that found nothing proves
+                # nothing, and must not read as an exhausted cut
+                exhausted = bool(result.unsatisfiable)
+                say(f'    round {len(found) + 1}/{k}: '
+                    + ('pool proven dry (UNSAT)' if exhausted
+                       else 'budget ran out before a first telling')
+                    + f' after {dt:.1f}s')
+                break
+            say(f'    round {len(found) + 1}/{k}: telling in {dt:.1f}s '
+                f'({len(best.plan.actions)} beats, '
+                + ('optimum proven' if in_time else 'unproven — budget cut it')
+                + ')')
+            found.append(best)
+
+            # distinctness for the next round, mirroring outcome(): the
+            # spread fingerprint when there is one — else the exact
+            # telling, where the caller counts that as a new story
+            if best.behaviour:
+                held.append(self._ban(best.behaviour, persist=persist))
+            elif exact_fallback:
+                held.append(self._ban_telling(best.occurs, persist=persist))
+            else:
+                break   # no spread, no fallback: nothing to enumerate
+
+        return ScenarioSet(sorted(found, key=lambda s: s.cost),
+                           spread=self.topic.spread, exhausted=exhausted)

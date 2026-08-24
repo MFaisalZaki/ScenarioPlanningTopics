@@ -49,36 +49,40 @@ src/polyscene/          the engine
                         Topic.check(), the seam's own sanity check
   scenario.py           Scenario, the engine's half of the model digest,
                         and ScenarioSet, a run's tellings read together
-examples/
-  toy/                  three firms, seven moves — the genericity proof
-  cameo/                the same shape at full size: last week's news, via GDELT
-  macrofin/             a second full-size world: a funding squeeze,
-                        grounded in live BIS and World Bank series
-                        as of a chosen quarter
-  outbreak/             a third: an epidemic and the response to it, on the
-                        OxCGRT and WHO PHSM instruments, grounded in a
-                        case series and WHO Disease Outbreak News
-                        as of a chosen date
+  weave.py              a run's tellings read as ONE story graph: every
+                        stretch of world two of them share, and every
+                        place different pasts re-converge on one board
+topics/
+  cameo/                last week's news as a story of the window, via GDELT
+  winedark/             Homer's Odyssey as a SPACE of stories: the same
+                        past, a different future, cut where the solver
+                        chooses — the topic that grew forks() and the weave
 ```
 
 ## Try it
 
 ```sh
 ./setup.sh                              # venv + polyscene (editable, with deps)
-venv/bin/python examples/toy/main.py    # no network, no cache — runs in seconds
 ```
 
-The toy world is the fastest way to see the engine work end to end. For
-the real thing, [`examples/cameo/`](examples/cameo/) grounds a week of
-GDELT:
+Two topics ship in the tree. [`topics/cameo/`](topics/cameo/) grounds a
+week of GDELT and tells the story of that window:
 
 ```sh
-venv/bin/python examples/cameo/main.py --gdelt USA CHN RUS UKR POL BLR
+venv/bin/python topics/cameo/main.py --gdelt USA CHN RUS UKR POL BLR
+```
+
+[`topics/winedark/`](topics/winedark/) asks the other question — not
+*the* story but the SPACE of them. It needs no network at all: the
+world is authored, so a fork tree grows in seconds.
+
+```sh
+venv/bin/python topics/winedark/main.py --horizon 6 --forks 3
 ```
 
 To see what a topic actually costs to build — what the engine supplies
 and what geopolitics had to write itself — read
-[`examples/cameo/TUTORIAL.md`](examples/cameo/TUTORIAL.md), which walks
+[`topics/cameo/TUTORIAL.md`](topics/cameo/TUTORIAL.md), which walks
 one real run end to end. Then
 [`examples/macrofin/TUTORIAL.md`](examples/macrofin/TUTORIAL.md) does the
 same for a *second* full-size world, and answers the sharper question:
@@ -133,7 +137,7 @@ turns it into a gate:
 ```sh
 # any topic, any invocation; the check runs before the task is compiled,
 # so this costs a ground() and exits non-zero on the first dead citation
-venv/bin/python -W error::UserWarning examples/macrofin/main.py --horizon 1
+venv/bin/python -W error::UserWarning topics/winedark/main.py --horizon 1
 ```
 
 The contract is declared in `src/polyscene/encodings/interface.lp`,
@@ -214,6 +218,31 @@ best story that differs on the axes you asked about*, not an unranked
 one: the objectives never stand down, they simply run out of ways to
 tell the same shape twice. Without a spread there is no fingerprint to
 ban, and a run is one round and one story.
+
+**Asking for a fork asks the other question.** `outcome()` promises
+distinct tellings and nothing about shared states: two of them may part
+at beat one and never stand in the same state again. Where the question
+is instead *what else could have happened from here*,
+`engine.forks(seed, k=…)` gives the opposite promise — every telling
+out of a fork has lived the same prefix — and the SOLVER picks the cut.
+The seed travels as `seedBeat/2` externals (raised for one enumeration,
+lowered after; false is inert, so an unforked solve is the solve it
+always was), and a topic that wants deep cuts reads them and bids the
+agreement depth above the engine's own stack. What counts as a
+different story is not re-decided: it is the same diversity contract,
+the spread fingerprint, banned on entry. Three choices a rewind game
+made are parameters rather than law — whether bans persist beyond the
+call, whether the seed is banned on entry, and whether a new exact
+telling counts as a new story where no spread is raised.
+
+Read a run's tellings together and they are one **weave**:
+`shared_prefixes` names every stretch of world two of them share, and
+`graph` merges them into a single story graph where re-converging
+suffixes fold into one node — so a node with two incoming edges is
+different pasts standing on one board with one future, which the prefix
+map structurally cannot see. Both read nothing but plans against a
+task. [`topics/winedark/`](topics/winedark/) is where they grew and
+what keeps them honest.
 
 `engine.lp_program` is the complete program as text, directly runnable —
 `clingo <dump>.lp` reproduces the driver's story exactly — and it carries
@@ -297,12 +326,11 @@ Most changes touch one layer.
 
 **A new world** — write a `Topic`: a PDDL domain, a `.lp` file of rules,
 `ground()` and `facts()`. Nothing in `src/polyscene/` changes. See
-[`examples/toy/`](examples/toy/) for a small worked one,
-[`examples/cameo/`](examples/cameo/) for the same shape at full size, and
-[`examples/macrofin/`](examples/macrofin/) and
-[`examples/outbreak/`](examples/outbreak/) for two more full-size worlds —
-which are also the evidence for the genericity claim, since both were
-built against the engine without changing a line of it.
+[`topics/cameo/`](topics/cameo/) for one full-size world and
+[`topics/winedark/`](topics/winedark/) for a second — which is also the
+evidence for the genericity claim, since it was built against the
+engine without changing a line of it, and asks a question (the space of
+stories, not the story) the engine was not designed around.
 
 **A different standing question** — each objective lives in the module
 that owns its concern: `roles.lp` (@4 depth, @3 the spine),

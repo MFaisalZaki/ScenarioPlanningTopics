@@ -271,6 +271,38 @@
 #defined posit/1.         % abduction.lp
 #defined roleClash/2.     % roles.lp
 
+%% ========================================================================
+%% The forking seam -- supplied by the DRIVER, not by an encoding.
+%%
+%% `ScenarioEngine.forks(seed, ...)` hands a told story back to the
+%% solver so it can pick where to fork it, and the story travels as
+%% externals:
+%%
+%%   seedBeat(A, t)
+%%     beat A was told at t in the story being forked. Raised for one
+%%     enumeration and lowered after; FALSE IS INERT, so a solve with
+%%     no seed raised is exactly the solve it always was.
+%%
+%% Reading them is a topic's choice, and it is what buys a deep cut. A
+%% topic that wants solver-chosen cuts derives agreement prefix-shaped
+%% (agree(t) :- agree(t-1), seedBeat(A,t), occurs(A,t)) and bids its
+%% depth ABOVE the engine's own stack -- the engine tops out at @4, so
+%% @5 says "retell as much of the seed as a genuinely different story
+%% allows" without ever outranking a story judgement. WHAT COUNTS as
+%% different is not decided here either: it is the run's own diversity
+%% contract, the spread fingerprint the driver bans on entry. See
+%% topics/winedark/winedark.lp for a worked retell block.
+%%
+%% Declared here rather than raised here: an `#external` in this file
+%% would ground one atom per ground action per step for EVERY topic,
+%% including the ones that never fork. A topic that wants the seam
+%% declares the external itself; this declaration only keeps a rule
+%% that cites it grounding quietly where it does not -- the same
+%% contract every read-back above runs on. forks() warns rather than
+%% degrading in silence when the program it is driving declares none.
+%%
+#defined seedBeat/2.      % ScenarioEngine.forks()
+
 %% The charge bus: many writers, one reader. WRITTEN by chain.lp
 %% (episodic), realism.lp (every family) and the topic itself; READ
 %% only by budget.lp (summed per pool, and the @-1 ordinariness tiebreak).
