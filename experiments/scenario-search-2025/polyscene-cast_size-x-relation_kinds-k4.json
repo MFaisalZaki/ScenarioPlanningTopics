@@ -1,0 +1,118 @@
+{
+ "engine": "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h7.ledger.json",
+ "cloud": [
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h10.ledger.json",
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h5.ledger.json",
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h6.ledger.json",
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h7.ledger.json",
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h8.ledger.json",
+  "/home/user/DiversityPlanning-Scenario-Planning/experiments/horizon-sweep-2026-v3/results/2026-01-01-h9.ledger.json"
+ ],
+ "axes": [
+  "cast_size",
+  "relation_kinds"
+ ],
+ "k": 4,
+ "scale": [
+  5.0,
+  10.0
+ ],
+ "hull": [
+  [
+   1.0,
+   4.0
+  ],
+  [
+   2.0,
+   3.0
+  ],
+  [
+   3.0,
+   1.0
+  ],
+  [
+   5.0,
+   9.0
+  ],
+  [
+   4.0,
+   10.0
+  ]
+ ],
+ "sets": {
+  "polyscene": [
+   [
+    3.0,
+    7.0
+   ],
+   [
+    3.0,
+    4.0
+   ],
+   [
+    2.0,
+    6.0
+   ],
+   [
+    2.0,
+    7.0
+   ]
+  ],
+  "scenario search": [
+   [
+    1.0,
+    4.0
+   ],
+   [
+    2.0,
+    3.0
+   ],
+   [
+    3.0,
+    1.0
+   ],
+   [
+    5.0,
+    9.0
+   ]
+  ],
+  "clustering": [
+   [
+    3.9375000000000004,
+    9.062500000000002
+   ],
+   [
+    1.9729729729729741,
+    4.945945945945944
+   ],
+   [
+    3.2647058823529425,
+    6.764705882352939
+   ],
+   [
+    3.3333333333333344,
+    4.242424242424243
+   ]
+  ]
+ },
+ "criteria": {
+  "polyscene": {
+   "diversity": 0.24450077296183279,
+   "plausibility": 1.0,
+   "comprehensiveness": 13.333333333333343,
+   "implausible": 0
+  },
+  "scenario search": {
+   "diversity": 0.6154671586423386,
+   "plausibility": 1.0,
+   "comprehensiveness": 70.0,
+   "implausible": 0
+  },
+  "clustering": {
+   "diversity": 0.3636391106660155,
+   "plausibility": 0.9644075435432156,
+   "comprehensiveness": 17.4586635432223,
+   "implausible": 2
+  }
+ }
+}

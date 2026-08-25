@@ -1,0 +1,26 @@
+{
+  "source": {
+    "paper": "Steinmann, P., Verstegen, J., van Voorn, G., Roman, S., & Ligtenberg, A. (2025). Scenario search: finding diverse, plausible and comprehensive scenario sets for complex systems. Socio-Environmental Systems Modelling, 7, 18823.",
+    "url": "https://sesmo.org/article/view/18823",
+    "code": "https://github.com/steipatr/scenario-search (MIT)",
+    "note": "Scenario points and criterion values below are the stored outputs of the authors' own notebook, 'Data Exploration Optimization Refactored.ipynb'. They are the numbers this package's replication is checked against."
+  },
+  "k": 4,
+  "outcomes": ["n_patches", "happiness"],
+  "maximin_indices": [0, 3, 4, 16],
+  "maximin_separation": 0.6845747251268919,
+  "pareto_hull_area": 74.86040103602693,
+  "scenarios": {
+    "scenario search": [[2.2, 0.9997578692493947], [11.0, 0.041285915956739486], [145.4, 0.0], [88.6, 0.5620363384916099]],
+    "scenario matrices": [[40.0, 0.0], [47.0, 0.0], [5.0, 1.0], [12.0, 0.004711425206124852]],
+    "generic archetypes": [[10.0, 0.2], [10.0, 0.8], [100.0, 0.2], [100.0, 0.8]],
+    "clustering": [[50.03414285714285, 0.02708956301503057], [11.480242424242425, 0.9699377208320499], [118.7325040128411, 0.016308873840841953], [54.60131004366813, 0.5684140568534617]]
+  },
+  "criteria": {
+    "diversity": {"scenario search": 0.9095331338927952, "scenario matrices": 0.5912390523131504, "generic archetypes": 0.6936790471152582, "clustering": 0.7342843783416262},
+    "plausibility": {"scenario search": 0.9890755563729294, "scenario matrices": 0.9952918684699495, "generic archetypes": 0.9092530457926248, "clustering": 0.9892107494763895},
+    "comprehensiveness": {"scenario search": 101.6, "scenario matrices": 18.6, "generic archetypes": 72.1, "clustering": 41.7},
+    "polygon_area": {"scenario search": 76.07633558037324, "scenario matrices": 13.901060070671377, "generic archetypes": 54.0, "clustering": 31.206829297788687}
+  },
+  "scale": {"n_patches": 145.4, "happiness": 1.0}
+}
