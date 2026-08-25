@@ -37,10 +37,11 @@ sys.path.insert(0, os.path.join(REPO, 'baselines'))
 
 from scenario_search import (Hull, Outcome, Parameter, Problem,  # noqa: E402
                              Scenarios, Space, bridge, clustering, compare,
-                             generic_archetypes, hull_from_points, kmeans,
-                             maximin, normalise, nondominated, polygon_area,
-                             replicated, scales, scenario_matrices, shoelace,
-                             ring)
+                             comprehensiveness, generic_archetypes,
+                             hull_from_points, kmeans, maximin, nearest_run,
+                             normalise, nondominated, polygon_area,
+                             replicated, scales, scenario_matrices,
+                             scenario_search, score, shoelace, ring, table)
 from scenario_search.criteria import diversity, plausibility  # noqa: E402
 from scenario_search.moea import (crowding_distance, dominates,  # noqa: E402
                                   eps_nsga2, nondominated_sort)
@@ -447,6 +448,85 @@ class Alternatives(unittest.TestCase):
                                                 Outcome('v', scale=1.0)), rng=0)
         self.assertTrue(np.all(sets.outputs > 0.05))
         self.assertTrue(np.all(sets.outputs < 0.95))
+
+
+class EndToEnd(unittest.TestCase):
+    """The method against a model whose boundary can be written down.
+
+    `u = a + b`, `v = a - b` over the unit square is an affine map, so
+    the reachable region is exactly the square's image: the diamond with
+    corners (0,0), (1,1), (1,-1) and (2,0). Both fronts are known, the
+    hull area is known, and the four most separated points on it are the
+    four corners.
+    """
+
+    @staticmethod
+    def problem():
+        return Problem(
+            space=Space((Parameter('a', 0.0, 1.0), Parameter('b', 0.0, 1.0))),
+            outcomes=(Outcome('u', scale=2.0), Outcome('v', scale=1.0)),
+            model=lambda a, b: {'u': a + b, 'v': a - b})
+
+    def test_the_method_finds_the_corners_of_a_known_region(self):
+        sets, hull = scenario_search(self.problem(), k=4, nfe=1200,
+                                     population=40, rng=3,
+                                     epsilons=[0.02, 0.02])
+        self.assertEqual(len(sets), 4)
+        self.assertEqual(sets.outcome_names, ['u', 'v'])
+        corners = np.array([[0., 0.], [1., 1.], [1., -1.], [2., 0.]])
+        for corner in corners:
+            with self.subTest(corner=corner.tolist()):
+                self.assertLess(
+                    np.linalg.norm(sets.outputs - corner, axis=1).min(), 0.15)
+        self.assertAlmostEqual(hull.area(), 2.0, delta=0.15)   # the diamond
+
+    def test_the_hull_is_the_two_fronts_of_that_region(self):
+        hull = scenario_search(self.problem(), k=3, nfe=800, population=30,
+                               rng=1, epsilons=[0.05, 0.05])[1]
+        self.assertGreater(len(hull.maximal), 1)
+        self.assertGreater(len(hull.minimal), 1)
+        # nothing on either front escapes the reachable diamond
+        for u, v in hull.points:
+            self.assertLessEqual(abs(v), u + 1e-6)
+            self.assertLessEqual(abs(v), 2 - u + 1e-6)
+
+    def test_reported_inputs_are_the_ones_the_model_was_given(self):
+        problem = Problem(
+            space=Space((Parameter('a', 0.0, 1.0),
+                         Parameter('n', 1, 5, integer=True))),
+            outcomes=(Outcome('u', scale=6.0), Outcome('v', scale=1.0)),
+            model=lambda a, n: {'u': a + n, 'v': a - n / 5})
+        sets, _ = scenario_search(problem, k=3, nfe=600, population=30, rng=0,
+                                  epsilons=[0.05, 0.05])
+        np.testing.assert_array_equal(sets.inputs[:, 1],
+                                      np.round(sets.inputs[:, 1]))
+        self.assertEqual(sets.parameters, ('a', 'n'))
+        self.assertIn('a', sets.table().split('\n')[0])
+
+    def test_a_score_row_carries_its_own_detail(self):
+        cloud = np.array([[0., 0.], [1., 1.], [1., -1.], [2., 0.], [1., 0.]])
+        hull = hull_from_points(cloud)
+        outs = (Outcome('u', scale=2.0), Outcome('v', scale=1.0))
+        sets = Scenarios(name='corners', outputs=cloud[:4], outcomes=outs)
+        row = score(sets, cloud, hull, scales(outs, cloud))
+        self.assertEqual(len(row.pairwise), 6)          # 4 choose 2
+        self.assertEqual(len(row.distances), 4)
+        self.assertEqual(row.implausible, 0)
+        self.assertEqual(row.plausibility, 1.0)         # every point is in
+        self.assertIn('corners', table([row]))
+
+    def test_comprehensiveness_is_a_ratio_of_areas(self):
+        square = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
+        self.assertAlmostEqual(comprehensiveness(square / 2, 1.0), 25.0)
+        self.assertEqual(comprehensiveness(square, 0.0), 0.0)
+
+    def test_nearest_run_maps_an_outcome_back_to_a_setting(self):
+        cloud = np.array([[0., 0.], [10., 1.], [20., 2.]])
+        inputs = np.array([[0.1, 3.], [0.5, 4.], [0.9, 5.]])
+        setting, outcome = nearest_run(cloud, inputs, (11.0, 1.1),
+                                       outcomes=(Outcome('u'), Outcome('v')))
+        np.testing.assert_array_equal(setting, [0.5, 4.])
+        np.testing.assert_array_equal(outcome, [10., 1.])
 
 
 class TheBridge(unittest.TestCase):
