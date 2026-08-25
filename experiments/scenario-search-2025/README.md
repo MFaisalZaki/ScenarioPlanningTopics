@@ -20,6 +20,63 @@ Two runs live here.
     polyscene-*.json        the engine in the same comparison, on the
     polyscene-*.txt         shipped horizon sweep
 
+## The paper's case study, replicated
+
+Before the engine can be measured against the method, the method has to
+be the method. `baselines/scenario_search/README.md` records the static
+check — eleven of the twelve criterion values the authors published
+reproduce exactly off their own data. This is the other half: the whole
+thing re-run **from the model up**, with nothing of theirs in it.
+
+    venv/bin/python baselines/scenario_search/main.py
+
+3000 swept points and 10,000 function evaluations per direction, every
+evaluation the mean of ten replications — 230,000 runs of a Schelling
+model, 73 minutes on four cores. Independent implementation throughout:
+this repository's epsilon-NSGA-II, its Schelling, its k-means, its own
+random seeds. Nothing but the paper's experimental design is shared.
+
+| method | diversity | (paper) | plausibility | (paper) | coverage | (paper) |
+|---|---|---|---|---|---|---|
+| **scenario search** | **0.904** | 0.910 | 0.983 | 0.989 | **96.5%** | 101.6% |
+| scenario matrices | 0.582 | 0.591 | **0.995** | 0.995 | 20.2% | 23.3%\* |
+| generic archetypes | 0.705 | 0.694 | 0.905 | 0.909 | 68.1% | 72.1% |
+| clustering | 0.733 | 0.734 | 0.989 | 0.989 | 39.0% | 41.7% |
+
+\* the corrected figure; the published 18.6% comes from a
+self-intersecting polygon, see the baseline's README.
+
+Every value lands within a few per cent of the published one, and the
+paper's finding comes back whole: **scenario search leads on diversity
+and on coverage at a plausibility cost of one per cent**, and generic
+archetypes are the only method that names futures the model cannot
+produce.
+
+The four scenarios it chose are the same four corners of the reachable
+region the authors found:
+
+| | this run | the paper |
+|---|---|---|
+| dense and content | 0.950, 5 → 2.5 patches, 0.942 | 0.898, 4 → 2.2, 1.000 |
+| dense and miserable | 0.950, 8 → 8.2, 0.004 | 0.949, 7 → 11.0, 0.041 |
+| fragmented and miserable | 0.318, 5 → 140.9, 0.007 | 0.354, 7 → 145.4, 0.000 |
+| the middle of the frontier | 0.344, 4 → 86.6, 0.580 | 0.341, 4 → 88.6, 0.562 |
+
+Step one returned 46 maximal and 4 minimal archive points against the
+paper's 21 and 4 — a finer-resolved boundary at the epsilons declared in
+`schelling.py`, on the same curve.
+
+**One difference worth keeping.** The paper counts three of the four
+generic archetypes as beyond the plausibility threshold; this run counts
+four. The disputed point is `(100 patches, 0.2 happiness)`, at distance
+0.011 from the nearest swept outcome in their sweep and 0.061 in this
+one — either side of a threshold of 0.05. Nothing is wrong in either
+run: two 3000-point Latin hypercubes simply landed differently near one
+corner of a stochastic model's output space. It is a useful reminder
+that plausibility is a measurement against a sample, and a scenario
+sitting one per cent from the threshold is not meaningfully more
+attainable than one sitting one per cent past it.
+
 ## What the comparison is
 
 Scenario search is posed over a simulation model — a box of uncertain
