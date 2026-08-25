@@ -178,6 +178,128 @@ objective stack makes each telling good, and neither is asked to make
 the *set* span its world. Whether it should be is the question this
 comparison puts on the table.
 
+## With a simulator: the method's real first step
+
+Everything above runs a *degraded* step one. Scenario search has no
+model of the cameo world to search, so `bridge.contest` reads the
+boundary off the tellings the engine already produced — a sampled
+boundary, which reaches only as far as the sample did.
+
+[`baselines/scenario_search/cameo_sim.py`](../../baselines/scenario_search/cameo_sim.py)
+removes that workaround. It is a stochastic generative model of the
+same board — the 2026-01-01 six-power instance, its opening ladder, its
+class table, its escalation levels — parameterised by five **driving
+forces** and the horizon:
+
+    escalation    how readily the board reaches for coercion
+    reciprocity   how strongly a beat answers the one before it
+    polarisation  whether pressure concentrates on hot dyads or spreads
+    third_party   how often an outside power is drawn in
+    volatility    how readily the board swings sign
+    horizon       how far out the window looks
+
+A run costs 0.12 ms, so the paper's budget — 3000 swept points and
+10,000 evaluations per direction, every one a ten-run mean — takes about
+a minute. And because there is now an input box, **two of the paper's
+four methods that could not transfer now can**: scenario matrices have
+corners to take, and every method can be compared on one world.
+
+    venv/bin/python baselines/scenario_search/against_cameo.py
+
+**The simulator is a surrogate, and that is the experiment.** It
+respects the ladder and a coarse intensity ceiling and nothing else: it
+charges no implausibility, and it needs no driver for a thaw. So every
+scenario set is scored twice, under one normalisation — once against
+the simulator's own cloud and hull, and once against the tellings
+polyscene *admits*. Diversity is identical in both, since it depends
+only on the scenarios and the scale.
+
+### `coercive_beats` × `conciliatory_beats`, k = 4
+
+| | diversity | plausibility | coverage | | plausibility | coverage |
+|---|---|---|---|---|---|---|
+| | | *on the simulator* | | | *on the world* | |
+| polyscene | 0.126 | 0.972 (2 out) | 4.6% | | **1.000** (0 out) | 12.5% |
+| scenario search | **0.668** | **0.997** (0 out) | **100.0%** | | 0.847 (**4 out**) | 270.8% |
+| scenario matrices | 0.373 | 1.000 (0 out) | **0.0%** | | 0.913 (2 out) | 0.0% |
+| generic archetypes | 0.474 | 0.938 (2 out) | 76.9% | | 0.860 (3 out) | 208.3% |
+| clustering | 0.258 | 0.991 (0 out) | 15.9% | | 0.937 (2 out) | 43.1% |
+
+**On the simulator's terms the paper's finding reproduces on a
+completely different world**: scenario search leads diversity and
+coverage at essentially no plausibility cost, and it beats the engine's
+own set five-fold on diversity and twenty-fold on coverage.
+
+**On the world's terms it inverts.** Every one of its four scenarios
+lies beyond the plausibility threshold against what polyscene admits —
+distances 0.059, 0.059, 0.377, 0.295 — and its "coverage" reads 270.8%,
+which is not coverage at all. It is *escape*: the polygon is larger than
+the reference because the points are outside the reachable region, not
+because they span it. polyscene stays at 1.000 with nothing out, which
+it cannot help doing.
+
+So: **a scenario method built on a surrogate buys its diversity and its
+coverage with scenarios the real world model would refuse to tell.**
+That is the paper's own generic-archetypes finding, reproduced with a
+model behind it rather than an analyst's guess — which is the harder
+version, because a model looks like evidence.
+
+### The scenario matrix collapses to a line
+
+The 2x2 on `escalation` x `third_party`, with the other forces at their
+midpoints, produces:
+
+    coercive  conciliatory      sum
+        1.70          6.30     8.00
+        1.90          6.10     8.00
+        6.60          1.40     8.00
+        6.20          1.80     8.00
+
+Every cell sums to exactly the horizon. With the window length held
+fixed the two indicators partition the beats between them, so the four
+corners of the input box map onto a *line* in outcome space, and the
+matrix spans an area of zero. That is the paper's critique of
+input-space matrices in its sharpest available form: the corners of the
+inputs need not map anywhere near the corners of the outputs, and here
+they map to a degenerate set.
+
+### `dyads_touched` × `net_stance_drift`, k = 4
+
+| | diversity | plaus. (sim) | cover (sim) | plaus. (world) | cover (world) |
+|---|---|---|---|---|---|
+| polyscene | 0.151 | 0.990 (0 out) | 2.6% | **1.000** (0 out) | 4.9% |
+| scenario search | **1.381** | 0.820 (4 out) | **100.1%** | 0.761 (4 out) | 186.6% |
+| scenario matrices | 0.737 | 0.982 (0 out) | 54.0% | 0.827 (3 out) | 100.7% |
+| generic archetypes | 0.393 | 0.946 (2 out) | 22.0% | 0.861 (3 out) | 41.0% |
+| clustering | 0.469 | 0.993 (0 out) | 5.4% | 0.878 (4 out) | 10.0% |
+
+This pair adds a finding about the method's own metric set: scenario
+search scores four implausible **on the simulator's own terms**. The
+boundary is found by *search* and the cloud by *sampling*, so the hull
+reaches past the 3000-point sweep — and plausibility-against-a-sweep
+then penalises the very boundary step one exists to find. The paper does
+not hit this because its sweep is dense near its boundary; transplanting
+the method to a world whose boundary is harder to sample exposes it.
+
+### What this says about reading comprehensiveness
+
+Comprehensiveness above 100% is not automatically good and above 200% is
+usually bad. It says the polygon through the scenarios is larger than
+the reference region, and there are two ways to achieve that: sit on a
+non-convex boundary and span it (the paper's 101.6%), or leave the
+region altogether (270.8% here, with every scenario inadmissible). The
+metric cannot tell those apart on its own. **It has to be read next to
+plausibility, and the `implausible` count is the column that
+disambiguates it.**
+
+### And the reverse direction
+
+Neither cloud contains the other. Two of polyscene's four tellings are
+beyond the threshold from anything the *simulator* produced. The
+surrogate is not a superset of the world it stands in for — it is a
+different set that overlaps it, which is worth remembering before
+reading any number in the left-hand columns as a fact about cameo.
+
 ## Caveats worth keeping
 
 * **The cloud is thin.** 120 tellings across six horizons of one board
@@ -194,3 +316,11 @@ comparison puts on the table.
   ledgers. Asking the engine to spread on the numeric axes themselves
   and re-scoring would be the sharper experiment, and it is a solve, not
   a read.
+* **The simulator is calibrated by construction, not by fit.** Its
+  board, ladder, class table and escalation levels are the topic's own,
+  and its feature read-out is checked against `features.lp`'s
+  definitions — but no parameter of it was fitted to reproduce the
+  engine's output distribution. It overlaps the engine's cloud on seven
+  of nine feature axes and reaches further out on most; that is enough
+  for the comparison to be about the methods, and not enough to read the
+  simulator as a model of cameo in its own right.

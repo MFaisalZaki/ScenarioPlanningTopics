@@ -45,7 +45,7 @@ from scenario_search import (Hull, Outcome, Parameter, Problem,  # noqa: E402
 from scenario_search.criteria import diversity, plausibility  # noqa: E402
 from scenario_search.moea import (crowding_distance, dominates,  # noqa: E402
                                   eps_nsga2, nondominated_sort)
-from scenario_search import schelling  # noqa: E402
+from scenario_search import cameo_sim, schelling  # noqa: E402
 
 REFERENCE = os.path.join(REPO, 'baselines', 'scenario_search', 'reference')
 OUTCOMES = (Outcome('n_patches'), Outcome('happiness', scale=1.0))
@@ -449,6 +449,21 @@ class Alternatives(unittest.TestCase):
         self.assertEqual(sorted(sets.inputs.tolist()),
                          [[0., 2.], [0., 4.], [1., 2.], [1., 4.]])
 
+    def test_a_matrix_over_many_uncertainties_is_still_two_by_two(self):
+        """A matrix over d uncertainties has 2^d cells; over six that is
+        64, which is not a scenario set and cannot be compared with one
+        of four. The analyst picks two and the rest sit at midpoints."""
+        space = Space((Parameter('a', 0.0, 1.0), Parameter('b', 0.0, 10.0),
+                       Parameter('c', -1.0, 1.0)))
+        problem = Problem(space=space, outcomes=(Outcome('u'), Outcome('v')),
+                          model=lambda a, b, c: {'u': a + b, 'v': c})
+        sets = scenario_matrices(problem, axes=('a', 'c'))
+        self.assertEqual(len(sets), 4)
+        self.assertEqual(sorted({row[1] for row in sets.inputs.tolist()}), [5.0])
+        self.assertEqual(sorted({(row[0], row[2]) for row in sets.inputs.tolist()}),
+                         [(0.0, -1.0), (0.0, 1.0), (1.0, -1.0), (1.0, 1.0)])
+        self.assertIn('a x c', sets.note)
+
     def test_archetypes_are_the_product_of_named_levels(self):
         sets = generic_archetypes((Outcome('u'), Outcome('v')),
                                   {'u': [1.0, 2.0], 'v': [10.0, 20.0]})
@@ -551,6 +566,94 @@ class EndToEnd(unittest.TestCase):
                                        outcomes=(Outcome('u'), Outcome('v')))
         np.testing.assert_array_equal(setting, [0.5, 4.])
         np.testing.assert_array_equal(outcome, [10., 1.])
+
+
+class TheCameoSimulator(unittest.TestCase):
+    """The surrogate, and the two things that make it usable as one:
+    it obeys the board's own ladder, and it reads a telling the way
+    `encodings-v3/features.lp` reads one."""
+
+    def test_a_seed_fixes_a_telling(self):
+        a = cameo_sim.run(0.6, 0.5, 0.5, 0.3, 0.2, seed=4)[1]
+        b = cameo_sim.run(0.6, 0.5, 0.5, 0.3, 0.2, seed=4)[1]
+        c = cameo_sim.run(0.6, 0.5, 0.5, 0.3, 0.2, seed=5)[1]
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+
+    def test_no_beat_strikes_from_a_rung_it_has_not_climbed(self):
+        """The ladder is the one hard constraint the surrogate keeps: a
+        coercive beat may reach at most two rungs above where the pair
+        currently stands, third-party entries included."""
+        for seed in range(300):
+            beats, _ = cameo_sim.run(0.95, 0.5, 0.9, 0.5, 0.3, horizon=10,
+                                     seed=seed)
+            rung = {p: cameo_sim.OPENING.get(p, 0) for p in cameo_sim.PAIRS}
+            for beat in beats:
+                if beat['sign'] == 'pos':
+                    self.assertLessEqual(beat['intensity'],
+                                         min(4, rung[beat['pair']] + 2))
+                    rung[beat['pair']] = min(3, rung[beat['pair']] + 1)
+                else:
+                    rung[beat['pair']] = max(0, rung[beat['pair']] - 1)
+
+    def test_stance_drift_is_always_even(self):
+        """The topic stores its ladder fluent both ways round, so one
+        pair moving one rung registers as two directed shifts. Every
+        value the engine has ever emitted on this axis is even, and the
+        surrogate has to match that or the two clouds do not align."""
+        for seed in range(200):
+            drift = cameo_sim.model(0.5, 0.5, 0.5, 0.3, 0.4, seed=seed)
+            self.assertEqual(drift['net_stance_drift'] % 2, 0)
+
+    def test_a_third_power_widens_the_dyads_and_the_cast(self):
+        """world.lp:113 makes every pair of involved agents interact, so
+        a three-power beat touches three dyads, not one."""
+        bilateral = [cameo_sim.model(0.5, 0.9, 0.5, 0.0, 0.1, seed=s)
+                     for s in range(60)]
+        drawn_in = [cameo_sim.model(0.5, 0.9, 0.5, 0.6, 0.1, seed=s)
+                    for s in range(60)]
+        self.assertGreater(np.mean([f['dyads_touched'] for f in drawn_in]),
+                           np.mean([f['dyads_touched'] for f in bilateral]))
+        self.assertGreater(np.mean([f['cast_size'] for f in drawn_in]),
+                           np.mean([f['cast_size'] for f in bilateral]))
+
+    def test_escalation_moves_the_board_the_way_it_says(self):
+        quiet = [cameo_sim.model(0.05, 0.5, 0.5, 0.2, 0.05, seed=s)
+                 for s in range(60)]
+        loud = [cameo_sim.model(0.95, 0.5, 0.5, 0.2, 0.05, seed=s)
+                for s in range(60)]
+        self.assertGreater(np.mean([f['coercive_beats'] for f in loud]),
+                           np.mean([f['coercive_beats'] for f in quiet]))
+        self.assertGreater(np.mean([f['net_stance_drift'] for f in loud]),
+                           np.mean([f['net_stance_drift'] for f in quiet]))
+
+    def test_the_counts_are_bounded_by_the_horizon(self):
+        for horizon in (5, 7, 10):
+            f = cameo_sim.model(0.5, 0.5, 0.5, 0.3, 0.3, horizon=horizon, seed=1)
+            self.assertEqual(f['story_length'], horizon)
+            self.assertEqual(f['coercive_beats'] + f['conciliatory_beats'],
+                             horizon)
+            self.assertLessEqual(f['class_variety'], horizon)
+
+    def test_its_cloud_overlaps_the_engines_without_containing_it(self):
+        """The comparison is only meaningful if the two clouds meet, and
+        only interesting because neither contains the other."""
+        import glob
+        axes = ('coercive_beats', 'conciliatory_beats')
+        rows = []
+        for i, point in enumerate(cameo_sim.SPACE.sample(120, 0)):
+            rows.append([cameo_sim.model(**cameo_sim.SPACE.kwargs(point),
+                                         seed=i)[a] for a in axes])
+        simulated = np.array(rows)
+        admitted = bridge.cloud(sorted(glob.glob(os.path.join(
+            REPO, 'experiments', 'horizon-sweep-2026-v3', 'results',
+            '*.ledger.json'))), axes)
+        for j in range(2):
+            with self.subTest(axis=axes[j]):
+                self.assertLess(simulated[:, j].min(), admitted[:, j].max())
+                self.assertGreater(simulated[:, j].max(), admitted[:, j].min())
+        # the surrogate reaches further out than the world's own tellings
+        self.assertGreater(simulated.max(), admitted.max())
 
 
 class TheBridge(unittest.TestCase):

@@ -1,0 +1,19 @@
+axes coercive_beats x conciliatory_beats, k=4
+
+on the simulator's terms
+method              diversity  plausibility  comprehensiveness  implausible
+------------------  ---------  ------------  -----------------  -----------
+polyscene              0.1259        0.9722               4.6%            2
+scenario search        0.6678        0.9971             100.0%            0
+scenario matrices      0.3732        1.0000               0.0%            0
+generic archetypes     0.4742        0.9384              76.9%            2
+clustering             0.2584        0.9912              15.9%            0
+
+on the world's terms
+method              diversity  plausibility  comprehensiveness  implausible
+------------------  ---------  ------------  -----------------  -----------
+polyscene              0.1259        1.0000              12.5%            0
+scenario search        0.6678        0.8468             270.8%            4
+scenario matrices      0.3732        0.9127               0.0%            2
+generic archetypes     0.4742        0.8596             208.3%            3
+clustering             0.2584        0.9373              43.1%            2

@@ -33,16 +33,41 @@ from .method import Scenarios, normalise, scales
 from .space import Outcome
 
 
-def scenario_matrices(problem, corners=None, name='scenario matrices'):
-    """The corners of the uncertainty box, run through the model."""
+def scenario_matrices(problem, axes=None, corners=None,
+                      name='scenario matrices'):
+    """The 2x2 matrix: the corners of the two uncertainties the analyst
+    judges most important, with everything else held at its midpoint.
+
+    `axes` names those two parameters. It matters that this is two and
+    not all of them: a matrix over d uncertainties has 2^d cells, and on
+    a six-parameter space that is a set of 64 — which is not a scenario
+    set, and cannot be compared with one of four on any criterion here.
+    Choosing the two is the analyst's judgement, and it is the step the
+    method is known for.
+
+    Leave `axes` unset on a two-parameter space and it is the whole box,
+    which is the paper's own case.
+    """
     space = problem.space
     if corners is None:
-        corners = list(product(*[(p.lower, p.upper) for p in space.parameters]))
+        names = list(space.names)
+        if axes is None:
+            axes = tuple(names[:2]) if len(names) > 2 else tuple(names)
+        chosen = [names.index(a) for a in axes]
+        middle = [(p.lower + p.upper) / 2 for p in space.parameters]
+        corners = []
+        for cell in product(*[(space.parameters[i].lower,
+                               space.parameters[i].upper) for i in chosen]):
+            row = list(middle)
+            for i, value in zip(chosen, cell):
+                row[i] = value
+            corners.append(row)
     corners = np.asarray(corners, dtype=float)
     outputs = problem.evaluate_many(corners)
     return Scenarios(name=name, outputs=outputs, outcomes=problem.outcomes,
-                     inputs=corners, parameters=tuple(space.names),
-                     note='corners of the uncertainty space')
+                     inputs=space.cast(corners), parameters=tuple(space.names),
+                     note=('2x2 on ' + ' x '.join(axes) if axes
+                           else 'corners of the uncertainty space'))
 
 
 def generic_archetypes(outcomes, levels, name='generic archetypes'):
