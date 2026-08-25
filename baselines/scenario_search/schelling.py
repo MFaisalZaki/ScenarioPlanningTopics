@@ -173,10 +173,19 @@ def final_grid(density, homophily, seed=None, **kwargs):
 SPACE = Space((Parameter('density', 0.05, 0.95),
                Parameter('homophily', 3, 8, integer=True)))
 
-#: The two outcome indicators. The patch count has no natural ceiling
-#: and takes its scale from the data; happiness is a share and already
-#: has one, which is why the paper leaves it alone.
-OUTCOMES = (Outcome('n_patches'), Outcome('happiness', scale=1.0))
+#: The two outcome indicators, with the two quantities the method needs
+#: stated rather than inferred.
+#:
+#: The patch count has no natural ceiling and takes its scale from the
+#: data; happiness is a share and already has one, which is why the
+#: paper leaves it alone. The epsilons say what counts as the same
+#: scenario: a city is not a different city for a tenth of a patch, and
+#: two percentage points of contentment is about the finest difference
+#: an analyst reads off a segregation map. Both sit above the noise a
+#: ten-run mean of this model still carries, which is what keeps
+#: epsilon-progress meaningful and the restarts firing.
+OUTCOMES = (Outcome('n_patches', epsilon=1.0),
+            Outcome('happiness', scale=1.0, epsilon=0.02))
 
 
 def problem(replications=10, seed=0):

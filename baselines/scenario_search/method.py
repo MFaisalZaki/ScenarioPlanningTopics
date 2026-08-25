@@ -200,11 +200,17 @@ def boundary_front(problem: Problem, direction, nfe=10000, population=100,
 
 
 def default_epsilons(outcomes):
-    """The resolution a front comes back at, one per indicator: a
-    hundredth of a declared scale, and of nothing where none is
-    declared — so an indicator with an open range should say what its
-    epsilon is rather than inherit a meaningless one."""
-    return [(o.scale or 1.0) / 100 for o in outcomes]
+    """The resolution a front comes back at, one per indicator.
+
+    An indicator's own `epsilon` where it declares one; otherwise a
+    hundredth of its declared scale, which is a reasonable default for a
+    share on [0, 1] and a meaningless one for an open-ended count. An
+    indicator with an open range should say what its epsilon is rather
+    than inherit that fallback — `Outcome.epsilon` is where, and its
+    docstring says what goes wrong when it is set too fine.
+    """
+    return [o.epsilon if o.epsilon is not None else (o.scale or 1.0) / 100
+            for o in outcomes]
 
 
 def pareto_hull(problem: Problem, nfe=10000, population=100, epsilons=None,

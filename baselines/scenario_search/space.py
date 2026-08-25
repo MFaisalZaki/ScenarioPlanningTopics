@@ -56,9 +56,22 @@ class Outcome:
     The distinction matters: every criterion in `criteria.py` is a
     distance, and a distance between indicators measured in different
     units is only as meaningful as the normalisation under it.
+
+    `epsilon` is the other stated quantity: the resolution step one's
+    archive keeps this indicator at — the difference below which two
+    scenarios are the same scenario. It is a claim about the indicator,
+    not a tuning knob, and on a stochastic model it is the claim that
+    matters most: set it below the model's own noise and every replicate
+    of one point enters the archive as a new box, so epsilon-progress
+    never stalls, the restarts never fire, and the search quietly
+    degrades into plain NSGA-II with an unbounded archive. Left unset it
+    falls back to a hundredth of the declared scale, which is a
+    reasonable default for a share and a meaningless one for a count —
+    so a count should say.
     """
     name: str
     scale: float | None = None
+    epsilon: float | None = None
 
 
 @dataclass(frozen=True)

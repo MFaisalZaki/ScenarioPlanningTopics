@@ -258,6 +258,30 @@ class TheSearch(unittest.TestCase):
         self.assertLess(Y[:, 0].min(), 0.1)
         self.assertGreater(Y[:, 0].max(), 0.85)
 
+    def test_a_declared_epsilon_is_what_the_archive_uses(self):
+        """The resolution is stated by the indicator, not inferred from
+        its scale — and setting it below a stochastic model's own noise
+        is the failure the docstring warns about, so it has to be
+        reachable from the outcome declaration."""
+        from scenario_search.method import default_epsilons
+        self.assertEqual(default_epsilons(schelling.OUTCOMES), [1.0, 0.02])
+        self.assertEqual(
+            default_epsilons((Outcome('open_count'), Outcome('share', scale=1.0))),
+            [0.01, 0.01])
+        self.assertEqual(default_epsilons((Outcome('x', scale=50.0, epsilon=5.0),)),
+                         [5.0])
+
+    def test_a_coarser_epsilon_gives_a_smaller_archive(self):
+        def front(x):
+            return np.array([x[0], 1 - x[0]])
+        sizes = []
+        for epsilon in (0.02, 0.2):
+            _, Y, _ = eps_nsga2(front, [0.], [1.], [epsilon, epsilon], [1, 1],
+                                nfe=1500, population=20, rng=0)
+            sizes.append(len(Y))
+        self.assertGreater(sizes[0], sizes[1])
+        self.assertLessEqual(sizes[1], 12)          # ~1/0.2 boxes on the line
+
     def test_the_archive_keeps_one_solution_per_box(self):
         def flat(x):
             return np.array([x[0], 1 - x[0]])
