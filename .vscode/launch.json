@@ -5,7 +5,7 @@
             "name": "cameo",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/examples/cameo/main.py",
+            "program": "${workspaceFolder}/topics/cameo/main.py",
             "python": "${workspaceFolder}/venv/bin/python",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
@@ -17,6 +17,23 @@
                 "--history-weeks", "0",
                 "--scenarios", "3",
                 "--spread", "focal_terminal_relation", "settlement_mode", "third_party_entry"
+            ]
+        },
+        {
+            "name": "winedark",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/topics/winedark/main.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--horizon", "6",
+                "--budget", "60",
+                "--forks", "3",
+                "--spread", "fate,arc",
+                "--ink", "${workspaceFolder}/sandbox/winedark.ink"
             ]
         }
     ]
