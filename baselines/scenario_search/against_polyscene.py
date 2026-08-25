@@ -67,7 +67,18 @@ def main(argv=None):
     if len(axes) != 2:
         ap.error('comprehensiveness is a plane area: name exactly two axes')
 
-    scores, detail = bridge.contest(engine, cloud, axes, k=args.k)
+    try:
+        scores, detail = bridge.contest(engine, cloud, axes, k=args.k)
+    except ValueError as thin:
+        # not a crash: the cloud's boundary on these axes genuinely has
+        # fewer than k distinct points, which is a finding about the
+        # cloud (or the axes) and worth saying plainly
+        print(f'cannot run this comparison: {thin}')
+        print('\nThe boundary is thinner than the comparison needs. Either '
+              'widen the\ncloud (--cloud with more ledgers), lower --k, or '
+              'choose axes the world\nvaries on more — `--list-axes` names '
+              'them.')
+        return 1
     print(f'engine   {Path(engine).name}')
     print(f'cloud    {len(cloud)} runs, {len(detail["cloud"])} tellings, '
           f'{len(detail["hull"])} on the boundary')
