@@ -61,6 +61,14 @@ topics/
                         the storytelling literature (the Pixar story rules,
                         Adams' spine, the Poetics) as an engine-shaped pack,
                         proved on a Pixar-shaped fable and on winedark
+baselines/
+  scenario_search/      somebody else's method, implemented to be measured
+                        against: the two-step scenario search of Steinmann
+                        et al. (SESMO 2025), the three methods it was
+                        compared with, and the three criteria it was judged
+                        on — plus the bridge that reads a polyscene run as
+                        points in outcome space, so the engine can be put
+                        in the same table
 ```
 
 ## Try it
