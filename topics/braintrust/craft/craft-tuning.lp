@@ -19,6 +19,8 @@
 %% --- the charges --------------------------------------------------------
 #const w_cold_open       = 2.  % no "every day" beat before the incident
 #const w_late_incident   = 3.  % the world takes too long to turn
+#const w_filler          = 3.  % per routine beat, once routine beats
+                               % outnumber the story past the incident
 #const w_early_climax    = 3.  % the peak lands outside the final act
 #const w_flatline        = 2.  % fortune moves but never changes direction
 #const w_charmed_life    = 4.  % nothing ever goes wrong (Coats 16)

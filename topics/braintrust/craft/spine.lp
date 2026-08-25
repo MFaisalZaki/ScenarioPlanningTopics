@@ -103,10 +103,33 @@ implausibility(spine, cold_open, TI, w_cold_open) :-
     routineDeclared, incidentAt(TI), firstBeat(TI).
 
 % ...and a late one pays more: the incident should land in the first
-% third (spine_opening_div) of the TOLD length.
+% third (spine_opening_div) of the TOLD length -- one charge for the
+% incident itself, and one per EVERY-DAY BEAT loitering past the
+% window ("Once upon a time" and "Every day" are two sentences in
+% Adams' spine, not an act): per beat, because the engine's breadth
+% and depth objectives will otherwise happily open on six bus rides,
+% and a single flat charge loses that argument.
 implausibility(spine, late_incident, TI, w_late_incident) :-
     routineDeclared, incidentAt(TI), closingAt(TL),
     TI > (TL + spine_opening_div - 1) / spine_opening_div.
+implausibility(spine, slow_open(TT), TT, w_late_incident) :-
+    routineDeclared, incidentAt(TI), closingAt(TL), acted(TT), TT < TI,
+    TT > (TL + spine_opening_div - 1) / spine_opening_div.
+
+% --- the detour cap ------------------------------------------------------
+% "Simplify. Focus. ... Hop over detours" (Coats 5). The engine's depth
+% objective will happily pad a telling with routine beats that chain on
+% each other's marks; craft says the everyday material must not
+% OUTNUMBER the story. Charged per routine beat whenever routine beats
+% exceed half the telling -- per beat, so the craft budget actually
+% bites on long detours instead of pricing a ten-beat wander like a
+% one-beat one.
+routineTold(TT)  :- acted(TT), routineBeat(TT).
+routineCount(RN) :- query(t), RN = #count{ TT : routineTold(TT) }.
+toldCount(N)     :- query(t), N = #count{ TT : acted(TT) }.
+implausibility(spine, filler(TT), TT, w_filler) :-
+    query(t), routineDeclared, routineTold(TT),
+    routineCount(RN), toldCount(N), 2*RN > N.
 
 % --- the resolution: what the ending is worth ----------------------------
 % The want/need quadrant (Movshovitz): the external prize against the

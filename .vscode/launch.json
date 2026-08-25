@@ -52,6 +52,38 @@
                 "--spread", "resolution,arc",
                 "--ink", "${workspaceFolder}/sandbox/fable.ink"
             ]
+        },
+        {
+            "name": "detroit",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/topics/detroit/main.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--horizon", "12",
+                "--budget", "60",
+                "--forks", "2"
+            ]
+        },
+        {
+            "name": "detroit (kara's flowchart, as ink)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/topics/detroit/main.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--horizon", "12",
+                "--budget", "60",
+                "--forks", "2",
+                "--hero", "kara",
+                "--ink", "${workspaceFolder}/sandbox/kara.ink"
+            ]
         }
     ]
 }

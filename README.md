@@ -61,6 +61,11 @@ topics/
                         the storytelling literature (the Pixar story rules,
                         Adams' spine, the Poetics) as an engine-shaped pack,
                         proved on a Pixar-shaped fable and on winedark
+  detroit/              Detroit: Become Human's narrative machine in
+                        miniature — three playable androids, one shared
+                        November, the protagonist ELECTED per telling; the
+                        game's flowchart is the weave, and the braintrust
+                        pack grades every ending
 ```
 
 ## Try it
@@ -69,7 +74,7 @@ topics/
 ./setup.sh                              # venv + polyscene (editable, with deps)
 ```
 
-Three topics ship in the tree. [`topics/cameo/`](topics/cameo/) grounds a
+Four topics ship in the tree. [`topics/cameo/`](topics/cameo/) grounds a
 week of GDELT and tells the story of that window:
 
 ```sh
@@ -94,6 +99,18 @@ spread across sweet, bittersweet, hollow and tragic closes:
 
 ```sh
 venv/bin/python topics/braintrust/main.py --horizon 12 --forks 2
+```
+
+[`topics/detroit/`](topics/detroit/) then takes a question from the
+other direction — can the engine recreate a shipped narrative game? —
+and answers with *Detroit: Become Human*'s machine in miniature: three
+playable androids over one November, the protagonist ELECTED per
+telling (the first topic to use that seam), the game's famous
+cross-character couplings as plain shared state, and its flowchart as
+the weave:
+
+```sh
+venv/bin/python topics/detroit/main.py --horizon 12 --forks 2
 ```
 
 To see what a topic actually costs to build — what the engine supplies

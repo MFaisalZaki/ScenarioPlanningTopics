@@ -35,7 +35,8 @@ a **read-out** (shown atoms, free to derive, consumed by narration).
 | rule | source | encoding | kind |
 |---|---|---|---|
 | "Once upon a time… Every day…" | Adams' story spine; Coats 4 | `routine/1` classes maintain the equilibrium; `beatRole/2` phases every beat | read-out |
-| "One day…" | same | `incidentAt/1`: the first non-routine beat; charged `cold_open` when it is the telling's first beat, `late_incident` past the first third | charges |
+| "One day…" | same | `incidentAt/1`: the first non-routine beat; charged `cold_open` when it is the telling's first beat, `late_incident` past the first third, and `slow_open` per every-day beat loitering past that window | charges |
+| "Simplify. Focus. Hop over detours." | Coats 5; Poetics VIII | the detour cap: routine beats may not outnumber the story, charged per excess beat (`filler`) — the counterweight to the engine's depth objective, which will otherwise pad a telling with routine beats that chain on each other's marks | charge |
 | "Because of that…" | same; Poetics IX | **already the engine's**: `chain.lp` grounds it and charges `episodic`, `roles.lp` pays for depth at @4. The pack only *names* it: `and_then` in the beat roles is exactly the beat the engine charged | read-out |
 | "Until finally…" | same; Coats 7; Poetics VII | the closing law: a telling must close on a declared `endingNeed/2` line — winedark's fateNeed design, lifted — **and close freshly**: the last beat is the one that completes the line (Poetics VIII: a part whose absence changes nothing is no part) | laws |
 | want vs need | Movshovitz, *Pixar Storytelling* | `resolution/1`: sweet (both), bittersweet (need, not want — the house ending), hollow (want, not need), tragic (neither); `askResolution/1` pins a quadrant — rule 7 as backcasting | axis + law |
