@@ -35,6 +35,23 @@
                 "--spread", "fate,arc",
                 "--ink", "${workspaceFolder}/sandbox/winedark.ink"
             ]
+        },
+        {
+            "name": "braintrust",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/topics/braintrust/main.py",
+            "python": "${workspaceFolder}/venv/bin/python",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "--horizon", "12",
+                "--budget", "90",
+                "--forks", "2",
+                "--spread", "resolution,arc",
+                "--ink", "${workspaceFolder}/sandbox/fable.ink"
+            ]
         }
     ]
 }

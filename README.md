@@ -57,6 +57,10 @@ topics/
   winedark/             Homer's Odyssey as a SPACE of stories: the same
                         past, a different future, cut where the solver
                         chooses — the topic that grew forks() and the weave
+  braintrust/           the craft of story as a generic program: rules from
+                        the storytelling literature (the Pixar story rules,
+                        Adams' spine, the Poetics) as an engine-shaped pack,
+                        proved on a Pixar-shaped fable and on winedark
 ```
 
 ## Try it
@@ -65,7 +69,7 @@ topics/
 ./setup.sh                              # venv + polyscene (editable, with deps)
 ```
 
-Two topics ship in the tree. [`topics/cameo/`](topics/cameo/) grounds a
+Three topics ship in the tree. [`topics/cameo/`](topics/cameo/) grounds a
 week of GDELT and tells the story of that window:
 
 ```sh
@@ -78,6 +82,18 @@ world is authored, so a fork tree grows in seconds.
 
 ```sh
 venv/bin/python topics/winedark/main.py --horizon 6 --forks 3
+```
+
+[`topics/braintrust/`](topics/braintrust/) asks the question after
+that one — what makes any telling in the space a GOOD story — and
+answers with the craft literature encoded once, generically: a story
+must break an equilibrium early, chain because-of-that, turn, peak
+late, be carried by its hero, and never be rescued by a coincidence
+it did not pay for. Its fable grows a 27-telling tree in seconds,
+spread across sweet, bittersweet, hollow and tragic closes:
+
+```sh
+venv/bin/python topics/braintrust/main.py --horizon 12 --forks 2
 ```
 
 To see what a topic actually costs to build — what the engine supplies
