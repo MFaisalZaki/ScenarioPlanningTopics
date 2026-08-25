@@ -1,0 +1,1007 @@
+{
+ "engine": "encodings-v3",
+ "board": "horizon-sweep-2026-v2/results/2026-01-01-h7.lp",
+ "run": "2026-08-25",
+ "budget_per_scenario": 240.0,
+ "k": 4,
+ "horizon": 7,
+ "spread": [
+  "coercive_beats_bin",
+  "conciliatory_beats_bin"
+ ],
+ "bin_width": 2,
+ "varying": [
+  "coercive_beats_bin",
+  "conciliatory_beats_bin",
+  "antagonist",
+  "arc",
+  "cast_size",
+  "class_variety",
+  "coercive_beats",
+  "conciliatory_beats",
+  "dyads_touched",
+  "focal_terminal_relation",
+  "net_stance_drift",
+  "opening_sign",
+  "protagonist",
+  "relation_kinds",
+  "settlement_mode",
+  "terminal_sign",
+  "third_party_entry"
+ ],
+ "features": {
+  "coercive_beats_bin": [
+   1,
+   0,
+   1,
+   1
+  ],
+  "conciliatory_beats_bin": [
+   1,
+   1,
+   2,
+   0
+  ],
+  "antagonist": [
+   [
+    "israel",
+    "ukraine"
+   ],
+   "china",
+   [
+    "israel",
+    "ukraine"
+   ],
+   "china"
+  ],
+  "arc": [
+   "deescalating",
+   "deescalating",
+   "deescalating",
+   "escalating"
+  ],
+  "cast_size": [
+   4,
+   2,
+   4,
+   3
+  ],
+  "class_variety": [
+   6,
+   5,
+   4,
+   7
+  ],
+  "coercive_beats": [
+   3,
+   1,
+   3,
+   2
+  ],
+  "conciliatory_beats": [
+   2,
+   3,
+   4,
+   1
+  ],
+  "dyads_touched": [
+   7,
+   7,
+   4,
+   3
+  ],
+  "focal_terminal_relation": [
+   [
+    "hostile(iran, israel)",
+    "hostile(iran, ukraine)"
+   ],
+   "talks(israel, china)",
+   [
+    "hostile(iran, israel)",
+    "hostile(iran, ukraine)"
+   ],
+   "hostile(israel, china)"
+  ],
+  "net_stance_drift": [
+   -2,
+   -4,
+   -6,
+   2
+  ],
+  "opening_sign": [
+   "neg",
+   null,
+   "neg",
+   "pos"
+  ],
+  "peak_intensity": [
+   2,
+   2,
+   2,
+   2
+  ],
+  "premise": [
+   "none",
+   "none",
+   "none",
+   "none"
+  ],
+  "protagonist": [
+   "iran",
+   "israel",
+   "iran",
+   "israel"
+  ],
+  "relation_kinds": [
+   6,
+   4,
+   7,
+   6
+  ],
+  "settlement_mode": [
+   "none",
+   "mediated(united-states, israel, china)",
+   "mutual",
+   "none"
+  ],
+  "story_length": [
+   7,
+   7,
+   7,
+   7
+  ],
+  "terminal_sign": [
+   "pos",
+   "neg",
+   "neg",
+   "pos"
+  ],
+  "third_party_entry": [
+   "material(china, iran)",
+   "diplomatic(russia, israel, china)",
+   "none",
+   "diplomatic(united-states, israel, china)"
+  ]
+ },
+ "scenarios": [
+  {
+   "round": 1,
+   "seconds": 245.9,
+   "optimality_proven": false,
+   "cost": [
+    -28,
+    -18,
+    -102,
+    -11,
+    0,
+    37
+   ],
+   "focal": "iran",
+   "antagonists": [
+    "israel",
+    "ukraine"
+   ],
+   "supporters": [
+    "china"
+   ],
+   "assumptions": [],
+   "beats": [
+    {
+     "beat": 1,
+     "action": "deescalate",
+     "args": [
+      "iran",
+      "ukraine"
+     ],
+     "drivenBy": [
+      "strain(iran)"
+     ]
+    },
+    {
+     "beat": 2,
+     "action": "appeal-for-support",
+     "args": [
+      "ukraine",
+      "iran",
+      "russia"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 3,
+     "action": "answer-appeal",
+     "args": [
+      "iran",
+      "ukraine"
+     ],
+     "drivenBy": [
+      "appeal-on-record(ukraine, iran)",
+      "strain(iran)",
+      "thread(iran, ukraine)"
+     ]
+    },
+    {
+     "beat": 4,
+     "action": "impose-sanctions",
+     "args": [
+      "israel",
+      "iran",
+      "iran-pop"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 5,
+     "action": "arm-partner",
+     "args": [
+      "china",
+      "iran",
+      "israel"
+     ],
+     "drivenBy": [
+      "common-foe(israel)",
+      "trade-tie(china, iran)"
+     ]
+    },
+    {
+     "beat": 6,
+     "action": "demobilize",
+     "args": [
+      "iran",
+      "israel"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 7,
+     "action": "arm-partner",
+     "args": [
+      "ukraine",
+      "iran",
+      "israel"
+     ],
+     "drivenBy": [
+      "trade-tie(ukraine, iran)"
+     ]
+    }
+   ],
+   "signposts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "behaviour": {
+    "coercive_beats_bin": 1,
+    "conciliatory_beats_bin": 1
+   },
+   "features": {
+    "conciliatory_beats": 2,
+    "conciliatory_beats_bin": 1,
+    "coercive_beats": 3,
+    "coercive_beats_bin": 1,
+    "third_party_entry": "material(china, iran)",
+    "settlement_mode": "none",
+    "focal_terminal_relation": [
+     "hostile(iran, israel)",
+     "hostile(iran, ukraine)"
+    ],
+    "terminal_sign": "pos",
+    "opening_sign": "neg",
+    "net_stance_drift": -2,
+    "premise": "none",
+    "arc": "deescalating",
+    "peak_intensity": 2,
+    "antagonist": [
+     "israel",
+     "ukraine"
+    ],
+    "protagonist": "iran",
+    "relation_kinds": 6,
+    "dyads_touched": 7,
+    "cast_size": 4,
+    "class_variety": 6,
+    "story_length": 7
+   },
+   "implausibility": [
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"deescalate\")",
+     "beat": 1,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"appeal_for_support\")",
+     "beat": 2,
+     "weight": 2
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"answer_appeal\")",
+     "beat": 3,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"impose_sanctions\")",
+     "beat": 4,
+     "weight": 3
+    },
+    {
+     "family": "dynam",
+     "reason": "dangling(\"arm_partner\",constant(\"china\"),constant(\"iran\"))",
+     "beat": 5,
+     "weight": 5
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"arm_partner\")",
+     "beat": 5,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"demobilize\")",
+     "beat": 6,
+     "weight": 3
+    },
+    {
+     "family": "coher",
+     "reason": "moot_demand(\"arm_partner\",constant(\"ukraine\"),constant(\"iran\"))",
+     "beat": 7,
+     "weight": 5
+    },
+    {
+     "family": "dynam",
+     "reason": "dangling(\"arm_partner\",constant(\"ukraine\"),constant(\"iran\"))",
+     "beat": 7,
+     "weight": 2
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"arm_partner\")",
+     "beat": 7,
+     "weight": 3
+    },
+    {
+     "family": "rational",
+     "reason": "cross_purposes(constant(\"ukraine\"),constant(\"israel\"),warmth)",
+     "beat": 7,
+     "weight": 5
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "seconds": 240.1,
+   "optimality_proven": false,
+   "cost": [
+    -28,
+    -15,
+    -86,
+    -8,
+    0,
+    36
+   ],
+   "focal": "israel",
+   "antagonists": [
+    "china"
+   ],
+   "supporters": [
+    "russia",
+    "united-states"
+   ],
+   "assumptions": [],
+   "beats": [
+    {
+     "beat": 1,
+     "action": "mediate",
+     "args": [
+      "russia",
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "broker-lifeline(russia, china)",
+      "broker-neighbor(russia, china)",
+      "broker-tie(russia, china)"
+     ]
+    },
+    {
+     "beat": 2,
+     "action": "deescalate",
+     "args": [
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "brokered-channel(russia)",
+      "mutual-friend(united-states)",
+      "thread(china, israel)"
+     ]
+    },
+    {
+     "beat": 3,
+     "action": "threaten",
+     "args": [
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "ally-solidarity(iran)"
+     ]
+    },
+    {
+     "beat": 4,
+     "action": "mediate",
+     "args": [
+      "united-states",
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "broker-crisis(china, israel)",
+      "broker-stake(united-states, china)",
+      "broker-tie(united-states, china)",
+      "broker-tie(united-states, israel)"
+     ]
+    },
+    {
+     "beat": 5,
+     "action": "deescalate",
+     "args": [
+      "israel",
+      "china"
+     ],
+     "drivenBy": [
+      "brokered-channel(united-states)",
+      "mutual-friend(united-states)",
+      "reciprocity(china)",
+      "thread(israel, china)",
+      "told-pressure(china, israel)"
+     ]
+    },
+    {
+     "beat": 6,
+     "action": "appeal-for-support",
+     "args": [
+      "israel",
+      "china",
+      "iran"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 7,
+     "action": "negotiate",
+     "args": [
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "appeal-on-record(israel, china)",
+      "brokered-channel(united-states)",
+      "mutual-friend(united-states)",
+      "reciprocity(israel)",
+      "thread(china, israel)"
+     ]
+    }
+   ],
+   "signposts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "behaviour": {
+    "coercive_beats_bin": 0,
+    "conciliatory_beats_bin": 1
+   },
+   "features": {
+    "conciliatory_beats": 3,
+    "conciliatory_beats_bin": 1,
+    "coercive_beats": 1,
+    "coercive_beats_bin": 0,
+    "story_length": 7,
+    "third_party_entry": "diplomatic(russia, israel, china)",
+    "settlement_mode": "mediated(united-states, israel, china)",
+    "focal_terminal_relation": "talks(israel, china)",
+    "terminal_sign": "neg",
+    "class_variety": 5,
+    "net_stance_drift": -4,
+    "cast_size": 2,
+    "dyads_touched": 7,
+    "relation_kinds": 4,
+    "protagonist": "israel",
+    "antagonist": "china",
+    "peak_intensity": 2,
+    "arc": "deescalating",
+    "premise": "none"
+   },
+   "implausibility": [
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"mediate\")",
+     "beat": 1,
+     "weight": 1
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"deescalate\")",
+     "beat": 2,
+     "weight": 3
+    },
+    {
+     "family": "coher",
+     "reason": "moot_demand(\"threaten\",constant(\"china\"),constant(\"israel\"))",
+     "beat": 3,
+     "weight": 5
+    },
+    {
+     "family": "doctrine",
+     "reason": "cheap_talk(constant(\"china\"),constant(\"israel\"))",
+     "beat": 3,
+     "weight": 4
+    },
+    {
+     "family": "dynam",
+     "reason": "flip_flop(constant(\"china\"),constant(\"israel\"))",
+     "beat": 3,
+     "weight": 4
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"threaten\")",
+     "beat": 3,
+     "weight": 7
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"mediate\")",
+     "beat": 4,
+     "weight": 1
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"deescalate\")",
+     "beat": 5,
+     "weight": 3
+    },
+    {
+     "family": "pacing",
+     "reason": "see_saw(constant(\"china\"),constant(\"israel\"))",
+     "beat": 5,
+     "weight": 4
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"appeal_for_support\")",
+     "beat": 6,
+     "weight": 2
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"negotiate\")",
+     "beat": 7,
+     "weight": 2
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "seconds": 240.1,
+   "optimality_proven": false,
+   "cost": [
+    -28,
+    -14,
+    -112,
+    -19,
+    0,
+    29
+   ],
+   "focal": "iran",
+   "antagonists": [
+    "israel",
+    "ukraine"
+   ],
+   "supporters": [],
+   "assumptions": [],
+   "beats": [
+    {
+     "beat": 1,
+     "action": "provide-aid",
+     "args": [
+      "russia",
+      "iran"
+     ],
+     "drivenBy": [
+      "common-foe(ukraine)",
+      "mutual-friend(china)",
+      "record-momentum(russia, iran)",
+      "stake(iran, russia)"
+     ]
+    },
+    {
+     "beat": 2,
+     "action": "impose-sanctions",
+     "args": [
+      "iran",
+      "israel",
+      "israel-pop"
+     ],
+     "drivenBy": [
+      "ally-solidarity(china)",
+      "diversion(iran)"
+     ]
+    },
+    {
+     "beat": 3,
+     "action": "impose-sanctions",
+     "args": [
+      "israel",
+      "iran",
+      "iran-pop"
+     ],
+     "drivenBy": [
+      "diversion(israel)",
+      "told-pressure(iran, israel)",
+      "under-sanctions(iran, israel)"
+     ]
+    },
+    {
+     "beat": 4,
+     "action": "impose-sanctions",
+     "args": [
+      "ukraine",
+      "iran",
+      "iran-pop"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 5,
+     "action": "deescalate-relief",
+     "args": [
+      "ukraine",
+      "iran",
+      "iran-pop"
+     ],
+     "drivenBy": [
+      "own-campaign(ukraine, iran)",
+      "thread(ukraine, iran)",
+      "told-losses(ukraine)"
+     ]
+    },
+    {
+     "beat": 6,
+     "action": "negotiate",
+     "args": [
+      "iran",
+      "ukraine"
+     ],
+     "drivenBy": [
+      "reciprocity(ukraine)",
+      "thread(iran, ukraine)",
+      "told-losses(iran)"
+     ]
+    },
+    {
+     "beat": 7,
+     "action": "negotiate",
+     "args": [
+      "united-states",
+      "iran"
+     ],
+     "drivenBy": [
+      "allys-peace(ukraine)",
+      "mutual-friend(china)",
+      "record-momentum(united-states, iran)"
+     ]
+    }
+   ],
+   "signposts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "behaviour": {
+    "coercive_beats_bin": 1,
+    "conciliatory_beats_bin": 2
+   },
+   "features": {
+    "conciliatory_beats": 4,
+    "conciliatory_beats_bin": 2,
+    "coercive_beats": 3,
+    "coercive_beats_bin": 1,
+    "third_party_entry": "none",
+    "story_length": 7,
+    "settlement_mode": "mutual",
+    "focal_terminal_relation": [
+     "hostile(iran, israel)",
+     "hostile(iran, ukraine)"
+    ],
+    "terminal_sign": "neg",
+    "opening_sign": "neg",
+    "class_variety": 4,
+    "net_stance_drift": -6,
+    "cast_size": 4,
+    "dyads_touched": 4,
+    "relation_kinds": 7,
+    "protagonist": "iran",
+    "antagonist": [
+     "israel",
+     "ukraine"
+    ],
+    "peak_intensity": 2,
+    "arc": "deescalating",
+    "premise": "none"
+   },
+   "implausibility": [
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"provide_aid\")",
+     "beat": 1,
+     "weight": 4
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"impose_sanctions\")",
+     "beat": 2,
+     "weight": 3
+    },
+    {
+     "family": "dynam",
+     "reason": "dangling(\"impose_sanctions\",constant(\"israel\"),constant(\"iran\"))",
+     "beat": 3,
+     "weight": 5
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"impose_sanctions\")",
+     "beat": 3,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"impose_sanctions\")",
+     "beat": 4,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"deescalate_relief\")",
+     "beat": 5,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"negotiate\")",
+     "beat": 6,
+     "weight": 2
+    },
+    {
+     "family": "continuity",
+     "reason": "episodic(7)",
+     "beat": 7,
+     "weight": 4
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"negotiate\")",
+     "beat": 7,
+     "weight": 2
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "seconds": 240.1,
+   "optimality_proven": false,
+   "cost": [
+    -22,
+    -3,
+    -94,
+    -15,
+    0,
+    31
+   ],
+   "focal": "israel",
+   "antagonists": [
+    "china"
+   ],
+   "supporters": [
+    "united-states"
+   ],
+   "assumptions": [],
+   "beats": [
+    {
+     "beat": 1,
+     "action": "impose-sanctions",
+     "args": [
+      "china",
+      "israel",
+      "israel-pop"
+     ],
+     "drivenBy": [
+      "ally-solidarity(iran)"
+     ]
+    },
+    {
+     "beat": 2,
+     "action": "protest",
+     "args": [
+      "israel-pop",
+      "israel"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 3,
+     "action": "mediate",
+     "args": [
+      "united-states",
+      "china",
+      "israel"
+     ],
+     "drivenBy": [
+      "broker-crisis(china, israel)",
+      "broker-stake(united-states, china)",
+      "broker-tie(united-states, china)",
+      "broker-tie(united-states, israel)"
+     ]
+    },
+    {
+     "beat": 4,
+     "action": "crackdown",
+     "args": [
+      "israel",
+      "israel-pop"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 5,
+     "action": "condemn",
+     "args": [
+      "united-states",
+      "israel",
+      "israel-pop"
+     ],
+     "drivenBy": []
+    },
+    {
+     "beat": 6,
+     "action": "consult",
+     "args": [
+      "united-states",
+      "israel"
+     ],
+     "drivenBy": [
+      "record-momentum(united-states, israel)",
+      "thread(united-states, israel)",
+      "trade-tie(united-states, israel)",
+      "treaty-tie(united-states, israel)"
+     ]
+    },
+    {
+     "beat": 7,
+     "action": "targeted-sanctions",
+     "args": [
+      "israel",
+      "united-states",
+      "united-states-pop"
+     ],
+     "drivenBy": [
+      "diversion(israel)"
+     ]
+    }
+   ],
+   "signposts": [
+    1,
+    2,
+    4,
+    5,
+    7
+   ],
+   "behaviour": {
+    "coercive_beats_bin": 1,
+    "conciliatory_beats_bin": 0
+   },
+   "features": {
+    "conciliatory_beats": 1,
+    "conciliatory_beats_bin": 0,
+    "coercive_beats": 2,
+    "coercive_beats_bin": 1,
+    "story_length": 7,
+    "third_party_entry": "diplomatic(united-states, israel, china)",
+    "settlement_mode": "none",
+    "focal_terminal_relation": "hostile(israel, china)",
+    "terminal_sign": "pos",
+    "opening_sign": "pos",
+    "net_stance_drift": 2,
+    "class_variety": 7,
+    "cast_size": 3,
+    "dyads_touched": 3,
+    "relation_kinds": 6,
+    "protagonist": "israel",
+    "antagonist": "china",
+    "peak_intensity": 2,
+    "arc": "escalating",
+    "premise": "none"
+   },
+   "implausibility": [
+    {
+     "family": "dynam",
+     "reason": "dangling(\"impose_sanctions\",constant(\"china\"),constant(\"israel\"))",
+     "beat": 1,
+     "weight": 5
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"impose_sanctions\")",
+     "beat": 1,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"protest\")",
+     "beat": 2,
+     "weight": 6
+    },
+    {
+     "family": "continuity",
+     "reason": "episodic(3)",
+     "beat": 3,
+     "weight": 4
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"mediate\")",
+     "beat": 3,
+     "weight": 1
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"crackdown\")",
+     "beat": 4,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"condemn\")",
+     "beat": 5,
+     "weight": 3
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"consult\")",
+     "beat": 6,
+     "weight": 1
+    },
+    {
+     "family": "dynam",
+     "reason": "dangling(\"targeted_sanctions\",constant(\"israel\"),constant(\"united_states\"))",
+     "beat": 7,
+     "weight": 2
+    },
+    {
+     "family": "novelty",
+     "reason": "base_rate(\"targeted_sanctions\")",
+     "beat": 7,
+     "weight": 3
+    }
+   ]
+  }
+ ]
+}

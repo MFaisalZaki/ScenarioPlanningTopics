@@ -300,6 +300,81 @@ surrogate is not a superset of the world it stands in for — it is a
 different set that overlaps it, which is worth remembering before
 reading any number in the left-hand columns as a fact about cameo.
 
+## The diversity ladder: what the ban is actually the analogue of
+
+The comparisons above measure polyscene on axes the shipped run was not
+asked to spread on, which confounds two questions — WHICH space counts
+as different, and WHAT counts as different within it.
+[`respread.py`](respread.py) separates them by re-running the h7 board
+from the shipped dump with the behaviour space the comparison scores,
+four scenarios at 240s a round.
+
+**Spreading on the measured axes did not help.**
+
+| behaviour space | diversity | min pairwise | the four tellings |
+|---|---|---|---|
+| four symbolic axes (shipped) | 0.126 | — | `(3,3) (3,2) (1,3) (2,2)` |
+| the measured axes, point-ban | **0.112** | **1.00** | `(2,4) (1,4) (2,3) (3,3)` |
+| the measured axes, box-ban W=2 | 0.185 | 1.41 | `(3,2) (1,3) (3,4) (2,1)` |
+| maximin over all 120 admitted | 0.365 | — | `(4,3) (1,6) (5,0) (1,2)` |
+| scenario search over the simulator | 0.668 | — | `(0.5,4.5) (4.5,0.5) (9.5,0.5) (0.5,9.5)` |
+
+Asking the engine to spread on exactly the axes being scored made it
+slightly *worse*, and the ban worked perfectly while it did: all four
+tellings are distinct on those axes. Three of the six pairwise distances
+are exactly 1.00 — the smallest non-zero distance an integer lattice
+admits. Each round is a full optimising solve and the ban excludes
+exactly one point, so the solver's cheapest escape is to step one unit
+away and re-optimise. **Non-repetition returns the k nearest distinct
+points to the optimum.**
+
+**Coarsening the behaviour space is the fix, and it needs no new
+mechanism.** `--bins 2` adds two derived axes and nothing else:
+
+    featureAxis(coercive_beats_bin).
+    feature(coercive_beats_bin, N/2) :- feature(coercive_beats, N).
+
+Banning a bin forbids everything in it. Diversity rises 65%, from 0.112
+to 0.185, from two lines of topic vocabulary and no change to the ban,
+the objective stack or the engine.
+
+### What it does not do, and why that is the interesting part
+
+A box-ban does **not** guarantee separation of one box width. The
+minimum pairwise distance went from 1.00 to 1.41, not to 2.00: `(3,2)`
+and `(2,1)` sit in adjacent bins, one either side of the boundary at
+conciliatory = 2, and are still adjacent points.
+
+That is not a defect of the translation — it is the epsilon-dominance
+archive's own property, reproduced faithfully. Two archive members in
+neighbouring epsilon-boxes can be arbitrarily close in objective space.
+**Which is precisely why the paper has a second step.** So the
+correspondence is:
+
+| scenario search | polyscene | guarantee |
+|---|---|---|
+| — | point-ban (today) | k distinct points |
+| the epsilon-archive | box-ban (`--bins W`) | k distinct boxes |
+| **maximin over the archive** | **nothing** | k points as far apart as the space allows |
+
+The ban is the analogue of the **archive**, not of maximin. Neither
+gives separation on its own; step two is what turns "one per box" into
+"as far apart as possible", and polyscene has no counterpart to it. The
+0.185 -> 0.365 rung of the ladder is exactly the size of that missing
+step, measured on the engine's own admitted tellings.
+
+### On cost
+
+The box-ban's cost vectors did not degrade — round for round they read
+`[-28,-18] [-28,-15] [-28,-14] [-22,-3]` against the point-ban's
+`[-28,-14] [-28,-13] [-28,-13] [-21,0]`. That is **not** evidence that a
+stronger ban is free. No round in either arm proved its optimum at 240
+seconds, so these are anytime incumbents, and comparing them compares
+solver paths, not optima — the same caveat `../horizon-sweep-2026-v3/COMPARISON.md`
+records for its own ranks. What can be said is that the expected cost
+penalty did not show up at this budget, and that settling the question
+needs proven rounds.
+
 ## Caveats worth keeping
 
 * **The cloud is thin.** 120 tellings across six horizons of one board
