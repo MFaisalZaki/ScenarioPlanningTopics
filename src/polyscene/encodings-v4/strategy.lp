@@ -18,7 +18,6 @@ crossed(P,TT) :- query(t), redLine(P,C,S,T), told(C,S,T,TT).
 respondedTo(P,TT) :- crossed(P,TT), response(P,C,X,Y,K),
                      told(C,X,Y,TR), TT < TR, TR <= TT+K.
 
-:- query(t), crossed(P,TT), response(P,_,_,_,K), TT + K <= t,
-   not respondedTo(P,TT).
+:- query(t), crossed(P,TT), TT < t, not respondedTo(P,TT).
 
 #show crossed/2.
