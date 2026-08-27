@@ -13,7 +13,7 @@ The engine is written for clingo's multi-shot layout, so every file is divided i
 Below the engine sits the compiled planning task. In production it is a PDDL domain and problem ground by the planner; in the toy it is `examples/toy.lp`, which plays the same role with a dozen hand-compiled actions, so you can read the whole contract in one file. The contract is small. The task declares its objects:
 
 ```prolog
-variable(variable(("fine", ada, bo))).          % a boolean state variable
+variable(variable(("penalty", ada, bo))).          % a boolean state variable
 variable(variable(("water", bo))).              % a numeric one ...
 numVariable(variable(("water", bo))).           % ... flagged as such
 action(action(("divert", ada, bo))).            % a ground action
@@ -22,8 +22,8 @@ action(action(("divert", ada, bo))).            % a ground action
 its physics, one row per precondition and effect:
 
 ```prolog
-precondition(action(("divert",X,Y)), variable(("fine",X,Y)),
-             value(variable(("fine",X,Y)),true))   :- action(action(("divert",X,Y))).
+precondition(action(("divert",X,Y)), variable(("penalty",X,Y)),
+             value(variable(("penalty",X,Y)),true))   :- action(action(("divert",X,Y))).
 postcondition(action(("divert",X,Y)), effect(unconditional), variable(("feud",X,Y)),
              value(variable(("feud",X,Y)),true))   :- action(action(("divert",X,Y))).
 numEffect(action(("divert",X,Y)), variable(("water",Y)), -2) :- action(action(("divert",X,Y))).
@@ -127,9 +127,9 @@ The optimum is the telling we already know (fine, divert, mediate, spend 11), bu
 
 **State 0.** The task said `trade(ada,bo)` holds and the waters are 5 and 6; the closed-world rule in `scenario-core.lp` makes every other boolean explicitly false. The engine derives its first shapes before anything happens: `tie(ada,bo,0)` and `tie(bo,ada,0)` (from `tieRel("trade")`, read in both directions), and the consistency matrix materialises its watched pair, `at(variable(("trade",ada,bo)),true,0)` and `at(variable(("feud",ada,bo)),false,0)`, which already passes the `incompatible` check at state 0.
 
-**Week 1: `occurs(action(("fine",ada,bo)),1)`.** Reification unpacks the choice: `event2("fine",ada,bo,1)`, `told("fine",ada,bo,1)`, `actor(ada,1)`. The physics write `fine(ada,bo)` true on the `caused` bus, and `beatMoved(1)` holds because the write is a fresh flip. The world layer reads the vocabulary against the new state: intensity 2 meets `serious_intensity`, so `coerciveBeat(ada,bo,1)`; the mark is a `pressureMark`, so `pressureStanding(ada,bo,1)`. One charge fires: `implausibility(novelty,base_rate("fine"),1,2)`. Nothing else does; in particular no `bolt`, because `tie(ada,bo,0)` held at the previous state, and the contact rule requires its absence.
+**Week 1: `occurs(action(("fine",ada,bo)),1)`.** Reification unpacks the choice: `event2("fine",ada,bo,1)`, `told("fine",ada,bo,1)`, `actor(ada,1)`. The physics write `penalty(ada,bo)` true on the `caused` bus, and `beatMoved(1)` holds because the write is a fresh flip. The world layer reads the vocabulary against the new state: intensity 2 meets `serious_intensity`, so `coerciveBeat(ada,bo,1)`; the mark is a `pressureMark`, so `pressureStanding(ada,bo,1)`. One charge fires: `implausibility(novelty,base_rate("fine"),1,2)`. Nothing else does; in particular no `bolt`, because `tie(ada,bo,0)` held at the previous state, and the contact rule requires its absence.
 
-**Week 2: `occurs(action(("divert",ada,bo)),2)`.** The precondition read is the important event. `divert` reads `fine(ada,bo)` true; `chain.lp` has been recording `standingWrite(fine(ada,bo), true, 1, t)` since week 1, so the read produces `supports(1,2)`, hence `grounded(2)` and `chainEdge(1,2)`. The effects land three writes on the bus: `feud(ada,bo)` true (so `stanceAt(ada,bo,2,2)`, the top rung), `trade(ada,bo)` false (the matrix's `at` pair flips together, and the state stays consistent), and `numval(variable(("water",bo)),4,2)` through the numeric `caused` rule. Two charges price the beat: `base_rate("divert")` at 6, and `implausibility(selfinterest, own_goal(ada, variable(("trade",ada,bo))), 2, 1)`, whose derivation is worth a tree because it crosses three files:
+**Week 2: `occurs(action(("divert",ada,bo)),2)`.** The precondition read is the important event. `divert` reads `penalty(ada,bo)` true; `chain.lp` has been recording `standingWrite(penalty(ada,bo), true, 1, t)` since week 1, so the read produces `supports(1,2)`, hence `grounded(2)` and `chainEdge(1,2)`. The effects land three writes on the bus: `feud(ada,bo)` true (so `stanceAt(ada,bo,2,2)`, the top rung), `trade(ada,bo)` false (the matrix's `at` pair flips together, and the state stays consistent), and `numval(variable(("water",bo)),4,2)` through the numeric `caused` rule. Two charges price the beat: `base_rate("divert")` at 6, and `implausibility(selfinterest, own_goal(ada, variable(("trade",ada,bo))), 2, 1)`, whose derivation is worth a tree because it crosses three files:
 
 ```
 implausibility(selfinterest, own_goal(ada, trade(ada,bo)), 2, 1)      [plausibility.lp]
@@ -183,19 +183,19 @@ driven(bo, ada, 3)                                        [drivers.lp: the gate 
     │   │       └── occurs(action(("settle",bo,ada)), 3)   [the solver's one choice]
     │   └── actionSign("settle", neg)                      [topic vocabulary]
     ├── believedPressure(bo, ada, bo, 2)                   [drivers.lp, belief-aware since v4]
-    │   └── believedLiveMark(bo, "fine", ada, bo, 2)
-    │       ├── believedHolds2(bo, "fine", ada, bo, 2)     [perception.lp]
-    │       │   ├── holds2("fine", ada, bo, 2)             fine written week 1, inertia
-    │       │   └── not misperception(bo, fine(ada,bo), false, 2)   ledger empty: public beat
-    │       ├── pressureMark("fine")                       [topic vocabulary]
-    │       └── not steppedOver("fine", ada, bo, 2)        [world.lp: no settlement yet]
+    │   └── believedLiveMark(bo, "penalty", ada, bo, 2)
+    │       ├── believedHolds2(bo, "penalty", ada, bo, 2)     [perception.lp]
+    │       │   ├── holds2("penalty", ada, bo, 2)             penalty written week 1, inertia
+    │       │   └── not misperception(bo, penalty(ada,bo), false, 2)   ledger empty: public beat
+    │       ├── pressureMark("penalty")                       [topic vocabulary]
+    │       └── not steppedOver("penalty", ada, bo, 2)        [world.lp: no settlement yet]
     └── pressureStanding(ada, bo, 2)                       [world.lp: the pressure is real]
 ```
 
 With `driven(bo,ada,3)` derivable, the `not driven(S,T,t)` literal in the gate rule fails, the charge cannot fire, and the settle costs only its rarity of 1 against the mediation's 2. That single silenced charge is the entire difference between the two stories; there is no other coupling. The run's ledger confirms the reason, and shows that the menu found four others in the same state:
 
 ```
-drivenBy(3, under_pressure(ada,bo))     ada's fine mark stands on bo, and bo can see it
+drivenBy(3, under_pressure(ada,bo))     ada's penalty mark stands on bo, and bo can see it
 drivenBy(3, told_pressure(ada,bo))      bo answers ada's told coercion (cites weeks 1 and 2)
 drivenBy(3, bond(ada,bo))               ada values the trade; a settle serves the bond
 drivenBy(3, told_losses(bo))            bo's water fell from its opening 6
@@ -211,7 +211,7 @@ The general lesson for reading `drivers.lp`: every driver rule has the same skel
 The tree above read the *believed* pressure, `believedPressure(bo,ada,bo,2)`, alongside the *true* pressure, `pressureStanding(ada,bo,2)`. In that run they agreed, because the fine was public. The v4 driver menu splits every state-reading driver into these two halves deliberately: when belief and truth agree the plain reason fires; when the condition holds only in the actor's head a marked reason, `believed(...)`, fires instead; and when the condition is true but the actor cannot see it, nothing fires, so motivation cannot smuggle in unknowable facts. To see the marked half we need an actor who is wrong about something, and the toy provides one in two files. `examples/toy-belief.lp` declares the divergence:
 
 ```prolog
-believes(bo, variable(("fine", ada, bo)), true).
+believes(bo, variable(("penalty", ada, bo)), true).
 ```
 
 bo opens the story convinced it has been fined, though no fine exists. And `examples/toy-apology.lp` extends the toy with a warm action for bo to take (it is also this tutorial's first extension recipe, dissected in the next section): `apologise(bo,ada)`, which reads a standing dispute and closes it. The question, `examples/toy-apology-question.lp`, demands an accusation happen and the dispute close false. Run it three ways:
@@ -235,7 +235,7 @@ With the belief declared and the menu on, the story exists and costs almost noth
 
 ```
 drivenBy(2, believed(under_pressure(ada,bo)))
-misperception(bo, variable(("fine",ada,bo)), true, 0)   ... persisting through week 5
+misperception(bo, variable(("penalty",ada,bo)), true, 0)   ... persisting through week 5
 ```
 
 The derivation differs from the plain tree in exactly two leaves:
@@ -244,8 +244,8 @@ The derivation differs from the plain tree in exactly two leaves:
 driver(bo, ada, believed(under_pressure(ada,bo)), none, 2)     [drivers.lp, marked variant]
 ├── warmBeat(bo, ada, 2)                        the apology, sign neg
 ├── believedPressure(bo, ada, bo, 1)
-│   └── believedHolds2(bo, "fine", ada, bo, 1)
-│       └── misperception(bo, fine(ada,bo), true, 1)   ◄── declared belief, persisting
+│   └── believedHolds2(bo, "penalty", ada, bo, 1)
+│       └── misperception(bo, penalty(ada,bo), true, 1)   ◄── declared belief, persisting
 └── not pressureStanding(ada, bo, 1)            ◄── in truth, no fine was ever imposed
 ```
 

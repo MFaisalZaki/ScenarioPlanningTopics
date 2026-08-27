@@ -1,2 +1,2 @@
-focal(variable(("tampered", ada, bo))).
-endState(variable(("tampered", ada, bo)), true).
+focal(variable(("sabotage", ada, bo))).
+endState(variable(("sabotage", ada, bo)), true).

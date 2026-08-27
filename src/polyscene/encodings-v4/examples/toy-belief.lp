@@ -1,1 +1,1 @@
-believes(bo, variable(("fine", ada, bo)), true).
+believes(bo, variable(("penalty", ada, bo)), true).
