@@ -126,6 +126,39 @@
 #defined eventAdds/3.
 
 %% ========================================================================
+%% The strategy instruments (strategy.lp) -- the strategy under test,
+%% wind-tunnelled. PER-RUN analyst facts; inert when absent; all hard
+%% CONSTRAINTS (a strategy the world cannot execute is UNSAT -- it
+%% does not survive contact). The scripted moves:
+%%
+%%   commit(A, TT)          the exact compiled action A is the beat
+%%                          at TT (occurs/2 spelling).
+%%   commitOn(C, S, T, TT)  some C-class beat by S on T at beat TT.
+%%   refrain(C)             the forsworn move: no C-class beat told.
+%%   refrainOn(C, S, T)     ...none by S on T.
+%%   sitsOut(A)             the benched actor: A initiates no beat.
+%%
+%% ...and the standing policy (deterrence vocabulary): every telling
+%% that crosses the line must answer it in the window; a crossing too
+%% late to judge is waived. Both halves required, loudly.
+%%
+%%   redLine(P, C, S, T)      policy P's trigger: a C-class beat by
+%%                            S on T crosses the line.
+%%   response(P, C, X, Y, K)  crossing P demands a C-class beat by X
+%%                            on Y within K beats.
+%%
+%% Read-back: crossed(P, TT) -- the crossings this telling contains.
+%%
+#defined commit/2.
+#defined commitOn/4.
+#defined refrain/1.
+#defined refrainOn/3.
+#defined sitsOut/1.
+#defined redLine/4.
+#defined response/5.
+#defined crossed/2.       % strategy.lp (read-back)
+
+%% ========================================================================
 %% The perception instruments (perception.lp) -- actors' beliefs, as a
 %% sparse divergence ledger: belief equals truth except where a
 %% misperception stands. Two tables feed it; both inert when absent:
@@ -404,6 +437,9 @@
 #defined worldMoved/2.      % environment.lp
 #defined misperception/4. % perception.lp
 #defined surprised/2.     % perception.lp
+#defined covertNow/1.     % perception.lp: the beat at t is covert --
+                          % exempt it from answerability expectations
+                          % (a move the target never saw owes no answer)
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp

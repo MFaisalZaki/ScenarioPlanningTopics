@@ -166,6 +166,28 @@ so a declared blind spot makes the actor behave believably wrong.
 Round-1 limits, deliberate: booleans only; no nested beliefs; no
 deception classes; the driver menu still reads the true world.
 
+## The strategy layer (`strategy.lp`)
+
+Wind-tunnelling completed: the scripted moves return under plain
+names — `commit/commitOn` (the pinned move), `refrain/refrainOn` (the
+forsworn one), `sitsOut` (the benched actor) — and the half
+war-gaming actually needs is new: a strategy as a **standing
+policy**, in deterrence vocabulary. `redLine(P,C,S,T)` names the
+trigger; `response(P,C,X,Y,K)` the answer its crossing demands,
+within K beats. Every telling that crosses the line must contain the
+response (hard — a telling where the strategy does not respond is
+not testing that strategy); a crossing too late to judge is waived;
+a policy conflicting with a refrain or with the world is UNSAT, and
+that verdict is the finding. `crossed(P,TT)` is the read-back: the
+tunnel's report carries its triggers. Self-knowledge also landed in
+perception.lp this round: an agent never spontaneously misperceives
+a variable it *owns* (first-argument position — you know your own
+posture; covert hostility *toward* you, or covertly planted unrest
+in your streets, is exactly what you miss until it manifests).
+Declared denial via `believes/3` is still honored, and `covertNow/1`
+is exposed so topics can exempt covert beats from answerability
+expectations.
+
 What the literature has that is **deliberately not inherited here**:
 
 - **Driving forces as standing pressures** (the STEEP/PESTLE forces

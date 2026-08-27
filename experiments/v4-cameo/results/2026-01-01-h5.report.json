@@ -11,7 +11,6 @@
   ],
   "focal": "israel",
   "antagonists": [
-   "china",
    "iran"
   ],
   "beats": [
@@ -44,8 +43,8 @@
     "action": "mediate",
     "args": [
      "russia",
-     "israel",
-     "iran"
+     "iran",
+     "israel"
     ],
     "drivenBy": [
      "broker-tie(russia, israel)"
@@ -94,7 +93,7 @@
    },
    {
     "family": "coher",
-    "reason": "prop_mediation(constant(\"russia\"),constant(\"israel\"),constant(\"iran\"))",
+    "reason": "prop_mediation(constant(\"russia\"),constant(\"iran\"),constant(\"israel\"))",
     "beat": 3,
     "weight": 4
    },
@@ -141,6 +140,6 @@
  },
  "forces": {
   "verdict": "UNSATISFIABLE",
-  "seconds": 1.9
+  "seconds": 1.7
  }
 }

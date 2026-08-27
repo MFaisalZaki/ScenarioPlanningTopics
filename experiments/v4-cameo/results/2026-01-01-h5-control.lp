@@ -3774,6 +3774,39 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined eventAdds/3.
 
 %% ========================================================================
+%% The strategy instruments (strategy.lp) -- the strategy under test,
+%% wind-tunnelled. PER-RUN analyst facts; inert when absent; all hard
+%% CONSTRAINTS (a strategy the world cannot execute is UNSAT -- it
+%% does not survive contact). The scripted moves:
+%%
+%%   commit(A, TT)          the exact compiled action A is the beat
+%%                          at TT (occurs/2 spelling).
+%%   commitOn(C, S, T, TT)  some C-class beat by S on T at beat TT.
+%%   refrain(C)             the forsworn move: no C-class beat told.
+%%   refrainOn(C, S, T)     ...none by S on T.
+%%   sitsOut(A)             the benched actor: A initiates no beat.
+%%
+%% ...and the standing policy (deterrence vocabulary): every telling
+%% that crosses the line must answer it in the window; a crossing too
+%% late to judge is waived. Both halves required, loudly.
+%%
+%%   redLine(P, C, S, T)      policy P's trigger: a C-class beat by
+%%                            S on T crosses the line.
+%%   response(P, C, X, Y, K)  crossing P demands a C-class beat by X
+%%                            on Y within K beats.
+%%
+%% Read-back: crossed(P, TT) -- the crossings this telling contains.
+%%
+#defined commit/2.
+#defined commitOn/4.
+#defined refrain/1.
+#defined refrainOn/3.
+#defined sitsOut/1.
+#defined redLine/4.
+#defined response/5.
+#defined crossed/2.       % strategy.lp (read-back)
+
+%% ========================================================================
 %% The perception instruments (perception.lp) -- actors' beliefs, as a
 %% sparse divergence ledger: belief equals truth except where a
 %% misperception stands. Two tables feed it; both inert when absent:
@@ -4052,6 +4085,9 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined worldMoved/2.      % environment.lp
 #defined misperception/4. % perception.lp
 #defined surprised/2.     % perception.lp
+#defined covertNow/1.     % perception.lp: the beat at t is covert --
+                          % exempt it from answerability expectations
+                          % (a move the target never saw owes no answer)
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp
@@ -4179,6 +4215,21 @@ covertAction(action((N,A1,A2,A3,A4)))  :- action(action((N,A1,A2,A3,A4))),
 beliefWatched(V) :- covertAction(A), postcondition(A,_,V,_),
                     not numVariable(V).
 
+% SELF-KNOWLEDGE (round 2): an agent always perceives the variables
+% it OWNS -- the FIRST-argument position, the codebase's
+% first-parameter convention (a stance fluent (F,S,T) is S's stance).
+% You know your own posture; you misperceive OTHERS' (Jervis) -- and
+% deliberately NOT the second position: covert hostility TOWARD you
+% is exactly what you miss (covert operations work because standing
+% in the target seat grants no sight), and covertly planted unrest
+% in your streets (discontent(pop, country)) is missed by the
+% country until it manifests publicly. Governs the spontaneous
+% (covert-spawn) channel only: the analyst may still DECLARE denial
+% (believes/3 about an owned variable is honored -- leaders in
+% denial are an instrument, not an accident).
+selfFacing(A, variable((F,A)))   :- beliefWatched(variable((F,A))),   agent(A).
+selfFacing(A, variable((F,A,B))) :- beliefWatched(variable((F,A,B))), agent(A).
+
 % the declared divergence, standing from the open
 misperception(A,V,true,0)  :- believes(A,V,true),  agent(A),
                               not holds(V, value(V,true), 0).
@@ -4214,9 +4265,11 @@ priorBelief(A,V,false,t) :- beliefWatched(V), agent(A),
 wrongAt(V,true,t)  :- beliefWatched(V), not holds(V, value(V,true), t).
 wrongAt(V,false,t) :- beliefWatched(V), holds(V, value(V,true), t).
 
-% BORN: an unseen covert change strands A on the old value...
+% BORN: an unseen covert change strands A on the old value -- unless
+% the variable is A's own state (self-knowledge)...
 misperception(A,V,B,t) :- covertFlip(V,t), agent(A), not sees(A,t),
-                          priorBelief(A,V,B,t), wrongAt(V,B,t).
+                          priorBelief(A,V,B,t), wrongAt(V,B,t),
+                          not selfFacing(A,V).
 % ...and INERTIA: a standing misperception persists while wrong and
 % uncorrected (a change that makes it accidentally right ends it
 % silently -- lucky is not informed)
@@ -4240,6 +4293,9 @@ implausibility(knowledge, unknowable(N,S), t, w_unknowable) :-
     occurs(Act,t), actor(S,t), eventName(N,t),
     precondition(Act,V,_), misperception(S,V,_,t-1).
 
+% covertNow/1 is a read-back (declared in interface.lp): topics use it
+% to exempt covert beats from answerability expectations -- a move the
+% target never saw owes no answer
 #show surprised/2.
 #show misperception/4.
 
@@ -4741,6 +4797,96 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
 % whichever horizon query/1 raises, and a beat past it would escape
 % every family's check(t) judgment
 :- query(t), occurs(_,TT), TT > t.
+
+
+%% ------- polyscene/strategy.lp -------
+%% strategy.lp -- the strategy under test: wind-tunnelling, from
+%% scripted moves to standing policies (v4, NEW).
+%%
+%% The scenario literature wind-tunnels a strategy by exploring it
+%% "within a fictional scenario game" (CSF): pin what the strategy
+%% commits to, bar what it forswears, then generate -- the futures
+%% that come back are the tunnel. v3 had the SCRIPTED half; this
+%% module restores it under plain names and adds the half war-gaming
+%% actually needs: a strategy is not a fixed move list but a STANDING
+%% POLICY -- a conditional commitment ("if X mobilizes, sanction
+%% within two beats"). Deterrence doctrine gives the vocabulary: a
+%% RED LINE, and the RESPONSE its crossing demands.
+%%
+%% All instruments are per-run analyst facts, inert when absent, and
+%% CONSTRAINTS: a strategy the world cannot execute is UNSAT -- the
+%% strategy does not survive contact, which is what the tunnel is
+%% for. Two policy halves that do not name each other are a loud
+%% authoring error.
+%%
+%% The scripted moves:
+%%
+%%   commit(A, TT)         the exact compiled action A is the beat at
+%%                         TT -- A in occurs/2 spelling,
+%%                         action((@q("class"), args...)).
+%%   commitOn(C, S, T, TT) the class-level form: some C-class beat by
+%%                         S on T at beat TT (told/4, the principals'
+%%                         normal form).
+%%   refrain(C)            the forsworn move: no C-class beat is told.
+%%   refrainOn(C, S, T)    ...none by S on T.
+%%   sitsOut(A)            the benched actor: A initiates no beat
+%%                         (the withdrawal probe).
+%%
+%% The standing policy (NEW):
+%%
+%%   redLine(P, C, S, T)     policy P's trigger: a C-class beat by S
+%%                           on T crosses the line.
+%%   response(P, C, X, Y, K) crossing P demands a C-class beat by X
+%%                           on Y within K beats of the crossing.
+%%
+%% Every telling in which the line is crossed must contain the
+%% response inside the window -- HARD: a telling where the strategy
+%% does not respond is not testing that strategy. A crossing so late
+%% that its window runs past the horizon is unjudgeable and waived
+%% (the same mercy the dangling charge shows the last beats). Each
+%% crossing opens its own window; one response beat inside two
+%% overlapping windows serves both. A policy conflicting with a
+%% refrain -- or with the world -- is UNSAT: the strategy is
+%% incoherent, and that verdict is the finding.
+%%
+%% Read-back: crossed(P, TT) -- which red lines this telling crossed,
+%% and when. Shown, so the tunnel's report carries the triggers.
+%%
+%% Reads reification (told/4, eventName, actor) and the planner's
+%% occurs/2. Needs no consts; windows arrive in the data.
+
+%% ========================================================================
+#program base.
+
+% a policy must have both halves -- loud, not inert
+:- redLine(P,_,_,_),    not policyResponds(P).
+:- response(P,_,_,_,_), not policyTriggers(P).
+policyResponds(P) :- response(P,_,_,_,_).
+policyTriggers(P) :- redLine(P,_,_,_).
+
+%% ========================================================================
+#program check(t).
+
+%% ---- the scripted moves -------------------------------------------------
+:- query(t), commit(A,TT),        not occurs(A,TT).
+:- query(t), commitOn(C,S,T,TT),  not told(C,S,T,TT).
+:- query(t), refrain(C),          eventName(C,_).
+:- query(t), refrainOn(C,S,T),    told(C,S,T,_).
+:- query(t), sitsOut(A),          actor(A,_).
+
+%% ---- the standing policy ------------------------------------------------
+% the crossing: a red-line beat was told
+crossed(P,TT) :- query(t), redLine(P,C,S,T), told(C,S,T,TT).
+
+% the response arrived inside the crossing's window
+respondedTo(P,TT) :- crossed(P,TT), response(P,C,X,Y,K),
+                     told(C,X,Y,TR), TT < TR, TR <= TT+K.
+
+% a judgeable crossing (window inside the horizon) must be answered
+:- query(t), crossed(P,TT), response(P,_,_,_,K), TT + K <= t,
+   not respondedTo(P,TT).
+
+#show crossed/2.
 
 
 %% ------- polyscene/tuning.lp -------

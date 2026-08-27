@@ -86,6 +86,11 @@ trend(variable(("economy", constant("russia"))), down).
 inevitable("mobilize").
 %% the perception probe: the telling must contain a covert operation
 inevitable("covert_op").
+%% the strategy under test (wind tunnel): if russia attacks ukraine,
+%% the united states sanctions russia within two weeks
+redLine(us_deterrence, "attack", constant("russia"), constant("ukraine")).
+response(us_deterrence, "impose_sanctions",
+         constant("united_states"), constant("russia"), 2).
 
 %% read-backs so the report can SHOW each instrument was met (SAT
 %% already implies it -- these make it visible)
@@ -154,6 +159,9 @@ def digest(syms, cost, proven, seconds):
             rec['unpooled'].append(str(s.arguments[0]))
         elif s.match('forcesCheck', 1):
             rec['forces_check'].append(value(s.arguments[0]))
+        elif s.match('crossed', 2):
+            rec.setdefault('crossed', []).append(
+                [value(s.arguments[0]), s.arguments[1].number])
         elif s.match('surprised', 2):
             rec.setdefault('surprised', []).append(
                 [value(s.arguments[0]), s.arguments[1].number])
@@ -247,6 +255,10 @@ def main():
               f'{len(rec["implausibility"])} charges')
         if rec['forces_check']:
             print('  forces met: ' + '; '.join(rec['forces_check']))
+        if rec.get('crossed'):
+            print('  red lines crossed: ' + '; '.join(
+                f'{p_} at beat {tt}' for p_, tt in sorted(rec['crossed'],
+                                                          key=lambda x: x[1])))
         if rec.get('surprised'):
             print('  surprised: ' + '; '.join(
                 f'{a} at beat {tt}' for a, tt in sorted(rec['surprised'],

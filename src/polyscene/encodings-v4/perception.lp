@@ -101,6 +101,21 @@ covertAction(action((N,A1,A2,A3,A4)))  :- action(action((N,A1,A2,A3,A4))),
 beliefWatched(V) :- covertAction(A), postcondition(A,_,V,_),
                     not numVariable(V).
 
+% SELF-KNOWLEDGE (round 2): an agent always perceives the variables
+% it OWNS -- the FIRST-argument position, the codebase's
+% first-parameter convention (a stance fluent (F,S,T) is S's stance).
+% You know your own posture; you misperceive OTHERS' (Jervis) -- and
+% deliberately NOT the second position: covert hostility TOWARD you
+% is exactly what you miss (covert operations work because standing
+% in the target seat grants no sight), and covertly planted unrest
+% in your streets (discontent(pop, country)) is missed by the
+% country until it manifests publicly. Governs the spontaneous
+% (covert-spawn) channel only: the analyst may still DECLARE denial
+% (believes/3 about an owned variable is honored -- leaders in
+% denial are an instrument, not an accident).
+selfFacing(A, variable((F,A)))   :- beliefWatched(variable((F,A))),   agent(A).
+selfFacing(A, variable((F,A,B))) :- beliefWatched(variable((F,A,B))), agent(A).
+
 % the declared divergence, standing from the open
 misperception(A,V,true,0)  :- believes(A,V,true),  agent(A),
                               not holds(V, value(V,true), 0).
@@ -136,9 +151,11 @@ priorBelief(A,V,false,t) :- beliefWatched(V), agent(A),
 wrongAt(V,true,t)  :- beliefWatched(V), not holds(V, value(V,true), t).
 wrongAt(V,false,t) :- beliefWatched(V), holds(V, value(V,true), t).
 
-% BORN: an unseen covert change strands A on the old value...
+% BORN: an unseen covert change strands A on the old value -- unless
+% the variable is A's own state (self-knowledge)...
 misperception(A,V,B,t) :- covertFlip(V,t), agent(A), not sees(A,t),
-                          priorBelief(A,V,B,t), wrongAt(V,B,t).
+                          priorBelief(A,V,B,t), wrongAt(V,B,t),
+                          not selfFacing(A,V).
 % ...and INERTIA: a standing misperception persists while wrong and
 % uncorrected (a change that makes it accidentally right ends it
 % silently -- lucky is not informed)
@@ -162,5 +179,8 @@ implausibility(knowledge, unknowable(N,S), t, w_unknowable) :-
     occurs(Act,t), actor(S,t), eventName(N,t),
     precondition(Act,V,_), misperception(S,V,_,t-1).
 
+% covertNow/1 is a read-back (declared in interface.lp): topics use it
+% to exempt covert beats from answerability expectations -- a move the
+% target never saw owes no answer
 #show surprised/2.
 #show misperception/4.
