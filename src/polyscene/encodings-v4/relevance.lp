@@ -18,6 +18,10 @@ focalWrite(TT) :- query(t), focal(V), wroteNumeric(V,TT),
 focalMoved :- focalWrite(_).
 :- query(t), someFocal, not focalMoved.
 
-relevant(TT) :- focalWrite(TT).
-relevant(TT) :- relevant(T2), chainEdge(TT,T2), TT < T2.
+focalAncestor(TT)   :- focalWrite(TT).
+focalAncestor(TT)   :- focalAncestor(T2), chainEdge(TT,T2), TT < T2.
+focalAftermath(TT)  :- focalWrite(TT).
+focalAftermath(TT)  :- focalAftermath(T2), chainEdge(T2,TT), T2 < TT.
+relevant(TT) :- focalAncestor(TT).
+relevant(TT) :- focalAftermath(TT).
 :- relevance_strict = 1, query(t), someFocal, acted(TT), not relevant(TT).
