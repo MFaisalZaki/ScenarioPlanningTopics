@@ -70,6 +70,10 @@ scheduledEvent(russia_protests, 3).
 eventSets(russia_protests,
           variable(("protesting", constant("russia_pop"), constant("russia"))),
           true).
+
+%% ------- perception world model -------
+%% covert operations are hidden: only the initiating power sees them
+covertClass("covert_op").
 '''
 
 FORCES = '''
@@ -80,6 +84,8 @@ endState(variable(("in_conflict", constant("russia"), constant("ukraine"))), tru
 trend(variable(("economy", constant("russia"))), down).
 %% the predetermined element: the event in the pipeline
 inevitable("mobilize").
+%% the perception probe: the telling must contain a covert operation
+inevitable("covert_op").
 
 %% read-backs so the report can SHOW each instrument was met (SAT
 %% already implies it -- these make it visible)
@@ -148,6 +154,11 @@ def digest(syms, cost, proven, seconds):
             rec['unpooled'].append(str(s.arguments[0]))
         elif s.match('forcesCheck', 1):
             rec['forces_check'].append(value(s.arguments[0]))
+        elif s.match('surprised', 2):
+            rec.setdefault('surprised', []).append(
+                [value(s.arguments[0]), s.arguments[1].number])
+        elif s.match('misperception', 4):
+            rec['misperceptions'] = rec.get('misperceptions', 0) + 1
     for t in beats:
         beats[t]['drivenBy'] = sorted(driven.get(t, []))
     rec['beats'] = [beats[t] for t in sorted(beats)]
@@ -236,6 +247,12 @@ def main():
               f'{len(rec["implausibility"])} charges')
         if rec['forces_check']:
             print('  forces met: ' + '; '.join(rec['forces_check']))
+        if rec.get('surprised'):
+            print('  surprised: ' + '; '.join(
+                f'{a} at beat {tt}' for a, tt in sorted(rec['surprised'],
+                                                        key=lambda x: x[1])))
+        if rec.get('misperceptions'):
+            print(f'  standing misperception atoms: {rec["misperceptions"]}')
         if rec['unpooled']:
             print('  UNPOOLED families: ' + ', '.join(rec['unpooled']))
 

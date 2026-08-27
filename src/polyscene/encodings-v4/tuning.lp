@@ -77,3 +77,7 @@
 %% Only the bottom tier exists so far: the ordinariness tiebreak. The
 %% story tiers return with their layers, above it.
 #const tier_polish    = -1.  % ordinariness tiebreak (budget.lp)
+
+%% ---- perception (perception.lp) -----------------------------------------
+#const w_unknowable = 6.   % acting on what the actor could not know
+                           % (the knowledge family's one charge)

@@ -140,6 +140,32 @@ from the story's: a beat cannot hide its vacuity behind a drift tick
 floor (a number drifting with no beat about it is a world with no
 story).
 
+## The perception layer (`perception.lp`)
+
+Actors' beliefs — Wack's "gentle art of reperceiving," van der
+Heijden's mental models, Jervis's misperception, war-gaming's hidden
+information — as a **sparse divergence ledger**: in a told scenario,
+seeing is believing, so belief equals truth by default and the engine
+represents only the divergences (`misperception(A,V,B,t)`). Born by
+analyst declaration (`believes(A,V,B)`, loud on mis-spelling) or by an
+unseen covert change (`covertClass(C)`; default sight is the beat's
+initiator only, `sees/2` an open bus for detection and briefings).
+Dies by observation — a public change is common knowledge, a witnessed
+covert change informs the witness, and contact with reality corrects —
+and the correction moment is machine-marked: `surprised(A,t)`, the
+beat where A's world-model broke. A change that makes a false belief
+accidentally right ends it silently (lucky is not informed).
+
+One charge, one new family (`knowledge`, pool it like any other):
+`unknowable(N,S)` at `w_unknowable` — the beat's precondition holds in
+truth but its actor believed otherwise about a variable it reads. A
+charge, not a hard constraint (a misperceiving actor can stumble into
+the right move), and generative in reverse: the solver steers
+misperceiving actors into beats consistent with their false beliefs,
+so a declared blind spot makes the actor behave believably wrong.
+Round-1 limits, deliberate: booleans only; no nested beliefs; no
+deception classes; the driver menu still reads the true world.
+
 What the literature has that is **deliberately not inherited here**:
 
 - **Driving forces as standing pressures** (the STEEP/PESTLE forces

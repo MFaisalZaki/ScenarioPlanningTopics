@@ -126,6 +126,36 @@
 #defined eventAdds/3.
 
 %% ========================================================================
+%% The perception instruments (perception.lp) -- actors' beliefs, as a
+%% sparse divergence ledger: belief equals truth except where a
+%% misperception stands. Two tables feed it; both inert when absent:
+%%
+%%   believes(A, V, B)   the ANALYST's instrument: principal A opens
+%%                       believing boolean V is B ("Russia believes
+%%                       the alliance will not respond"). Where it
+%%                       diverges from the initial state, the
+%%                       misperception stands from the open. LOUD on
+%%                       a mis-spelled actor or variable; booleans
+%%                       only in this round.
+%%   covertClass(C)      the TOPIC's hidden classes: a C-class beat's
+%%                       writes are seen only by the beat's initiator
+%%                       (fog of war -- even the target may not know)
+%%                       plus whoever the topic adds to sees/2.
+%%   sees(A, t)          open bus: A witnessed the beat at t. The
+%%                       engine writes the initiator; the topic adds
+%%                       detection, intelligence-sharing, briefings.
+%%
+%% The charge lands in the `knowledge` family (pool it like any
+%% other): a beat whose precondition reads a variable its actor
+%% misperceives is priced at w_unknowable -- acting on what you could
+%% not know. Generative flip side: the solver steers misperceiving
+%% actors into beats consistent with their false beliefs.
+%%
+#defined believes/3.
+#defined covertClass/1.
+#defined sees/2.
+
+%% ========================================================================
 %% The plausibility layer (world.lp, plausibility.lp, budget.lp) -- what a
 %% domain supplies for the engine to judge plausibility. The "must" is
 %% not enforced: these are #defined, so a topic that omits one
@@ -301,6 +331,8 @@
 %%                          motivation, selfinterest, novelty --
 %%                          plus continuity when `-c connected=0`
 %%                          (consistency.lp's budgeted regime), plus
+%%                          knowledge when perception instruments are
+%%                          declared (perception.lp), plus
 %%                          any family the domain derives itself.
 %%                          budget.lp's canary (unpooledFamily/1)
 %%                          names any family that fired outside every
@@ -370,6 +402,8 @@
 %%
 #defined happened/2.      % environment.lp
 #defined worldMoved/2.      % environment.lp
+#defined misperception/4. % perception.lp
+#defined surprised/2.     % perception.lp
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp
