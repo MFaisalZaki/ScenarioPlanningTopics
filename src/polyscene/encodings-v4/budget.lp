@@ -15,7 +15,7 @@
 %% unpooledFamily/1 shows the hole whenever the domain declares pools
 %% at all, and `-c strict_pools=1` turns it into a hard error for CI.
 %%
-%% implausibility/4 is a shared bus with several writers (realism.lp
+%% implausibility/4 is a shared bus with several writers (plausibility.lp
 %% and the topic; more return with their layers) and exactly this one
 %% reader. Its #defined declaration lives in interface.lp, not here.
 %% Reads the interface (poolCap, inPool). Depends on tuning.lp

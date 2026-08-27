@@ -29,6 +29,7 @@
 #defined numEffect/3.
 #defined numAssign/3.
 #defined numVariable/1.
+#defined worldMoved/2.      % environment.lp; absent, nothing is exempted
 
 %% ========================================================================
 #program base.
@@ -61,8 +62,11 @@ stopped(t) :- not acted(t).
 % news. A nonzero delta counts as movement only on an UNBOUNDED
 % variable: on a declared scale the delta saturates, so a beat pounding
 % a number already at its bound moved nothing -- there the first clause
-% judges it, by whether the caused value was already standing.
-beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
+% judges it, by whether the caused value was already standing. An
+% EXOGENOUS write (environment.lp) is the world's motion, not the
+% beat's: a beat cannot hide its vacuity behind a drift tick that
+% happens to share its step.
+beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1), not worldMoved(V,t).
 beatMoved(t) :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
 beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 :- acted(t), not beatMoved(t).

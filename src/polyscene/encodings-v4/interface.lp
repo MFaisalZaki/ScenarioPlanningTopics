@@ -3,7 +3,7 @@
 %% V4 starts over from the bare minimum: the engine layer is only the
 %% HARD requirements a scenario must satisfy (scenario-core.lp), the
 %% vocabulary a topic reads (reification.lp) and the mandatory script
-%% block (runtime.lp). Everything judgmental -- realism families,
+%% block (runtime.lp). Everything judgmental -- plausibility families,
 %% budgets, the causal chain, roles, objectives, packs, foresight --
 %% is deliberately absent, to be re-added one layer at a time as it
 %% earns its place.
@@ -30,7 +30,7 @@
 #defined numBound/3.
 
 %% ========================================================================
-%% The driving-forces instruments (forces.lp) -- the scenario planning
+%% The driving-forces instruments (driving-forces.lp) -- the scenario planning
 %% literature's impact-x-uncertainty classification of driving forces,
 %% as data. PER-RUN facts -- their natural channel is the facts side
 %% of a run (Topic.facts(), task.extra_facts), though a topic may ship
@@ -53,19 +53,19 @@
 %% Critical uncertainties (high impact, high uncertainty -- the axes a
 %% scenario SET differs on), resolved one outcome per run:
 %%
-%%   anchor(V, true|false)  the telling must CLOSE with compiled
+%%   endState(V, true|false)  the telling must CLOSE with compiled
 %%                          variable V at this value (also the
 %%                          backcasting instrument: one run per cell
 %%                          of the scenario matrix).
-%%   anchorAtLeast(V, K)    ...the numeric forms: V closes at/above K,
-%%   anchorAtMost(V, K)     respectively at/below K.
+%%   endStateAtLeast(V, K)    ...the numeric forms: V closes at/above K,
+%%   endStateAtMost(V, K)     respectively at/below K.
 %%
 #defined trend/2.
 #defined inevitable/1.
 #defined inevitableOn/3.
-#defined anchor/2.
-#defined anchorAtLeast/2.
-#defined anchorAtMost/2.
+#defined endState/2.
+#defined endStateAtLeast/2.
+#defined endStateAtMost/2.
 
 %% ========================================================================
 %% The internal-consistency instruments (consistency.lp) -- the German
@@ -88,20 +88,45 @@
 
 %% ========================================================================
 %% The relevance instrument (relevance.lp) -- the focal question, as
-%% data. Inert when absent; a concern naming no compiled variable is
+%% data. Inert when absent; a focal declaration naming no compiled variable is
 %% UNSAT.
 %%
-%%   concern(V)   a compiled variable the focal question is about.
+%%   focal(V)   a compiled variable the focal question is about.
 %%                Declared: the telling must contain a beat that
-%%                writes some concern (the floor); under
+%%                writes some focal variable (the floor); under
 %%                `-c relevance_strict=1`, every told beat must lie
 %%                in the backward chain-closure from the
-%%                concern-writing beats.
+%%                focal-writing beats.
 %%
-#defined concern/1.
+#defined focal/1.
 
 %% ========================================================================
-%% The plausibility layer (world.lp, realism.lp, budget.lp) -- what a
+%% The exogenous dynamics (environment.lp) -- the world's own motion, as
+%% data. TWO authors share these tables: the topic ships standing
+%% dynamics (attrition, recovery, the electoral calendar), and the
+%% analyst injects per-run shocks -- the literature's wild card as an
+%% event. All inert when absent; a row naming no compiled variable is
+%% UNSAT, the loud failure. Dynamics are MECHANISM, not instruments:
+%% they are judged by nothing (nothing chose), the beat wins any
+%% same-step write conflict, and the world does not pause when the
+%% telling stops.
+%%
+%%   drift(V, D, P)          numeric V moves by D every P steps
+%%   driftWhile(V, D, P, W)  ...only while compiled boolean W holds
+%%   scheduledEvent(E, TT)         named exogenous event E occurs at step TT
+%%                           (a step past the horizon simply never
+%%                           fires -- topics may ship long calendars)
+%%   eventSets(E, V, B)      E sets boolean V to B (true|false)
+%%   eventAdds(E, V, D)   E moves numeric V by D
+%%
+#defined drift/3.
+#defined driftWhile/4.
+#defined scheduledEvent/2.
+#defined eventSets/3.
+#defined eventAdds/3.
+
+%% ========================================================================
+%% The plausibility layer (world.lp, plausibility.lp, budget.lp) -- what a
 %% domain supplies for the engine to judge plausibility. The "must" is
 %% not enforced: these are #defined, so a topic that omits one
 %% silences every template reading it rather than failing to ground
@@ -287,7 +312,7 @@
 #defined inPool/2.
 #defined poolCap/3.
 
-%% The charge bus: many writers, one reader. WRITTEN by realism.lp and
+%% The charge bus: many writers, one reader. WRITTEN by plausibility.lp and
 %% the topic (more writers return with their layers); READ only by
 %% budget.lp. Its single declaration lives here, on the seam, not in
 %% any writer.
@@ -327,7 +352,7 @@
 %%     affiliativeStake(S,T) S plays for good relations with T
 %%     adversarialStake(S,T) S has a reason to coerce T
 %%
-%%   realism.lp -- one family predicate a topic drives on:
+%%   plausibility.lp -- one family predicate a topic drives on:
 %%     motiveDriven(t)      the beat at t was not priced by the
 %%                          motivation family (a driver candidate)
 %%
@@ -336,6 +361,15 @@
 %%                          beat at TT left (the mechanical edge)
 %%     grounded(t)          the beat at t is supported by SOME edge
 %%
+%%   environment.lp -- the world's motion, distinguished:
+%%     happened(E,t)        scheduled exogenous event E fired at t
+%%     worldMoved(V,t)        V changed at t by dynamics, not by the
+%%                          beat -- read by beatMoved, own_goal and
+%%                          the relevance floor to subtract the
+%%                          world's motion from the story's
+%%
+#defined happened/2.      % environment.lp
+#defined worldMoved/2.      % environment.lp
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp
@@ -344,7 +378,7 @@
 #defined brokered/4.      % world.lp
 #defined affiliativeStake/2. % world.lp
 #defined adversarialStake/2. % world.lp
-#defined motiveDriven/1.  % realism.lp
+#defined motiveDriven/1.  % plausibility.lp
 #defined supports/2.      % chain.lp
 #defined grounded/1.      % chain.lp
 #defined holds1/3.        % reification.lp

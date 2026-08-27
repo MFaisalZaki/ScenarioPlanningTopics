@@ -27,7 +27,7 @@ a telling that violates one is not a scenario at all:
 
 `tuning.lp` carries the one constant the core reads (`min_len`).
 
-## The driving-forces layer (`forces.lp`)
+## The driving-forces layer (`driving-forces.lp`)
 
 The first layer re-admitted on top of the kernel, inherited from the
 scenario planning literature's central move (Wack; Schwartz, *The Art
@@ -42,9 +42,9 @@ both arrive as **data** — per-run facts, inert when absent, LOUD
 |---|---|---|
 | predetermined element (numeric trend) — Wack's "rain that has already fallen in the mountains" | `trend(V, up\|down)` | V closes strictly above/below its opening value, in every telling |
 | predetermined element (event in the pipeline) | `inevitable(C)`, `inevitableOn(C,S,T)` | some C-class beat is told somewhere in the window; the *when* stays the solver's |
-| critical uncertainty, resolved to one outcome | `anchor(V, true\|false)`, `anchorAtLeast/2`, `anchorAtMost/2` | the telling closes in that outcome — one run per outcome generates the classic contrasting set (the 2×2 matrix is two anchors crossed) |
+| critical uncertainty, resolved to one outcome | `endState(V, true\|false)`, `endStateAtLeast/2`, `endStateAtMost/2` | the telling closes in that outcome — one run per outcome generates the classic contrasting set (the 2×2 matrix is two end states crossed) |
 
-## The plausibility layer (`world.lp`, `realism.lp`, `budget.lp`)
+## The plausibility layer (`world.lp`, `plausibility.lp`, `budget.lp`)
 
 Of the scenario literature's three quality requirements — plausibility,
 internal consistency, relevance — this layer models **plausibility**.
@@ -53,7 +53,7 @@ executes); the plausibility bar — would an informed audience accept
 this could happen? — is higher, and it is modeled as a **gate, not a
 score**: no probability is attached to anything.
 
-- `realism.lp` — the charge side: the six generic implausibility
+- `plausibility.lp` — the charge side: the six generic implausibility
   families (contact, pacing, repetition, motivation, selfinterest,
   novelty), each charge a reified `implausibility/4` tuple on the
   shared bus. Taken whole from v3.
@@ -63,7 +63,7 @@ score**: no probability is attached to anything.
   `-c strict_pools=1`) and this layer's one preference, the
   ordinariness tiebreak (`tier_polish`), with the `stress` /
   `polish_sign` wild-card knobs.
-- `world.lp` — the projection and shapes realism reads, **trimmed**
+- `world.lp` — the projection and shapes the plausibility layer reads, **trimmed**
   to what now has a reader: the ladders, tie/stance/capacity
   projection, `directed/4`, contact memory, coercive beats, stance
   motion, the live-pressure ledger. Dropped with their still-absent
@@ -92,7 +92,7 @@ until roles return).
   **every** state including t=0 (an inconsistent initial state is a
   world-model finding, delivered as UNSAT). Well-formedness is
   enforced loudly, and the matrix cross-checks the analyst's other
-  declarations for free — an anchor or trend contradicting a declared
+  declarations for free — an end state or trend contradicting a declared
   incompatibility is UNSAT before any story is told.
 - *Diachronic* — causal connectedness (van der Heijden's cause–effect
   logic; Aristotle's anti-episodic charge): every beat past the
@@ -102,16 +102,43 @@ until roles return).
   domains whose support edges the chain cannot yet see.
 
 **Relevance** (`relevance.lp`): the focal question as data —
-`concern(V)`, the compiled variables the exercise is about. Declared,
-it switches on the **floor**: some beat must write some concern (a
+`focal(V)`, the compiled variables the exercise is about. Declared,
+it switches on the **floor**: some beat must write some focal variable (a
 story where the feared thing rises then subsides still counts).
 `-c relevance_strict=1` adds the strict form: every told beat must
-lie in the backward chain-closure from the concern-writing beats — no
+lie in the backward chain-closure from the focal-writing beats — no
 irrelevant subplots; v3's signpost closure with membership made
 mandatory. Off by default, since it inherits the chain's known blind
 spots. Relevance is deliberately a constraint, not an objective: an
 optimizer preference cannot *guarantee* the story bears on the
 question.
+
+## The environment layer (`environment.lp`)
+
+The world's own motion. Until this layer, every state change rode a
+beat — but the literature's driving forces are substantially
+*exogenous*: economies drift, elections arrive on schedule, attrition
+accumulates whether or not anyone acts. The doctrine split:
+**driving-forces.lp is the analyst's claims about the future** (constraints,
+loud); **environment.lp is the world model of autonomous change**
+(mechanism, quiet, judged by nothing — nothing chose). A
+predetermined element is then typically both: a drift row (the
+mechanism) and a trend row (the analyst's check that it plays out).
+
+Declared as data — `drift(V,D,P)`, `driftWhile(V,D,P,W)`,
+`scheduledEvent(E,TT)` + `eventSets`/`eventAdds` — and usable by two
+authors: the topic's standing dynamics, or the analyst's injected
+per-run shock (the wild card as an *event*). Semantics: the beat wins
+any same-step write conflict (agency over momentum); the world does
+not pause when the telling stops (the close includes trailing drift);
+exogenous change writes through `caused/3`, so inertia, `numval`,
+`numBound` saturation and chain grounding all work unedited. The
+`worldMoved/2` read-back lets three layers subtract the world's motion
+from the story's: a beat cannot hide its vacuity behind a drift tick
+(scenario-core), an actor is not charged an own-goal for drift
+(plausibility.lp), and drift on a focal variable does not satisfy the relevance
+floor (a number drifting with no beat about it is a world with no
+story).
 
 What the literature has that is **deliberately not inherited here**:
 
@@ -124,10 +151,10 @@ What the literature has that is **deliberately not inherited here**:
   from the force *dynamics*.
 - **Automated contrast across a scenario set** (the spread): v3's
   `features.lp` + `spreadAxis` + ban-and-re-solve. Until it is
-  re-admitted, the set is generated deductively — one run per anchor
+  re-admitted, the set is generated deductively — one run per end-state
   outcome — instead of inductively.
 - **Godet's probabilistic cross-impact (SMIC)**: off-doctrine — this
-  engine attaches no probability to what it tells; realism is a gate,
+  engine attaches no probability to what it tells; plausibility is a gate,
   not a score.
 
 ## What was removed, and why
@@ -139,7 +166,7 @@ in v3 already, so none is a hard requirement of scenariohood:
 | v3 file | what it was | why it is out of the minimum |
 |---|---|---|
 | `world.lp` | table-driven world projection + shared shapes | **re-admitted** (trimmed) with the plausibility layer — see below |
-| `realism.lp` | the implausibility families (bolt, ladder_jump, retold, ...) | **re-admitted** as the plausibility layer — see below |
+| `plausibility.lp` | the implausibility families (bolt, ladder_jump, retold, ...) | **re-admitted** as the plausibility layer — see below |
 | `budget.lp` | the pool caps + ordinariness tiebreak | **re-admitted** as the plausibility layer — see below |
 | `chain.lp` | the causal chain + the episodic charge | **re-admitted** mechanism-only with the consistency layer — see below |
 | `roles.lp` | protagonist depth, exchange objectives, role tickets | objectives; the tickets are hard only once roles are declared |
@@ -147,7 +174,7 @@ in v3 already, so none is a hard requirement of scenariohood:
 | `abduction.lp` | the premise-positing license | an opt-in mechanism |
 | `drivers.lp` | the driver bus + generic driver menu | **re-admitted** whole: the beat-level *why* — the driver/5 bus fans one write into `driven/3` (gate), `drivenBy/2` (ledger) and `chainEdge/2` (chain); the generic menu stays opt-in behind `enable(drivers)`. world.lp regained its readers (warmBeat, quarrelClosed, the stakes, brokered) |
 | `patterns.lp` | sequence templates + coherence/dynamics packs | opt-in packs |
-| `foresight.lp` | anchors, pins, signposts | the analyst's opt-in instruments (the anchor family returns in `forces.lp`, re-read as uncertainty resolution; pins and signposts wait) |
+| `foresight.lp` | anchors, pins, signposts | the analyst's opt-in instruments (the anchor family returns in `driving-forces.lp` as `endState`, re-read as uncertainty resolution; pins and signposts wait) |
 | `features.lp` | the diversity fingerprint | pure read-out |
 
 Removal here means removal from the **baseline**, not a verdict that

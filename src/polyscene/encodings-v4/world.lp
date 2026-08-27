@@ -1,6 +1,6 @@
 %% world.lp -- the table-driven world projection, and shared shapes (v4).
 %%
-%% The v3 file, TRIMMED to what the plausibility layer (realism.lp)
+%% The v3 file, TRIMMED to what the plausibility layer (plausibility.lp)
 %% actually reads. Two jobs remain:
 %%
 %% 1. PROJECTION. The judgment layer reads world predicates (tie,
@@ -13,7 +13,7 @@
 %%    projection predicates directly is untouched -- identical
 %%    derivations are idempotent.
 %%
-%% 2. SHARED SHAPES. The derived vocabulary realism.lp and the topic
+%% 2. SHARED SHAPES. The derived vocabulary plausibility.lp and the topic
 %%    read: the ladders' top rungs, pair-contact memory, serious
 %%    coercion, stance motion (raw and direction-normalized), and the
 %%    live-pressure ledger (a pressure mark the pair's own settlement

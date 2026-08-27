@@ -24,7 +24,7 @@
 %% world's shapes, capacity, stanceAt, motive via world's stakes,
 %% brokerSymClass via world's brokered) and world.lp (warmBeat,
 %% coerciveBeat, quarrelClosed, pressureStanding, liveMark,
-%% affiliativeStake, interacted, maxStanceRank) and realism.lp
+%% affiliativeStake, interacted, maxStanceRank) and plausibility.lp
 %% (motiveDriven -- backward-looking, so the recursion through
 %% negation stays stratified by time). Depends on tuning.lp
 %% (hurt_floor, strain_floor).

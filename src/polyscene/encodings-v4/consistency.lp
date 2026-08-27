@@ -25,7 +25,7 @@
 %%    {true,false} is UNSAT), the loud failure a constraint owes.
 %%
 %%    A free second service: the analyst's OTHER declarations are
-%%    cross-checked against the matrix -- an anchor or trend that
+%%    cross-checked against the matrix -- an end state or trend that
 %%    contradicts a declared incompatibility is UNSAT before any
 %%    story is told.
 %%

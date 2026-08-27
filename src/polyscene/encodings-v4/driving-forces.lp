@@ -1,4 +1,4 @@
-%% forces.lp -- driving forces, inherited from the scenario planning
+%% driving-forces.lp -- driving forces, inherited from the scenario planning
 %% literature (v4, NEW).
 %%
 %% The intuitive-logics school (Wack's Shell practice; Schwartz, "The
@@ -19,8 +19,8 @@
 %%     on which the scenarios of a set DIFFER (the classic 2x2 scenario
 %%     matrix crosses two of them). Resolving one uncertainty into one
 %%     named outcome is MECHANICALLY a hard condition on the closing
-%%     state -- the same constraint as v3's backcasting anchor -- so
-%%     the instrument keeps the anchor name: one engine run per
+%%     state -- the same constraint as v3's backcasting anchor, renamed
+%%     to the literature (the scenario END STATE): one engine run per
 %%     outcome (per cell of the matrix) generates the contrasting set.
 %%
 %% (Low-impact forces are the literature's background noise: dropped
@@ -65,14 +65,14 @@ pairTold(C,S,T) :- query(t), inevitableOn(C,S,T), told(C,S,T,_).
 
 %% ---- critical uncertainties, resolved -----------------------------------
 % boolean: the compiled variable V closes true / closes false. The
-% closed world is read through `not holds(...true...)`, so an anchor
-% needs no explicit false atom to check against -- and an anchor that
+% closed world is read through `not holds(...true...)`, so an end state
+% needs no explicit false atom to check against -- and an end state that
 % names no compiled variable at all is UNSAT.
-:- query(t), anchor(V,true),  not holds(V, value(V,true), t).
-:- query(t), anchor(V,false),     holds(V, value(V,true), t).
+:- query(t), endState(V,true),  not holds(V, value(V,true), t).
+:- query(t), endState(V,false),     holds(V, value(V,true), t).
 
 % numeric: V closes at or above / at or below the stated level
-anchorFloorMet(V,K) :- query(t), anchorAtLeast(V,K), numval(V,X,t), X >= K.
-anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
-:- query(t), anchorAtLeast(V,K), not anchorFloorMet(V,K).
-:- query(t), anchorAtMost(V,K),  not anchorCeilMet(V,K).
+endStateFloorMet(V,K) :- query(t), endStateAtLeast(V,K), numval(V,X,t), X >= K.
+endStateCeilMet(V,K)  :- query(t), endStateAtMost(V,K),  numval(V,X,t), X <= K.
+:- query(t), endStateAtLeast(V,K), not endStateFloorMet(V,K).
+:- query(t), endStateAtMost(V,K),  not endStateCeilMet(V,K).

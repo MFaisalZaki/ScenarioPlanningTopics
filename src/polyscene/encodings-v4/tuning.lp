@@ -45,10 +45,10 @@
                                % (connected=0 only)
 #const relevance_strict = 0.   % 1: every told beat must lie in the
                                % backward chain-closure from the
-                               % concern-writing beats (no irrelevant
+                               % focal-writing beats (no irrelevant
                                % subplots); 0: the floor only
 
-%% ---- charge weights (realism.lp) ----------------------------------------
+%% ---- charge weights (plausibility.lp) ----------------------------------------
 #const w_bolt           = 8.
 #const w_ladder_jump    = 5.
 #const w_bad_faith      = 5.
@@ -59,7 +59,7 @@
 #const w_unlisted       = 3.   % a class the rarity table forgot
 
 %% ---- the plausibility knobs (budget.lp) ---------------------------------
-#const stress       = 100. % the realism leash, in percent: budget.lp
+#const stress       = 100. % the plausibility leash, in percent:
                            % reads every declared poolCap as
                            % (B*stress)/100. 100 = the domain's budgets
                            % exactly; 0 = no pooled implausibility at

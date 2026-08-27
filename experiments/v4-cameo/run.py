@@ -13,7 +13,7 @@ Two rounds, so the run itself proves the instruments bind:
 
   control  the v4 stack, no instruments declared
   forces   the same program plus the analyst's driving-forces facts:
-             anchor(in_conflict(russia, ukraine), true)  the feared
+             endState(in_conflict(russia, ukraine), true)  the feared
                  future / the critical uncertainty resolved
              trend(economy(russia), down)   the predetermined element
              inevitable("mobilize")         the event in the pipeline
@@ -48,13 +48,34 @@ TOPIC_MARK = '%% ------- cameo/geopolitics.lp -------'
 
 # both rounds run with the generic driver menu ON (the shipped v1-era
 # cameo topic writes its own topical drivers directly; this adds the
-# engine's interface-vocabulary menu on top)
-ENABLE = '\n%% ------- run facts -------\nenable(drivers).\n'
+# engine's interface-vocabulary menu on top) and with the exogenous
+# world model: war attrition (each belligerent's economy decays every
+# 2 weeks while the war stands, either direction of the fluent) and a
+# scheduled domestic shock (protests in russia at week 3 -- the
+# topic's diversion/strain drivers read the protesting fluent)
+ENABLE = '''
+%% ------- run facts -------
+enable(drivers).
+
+%% ------- exogenous world model -------
+driftWhile(variable(("economy", constant("russia"))),  -1, 2,
+           variable(("in_conflict", constant("russia"), constant("ukraine")))).
+driftWhile(variable(("economy", constant("ukraine"))), -1, 2,
+           variable(("in_conflict", constant("russia"), constant("ukraine")))).
+driftWhile(variable(("economy", constant("russia"))),  -1, 2,
+           variable(("in_conflict", constant("ukraine"), constant("russia")))).
+driftWhile(variable(("economy", constant("ukraine"))), -1, 2,
+           variable(("in_conflict", constant("ukraine"), constant("russia")))).
+scheduledEvent(russia_protests, 3).
+eventSets(russia_protests,
+          variable(("protesting", constant("russia_pop"), constant("russia"))),
+          true).
+'''
 
 FORCES = '''
 %% ------- driving-forces instruments (per-run analyst facts) -------
-%% the critical uncertainty, resolved to the feared outcome
-anchor(variable(("in_conflict", constant("russia"), constant("ukraine"))), true).
+%% the critical uncertainty, resolved to the feared end state
+endState(variable(("in_conflict", constant("russia"), constant("ukraine"))), true).
 %% the predetermined element: the locked numeric trend
 trend(variable(("economy", constant("russia"))), down).
 %% the predetermined element: the event in the pipeline
@@ -63,7 +84,7 @@ inevitable("mobilize").
 %% read-backs so the report can SHOW each instrument was met (SAT
 %% already implies it -- these make it visible)
 #program check(t).
-forcesCheck(anchor_met(V))     :- query(t), anchor(V,true),
+forcesCheck(end_state_met(V))     :- query(t), endState(V,true),
                                   holds(V, value(V,true), t).
 forcesCheck(trend_met(V,D))    :- query(t), trendMet(V,D).
 forcesCheck(inevitable_met(C)) :- query(t), inevitable(C), classTold(C).

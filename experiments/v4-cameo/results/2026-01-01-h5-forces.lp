@@ -3033,7 +3033,7 @@ goalOrGroupHolds(G,t) :- goalOrDisjunctId(G,D); not goalDisjunctFails(G,D,t).
 %% unpooledFamily/1 shows the hole whenever the domain declares pools
 %% at all, and `-c strict_pools=1` turns it into a hard error for CI.
 %%
-%% implausibility/4 is a shared bus with several writers (realism.lp
+%% implausibility/4 is a shared bus with several writers (plausibility.lp
 %% and the topic; more return with their layers) and exactly this one
 %% reader. Its #defined declaration lives in interface.lp, not here.
 %% Reads the interface (poolCap, inPool). Depends on tuning.lp
@@ -3205,7 +3205,7 @@ chainEdge(TT,t) :- supports(TT,t).
 %%    {true,false} is UNSAT), the loud failure a constraint owes.
 %%
 %%    A free second service: the analyst's OTHER declarations are
-%%    cross-checked against the matrix -- an anchor or trend that
+%%    cross-checked against the matrix -- an end state or trend that
 %%    contradicts a declared incompatibility is UNSAT before any
 %%    story is told.
 %%
@@ -3320,7 +3320,7 @@ implausibility(continuity, episodic(TT), TT, w_loose_thread) :-
 %% world's shapes, capacity, stanceAt, motive via world's stakes,
 %% brokerSymClass via world's brokered) and world.lp (warmBeat,
 %% coerciveBeat, quarrelClosed, pressureStanding, liveMark,
-%% affiliativeStake, interacted, maxStanceRank) and realism.lp
+%% affiliativeStake, interacted, maxStanceRank) and plausibility.lp
 %% (motiveDriven -- backward-looking, so the recursion through
 %% negation stays stratified by time). Depends on tuning.lp
 %% (hurt_floor, strain_floor).
@@ -3408,8 +3408,8 @@ driver(S,T,brokered_channel(M),TT,t) :-
     not channelSuperseded(S,T,TT,t).
 
 
-%% ------- polyscene/forces.lp -------
-%% forces.lp -- driving forces, inherited from the scenario planning
+%% ------- polyscene/driving-forces.lp -------
+%% driving-forces.lp -- driving forces, inherited from the scenario planning
 %% literature (v4, NEW).
 %%
 %% The intuitive-logics school (Wack's Shell practice; Schwartz, "The
@@ -3430,8 +3430,8 @@ driver(S,T,brokered_channel(M),TT,t) :-
 %%     on which the scenarios of a set DIFFER (the classic 2x2 scenario
 %%     matrix crosses two of them). Resolving one uncertainty into one
 %%     named outcome is MECHANICALLY a hard condition on the closing
-%%     state -- the same constraint as v3's backcasting anchor -- so
-%%     the instrument keeps the anchor name: one engine run per
+%%     state -- the same constraint as v3's backcasting anchor, renamed
+%%     to the literature (the scenario END STATE): one engine run per
 %%     outcome (per cell of the matrix) generates the contrasting set.
 %%
 %% (Low-impact forces are the literature's background noise: dropped
@@ -3476,17 +3476,173 @@ pairTold(C,S,T) :- query(t), inevitableOn(C,S,T), told(C,S,T,_).
 
 %% ---- critical uncertainties, resolved -----------------------------------
 % boolean: the compiled variable V closes true / closes false. The
-% closed world is read through `not holds(...true...)`, so an anchor
-% needs no explicit false atom to check against -- and an anchor that
+% closed world is read through `not holds(...true...)`, so an end state
+% needs no explicit false atom to check against -- and an end state that
 % names no compiled variable at all is UNSAT.
-:- query(t), anchor(V,true),  not holds(V, value(V,true), t).
-:- query(t), anchor(V,false),     holds(V, value(V,true), t).
+:- query(t), endState(V,true),  not holds(V, value(V,true), t).
+:- query(t), endState(V,false),     holds(V, value(V,true), t).
 
 % numeric: V closes at or above / at or below the stated level
-anchorFloorMet(V,K) :- query(t), anchorAtLeast(V,K), numval(V,X,t), X >= K.
-anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
-:- query(t), anchorAtLeast(V,K), not anchorFloorMet(V,K).
-:- query(t), anchorAtMost(V,K),  not anchorCeilMet(V,K).
+endStateFloorMet(V,K) :- query(t), endStateAtLeast(V,K), numval(V,X,t), X >= K.
+endStateCeilMet(V,K)  :- query(t), endStateAtMost(V,K),  numval(V,X,t), X <= K.
+:- query(t), endStateAtLeast(V,K), not endStateFloorMet(V,K).
+:- query(t), endStateAtMost(V,K),  not endStateCeilMet(V,K).
+
+
+%% ------- polyscene/environment.lp -------
+%% environment.lp -- the world's own motion (v4, NEW).
+%%
+%% Until now the world moved only when an actor moved: every state
+%% change rode a beat. But the scenario literature's driving forces
+%% are substantially EXOGENOUS -- economies drift, elections arrive on
+%% schedule, attrition accumulates whether or not anyone acts. Wack's
+%% predetermined element is a future already in motion; v4's trend/2
+%% could only DEMAND that future, leaving the story to arrange it
+%% through beats. This module supplies the MECHANISM: declared
+%% dynamics that play out on their own. The doctrine split:
+%%
+%%   driving-forces.lp     the analyst's claims about the future -- hard
+%%                 constraints, loud when unmeetable
+%%   environment.lp  the world model of autonomous change -- quiet
+%%                 mechanism, judged by nothing (nothing chose)
+%%
+%% A predetermined element is then typically both: a drift row (the
+%% mechanism) and a trend row (the analyst's check that it plays out).
+%%
+%% The tables (interface.lp declares them; all inert when absent):
+%%
+%%   drift(V, D, P)          numeric V moves by D every P steps
+%%   driftWhile(V, D, P, W)  ...only while compiled boolean W holds
+%%                           (read at t-1, the state the step found)
+%%   scheduledEvent(E, TT)         named exogenous event E occurs at step TT
+%%   eventSets(E, V, B)      E sets boolean V to B (true|false)
+%%   eventAdds(E, V, D)   E moves numeric V by D
+%%
+%% Because both channels are facts, they serve two authors: the TOPIC
+%% ships standing dynamics (attrition, recovery, the electoral
+%% calendar), and the ANALYST injects per-run shocks -- the
+%% literature's wild card as an event.
+%%
+%% SEMANTICS (the four decisions, resolved):
+%%   1. BEAT WINS: if the occurring action's effect tables claim V at
+%%      t, every exogenous write to V defers that step -- agency over
+%%      momentum. (A conditional effect claims its variable even when
+%%      its condition fails: conservative, and safe.)
+%%   2. THE WORLD DOES NOT PAUSE: dynamics run to the horizon whether
+%%      or not the telling has stopped -- the close includes trailing
+%%      drift, which is exactly what "already in motion" means.
+%%   3. NOTHING IS CHARGED: drift and scheduled events are declared
+%%      certainties; the plausibility families judge choices. Beats
+%%      REACTING to them are judged as ever.
+%%   4. THE BUS IS SHARED: exogenous change writes through caused/3,
+%%      so planner inertia persists its marks, numval reads drifted
+%%      values, numBound saturates deltas, and the causal chain
+%%      grounds beats on exogenous marks with no chain.lp edit. The
+%%      read-backs worldMoved/2 and happened/2 let the layers that must
+%%      NOT credit the world's motion to the story (beatMoved,
+%%      own_goal, the relevance floor) subtract it.
+%%
+%% A same-value boolean exo write is suppressed: re-asserting standing
+%% truth is no write, so it neither severs chain provenance nor reads
+%% as motion.
+%%
+%% KNOWN LIMIT: an eventSets that flips a ladder-ranked stance fluent
+%% will read as stance motion to the pacing family (shiftN does not
+%% know the writer). Numeric drift -- the common case -- is unaffected.
+%%
+%% Reads task facts (postcondition/4, numEffect/3, numAssign/3,
+%% variable/1, numVariable/1), planner state (holds/3), core
+%% (bounded). Needs no consts.
+
+#defined drift/3.         % interface tables
+#defined driftWhile/4.
+#defined scheduledEvent/2.
+#defined eventSets/3.
+#defined eventAdds/3.
+#defined postcondition/4. % the compiled task's effect table
+#defined numEffect/3.     % the numeric planner layer, absent in a
+#defined numAssign/3.     % boolean-only task
+#defined numVariable/1.
+#defined bounded/1.       % scenario-core.lp
+
+%% ========================================================================
+#program base.
+
+% well-formedness, loud: a dynamic naming no compiled variable is an
+% authoring error, not an inert row
+:- drift(V,_,_),        not numVariable(V).
+:- driftWhile(V,_,_,_), not numVariable(V).
+:- driftWhile(_,_,_,W), not variable(W).
+:- eventSets(_,V,_),    not variable(V).
+:- eventSets(_,_,B),    B != true, B != false.
+:- eventAdds(_,V,_), not numVariable(V).
+:- drift(_,_,P),        P < 1.   % a cadence must be a cadence
+:- driftWhile(_,_,P,_), P < 1.
+
+%% ========================================================================
+#program step(t).
+
+% the beat's claim on a variable (the conflict guard): the occurring
+% action's effect tables, boolean and numeric
+beatWrote(V,t) :- occurs(A,t), postcondition(A,_,V,_).
+beatWrote(V,t) :- occurs(A,t), numEffect(A,V,_).
+beatWrote(V,t) :- occurs(A,t), numAssign(A,V,_).
+
+% the schedule fires
+happened(E,t) :- scheduledEvent(E,t).
+
+%% ---- boolean exogenous writes -------------------------------------------
+% beat wins; a same-value write is suppressed (no spurious provenance)
+worldCaused(V, value(V,true), t)  :- happened(E,t), eventSets(E,V,true),
+                                   not beatWrote(V,t),
+                                   not holds(V, value(V,true), t-1).
+worldCaused(V, value(V,false), t) :- happened(E,t), eventSets(E,V,false),
+                                   not beatWrote(V,t),
+                                   holds(V, value(V,true), t-1).
+% two events writing V opposite ways in one step is an authoring error
+:- worldCaused(V,Val1,t), worldCaused(V,Val2,t), Val1 != Val2.
+caused(V,Val,t) :- worldCaused(V,Val,t).
+
+%% ---- numeric exogenous writes -------------------------------------------
+% what is due this step: drift on its cadence (R tags the row, so two
+% rows of equal delta both count in the sum below)...
+driftDue(V,uncond,D,t) :- drift(V,D,P), (t \ P) = 0.
+driftDue(V,W,D,t)      :- driftWhile(V,D,P,W), (t \ P) = 0,
+                          holds(W, value(W,true), t-1).
+% ...plus scheduled events; beat wins over all of it
+worldShiftDue(V,t) :- driftDue(V,_,_,t),                 not beatWrote(V,t).
+worldShiftDue(V,t) :- happened(E,t), eventAdds(E,V,_), not beatWrote(V,t).
+worldDelta(V,TD,t) :- worldShiftDue(V,t),
+    TD = #sum{ D,R : driftDue(V,R,D,t) ;
+               D,ev(E) : happened(E,t), eventAdds(E,V,D) }.
+
+% ...onto the bus, saturating exactly as scenario-core's action deltas do
+caused(V, value(V, X + TD), t) :- worldDelta(V,TD,t),
+                                  holds(V, value(V, X), t - 1),
+                                  not bounded(V).
+caused(V, value(V, X + TD), t) :- worldDelta(V,TD,t),
+                                  holds(V, value(V, X), t - 1),
+                                  numBound(V, LB, UB),
+                                  X + TD >= LB, X + TD <= UB.
+caused(V, value(V, LB), t)     :- worldDelta(V,TD,t),
+                                  holds(V, value(V, X), t - 1),
+                                  numBound(V, LB, _), X + TD < LB.
+caused(V, value(V, UB), t)     :- worldDelta(V,TD,t),
+                                  holds(V, value(V, X), t - 1),
+                                  numBound(V, _, UB), X + TD > UB.
+
+%% ---- read-backs ---------------------------------------------------------
+% every exogenous write, for the layers that must not credit the
+% world's motion to the story
+worldMoved(V,t) :- worldCaused(V,_,t).
+worldMoved(V,t) :- worldDelta(V,TD,t), TD != 0.
+
+% chain integration: an unbounded numeric exo write leaves a mark a
+% later beat's numeric read can answer (the bounded case rides
+% chain.lp's caused-based clause already)
+wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
+
+#show happened/2.
 
 
 %% ------- polyscene/interface.lp -------
@@ -3495,7 +3651,7 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 %% V4 starts over from the bare minimum: the engine layer is only the
 %% HARD requirements a scenario must satisfy (scenario-core.lp), the
 %% vocabulary a topic reads (reification.lp) and the mandatory script
-%% block (runtime.lp). Everything judgmental -- realism families,
+%% block (runtime.lp). Everything judgmental -- plausibility families,
 %% budgets, the causal chain, roles, objectives, packs, foresight --
 %% is deliberately absent, to be re-added one layer at a time as it
 %% earns its place.
@@ -3522,7 +3678,7 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 #defined numBound/3.
 
 %% ========================================================================
-%% The driving-forces instruments (forces.lp) -- the scenario planning
+%% The driving-forces instruments (driving-forces.lp) -- the scenario planning
 %% literature's impact-x-uncertainty classification of driving forces,
 %% as data. PER-RUN facts -- their natural channel is the facts side
 %% of a run (Topic.facts(), task.extra_facts), though a topic may ship
@@ -3545,19 +3701,19 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 %% Critical uncertainties (high impact, high uncertainty -- the axes a
 %% scenario SET differs on), resolved one outcome per run:
 %%
-%%   anchor(V, true|false)  the telling must CLOSE with compiled
+%%   endState(V, true|false)  the telling must CLOSE with compiled
 %%                          variable V at this value (also the
 %%                          backcasting instrument: one run per cell
 %%                          of the scenario matrix).
-%%   anchorAtLeast(V, K)    ...the numeric forms: V closes at/above K,
-%%   anchorAtMost(V, K)     respectively at/below K.
+%%   endStateAtLeast(V, K)    ...the numeric forms: V closes at/above K,
+%%   endStateAtMost(V, K)     respectively at/below K.
 %%
 #defined trend/2.
 #defined inevitable/1.
 #defined inevitableOn/3.
-#defined anchor/2.
-#defined anchorAtLeast/2.
-#defined anchorAtMost/2.
+#defined endState/2.
+#defined endStateAtLeast/2.
+#defined endStateAtMost/2.
 
 %% ========================================================================
 %% The internal-consistency instruments (consistency.lp) -- the German
@@ -3580,20 +3736,45 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 
 %% ========================================================================
 %% The relevance instrument (relevance.lp) -- the focal question, as
-%% data. Inert when absent; a concern naming no compiled variable is
+%% data. Inert when absent; a focal declaration naming no compiled variable is
 %% UNSAT.
 %%
-%%   concern(V)   a compiled variable the focal question is about.
+%%   focal(V)   a compiled variable the focal question is about.
 %%                Declared: the telling must contain a beat that
-%%                writes some concern (the floor); under
+%%                writes some focal variable (the floor); under
 %%                `-c relevance_strict=1`, every told beat must lie
 %%                in the backward chain-closure from the
-%%                concern-writing beats.
+%%                focal-writing beats.
 %%
-#defined concern/1.
+#defined focal/1.
 
 %% ========================================================================
-%% The plausibility layer (world.lp, realism.lp, budget.lp) -- what a
+%% The exogenous dynamics (environment.lp) -- the world's own motion, as
+%% data. TWO authors share these tables: the topic ships standing
+%% dynamics (attrition, recovery, the electoral calendar), and the
+%% analyst injects per-run shocks -- the literature's wild card as an
+%% event. All inert when absent; a row naming no compiled variable is
+%% UNSAT, the loud failure. Dynamics are MECHANISM, not instruments:
+%% they are judged by nothing (nothing chose), the beat wins any
+%% same-step write conflict, and the world does not pause when the
+%% telling stops.
+%%
+%%   drift(V, D, P)          numeric V moves by D every P steps
+%%   driftWhile(V, D, P, W)  ...only while compiled boolean W holds
+%%   scheduledEvent(E, TT)         named exogenous event E occurs at step TT
+%%                           (a step past the horizon simply never
+%%                           fires -- topics may ship long calendars)
+%%   eventSets(E, V, B)      E sets boolean V to B (true|false)
+%%   eventAdds(E, V, D)   E moves numeric V by D
+%%
+#defined drift/3.
+#defined driftWhile/4.
+#defined scheduledEvent/2.
+#defined eventSets/3.
+#defined eventAdds/3.
+
+%% ========================================================================
+%% The plausibility layer (world.lp, plausibility.lp, budget.lp) -- what a
 %% domain supplies for the engine to judge plausibility. The "must" is
 %% not enforced: these are #defined, so a topic that omits one
 %% silences every template reading it rather than failing to ground
@@ -3779,7 +3960,7 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 #defined inPool/2.
 #defined poolCap/3.
 
-%% The charge bus: many writers, one reader. WRITTEN by realism.lp and
+%% The charge bus: many writers, one reader. WRITTEN by plausibility.lp and
 %% the topic (more writers return with their layers); READ only by
 %% budget.lp. Its single declaration lives here, on the seam, not in
 %% any writer.
@@ -3819,7 +4000,7 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 %%     affiliativeStake(S,T) S plays for good relations with T
 %%     adversarialStake(S,T) S has a reason to coerce T
 %%
-%%   realism.lp -- one family predicate a topic drives on:
+%%   plausibility.lp -- one family predicate a topic drives on:
 %%     motiveDriven(t)      the beat at t was not priced by the
 %%                          motivation family (a driver candidate)
 %%
@@ -3828,6 +4009,15 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 %%                          beat at TT left (the mechanical edge)
 %%     grounded(t)          the beat at t is supported by SOME edge
 %%
+%%   environment.lp -- the world's motion, distinguished:
+%%     happened(E,t)        scheduled exogenous event E fired at t
+%%     worldMoved(V,t)        V changed at t by dynamics, not by the
+%%                          beat -- read by beatMoved, own_goal and
+%%                          the relevance floor to subtract the
+%%                          world's motion from the story's
+%%
+#defined happened/2.      % environment.lp
+#defined worldMoved/2.      % environment.lp
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp
@@ -3836,7 +4026,7 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 #defined brokered/4.      % world.lp
 #defined affiliativeStake/2. % world.lp
 #defined adversarialStake/2. % world.lp
-#defined motiveDriven/1.  % realism.lp
+#defined motiveDriven/1.  % plausibility.lp
 #defined supports/2.      % chain.lp
 #defined grounded/1.      % chain.lp
 #defined holds1/3.        % reification.lp
@@ -3851,8 +4041,8 @@ anchorCeilMet(V,K)  :- query(t), anchorAtMost(V,K),  numval(V,X,t), X <= K.
 #defined actor/2.         % reification.lp
 
 
-%% ------- polyscene/realism.lp -------
-%% realism.lp -- the generic implausibility families (v4).
+%% ------- polyscene/plausibility.lp -------
+%% plausibility.lp -- the generic implausibility families (v4).
 %%
 %% THE PLAUSIBILITY GATE'S CHARGE SIDE. The planner guarantees only
 %% causal POSSIBILITY (every beat executes); the scenario planning
@@ -3959,10 +4149,14 @@ implausibility(selfinterest, kick_when_down(C,S,T), t, w_kick) :-
 % ceiling division prices the smallest stake at 1, where a floor
 % would emit weight-0 charges (ledger noise, and a stake sold off
 % for nothing)
+% (an exogenous flip is the world's doing, not the beat's actor's --
+% worldMoved exempts it, or the actor on stage would answer for drift)
 stakeLost(C,V,t) :- motive(C,V,W), W > 0,
-    holds(V, value(V,true), t-1), not holds(V, value(V,true), t).
+    holds(V, value(V,true), t-1), not holds(V, value(V,true), t),
+    not worldMoved(V,t).
 stakeLost(C,V,t) :- motive(C,V,W), W < 0,
-    not holds(V, value(V,true), t-1), holds(V, value(V,true), t).
+    not holds(V, value(V,true), t-1), holds(V, value(V,true), t),
+    not worldMoved(V,t).
 implausibility(selfinterest, own_goal(C,V), t, WW) :-
     stakeLost(C,V,t), actor(C,t), motive(C,V,W),
     WW = (|W|+stake_unit-1)/stake_unit.
@@ -4094,24 +4288,24 @@ holds2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
 %% satisfies every other constraint. This layer models the question
 %% as DATA:
 %%
-%%   concern(V)   a compiled variable the focal question is about --
+%%   focal(V)   a compiled variable the focal question is about --
 %%                boolean or numeric, in the compiled spelling. Their
 %%                natural channel is the facts side of a run
 %%                (Topic.facts(), task.extra_facts); a topic may ship
-%%                standing ones. Inert when absent; a concern naming
+%%                standing ones. Inert when absent; a focal declaration naming
 %%                no compiled variable is UNSAT, the loud failure.
 %%
 %% Two grades of requirement:
 %%
-%%   THE FLOOR (always on when any concern is declared): the story
-%%   bears on the question -- at least one beat writes some concern
+%%   THE FLOOR (always on when any focal variable is declared): the story
+%%   bears on the question -- at least one beat writes some focal variable
 %%   variable. Deliberately weaker than "the closing state differs":
 %%   a story where the feared thing rises and then subsides is highly
 %%   relevant despite closing where it opened.
 %%
 %%   THE STRICT FORM (-c relevance_strict=1): every beat earns its
 %%   telling -- every told beat lies in the backward closure over
-%%   chainEdge from the concern-writing beats. No irrelevant
+%%   chainEdge from the focal-writing beats. No irrelevant
 %%   subplots: the whole story is causally rooted in the focal
 %%   question. This is the signpost computation of v3's foresight
 %%   with the roles reversed -- there the closure was a read-out
@@ -4139,29 +4333,33 @@ holds2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
 %% ========================================================================
 #program base.
 
-% well-formedness: a concern must name a compiled variable
-:- concern(V), not variable(V).
+% well-formedness: a focal declaration must name a compiled variable
+:- focal(V), not variable(V).
 
-someConcern :- concern(_).
+someFocal :- focal(_).
 
 %% ========================================================================
 #program check(t).
 
-% the beats that write what the question is about
-concernWrite(TT) :- query(t), concern(V), written(V,TT).
-concernWrite(TT) :- query(t), concern(V), wroteNumeric(V,TT).
+% the beats that write what the question is about. An EXOGENOUS write
+% is excluded: the floor asks whether the STORY bears on the question,
+% and a number drifting with no beat about it is a world with no story
+focalWrite(TT) :- query(t), focal(V), written(V,TT),
+                    not worldMoved(V,TT).
+focalWrite(TT) :- query(t), focal(V), wroteNumeric(V,TT),
+                    not worldMoved(V,TT).
 
 % --- the floor: the story bears on the question --------------------------
-concernMoved :- concernWrite(_).
-:- query(t), someConcern, not concernMoved.
+focalMoved :- focalWrite(_).
+:- query(t), someFocal, not focalMoved.
 
 % --- the strict form: every beat earns its telling -----------------------
 % the closure, backwards over the chain's open edge bus: a beat is
-% relevant when it writes a concern or when a relevant beat leans on
+% relevant when it writes a focal variable or when a relevant beat leans on
 % it, however indirectly
-relevant(TT) :- concernWrite(TT).
+relevant(TT) :- focalWrite(TT).
 relevant(TT) :- relevant(T2), chainEdge(TT,T2), TT < T2.
-:- relevance_strict = 1, query(t), someConcern, acted(TT), not relevant(TT).
+:- relevance_strict = 1, query(t), someFocal, acted(TT), not relevant(TT).
 
 
 %% ------- polyscene/runtime.lp -------
@@ -4251,6 +4449,7 @@ def main(prg):
 #defined numEffect/3.
 #defined numAssign/3.
 #defined numVariable/1.
+#defined worldMoved/2.      % environment.lp; absent, nothing is exempted
 
 %% ========================================================================
 #program base.
@@ -4283,8 +4482,11 @@ stopped(t) :- not acted(t).
 % news. A nonzero delta counts as movement only on an UNBOUNDED
 % variable: on a declared scale the delta saturates, so a beat pounding
 % a number already at its bound moved nothing -- there the first clause
-% judges it, by whether the caused value was already standing.
-beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1).
+% judges it, by whether the caused value was already standing. An
+% EXOGENOUS write (environment.lp) is the world's motion, not the
+% beat's: a beat cannot hide its vacuity behind a drift tick that
+% happens to share its step.
+beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1), not worldMoved(V,t).
 beatMoved(t) :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
 beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 :- acted(t), not beatMoved(t).
@@ -4386,10 +4588,10 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
                                % (connected=0 only)
 #const relevance_strict = 0.   % 1: every told beat must lie in the
                                % backward chain-closure from the
-                               % concern-writing beats (no irrelevant
+                               % focal-writing beats (no irrelevant
                                % subplots); 0: the floor only
 
-%% ---- charge weights (realism.lp) ----------------------------------------
+%% ---- charge weights (plausibility.lp) ----------------------------------------
 #const w_bolt           = 8.
 #const w_ladder_jump    = 5.
 #const w_bad_faith      = 5.
@@ -4400,7 +4602,7 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
 #const w_unlisted       = 3.   % a class the rarity table forgot
 
 %% ---- the plausibility knobs (budget.lp) ---------------------------------
-#const stress       = 100. % the realism leash, in percent: budget.lp
+#const stress       = 100. % the plausibility leash, in percent:
                            % reads every declared poolCap as
                            % (B*stress)/100. 100 = the domain's budgets
                            % exactly; 0 = no pooled implausibility at
@@ -4423,7 +4625,7 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
 %% ------- polyscene/world.lp -------
 %% world.lp -- the table-driven world projection, and shared shapes (v4).
 %%
-%% The v3 file, TRIMMED to what the plausibility layer (realism.lp)
+%% The v3 file, TRIMMED to what the plausibility layer (plausibility.lp)
 %% actually reads. Two jobs remain:
 %%
 %% 1. PROJECTION. The judgment layer reads world predicates (tie,
@@ -4436,7 +4638,7 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
 %%    projection predicates directly is untouched -- identical
 %%    derivations are idempotent.
 %%
-%% 2. SHARED SHAPES. The derived vocabulary realism.lp and the topic
+%% 2. SHARED SHAPES. The derived vocabulary plausibility.lp and the topic
 %%    read: the ladders' top rungs, pair-contact memory, serious
 %%    coercion, stance motion (raw and direction-normalized), and the
 %%    live-pressure ledger (a pressure mark the pair's own settlement
@@ -5601,10 +5803,24 @@ feature(third_party_entry, none) :- query(t), protagonist(_), antagonist(_),
 %% ------- run facts -------
 enable(drivers).
 
+%% ------- exogenous world model -------
+driftWhile(variable(("economy", constant("russia"))),  -1, 2,
+           variable(("in_conflict", constant("russia"), constant("ukraine")))).
+driftWhile(variable(("economy", constant("ukraine"))), -1, 2,
+           variable(("in_conflict", constant("russia"), constant("ukraine")))).
+driftWhile(variable(("economy", constant("russia"))),  -1, 2,
+           variable(("in_conflict", constant("ukraine"), constant("russia")))).
+driftWhile(variable(("economy", constant("ukraine"))), -1, 2,
+           variable(("in_conflict", constant("ukraine"), constant("russia")))).
+scheduledEvent(russia_protests, 3).
+eventSets(russia_protests,
+          variable(("protesting", constant("russia_pop"), constant("russia"))),
+          true).
+
 
 %% ------- driving-forces instruments (per-run analyst facts) -------
-%% the critical uncertainty, resolved to the feared outcome
-anchor(variable(("in_conflict", constant("russia"), constant("ukraine"))), true).
+%% the critical uncertainty, resolved to the feared end state
+endState(variable(("in_conflict", constant("russia"), constant("ukraine"))), true).
 %% the predetermined element: the locked numeric trend
 trend(variable(("economy", constant("russia"))), down).
 %% the predetermined element: the event in the pipeline
@@ -5613,7 +5829,7 @@ inevitable("mobilize").
 %% read-backs so the report can SHOW each instrument was met (SAT
 %% already implies it -- these make it visible)
 #program check(t).
-forcesCheck(anchor_met(V))     :- query(t), anchor(V,true),
+forcesCheck(end_state_met(V))     :- query(t), endState(V,true),
                                   holds(V, value(V,true), t).
 forcesCheck(trend_met(V,D))    :- query(t), trendMet(V,D).
 forcesCheck(inevitable_met(C)) :- query(t), inevitable(C), classTold(C).

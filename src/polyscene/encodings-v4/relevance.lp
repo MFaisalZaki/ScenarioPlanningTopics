@@ -8,24 +8,24 @@
 %% satisfies every other constraint. This layer models the question
 %% as DATA:
 %%
-%%   concern(V)   a compiled variable the focal question is about --
+%%   focal(V)   a compiled variable the focal question is about --
 %%                boolean or numeric, in the compiled spelling. Their
 %%                natural channel is the facts side of a run
 %%                (Topic.facts(), task.extra_facts); a topic may ship
-%%                standing ones. Inert when absent; a concern naming
+%%                standing ones. Inert when absent; a focal declaration naming
 %%                no compiled variable is UNSAT, the loud failure.
 %%
 %% Two grades of requirement:
 %%
-%%   THE FLOOR (always on when any concern is declared): the story
-%%   bears on the question -- at least one beat writes some concern
+%%   THE FLOOR (always on when any focal variable is declared): the story
+%%   bears on the question -- at least one beat writes some focal variable
 %%   variable. Deliberately weaker than "the closing state differs":
 %%   a story where the feared thing rises and then subsides is highly
 %%   relevant despite closing where it opened.
 %%
 %%   THE STRICT FORM (-c relevance_strict=1): every beat earns its
 %%   telling -- every told beat lies in the backward closure over
-%%   chainEdge from the concern-writing beats. No irrelevant
+%%   chainEdge from the focal-writing beats. No irrelevant
 %%   subplots: the whole story is causally rooted in the focal
 %%   question. This is the signpost computation of v3's foresight
 %%   with the roles reversed -- there the closure was a read-out
@@ -53,26 +53,30 @@
 %% ========================================================================
 #program base.
 
-% well-formedness: a concern must name a compiled variable
-:- concern(V), not variable(V).
+% well-formedness: a focal declaration must name a compiled variable
+:- focal(V), not variable(V).
 
-someConcern :- concern(_).
+someFocal :- focal(_).
 
 %% ========================================================================
 #program check(t).
 
-% the beats that write what the question is about
-concernWrite(TT) :- query(t), concern(V), written(V,TT).
-concernWrite(TT) :- query(t), concern(V), wroteNumeric(V,TT).
+% the beats that write what the question is about. An EXOGENOUS write
+% is excluded: the floor asks whether the STORY bears on the question,
+% and a number drifting with no beat about it is a world with no story
+focalWrite(TT) :- query(t), focal(V), written(V,TT),
+                    not worldMoved(V,TT).
+focalWrite(TT) :- query(t), focal(V), wroteNumeric(V,TT),
+                    not worldMoved(V,TT).
 
 % --- the floor: the story bears on the question --------------------------
-concernMoved :- concernWrite(_).
-:- query(t), someConcern, not concernMoved.
+focalMoved :- focalWrite(_).
+:- query(t), someFocal, not focalMoved.
 
 % --- the strict form: every beat earns its telling -----------------------
 % the closure, backwards over the chain's open edge bus: a beat is
-% relevant when it writes a concern or when a relevant beat leans on
+% relevant when it writes a focal variable or when a relevant beat leans on
 % it, however indirectly
-relevant(TT) :- concernWrite(TT).
+relevant(TT) :- focalWrite(TT).
 relevant(TT) :- relevant(T2), chainEdge(TT,T2), TT < T2.
-:- relevance_strict = 1, query(t), someConcern, acted(TT), not relevant(TT).
+:- relevance_strict = 1, query(t), someFocal, acted(TT), not relevant(TT).
