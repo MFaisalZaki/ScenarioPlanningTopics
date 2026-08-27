@@ -3323,12 +3323,29 @@ implausibility(continuity, episodic(TT), TT, w_loose_thread) :-
 %% affiliativeStake, interacted, maxStanceRank) and plausibility.lp
 %% (motiveDriven -- backward-looking, so the recursion through
 %% negation stays stratified by time). Depends on tuning.lp
-%% (hurt_floor, strain_floor).
+%% (hurt_floor, strain_floor) and, since round 2, on perception.lp
+%% (believedHolds2 -- the fluent-state drivers read the acting
+%% actor's believed world; with no perception data declared they are
+%% bit-identical to their truth-based originals).
 
 %% ========================================================================
 #program base.
 
 #show drivenBy/2.
+
+% the believed board at the OPEN (beat 1 reads state 0; steppedOver
+% cannot exist before any beat, so the marks are simply the believed
+% standing ones)
+believedLiveMark(A,F,X,Y,0) :- believedHolds2(A,F,X,Y,0), pressureMark(F).
+believedTopRung(A,X,Y,0)    :- believedHolds2(A,L,X,Y,0), ladderRank(L,R),
+                               maxStanceRank(R).
+believedPressure(A,X,Y,0)   :- believedLiveMark(A,_,X,Y,0).
+believedPressure(A,X,Y,0)   :- believedTopRung(A,X,Y,0).
+believedFoe(A,S,U,0) :- believedHolds2(A,L,S,U,0), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,0) :- believedHolds2(A,L,U,S,0), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,0) :- believedPressure(A,U,S,0), agent(S), enable(drivers).
 
 %% ========================================================================
 #program step(t).
@@ -3353,9 +3370,43 @@ driver(S,T,own_campaign(S,T),TT,t) :-
     enable(drivers), warmBeat(S,T,t), coerciveBeat(S,T,TT), TT < t,
     not quarrelClosed(S,T,TT,t).
 
-% standing pressure: T's posture on S is live now
+%% ---- the believed world (round 2: belief-aware drivers) -----------------
+%% The four drivers below that read FLUENT STATE (standing pressure,
+%% stances) are evaluated against the ACTING ACTOR'S believed world
+%% (perception.lp's believedHolds2): a reason resting on marks the
+%% actor cannot see goes quiet (the fog applies to motivation, not
+%% just executability), and a reason true only in the actor's head
+%% fires with the reason MARKED believed(...) on the ledger. Where no
+%% misperception stands, believed equals true and every rule below is
+%% bit-identical to its truth-based original. Event-history drivers
+%% (told_pressure, own_campaign, reciprocity, thread,
+%% brokered_channel) stay truth-based: they cite beats the actor
+%% stood in or public tellings. The capacity drivers (mutual_hurt,
+%% told_losses, strain) stay truth-based until numeric beliefs exist.
+
+% pressure and stances, as the believer sees them (the settlement
+% ledger stays truth-based: settling is public theater)
+believedLiveMark(A,F,X,Y,t) :- believedHolds2(A,F,X,Y,t), pressureMark(F),
+                               not steppedOver(F,X,Y,t).
+believedTopRung(A,X,Y,t)    :- believedHolds2(A,L,X,Y,t), ladderRank(L,R),
+                               maxStanceRank(R).
+believedPressure(A,X,Y,t)   :- believedLiveMark(A,_,X,Y,t).
+believedPressure(A,X,Y,t)   :- believedTopRung(A,X,Y,t).
+believedFoe(A,S,U,t) :- believedHolds2(A,L,S,U,t), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,t) :- believedHolds2(A,L,U,S,t), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,t) :- believedPressure(A,U,S,t), agent(S), enable(drivers).
+
+% standing pressure: S conciliates because it BELIEVES T's posture on
+% it is live -- plain reason when the pressure is also real, marked
+% when it stands only in S's head
 driver(S,T,under_pressure(T,S),none,t) :-
-    enable(drivers), warmBeat(S,T,t), pressureStanding(T,S,t-1).
+    enable(drivers), warmBeat(S,T,t), believedPressure(S,T,S,t-1),
+    pressureStanding(T,S,t-1).
+driver(S,T,believed(under_pressure(T,S)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), believedPressure(S,T,S,t-1),
+    not pressureStanding(T,S,t-1).
 
 % the bond: one of the pair plays for good relations with the other
 driver(S,T,bond(S,T),none,t) :-
@@ -3379,19 +3430,40 @@ driver(S,T,strain(S),none,t) :-
     enable(drivers), warmBeat(S,T,t), capacity(S,X,t-1), X <= strain_floor.
 
 % the board's geometry: a shared enemy; too many enemies; a second
-% front already burning
+% front already burning -- all as the ACTOR believes the board stands
+% (the truth-based foeOf/topStance are kept for the marked/plain split)
 foeOf(S,U,t) :- enable(drivers), agent(S), stanceAt(S,U,R,t-1), R >= hostile_rank.
 foeOf(S,U,t) :- enable(drivers), agent(S), stanceAt(U,S,R,t-1), R >= hostile_rank.
 foeOf(S,U,t) :- enable(drivers), agent(S), pressureStanding(U,S,t-1).
 driver(S,T,common_foe(U),none,t) :-
-    enable(drivers), warmBeat(S,T,t), foeOf(S,U,t), foeOf(T,U,t),
-    U != S, U != T.
+    enable(drivers), warmBeat(S,T,t),
+    believedFoe(S,S,U,t-1), believedFoe(S,T,U,t-1),
+    foeOf(S,U,t), foeOf(T,U,t), U != S, U != T.
+driver(S,T,believed(common_foe(U)),none,t) :-
+    enable(drivers), warmBeat(S,T,t),
+    believedFoe(S,S,U,t-1), believedFoe(S,T,U,t-1),
+    not sharedFoeTruly(S,T,U,t), U != S, U != T.
+sharedFoeTruly(S,T,U,t) :- warmBeat(S,T,t), foeOf(S,U,t), foeOf(T,U,t).
+
+trulyEncircled(S,t) :- enable(drivers), warmBeat(S,_,t),
+                       3 <= #count{ U : foeOf(S,U,t) }.
 driver(S,T,encircled(S),none,t) :-
-    enable(drivers), warmBeat(S,T,t), 3 <= #count{ U : foeOf(S,U,t) }.
+    enable(drivers), warmBeat(S,T,t), trulyEncircled(S,t),
+    3 <= #count{ U : believedFoe(S,S,U,t-1) }.
+driver(S,T,believed(encircled(S)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), not trulyEncircled(S,t),
+    3 <= #count{ U : believedFoe(S,S,U,t-1) }.
+
 topStance(S,U,t) :- enable(drivers), stanceAt(S,U,R,t-1), maxStanceRank(R).
 topStance(S,U,t) :- enable(drivers), stanceAt(U,S,R,t-1), maxStanceRank(R).
+believedSecondFront(S,U,t) :- enable(drivers), believedTopRung(S,S,U,t-1).
+believedSecondFront(S,U,t) :- enable(drivers), believedTopRung(S,U,S,t-1).
 driver(S,T,second_front(S,U),none,t) :-
-    enable(drivers), warmBeat(S,T,t), topStance(S,U,t), U != T, U != S.
+    enable(drivers), warmBeat(S,T,t), believedSecondFront(S,U,t),
+    topStance(S,U,t), U != T, U != S.
+driver(S,T,believed(second_front(S,U)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), believedSecondFront(S,U,t),
+    not topStance(S,U,t), U != T, U != S.
 
 % the running thread: the pair already shared a beat that had a reason
 driver(S,T,thread(S,T),TT,t) :-
@@ -4088,6 +4160,10 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined covertNow/1.     % perception.lp: the beat at t is covert --
                           % exempt it from answerability expectations
                           % (a move the target never saw owes no answer)
+#defined believedHolds2/5. % perception.lp: dyadic fluent F(X,Y) as
+                          % actor A believes it at t -- truth overlaid
+                          % with A's misperceptions. The hook a topic's
+                          % own drivers adopt to become belief-aware.
 #defined interacted/3.    % world.lp
 #defined coerciveBeat/3.  % world.lp
 #defined warmBeat/3.      % world.lp
@@ -4236,12 +4312,28 @@ misperception(A,V,true,0)  :- believes(A,V,true),  agent(A),
 misperception(A,V,false,0) :- believes(A,V,false), agent(A),
                               holds(V, value(V,true), 0).
 
+%% ---- the believed world (round 2) ---------------------------------------
+% believedHolds2(A,F,X,Y,t): dyadic fluent F(X,Y) is true AS A
+% BELIEVES IT -- the truth, overridden by A's standing misperception.
+% With no misperception anywhere this is bit-identical to holds2, so
+% a run with no perception data changes nothing downstream. The
+% belief-aware driver menu reads it (drivers.lp), and it is a
+% read-back on the seam so a topic's own drivers can adopt it too.
+believedHolds2(A,F,X,Y,0) :- holds2(F,X,Y,0), agent(A),
+                             not misperception(A, variable((F,X,Y)), false, 0).
+believedHolds2(A,F,X,Y,0) :- misperception(A, variable((F,X,Y)), true, 0).
+
 %% ========================================================================
 #program step(t).
 
 % default sight: the beat's initiator; the bus is open for the topic
 % (detection rules, intelligence-sharing, briefed allies)
 sees(A,t) :- actor(A,t).
+
+% the believed world at each state (see the base block)
+believedHolds2(A,F,X,Y,t) :- holds2(F,X,Y,t), agent(A),
+                             not misperception(A, variable((F,X,Y)), false, t).
+believedHolds2(A,F,X,Y,t) :- misperception(A, variable((F,X,Y)), true, t).
 
 % a watched boolean actually changing at t, split covert / public
 % (exogenous change is public: everyone reads the contextual

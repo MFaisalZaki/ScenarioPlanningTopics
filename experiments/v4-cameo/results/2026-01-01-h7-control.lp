@@ -3016,60 +3016,17 @@ goalOrGroupHolds(G,t) :- goalOrDisjunctId(G,D); not goalDisjunctFails(G,D,t).
 
 
 %% ------- polyscene/budget.lp -------
-%% budget.lp -- the realism budget: the one reader of implausibility/4 (v4).
-%%
-%% THE PLAUSIBILITY GATE'S ADMITTING SIDE. The engine owns a single
-%% budget constraint -- reified implausibility charges summed per
-%% pool, query-gated, capped by the domain's declared poolCap;
-%% families never trade off across pools. And the ordinariness
-%% tiebreak at the very bottom of the objective stack (tier_polish):
-%% among stories every tier above has tied, prefer the one that spends
-%% the least implausibility. That tiebreak is this layer's ONE
-%% preference -- the gate itself attaches no score.
-%%
-%% The canary: a family that fires outside every declared pool is a
-%% silent hole in the domain's budget map -- its charges count toward
-%% nothing but the tiebreak, so a story can tell that family for free.
-%% unpooledFamily/1 shows the hole whenever the domain declares pools
-%% at all, and `-c strict_pools=1` turns it into a hard error for CI.
-%%
-%% implausibility/4 is a shared bus with several writers (plausibility.lp
-%% and the topic; more return with their layers) and exactly this one
-%% reader. Its #defined declaration lives in interface.lp, not here.
-%% Reads the interface (poolCap, inPool). Depends on tuning.lp
-%% (tier_polish, polish_sign, stress, strict_pools).
-
-%% ========================================================================
 #program base.
 
 #show implausibility/4.
 
-%% ========================================================================
 #program check(t).
 
-% the ordinariness tiebreak, at the very bottom of the stack: among
-% stories the tiers above have tied, prefer the one that spends the
-% least implausibility. polish_sign (tuning.lp) is the wild-card
-% switch: at -1 the same tiebreak prefers the MOST implausible telling
-% the budgets admit -- the black-swan hunt -- and the tiers above
-% stand untouched.
 #minimize { W*polish_sign@tier_polish,F,R,TT : implausibility(F,R,TT,W) }.
 
-% --- the budget schema ---------------------------------------------------
-% one hard cap per pool the domain declares; families never trade off
-% across pools. F rides in the tuple so pooling can never merge
-% charges that were distinct within a family. stress (tuning.lp) is
-% the leash: every declared cap is read at stress percent -- 100 (the
-% default) is the domain's own budgets to the unit, 0 forbids pooled
-% implausibility outright (the most conventional telling, or UNSAT --
-% itself a finding), 300 is the wild-card sweep's triple leash.
 :- query(t), poolCap(P,B,t),
    #sum{ W,F,R,TT : implausibility(F,R,TT,W), inPool(F,P) } > (B*stress)/100.
 
-% --- the canary ----------------------------------------------------------
-% a family charged outside every pool, shown so a run wears the hole
-% on its sleeve. Gated on the domain declaring pools at all, so a
-% minimal topic with no budgets stays quiet.
 unpooledFamily(F) :- query(t), implausibility(F,_,_,_), inPool(_,_),
                      not inPool(F,_).
 #show unpooledFamily/1.
@@ -3077,170 +3034,52 @@ unpooledFamily(F) :- query(t), implausibility(F,_,_,_), inPool(_,_),
 
 
 %% ------- polyscene/chain.lp -------
-%% chain.lp -- the causal chain, mechanism only (v4).
-%%
-%% Which beat leans on which earlier beat. Derives supports/grounded/
-%% chainEdge and NOTHING else: no charge, no objective. Two readers so
-%% far -- consistency.lp (diachronic internal consistency: every
-%% non-opening beat must be grounded) and relevance.lp (the strict
-%% form's backward closure). The depth/2 derivation and its objective
-%% return with the roles layer.
-%%
-%% Reads planner predicates (caused/3, modified/2, occurs/2,
-%% precondition/3, numEffect/3, numAssign/3, numPrecondition/4, and the
-%% disjunctive layer's orDisjunct/5 + orDisjunctFails/4) and the
-%% interface (resourceOf). Builds on reification (actor). Depends on
-%% tuning.lp (chain_or).
-%%
-%% chainEdge/2 is a shared bus: this module writes the mechanical edge
-%% (supports); the topic -- and the driver bus, when re-admitted --
-%% write narrative edges.
-%%
-%% The disjunctive seam (closed in v2) is kept: a beat licensed
-%% through a disjunctive condition grounds a support edge from each
-%% HOLDING disjunct of a required (top-level) group. `-c chain_or=0`
-%% restores the conjunctive-only chain.
-%%
-%% Still-open numeric seam (inherited): readsNumeric below recognizes
-%% only single-fluent comparison sides (expr(V,C)); a guard comparing
-%% a SUM of fluents grounds no numeric support edge. Closing it means
-%% unpacking the sum's terms -- a deliberate widening, not made in
-%% passing.
-
 #defined orGroup/2.
 #defined orDisjunct/5.
 #defined orDisjunctFails/4.
-#defined bounded/1.       % scenario-core.lp defines it; #defined keeps
-                          % a subset load without that module grounding
-% the numeric planner layer is loaded per task; a boolean-only topic
-% has none of these and the rules reading them must go quiet
+#defined bounded/1.
+
 #defined numPrecondition/4.
 #defined numEffect/3.
 #defined numAssign/3.
 #defined numVariable/1.
 
-%% ========================================================================
 #program base.
 
-% numeric reads, for the causal chain: which numeric variables an
-% action's guards lean on
 readsNumeric(A,V) :- numPrecondition(A,_,expr(V,_),_), V != none.
 readsNumeric(A,V) :- numPrecondition(A,_,_,expr(V,_)), V != none.
 
-%% ========================================================================
 #program step(t).
 
-% the causal chain: T1 wrote (V, Val) and nothing has touched V since
-% -- as of t, T1's mark still stands; the beat at t is grounded when
-% it reads a standing mark or leans on a resource an earlier beat
-% moved
-
-% written/2: the planner already projects modified(V,t) from caused/3,
-% so restricting that to non-numeric variables derives written/2
-% without re-projecting caused/3. (standingWrite below is deliberately
-% NOT folded into the planner's holds/3 inertia: it carries the
-% writing timestep as provenance, which holds/3 does not.)
 written(V,t)     :- modified(V,t), not numVariable(V).
 standingWrite(V,Val,t,t)  :- caused(V,Val,t), not numVariable(V).
 standingWrite(V,Val,T1,t) :- standingWrite(V,Val,T1,t-1), not written(V,t).
 supports(T1,t) :- occurs(A,t), precondition(A,V,Val), standingWrite(V,Val,T1,t-1).
 
-% the disjunctive edge: the beat's or-condition is satisfied through a
-% holding disjunct one of whose literals is an earlier beat's standing
-% mark. The orGroup(A,G) literal holds the edge to TOP-LEVEL groups --
-% the ones the occurs constraint actually forces.
 supports(T1,t) :- chain_or = 1, occurs(A,t), orGroup(A,G),
                   orDisjunct(A,G,D,V,Val), not orDisjunctFails(A,G,D,t),
                   standingWrite(V,Val,T1,t-1).
 
-% a nonzero delta writes an UNBOUNDED variable unconditionally; on a
-% declared scale (numBound -> bounded, scenario-core.lp) the delta
-% saturates, so the write only counts where the number actually moved
 wroteNumeric(V,t)  :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
 wroteNumeric(V,t)  :- caused(V,Val,t), numVariable(V), bounded(V),
                       not holds(V,Val,t-1).
 wroteNumeric(V,t)  :- occurs(A,t), numAssign(A,V,_).
-% a numeric read grounds the beat on the earlier beat that moved it --
-% EXCEPT a SELF-INFLICTED one: a repeat actor reading its OWN resource
-% after it earlier spent that same resource is leaning on a
-% self-attribute, not answering an earlier beat. resourceOf/2 (which
-% numeric variable is whose) is the domain's; absent it, nothing is
-% excluded.
+
 selfInflictedNumeric(V,T1,t) :- actor(C,t), actor(C,T1), resourceOf(V,C).
 supports(T1,t) :- occurs(A,t), readsNumeric(A,V), wroteNumeric(V,T1), T1 < t,
                   not selfInflictedNumeric(V,T1,t).
 grounded(t)    :- supports(_,t).
 
-% the chain: the domain's ledger supplies the narrative edges; the
-% mechanical edge is the causal chain -- the beat reads a standing
-% mark an earlier beat left
 chainEdge(TT,t) :- supports(TT,t).
 
 
 %% ------- polyscene/consistency.lp -------
-%% consistency.lp -- internal consistency (v4, NEW).
-%%
-%% The scenario literature's second quality requirement, in its two
-%% distinct halves:
-%%
-%% 1. SYNCHRONIC (state-wise): the consistency matrix of the German
-%%    school (von Reibnitz; Gausemeier's scenario technique) --
-%%    pairwise compatibility between the projections of key factors.
-%%    The planner prevents contradictions reachable through action
-%%    effects, but two individually-reachable states that are jointly
-%%    absurd co-exist happily unless someone says otherwise. The
-%%    matrix says otherwise, as DATA:
-%%
-%%      incompatible(V1, B1, V2, B2)      no state of the telling has
-%%                                        boolean V1 at B1 while V2 is
-%%                                        at B2 (B in {true, false})
-%%      incompatibleAtLeast(V1,K1,V2,K2)  ...the numeric "both high"
-%%                                        form: no state has V1 >= K1
-%%                                        while V2 >= K2
-%%
-%%    Checked at EVERY state, t=0 included -- an initial state that
-%%    violates the matrix is UNSAT outright, which is a finding about
-%%    the world model, delivered loudly. Well-formedness is enforced
-%%    (a row naming an unknown variable or a value outside
-%%    {true,false} is UNSAT), the loud failure a constraint owes.
-%%
-%%    A free second service: the analyst's OTHER declarations are
-%%    cross-checked against the matrix -- an end state or trend that
-%%    contradicts a declared incompatibility is UNSAT before any
-%%    story is told.
-%%
-%% 2. DIACHRONIC (story-wise): causal connectedness -- van der
-%%    Heijden's "events connected by cause-effect logic", Aristotle's
-%%    charge against the episodic plot. Every beat past the opener
-%%    must be GROUNDED (chain.lp): it reads a standing mark an earlier
-%%    beat wrote, leans on a resource an earlier beat moved, or is
-%%    answered by a topic-declared narrative edge (chainEdge is an
-%%    open bus). Two regimes, one knob:
-%%
-%%      -c connected=1 (default)  HARD: an ungrounded non-opening beat
-%%                                is not a scenario. UNSAT is the
-%%                                answer "no connected telling exists".
-%%      -c connected=0            BUDGETED: the v3 `episodic` charge
-%%                                in the `continuity` family instead
-%%                                -- for domains whose support edges
-%%                                the chain cannot yet see (the known
-%%                                numeric-sum seam; missing narrative
-%%                                edges). Map `continuity` into a pool
-%%                                like any family.
-%%
-%% Reads planner facts (holds/3, variable/1, numval/3, numVariable/1),
-%% chain.lp (grounded) and core (acted). Depends on tuning.lp
-%% (connected, w_loose_thread).
+#defined numval/3.
+#defined numVariable/1.
+#defined grounded/1.
 
-#defined numval/3.        % the planner's numeric layer, absent in a
-#defined numVariable/1.   % boolean-only task
-#defined grounded/1.      % chain.lp
-
-%% ========================================================================
 #program base.
 
-% well-formedness: a matrix row must name compiled variables and
-% boolean values -- fail LOUD, not quiet
 :- incompatible(V1,_,_,_), not variable(V1).
 :- incompatible(_,_,V2,_), not variable(V2).
 :- incompatible(_,B,_,_),  B != true, B != false.
@@ -3248,104 +3087,59 @@ chainEdge(TT,t) :- supports(TT,t).
 :- incompatibleAtLeast(V1,_,_,_), not numVariable(V1).
 :- incompatibleAtLeast(_,_,V2,_), not numVariable(V2).
 
-% the variables the matrix watches (keeps the at/3 projection tiny)
 watched(V) :- incompatible(V,_,_,_).
 watched(V) :- incompatible(_,_,V,_).
 
-% the watched variables' reading at the initial state, closed-world
 at(V,true,0)  :- watched(V), holds(V, value(V,true), 0).
 at(V,false,0) :- watched(V), not holds(V, value(V,true), 0).
 
-% the matrix, at the open
 :- incompatible(V1,B1,V2,B2), at(V1,B1,0), at(V2,B2,0).
 :- incompatibleAtLeast(V1,K1,V2,K2), numval(V1,X1,0), numval(V2,X2,0),
    X1 >= K1, X2 >= K2.
 
-%% ========================================================================
 #program step(t).
 
 at(V,true,t)  :- watched(V), holds(V, value(V,true), t).
 at(V,false,t) :- watched(V), not holds(V, value(V,true), t).
 
-% the matrix, at every state the telling passes through
 :- incompatible(V1,B1,V2,B2), at(V1,B1,t), at(V2,B2,t).
 :- incompatibleAtLeast(V1,K1,V2,K2), numval(V1,X1,t), numval(V2,X2,t),
    X1 >= K1, X2 >= K2.
 
-%% ========================================================================
 #program check(t).
 
-% --- diachronic: one telling, not an anthology ---------------------------
-% every beat either follows from an earlier beat's consequences
-% (grounded) or starts a new thread; the opener is free
 firstBeat(TF) :- query(t), TF = #min{ TT : acted(TT) }.
 
-% the hard regime (default): a further thread-start is not a scenario
 :- connected = 1, query(t), acted(TT), not grounded(TT),
    firstBeat(TF), TT > TF.
 
-% the budgeted regime: the v3 charge, verbatim. "Episodic" after
-% Aristotle, Poetics IX: a plot whose episodes "succeed one another
-% without probable or necessary sequence". The weight const keeps its
-% historical name (w_loose_thread).
 implausibility(continuity, episodic(TT), TT, w_loose_thread) :-
     connected != 1, query(t), acted(TT), not grounded(TT),
     firstBeat(TF), TT > TF.
 
 
 %% ------- polyscene/drivers.lp -------
-%% drivers.lp -- the driver bus, and the generic driver menu (v4).
-%%
-%% Motivation with provenance. v1 asked a topic to write THREE things
-%% for every reason it found for a beat: driven/3 (to silence the
-%% conciliation gate), drivenBy/2 (the shown ledger) and -- when the
-%% reason cited an earlier beat -- chainEdge/2 (the narrative edge into
-%% the causal chain). The cameo topic spells that as pairs of rules
-%% with duplicated bodies, once per driver. v2 collapses the three into
-%% ONE write on the driver/5 bus:
-%%
-%%   driver(S, T, Reason, Cites, t)
-%%
-%% where Cites is the told beat the reason leans on, or `none` for a
-%% reason read off standing state. The bus rules below fan it out. The
-%% v1 predicates stay open for direct writes, so nothing breaks.
-%%
-%% The GENERIC MENU (enable(drivers)) is the half of the cameo driver
-%% menu that never named a domain fluent -- every driver expressible
-%% in interface vocabulary alone. A topic that enables it keeps only
-%% its irreducibly topical drivers (named fluents: leadership change,
-%% domestic unrest, occupation, aid ties) and writes those to the bus.
-%%
-%% Reads the interface (directed, actionSign, actionIntensity via
-%% world's shapes, capacity, stanceAt, motive via world's stakes,
-%% brokerSymClass via world's brokered) and world.lp (warmBeat,
-%% coerciveBeat, quarrelClosed, pressureStanding, liveMark,
-%% affiliativeStake, interacted, maxStanceRank) and plausibility.lp
-%% (motiveDriven -- backward-looking, so the recursion through
-%% negation stays stratified by time). Depends on tuning.lp
-%% (hurt_floor, strain_floor).
-
-%% ========================================================================
 #program base.
 
 #show drivenBy/2.
 
-%% ========================================================================
+believedLiveMark(A,F,X,Y,0) :- believedHolds2(A,F,X,Y,0), pressureMark(F).
+believedTopRung(A,X,Y,0)    :- believedHolds2(A,L,X,Y,0), ladderRank(L,R),
+                               maxStanceRank(R).
+believedPressure(A,X,Y,0)   :- believedLiveMark(A,_,X,Y,0).
+believedPressure(A,X,Y,0)   :- believedTopRung(A,X,Y,0).
+believedFoe(A,S,U,0) :- believedHolds2(A,L,S,U,0), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,0) :- believedHolds2(A,L,U,S,0), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,0) :- believedPressure(A,U,S,0), agent(S), enable(drivers).
+
 #program step(t).
 
-%% ---- the bus ------------------------------------------------------------
 driven(S,T,t)   :- driver(S,T,_,_,t).
 drivenBy(t,R)   :- driver(_,_,R,_,t).
 chainEdge(TT,t) :- driver(_,_,_,TT,t), TT != none, TT < t.
 
-%% ---- the generic menu (enable(drivers)) ---------------------------------
-%% Every driver below reads: a conciliatory beat S -> T at t, and a
-%% reason. Reasons that cite a told beat carry its timestep and so
-%% also thread the causal chain.
-
-% the quarrel on record: T pressured S earlier (and no settlement has
-% closed it since) -- S's warmth answers the pressure; or S's own
-% campaign on T -- the thaw is S banking its gains
 driver(S,T,told_pressure(T,S),TT,t) :-
     enable(drivers), warmBeat(S,T,t), coerciveBeat(T,S,TT), TT < t,
     not quarrelClosed(T,S,TT,t).
@@ -3353,22 +3147,34 @@ driver(S,T,own_campaign(S,T),TT,t) :-
     enable(drivers), warmBeat(S,T,t), coerciveBeat(S,T,TT), TT < t,
     not quarrelClosed(S,T,TT,t).
 
-% standing pressure: T's posture on S is live now
-driver(S,T,under_pressure(T,S),none,t) :-
-    enable(drivers), warmBeat(S,T,t), pressureStanding(T,S,t-1).
+believedLiveMark(A,F,X,Y,t) :- believedHolds2(A,F,X,Y,t), pressureMark(F),
+                               not steppedOver(F,X,Y,t).
+believedTopRung(A,X,Y,t)    :- believedHolds2(A,L,X,Y,t), ladderRank(L,R),
+                               maxStanceRank(R).
+believedPressure(A,X,Y,t)   :- believedLiveMark(A,_,X,Y,t).
+believedPressure(A,X,Y,t)   :- believedTopRung(A,X,Y,t).
+believedFoe(A,S,U,t) :- believedHolds2(A,L,S,U,t), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,t) :- believedHolds2(A,L,U,S,t), ladderRank(L,R),
+                        R >= hostile_rank, agent(S), enable(drivers).
+believedFoe(A,S,U,t) :- believedPressure(A,U,S,t), agent(S), enable(drivers).
 
-% the bond: one of the pair plays for good relations with the other
+driver(S,T,under_pressure(T,S),none,t) :-
+    enable(drivers), warmBeat(S,T,t), believedPressure(S,T,S,t-1),
+    pressureStanding(T,S,t-1).
+driver(S,T,believed(under_pressure(T,S)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), believedPressure(S,T,S,t-1),
+    not pressureStanding(T,S,t-1).
+
 driver(S,T,bond(S,T),none,t) :-
     enable(drivers), warmBeat(S,T,t), affiliativeStake(S,T).
 driver(S,T,bond(T,S),none,t) :-
     enable(drivers), warmBeat(S,T,t), affiliativeStake(T,S).
 
-% reciprocity: T warmed to S earlier, and that beat itself had a reason
 driver(S,T,reciprocity(T),TT,t) :-
     enable(drivers), warmBeat(S,T,t), warmBeat(T,S,TT), TT < t,
     motiveDriven(TT).
 
-% the hurting stalemate, and its one-sided readings
 driver(S,T,mutual_hurt(S,T),none,t) :-
     enable(drivers), warmBeat(S,T,t),
     capacity(S,X,t-1), X <= hurt_floor, capacity(T,Y,t-1), Y <= hurt_floor.
@@ -3378,29 +3184,43 @@ driver(S,T,told_losses(S),none,t) :-
 driver(S,T,strain(S),none,t) :-
     enable(drivers), warmBeat(S,T,t), capacity(S,X,t-1), X <= strain_floor.
 
-% the board's geometry: a shared enemy; too many enemies; a second
-% front already burning
 foeOf(S,U,t) :- enable(drivers), agent(S), stanceAt(S,U,R,t-1), R >= hostile_rank.
 foeOf(S,U,t) :- enable(drivers), agent(S), stanceAt(U,S,R,t-1), R >= hostile_rank.
 foeOf(S,U,t) :- enable(drivers), agent(S), pressureStanding(U,S,t-1).
 driver(S,T,common_foe(U),none,t) :-
-    enable(drivers), warmBeat(S,T,t), foeOf(S,U,t), foeOf(T,U,t),
-    U != S, U != T.
+    enable(drivers), warmBeat(S,T,t),
+    believedFoe(S,S,U,t-1), believedFoe(S,T,U,t-1),
+    foeOf(S,U,t), foeOf(T,U,t), U != S, U != T.
+driver(S,T,believed(common_foe(U)),none,t) :-
+    enable(drivers), warmBeat(S,T,t),
+    believedFoe(S,S,U,t-1), believedFoe(S,T,U,t-1),
+    not sharedFoeTruly(S,T,U,t), U != S, U != T.
+sharedFoeTruly(S,T,U,t) :- warmBeat(S,T,t), foeOf(S,U,t), foeOf(T,U,t).
+
+trulyEncircled(S,t) :- enable(drivers), warmBeat(S,_,t),
+                       3 <= #count{ U : foeOf(S,U,t) }.
 driver(S,T,encircled(S),none,t) :-
-    enable(drivers), warmBeat(S,T,t), 3 <= #count{ U : foeOf(S,U,t) }.
+    enable(drivers), warmBeat(S,T,t), trulyEncircled(S,t),
+    3 <= #count{ U : believedFoe(S,S,U,t-1) }.
+driver(S,T,believed(encircled(S)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), not trulyEncircled(S,t),
+    3 <= #count{ U : believedFoe(S,S,U,t-1) }.
+
 topStance(S,U,t) :- enable(drivers), stanceAt(S,U,R,t-1), maxStanceRank(R).
 topStance(S,U,t) :- enable(drivers), stanceAt(U,S,R,t-1), maxStanceRank(R).
+believedSecondFront(S,U,t) :- enable(drivers), believedTopRung(S,S,U,t-1).
+believedSecondFront(S,U,t) :- enable(drivers), believedTopRung(S,U,S,t-1).
 driver(S,T,second_front(S,U),none,t) :-
-    enable(drivers), warmBeat(S,T,t), topStance(S,U,t), U != T, U != S.
+    enable(drivers), warmBeat(S,T,t), believedSecondFront(S,U,t),
+    topStance(S,U,t), U != T, U != S.
+driver(S,T,believed(second_front(S,U)),none,t) :-
+    enable(drivers), warmBeat(S,T,t), believedSecondFront(S,U,t),
+    not topStance(S,U,t), U != T, U != S.
 
-% the running thread: the pair already shared a beat that had a reason
 driver(S,T,thread(S,T),TT,t) :-
     enable(drivers), warmBeat(S,T,t), interacted(S,T,TT), TT < t,
     motiveDriven(TT).
 
-% the brokered channel: a mediation of the pair stands open, and the
-% credit names the broker of the LATEST channel (an earlier broker
-% never outranks a later one)
 channelSuperseded(S,T,TT,t) :- enable(drivers), brokered(_,S,T,TT),
     brokered(_,S,T,TT2), TT < TT2, TT2 < t.
 driver(S,T,brokered_channel(M),TT,t) :-
@@ -3409,80 +3229,23 @@ driver(S,T,brokered_channel(M),TT,t) :-
 
 
 %% ------- polyscene/driving-forces.lp -------
-%% driving-forces.lp -- driving forces, inherited from the scenario planning
-%% literature (v4, NEW).
-%%
-%% The intuitive-logics school (Wack's Shell practice; Schwartz, "The
-%% Art of the Long View"; van der Heijden, "Scenarios: The Art of
-%% Strategic Conversation"; Schoemaker) generates scenarios by sorting
-%% the driving forces behind a focal question along impact and
-%% uncertainty. Only the two classes that survive that ranking shape
-%% the scenario set, and both have exact logic-program counterparts:
-%%
-%%   HIGH IMPACT, LOW UNCERTAINTY -> PREDETERMINED ELEMENTS: forces
-%%     already in motion that play out in EVERY scenario -- Wack's
-%%     "rain that has already fallen in the mountains". Inherited here
-%%     as hard conditions every telling must carry: a locked trend
-%%     (trend/2) or an event already in the pipeline (inevitable/1,
-%%     inevitableOn/3).
-%%
-%%   HIGH IMPACT, HIGH UNCERTAINTY -> CRITICAL UNCERTAINTIES: the axes
-%%     on which the scenarios of a set DIFFER (the classic 2x2 scenario
-%%     matrix crosses two of them). Resolving one uncertainty into one
-%%     named outcome is MECHANICALLY a hard condition on the closing
-%%     state -- the same constraint as v3's backcasting anchor, renamed
-%%     to the literature (the scenario END STATE): one engine run per
-%%     outcome (per cell of the matrix) generates the contrasting set.
-%%
-%% (Low-impact forces are the literature's background noise: dropped
-%% from the exercise, so nothing here represents them.)
-%%
-%% Every instrument arrives as DATA: declared per run through the
-%% facts channel (Topic.facts(), task.extra_facts), inert when absent.
-%% All are CONSTRAINTS, so a mis-spelled declaration fails LOUD
-%% (UNSAT) -- a hard constraint owes its author the loud failure --
-%% and UNSAT itself is an answer: the world as modeled admits no
-%% telling in which the declared certainties and the resolved
-%% uncertainty coexist.
-%%
-%% Reads planner predicates (holds/3, numval/3) and reification
-%% (eventName, told). Needs no consts.
+#defined numval/3.
 
-#defined numval/3.        % the planner's numeric layer, absent in a
-                          % boolean-only task
-
-%% ========================================================================
 #program check(t).
 
-%% ---- predetermined elements ---------------------------------------------
-% the locked trend: compiled numeric variable V closes strictly above
-% (up) / below (down) its opening value. Met only when both endpoint
-% reads exist and move the stated way, so a trend naming no numeric
-% variable is UNSAT, the loud failure.
 trendMet(V,up)   :- query(t), trend(V,up),   numval(V,X0,0), numval(V,X1,t), X1 > X0.
 trendMet(V,down) :- query(t), trend(V,down), numval(V,X0,0), numval(V,X1,t), X1 < X0.
 :- query(t), trend(V,D), not trendMet(V,D).
 
-% the event in the pipeline: some beat of the named class is told
-% somewhere in the window -- the WHEN stays the solver's to choose,
-% which is what separates a predetermined element from a scripted one
 classTold(C) :- query(t), inevitable(C), eventName(C,_).
 :- query(t), inevitable(C), not classTold(C).
 
-% ...and its directed form, on the principals' normal form (told/4):
-% some C-class beat by S on T
 pairTold(C,S,T) :- query(t), inevitableOn(C,S,T), told(C,S,T,_).
 :- query(t), inevitableOn(C,S,T), not pairTold(C,S,T).
 
-%% ---- critical uncertainties, resolved -----------------------------------
-% boolean: the compiled variable V closes true / closes false. The
-% closed world is read through `not holds(...true...)`, so an end state
-% needs no explicit false atom to check against -- and an end state that
-% names no compiled variable at all is UNSAT.
 :- query(t), endState(V,true),  not holds(V, value(V,true), t).
 :- query(t), endState(V,false),     holds(V, value(V,true), t).
 
-% numeric: V closes at or above / at or below the stated level
 endStateFloorMet(V,K) :- query(t), endStateAtLeast(V,K), numval(V,X,t), X >= K.
 endStateCeilMet(V,K)  :- query(t), endStateAtMost(V,K),  numval(V,X,t), X <= K.
 :- query(t), endStateAtLeast(V,K), not endStateFloorMet(V,K).
@@ -3490,133 +3253,56 @@ endStateCeilMet(V,K)  :- query(t), endStateAtMost(V,K),  numval(V,X,t), X <= K.
 
 
 %% ------- polyscene/environment.lp -------
-%% environment.lp -- the world's own motion (v4, NEW).
-%%
-%% Until now the world moved only when an actor moved: every state
-%% change rode a beat. But the scenario literature's driving forces
-%% are substantially EXOGENOUS -- economies drift, elections arrive on
-%% schedule, attrition accumulates whether or not anyone acts. Wack's
-%% predetermined element is a future already in motion; v4's trend/2
-%% could only DEMAND that future, leaving the story to arrange it
-%% through beats. This module supplies the MECHANISM: declared
-%% dynamics that play out on their own. The doctrine split:
-%%
-%%   driving-forces.lp     the analyst's claims about the future -- hard
-%%                 constraints, loud when unmeetable
-%%   environment.lp  the world model of autonomous change -- quiet
-%%                 mechanism, judged by nothing (nothing chose)
-%%
-%% A predetermined element is then typically both: a drift row (the
-%% mechanism) and a trend row (the analyst's check that it plays out).
-%%
-%% The tables (interface.lp declares them; all inert when absent):
-%%
-%%   drift(V, D, P)          numeric V moves by D every P steps
-%%   driftWhile(V, D, P, W)  ...only while compiled boolean W holds
-%%                           (read at t-1, the state the step found)
-%%   scheduledEvent(E, TT)         named exogenous event E occurs at step TT
-%%   eventSets(E, V, B)      E sets boolean V to B (true|false)
-%%   eventAdds(E, V, D)   E moves numeric V by D
-%%
-%% Because both channels are facts, they serve two authors: the TOPIC
-%% ships standing dynamics (attrition, recovery, the electoral
-%% calendar), and the ANALYST injects per-run shocks -- the
-%% literature's wild card as an event.
-%%
-%% SEMANTICS (the four decisions, resolved):
-%%   1. BEAT WINS: if the occurring action's effect tables claim V at
-%%      t, every exogenous write to V defers that step -- agency over
-%%      momentum. (A conditional effect claims its variable even when
-%%      its condition fails: conservative, and safe.)
-%%   2. THE WORLD DOES NOT PAUSE: dynamics run to the horizon whether
-%%      or not the telling has stopped -- the close includes trailing
-%%      drift, which is exactly what "already in motion" means.
-%%   3. NOTHING IS CHARGED: drift and scheduled events are declared
-%%      certainties; the plausibility families judge choices. Beats
-%%      REACTING to them are judged as ever.
-%%   4. THE BUS IS SHARED: exogenous change writes through caused/3,
-%%      so planner inertia persists its marks, numval reads drifted
-%%      values, numBound saturates deltas, and the causal chain
-%%      grounds beats on exogenous marks with no chain.lp edit. The
-%%      read-backs worldMoved/2 and happened/2 let the layers that must
-%%      NOT credit the world's motion to the story (beatMoved,
-%%      own_goal, the relevance floor) subtract it.
-%%
-%% A same-value boolean exo write is suppressed: re-asserting standing
-%% truth is no write, so it neither severs chain provenance nor reads
-%% as motion.
-%%
-%% KNOWN LIMIT: an eventSets that flips a ladder-ranked stance fluent
-%% will read as stance motion to the pacing family (shiftN does not
-%% know the writer). Numeric drift -- the common case -- is unaffected.
-%%
-%% Reads task facts (postcondition/4, numEffect/3, numAssign/3,
-%% variable/1, numVariable/1), planner state (holds/3), core
-%% (bounded). Needs no consts.
-
-#defined drift/3.         % interface tables
+#defined drift/3.
 #defined driftWhile/4.
 #defined scheduledEvent/2.
 #defined eventSets/3.
 #defined eventAdds/3.
-#defined postcondition/4. % the compiled task's effect table
-#defined numEffect/3.     % the numeric planner layer, absent in a
-#defined numAssign/3.     % boolean-only task
+#defined postcondition/4.
+#defined numEffect/3.
+#defined numAssign/3.
 #defined numVariable/1.
-#defined bounded/1.       % scenario-core.lp
+#defined bounded/1.
 
-%% ========================================================================
 #program base.
 
-% well-formedness, loud: a dynamic naming no compiled variable is an
-% authoring error, not an inert row
 :- drift(V,_,_),        not numVariable(V).
 :- driftWhile(V,_,_,_), not numVariable(V).
 :- driftWhile(_,_,_,W), not variable(W).
 :- eventSets(_,V,_),    not variable(V).
 :- eventSets(_,_,B),    B != true, B != false.
 :- eventAdds(_,V,_), not numVariable(V).
-:- drift(_,_,P),        P < 1.   % a cadence must be a cadence
+:- drift(_,_,P),        P < 1.
 :- driftWhile(_,_,P,_), P < 1.
 
-%% ========================================================================
 #program step(t).
 
-% the beat's claim on a variable (the conflict guard): the occurring
-% action's effect tables, boolean and numeric
 beatWrote(V,t) :- occurs(A,t), postcondition(A,_,V,_).
 beatWrote(V,t) :- occurs(A,t), numEffect(A,V,_).
 beatWrote(V,t) :- occurs(A,t), numAssign(A,V,_).
 
-% the schedule fires
 happened(E,t) :- scheduledEvent(E,t).
 
-%% ---- boolean exogenous writes -------------------------------------------
-% beat wins; a same-value write is suppressed (no spurious provenance)
 worldCaused(V, value(V,true), t)  :- happened(E,t), eventSets(E,V,true),
                                    not beatWrote(V,t),
                                    not holds(V, value(V,true), t-1).
 worldCaused(V, value(V,false), t) :- happened(E,t), eventSets(E,V,false),
                                    not beatWrote(V,t),
                                    holds(V, value(V,true), t-1).
-% two events writing V opposite ways in one step is an authoring error
+
 :- worldCaused(V,Val1,t), worldCaused(V,Val2,t), Val1 != Val2.
 caused(V,Val,t) :- worldCaused(V,Val,t).
 
-%% ---- numeric exogenous writes -------------------------------------------
-% what is due this step: drift on its cadence (R tags the row, so two
-% rows of equal delta both count in the sum below)...
 driftDue(V,uncond,D,t) :- drift(V,D,P), (t \ P) = 0.
 driftDue(V,W,D,t)      :- driftWhile(V,D,P,W), (t \ P) = 0,
                           holds(W, value(W,true), t-1).
-% ...plus scheduled events; beat wins over all of it
+
 worldShiftDue(V,t) :- driftDue(V,_,_,t),                 not beatWrote(V,t).
 worldShiftDue(V,t) :- happened(E,t), eventAdds(E,V,_), not beatWrote(V,t).
 worldDelta(V,TD,t) :- worldShiftDue(V,t),
     TD = #sum{ D,R : driftDue(V,R,D,t) ;
                D,ev(E) : happened(E,t), eventAdds(E,V,D) }.
 
-% ...onto the bus, saturating exactly as scenario-core's action deltas do
 caused(V, value(V, X + TD), t) :- worldDelta(V,TD,t),
                                   holds(V, value(V, X), t - 1),
                                   not bounded(V).
@@ -3631,83 +3317,17 @@ caused(V, value(V, UB), t)     :- worldDelta(V,TD,t),
                                   holds(V, value(V, X), t - 1),
                                   numBound(V, _, UB), X + TD > UB.
 
-%% ---- read-backs ---------------------------------------------------------
-% every exogenous write, for the layers that must not credit the
-% world's motion to the story
 worldMoved(V,t) :- worldCaused(V,_,t).
 worldMoved(V,t) :- worldDelta(V,TD,t), TD != 0.
 
-% chain integration: an unbounded numeric exo write leaves a mark a
-% later beat's numeric read can answer (the bounded case rides
-% chain.lp's caused-based clause already)
 wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 
 #show happened/2.
 
 
 %% ------- polyscene/interface.lp -------
-%% interface.lp -- the seam between the scenario engine and a domain (v4).
-%%
-%% V4 starts over from the bare minimum: the engine layer is only the
-%% HARD requirements a scenario must satisfy (scenario-core.lp), the
-%% vocabulary a topic reads (reification.lp) and the mandatory script
-%% block (runtime.lp). Everything judgmental -- plausibility families,
-%% budgets, the causal chain, roles, objectives, packs, foresight --
-%% is deliberately absent, to be re-added one layer at a time as it
-%% earns its place.
-%%
-%% The engine never names a fluent or an action class. Everything it
-%% knows about the world arrives through the predicates declared here;
-%% a topic file supplies them. Swapping the topic file retargets the
-%% whole engine with zero edits to it or to this file.
-%%
-%% Time convention: state-indexed predicates describe the WORLD STATE
-%% at time t (t=0 is the initial state). Act-indexed predicates
-%% describe the BEAT at step t (t >= 1).
-%%
-%% ========================================================================
-%% TOPIC -> ENGINE. The minimal core asks the topic for exactly one
-%% optional declaration:
-%%
-%%   numBound(V,LB,UB)  the compiled numeric variable V's declared
-%%                      scale: constant-delta effects on V SATURATE at
-%%                      LB and UB (scenario-core.lp) instead of running
-%%                      off the scale. A SEMANTIC claim about the world;
-%%                      also what caps the grounder's value range.
-%%
 #defined numBound/3.
 
-%% ========================================================================
-%% The driving-forces instruments (driving-forces.lp) -- the scenario planning
-%% literature's impact-x-uncertainty classification of driving forces,
-%% as data. PER-RUN facts -- their natural channel is the facts side
-%% of a run (Topic.facts(), task.extra_facts), though a topic may ship
-%% standing ones -- and every one is inert when absent. All are hard
-%% CONSTRAINTS: a mis-spelled declaration fails LOUD (UNSAT).
-%%
-%% Predetermined elements (high impact, low uncertainty -- hold in
-%% EVERY scenario):
-%%
-%%   trend(V, up|down)      the locked trend: compiled numeric variable
-%%                          V closes strictly above (up) / below (down)
-%%                          its opening value. V in the compiled
-%%                          spelling, variable((@q("fluent"), args...)).
-%%   inevitable(C)          the event in the pipeline: some C-class
-%%                          beat is told somewhere in the window (the
-%%                          WHEN stays the solver's).
-%%   inevitableOn(C, S, T)  ...some C-class beat by S on T (told/4,
-%%                          the principals' normal form).
-%%
-%% Critical uncertainties (high impact, high uncertainty -- the axes a
-%% scenario SET differs on), resolved one outcome per run:
-%%
-%%   endState(V, true|false)  the telling must CLOSE with compiled
-%%                          variable V at this value (also the
-%%                          backcasting instrument: one run per cell
-%%                          of the scenario matrix).
-%%   endStateAtLeast(V, K)    ...the numeric forms: V closes at/above K,
-%%   endStateAtMost(V, K)     respectively at/below K.
-%%
 #defined trend/2.
 #defined inevitable/1.
 #defined inevitableOn/3.
@@ -3715,88 +3335,17 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined endStateAtLeast/2.
 #defined endStateAtMost/2.
 
-%% ========================================================================
-%% The internal-consistency instruments (consistency.lp) -- the German
-%% school's consistency matrix, as data. PER-RUN facts or standing
-%% topic facts; inert when absent; a row naming an unknown variable or
-%% a value outside {true,false} is UNSAT, the loud failure. Checked at
-%% EVERY state, t=0 included.
-%%
-%%   incompatible(V1, B1, V2, B2)      no state has boolean V1 at B1
-%%                                     while V2 is at B2.
-%%   incompatibleAtLeast(V1,K1,V2,K2)  no state has numeric V1 >= K1
-%%                                     while V2 >= K2.
-%%
-%% (The diachronic half of internal consistency -- every non-opening
-%% beat grounded in the causal chain -- is structural, not declared:
-%% see consistency.lp and the `connected` const in tuning.lp.)
-%%
 #defined incompatible/4.
 #defined incompatibleAtLeast/4.
 
-%% ========================================================================
-%% The relevance instrument (relevance.lp) -- the focal question, as
-%% data. Inert when absent; a focal declaration naming no compiled variable is
-%% UNSAT.
-%%
-%%   focal(V)   a compiled variable the focal question is about.
-%%                Declared: the telling must contain a beat that
-%%                writes some focal variable (the floor); under
-%%                `-c relevance_strict=1`, every told beat must lie
-%%                in the backward chain-closure from the
-%%                focal-writing beats.
-%%
 #defined focal/1.
 
-%% ========================================================================
-%% The exogenous dynamics (environment.lp) -- the world's own motion, as
-%% data. TWO authors share these tables: the topic ships standing
-%% dynamics (attrition, recovery, the electoral calendar), and the
-%% analyst injects per-run shocks -- the literature's wild card as an
-%% event. All inert when absent; a row naming no compiled variable is
-%% UNSAT, the loud failure. Dynamics are MECHANISM, not instruments:
-%% they are judged by nothing (nothing chose), the beat wins any
-%% same-step write conflict, and the world does not pause when the
-%% telling stops.
-%%
-%%   drift(V, D, P)          numeric V moves by D every P steps
-%%   driftWhile(V, D, P, W)  ...only while compiled boolean W holds
-%%   scheduledEvent(E, TT)         named exogenous event E occurs at step TT
-%%                           (a step past the horizon simply never
-%%                           fires -- topics may ship long calendars)
-%%   eventSets(E, V, B)      E sets boolean V to B (true|false)
-%%   eventAdds(E, V, D)   E moves numeric V by D
-%%
 #defined drift/3.
 #defined driftWhile/4.
 #defined scheduledEvent/2.
 #defined eventSets/3.
 #defined eventAdds/3.
 
-%% ========================================================================
-%% The strategy instruments (strategy.lp) -- the strategy under test,
-%% wind-tunnelled. PER-RUN analyst facts; inert when absent; all hard
-%% CONSTRAINTS (a strategy the world cannot execute is UNSAT -- it
-%% does not survive contact). The scripted moves:
-%%
-%%   commit(A, TT)          the exact compiled action A is the beat
-%%                          at TT (occurs/2 spelling).
-%%   commitOn(C, S, T, TT)  some C-class beat by S on T at beat TT.
-%%   refrain(C)             the forsworn move: no C-class beat told.
-%%   refrainOn(C, S, T)     ...none by S on T.
-%%   sitsOut(A)             the benched actor: A initiates no beat.
-%%
-%% ...and the standing policy (deterrence vocabulary): every telling
-%% that crosses the line must answer it in the window; a crossing too
-%% late to judge is waived. Both halves required, loudly.
-%%
-%%   redLine(P, C, S, T)      policy P's trigger: a C-class beat by
-%%                            S on T crosses the line.
-%%   response(P, C, X, Y, K)  crossing P demands a C-class beat by X
-%%                            on Y within K beats.
-%%
-%% Read-back: crossed(P, TT) -- the crossings this telling contains.
-%%
 #defined commit/2.
 #defined commitOn/4.
 #defined refrain/1.
@@ -3804,98 +3353,17 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined sitsOut/1.
 #defined redLine/4.
 #defined response/5.
-#defined crossed/2.       % strategy.lp (read-back)
+#defined crossed/2.
 
-%% ========================================================================
-%% The perception instruments (perception.lp) -- actors' beliefs, as a
-%% sparse divergence ledger: belief equals truth except where a
-%% misperception stands. Two tables feed it; both inert when absent:
-%%
-%%   believes(A, V, B)   the ANALYST's instrument: principal A opens
-%%                       believing boolean V is B ("Russia believes
-%%                       the alliance will not respond"). Where it
-%%                       diverges from the initial state, the
-%%                       misperception stands from the open. LOUD on
-%%                       a mis-spelled actor or variable; booleans
-%%                       only in this round.
-%%   covertClass(C)      the TOPIC's hidden classes: a C-class beat's
-%%                       writes are seen only by the beat's initiator
-%%                       (fog of war -- even the target may not know)
-%%                       plus whoever the topic adds to sees/2.
-%%   sees(A, t)          open bus: A witnessed the beat at t. The
-%%                       engine writes the initiator; the topic adds
-%%                       detection, intelligence-sharing, briefings.
-%%
-%% The charge lands in the `knowledge` family (pool it like any
-%% other): a beat whose precondition reads a variable its actor
-%% misperceives is priced at w_unknowable -- acting on what you could
-%% not know. Generative flip side: the solver steers misperceiving
-%% actors into beats consistent with their false beliefs.
-%%
 #defined believes/3.
 #defined covertClass/1.
 #defined sees/2.
 
-%% ========================================================================
-%% The plausibility layer (world.lp, plausibility.lp, budget.lp) -- what a
-%% domain supplies for the engine to judge plausibility. The "must" is
-%% not enforced: these are #defined, so a topic that omits one
-%% silences every template reading it rather than failing to ground
-%% -- the price of running against a subset of the engine.
-%%
-%%   agent(A)
-%%     The principals: the entities whose pairwise dealings make the
-%%     story. Needed because the compiled task also contains
-%%     non-principal objects and every pair template must not range
-%%     over them.
-%%
-%%   actionIntensity(Class, L) / actionSign(Class, pos|neutral|neg)
-%%     The signed intensity ladder over action classes. pos = coercive
-%%     (L >= 1 orders the ladder; the top rung, computed as the
-%%     maximum L, is "war level"). neg = conciliatory. Unlisted
-%%     classes are neutral background. Powers bolt, ladder_jump and
-%%     the conciliation gate.
-%%
-%%   motive(Actor, Var, W)
-%%     What an actor plays for (W > 0) or against (W < 0), on compiled
-%%     world variables. Powers the own_goal charge.
-%%
 #defined agent/1.
 #defined actionIntensity/2.
 #defined actionSign/2.
 #defined motive/3.
 
-%% The world tables -- data from which world.lp derives the projection
-%% predicates below. Every table is optional; an omitted table leaves
-%% its projection to the topic (or silent).
-%%
-%%   tieRel(F)          dyadic fluents that count as a standing relation
-%%                      -- world.lp derives tie/3 from them, both
-%%                      directions.
-%%   ladderRank(F, R)   the RANKED relation ladder: dyadic fluent F sits
-%%                      at rung R (higher = more conflictual). world.lp
-%%                      derives stanceAt/4; the top rung also reads as
-%%                      standing pressure.
-%%   pressureMark(F)    dyadic fluents that are a standing coercive
-%%                      posture. world.lp runs the liveMark/steppedOver
-%%                      ledger over them: a mark the pair's own
-%%                      settlement stepped over stops counting.
-%%   settlingClass(C)   classes whose telling CLOSES a quarrel on the
-%%                      pair (ceasefire, the thaw classes). Powers the
-%%                      liveMark ledger.
-%%   capacityFluent(F)  the numeric function measuring each agent's
-%%                      health. world.lp derives capacity/3 from it.
-%%   dyadExempt(C)      classes whose first two arguments are NOT an
-%%                      (actor, target) principal pair -- exempt from
-%%                      world.lp's directed/4 default; the topic
-%%                      supplies its own directed/4 rows for them.
-%%
-%%   tieFluent(F)       the affiliative subset of tieRel: a positive
-%%                      motive on such a fluent reads "S wants good
-%%                      relations with T". Powers the engine's derived
-%%                      affiliativeStake/adversarialStake (world.lp),
-%%                      which the bond driver reads.
-%%
 #defined tieRel/1.
 #defined ladderRank/2.
 #defined pressureMark/1.
@@ -3904,21 +3372,6 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined tieFluent/1.
 #defined dyadExempt/1.
 
-%% The world projection -- the predicates the judgment layer actually
-%% reads. With the tables above filled, world.lp derives every one; a
-%% topic may also (or instead) supply them directly. Duplicated
-%% derivation is harmless: same atoms.
-%%
-%%   tie(A, B, t)             some standing relation holds between A
-%%                            and B in state t, either direction.
-%%   stanceAt(A, B, R, t)     the pair's rung on the ranked ladder.
-%%   pressureStanding(A,B,t)  A's standing coercive posture on B.
-%%   capacity(Actor, X, t)    a scalar health/resource level in state t.
-%%   directed(Class,S,T,t)    the beat at t is an actor-on-actor act.
-%%   resourceOf(V, A)         numeric variable V is agent A's OWN
-%%                            resource; the causal chain uses it to
-%%                            reject self-inflicted numeric grounding.
-%%
 #defined tie/3.
 #defined directed/4.
 #defined capacity/3.
@@ -3926,42 +3379,8 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined pressureStanding/3.
 #defined resourceOf/2.
 
-%% Optional structure:
-%%
-%%   driftRate(K, M)    the record's own churn: K net ladder shifts per
-%%                      M counted pair-periods. Bounds a story's net
-%%                      drift (drift_glut). Declare at most ONE row --
-%%                      each row grounds its own drift_glut charge.
-%%
 #defined driftRate/2.
 
-%% Template fills -- content menus for the charge templates:
-%%
-%%   gateWeight(Class, W)   which sign-neg classes the conciliation
-%%                          gate prices, and at what weight. A neg
-%%                          class with no gateWeight is never gated.
-%%   driven(S, T, t)        the domain found a reason for the
-%%                          conciliatory beat at t on (S,T). Silences
-%%                          the gate. (The driver-bus layer, when
-%%                          re-admitted, derives it too.)
-%%   sustainedClass(C)      genuinely repeatable classes: exempt from
-%%                          stutter and retold.
-%%   symmetricClass(C)      classes whose telling is direction-blind:
-%%                          retold catches the argument-swapped rerun.
-%%   brokerSymClass(C)      3-actor broker classes (arguments broker,
-%%                          side, side): the mediated pair swaps the
-%%                          same way under the same broker.
-%%   rarity(Class, W)       base-rate rarity of a class. Unlisted
-%%                          classes pay the engine's default.
-%%   rarityOn(Class,A,B,W)  the same base rate priced ON THE PAIR.
-%%                          Where defined it OVERRIDES rarity/2 for
-%%                          any beat whose LEADING arguments are (A,B).
-%%   chainEdge(TT, t)       the narrative ledger: the beat at t answers
-%%                          the told beat at TT < t. Open bus: chain.lp
-%%                          adds mechanical edges (supports); the topic
-%%                          adds narrative ones. Read by diachronic
-%%                          consistency and strict relevance.
-%%
 #defined gateWeight/2.
 #defined driven/3.
 #defined sustainedClass/1.
@@ -3971,238 +3390,62 @@ wroteNumeric(V,t) :- worldDelta(V,TD,t), TD != 0, not bounded(V).
 #defined rarityOn/4.
 #defined chainEdge/2.
 
-%% The packs -- optional engine layers a domain switches on by
-%% declaring the fact. Off, each pack grounds to nothing:
-%%
-%%   enable(drivers)     the generic conciliation-driver menu
-%%                       (drivers.lp): told_pressure, own_campaign,
-%%                       under_pressure, bond, reciprocity, mutual_hurt,
-%%                       told_losses, strain, common_foe, encircled,
-%%                       second_front, thread, brokered_channel -- every
-%%                       driver expressible in interface vocabulary,
-%%                       each feeding driven/3, the drivenBy ledger and
-%%                       the causal chain at once.
-%%
 #defined enable/1.
 
-%% The driver bus -- motivation with provenance, one write:
-%%
-%%   driver(S, T, Reason, Cites, t)
-%%     The beat at t on (S,T) has a reason. Cites is the told beat the
-%%     reason leans on (an earlier timestep), or `none` for a reason
-%%     read off standing state. From one driver/5 atom the engine
-%%     derives all three of what v1 topics wrote separately: driven/3
-%%     (silencing the conciliation gate), drivenBy/2 (the shown
-%%     ledger), and -- when Cites is a timestep -- chainEdge/2 (the
-%%     narrative edge into the causal chain). The separate predicates
-%%     remain open for direct writes.
-%%
-%%   drivenBy(t, Reason)
-%%     The shown ledger: why the beat at t happened. Engine-derived
-%%     from the bus; topics may also write it directly.
-%%
 #defined driver/5.
 #defined drivenBy/2.
 
-%% Realism budgets -- the engine owns the one budget constraint; the
-%% domain declares the pools and their caps:
-%%
-%%   inPool(Family, Pool)   family -> budget pool. Engine families to
-%%                          place: contact, pacing, repetition,
-%%                          motivation, selfinterest, novelty --
-%%                          plus continuity when `-c connected=0`
-%%                          (consistency.lp's budgeted regime), plus
-%%                          knowledge when perception instruments are
-%%                          declared (perception.lp), plus
-%%                          any family the domain derives itself.
-%%                          budget.lp's canary (unpooledFamily/1)
-%%                          names any family that fired outside every
-%%                          pool.
-%%   poolCap(Pool, B, t)    the pool's cap when the story is judged at
-%%                          horizon t (declare inside #program
-%%                          check(t); caps may scale with t).
-%%
 #defined inPool/2.
 #defined poolCap/3.
 
-%% The charge bus: many writers, one reader. WRITTEN by plausibility.lp and
-%% the topic (more writers return with their layers); READ only by
-%% budget.lp. Its single declaration lives here, on the seam, not in
-%% any writer.
 #defined implausibility/4.
 
-%% ========================================================================
-%% ENGINE -> TOPIC (read-backs) -- the vocabulary the engine derives
-%% for the topic's own rules to read. Declared #defined so a topic
-%% written against a subset of the engine stays quiet rather than
-%% failing to ground.
-%%
-%%   reification.lp -- the occurs/2 and holds/3 vocabulary:
-%%     holds1(N,A,t)        a unary boolean fluent, by name
-%%     holds2(N,A,B,t)      a dyadic boolean fluent, by name
-%%     event1(N,A,t)        a 1-arg beat, name + actor
-%%     event2(N,A,B,t)      a 2-arg beat
-%%     event3(N,A,B,C,t)    a 3-arg beat
-%%     event4(N,A,B,C,D,t)  a 4-arg beat
-%%     told(N,A,B,t)        any beat of 2+ arguments, keyed on its
-%%                          first two -- the principals' normal form
-%%     eventName(N,t)       the beat's class name
-%%     involved(A,t)        A stood anywhere in the beat at t
-%%     actor(A,t)           the beat's initiator (first-parameter
-%%                          convention)
-%%
-%%   scenario-core.lp -- the story's pulse:
-%%     acted(t)             a beat was told at step t
-%%     stopped(t)           ...no beat was (silence, absorbing)
-%%
-%%   world.lp -- shared shapes:
-%%     interacted(S,T,t)    S and T both stood in the beat at t
-%%     coerciveBeat(S,T,t)  a serious coercive move by S on T at t
-%%     warmBeat(S,T,t)      a sign-neg (conciliatory) move
-%%     pairCalm(S,T,t)      the pair made peace on stage at t
-%%     quarrelClosed(A,B,TT,t) the pressure told at TT has since settled
-%%     brokered(M,S,T,TT)   M mediated the (S,T) pair at TT
-%%     affiliativeStake(S,T) S plays for good relations with T
-%%     adversarialStake(S,T) S has a reason to coerce T
-%%
-%%   plausibility.lp -- one family predicate a topic drives on:
-%%     motiveDriven(t)      the beat at t was not priced by the
-%%                          motivation family (a driver candidate)
-%%
-%%   chain.lp -- the causal chain's read-backs:
-%%     supports(TT,t)       the beat at t reads a standing mark the
-%%                          beat at TT left (the mechanical edge)
-%%     grounded(t)          the beat at t is supported by SOME edge
-%%
-%%   environment.lp -- the world's motion, distinguished:
-%%     happened(E,t)        scheduled exogenous event E fired at t
-%%     worldMoved(V,t)        V changed at t by dynamics, not by the
-%%                          beat -- read by beatMoved, own_goal and
-%%                          the relevance floor to subtract the
-%%                          world's motion from the story's
-%%
-#defined happened/2.      % environment.lp
-#defined worldMoved/2.      % environment.lp
-#defined misperception/4. % perception.lp
-#defined surprised/2.     % perception.lp
-#defined covertNow/1.     % perception.lp: the beat at t is covert --
-                          % exempt it from answerability expectations
-                          % (a move the target never saw owes no answer)
-#defined interacted/3.    % world.lp
-#defined coerciveBeat/3.  % world.lp
-#defined warmBeat/3.      % world.lp
-#defined pairCalm/3.      % world.lp
-#defined quarrelClosed/4. % world.lp
-#defined brokered/4.      % world.lp
-#defined affiliativeStake/2. % world.lp
-#defined adversarialStake/2. % world.lp
-#defined motiveDriven/1.  % plausibility.lp
-#defined supports/2.      % chain.lp
-#defined grounded/1.      % chain.lp
-#defined holds1/3.        % reification.lp
-#defined holds2/4.        % reification.lp
-#defined event1/3.        % reification.lp
-#defined event2/4.        % reification.lp
-#defined event3/5.        % reification.lp
-#defined event4/6.        % reification.lp
-#defined told/4.          % reification.lp
-#defined eventName/2.     % reification.lp
-#defined involved/2.      % reification.lp
-#defined actor/2.         % reification.lp
+#defined happened/2.
+#defined worldMoved/2.
+#defined misperception/4.
+#defined surprised/2.
+#defined covertNow/1.
+
+#defined believedHolds2/5.
+
+#defined interacted/3.
+#defined coerciveBeat/3.
+#defined warmBeat/3.
+#defined pairCalm/3.
+#defined quarrelClosed/4.
+#defined brokered/4.
+#defined affiliativeStake/2.
+#defined adversarialStake/2.
+#defined motiveDriven/1.
+#defined supports/2.
+#defined grounded/1.
+#defined holds1/3.
+#defined holds2/4.
+#defined event1/3.
+#defined event2/4.
+#defined event3/5.
+#defined event4/6.
+#defined told/4.
+#defined eventName/2.
+#defined involved/2.
+#defined actor/2.
 
 
 %% ------- polyscene/perception.lp -------
-%% perception.lp -- actors' beliefs, as a sparse divergence ledger
-%% (v4, NEW).
-%%
-%% Until this layer every actor was omniscient: whatever stood in the
-%% world, every actor could act on. But scenario work is, in Wack's
-%% words, "the gentle art of reperceiving" -- what matters is the gap
-%% between the world and the decision-maker's MENTAL MODEL of it (van
-%% der Heijden); the IR literature calls the gap MISPERCEPTION
-%% (Jervis), war-gaming calls the mechanics hidden information. This
-%% module models exactly the gap, nothing else:
-%%
-%%   IN A TOLD SCENARIO, SEEING IS BELIEVING. Public beats are common
-%%   knowledge; belief equals truth BY DEFAULT. The engine represents
-%%   only the DIVERGENCES:
-%%
-%%     misperception(A, V, B, t)   actor A believes boolean V has
-%%                                 value B, and is wrong.
-%%
-%% Misperceptions are BORN two ways:
-%%   1. declared -- the analyst's instrument, believes(A, V, B): where
-%%      it diverges from the initial state, the misperception stands
-%%      from the open ("Russia believes the alliance will not
-%%      respond"). Loud on a mis-spelled actor or variable.
-%%   2. covert change -- the topic's table, covertClass(C): when a
-%%      C-class beat flips V, actors who did not SEE the beat keep
-%%      believing the old value. Default sight is the beat's
-%%      INITIATOR only (fog of war: even the target may not know);
-%%      sees/2 is an open bus the topic widens (detection,
-%%      intelligence-sharing).
-%%
-%% ...and DIE by observation: a public change is common knowledge; a
-%% witnessed covert change informs the witness; and contact with
-%% reality corrects -- an actor whose own beat reads V learns V (and
-%% is charged once, below). The correction moment is a first-class
-%% read-back:
-%%
-%%     surprised(A, t)   the beat where A's world-model broke --
-%%                       Wack's surprise, machine-marked.
-%%
-%% A misperception that a later change makes ACCIDENTALLY RIGHT dies
-%% silently: the actor was never informed, merely lucky, and no
-%% surprise is marked.
-%%
-%% One charge, one new family: acting on what you could not know.
-%%
-%%     implausibility(knowledge, unknowable(N,S), t, w_unknowable)
-%%       the beat's precondition holds in truth, but its actor
-%%       believes otherwise about a variable it reads. A charge, not
-%%       a hard constraint -- a misperceiving actor CAN stumble into
-%%       the right move; it is implausible, not impossible. The
-%%       generative effect: the solver steers misperceiving actors
-%%       into beats CONSISTENT with their false beliefs -- declare
-%%       the blind spot and the actor behaves believably wrong.
-%%
-%% Grounding stays sparse: the ledger materializes only for variables
-%% that CAN diverge -- those named in believes/3 rows plus those a
-%% covert class can write.
-%%
-%% ROUND-1 LIMITS, deliberate: booleans only (numeric under- and
-%% over-estimates need interval machinery); no nested beliefs ("A
-%% believes B believes..."); no deception classes (beats that PLANT
-%% false beliefs); the driver menu still reads the true world. Each
-%% would build on this ledger.
-%%
-%% Reads task facts (action/1, postcondition/4, precondition/3,
-%% variable/1, numVariable/1), planner state (holds/3, caused/3,
-%% occurs/2), reification (eventName, actor -- and @base from
-%% runtime.lp), the interface (agent, covertClass, believes) and
-%% environment.lp's worldMoved (exogenous change is PUBLIC: the
-%% contextual environment is common knowledge). Depends on tuning.lp
-%% (w_unknowable).
-
-#defined believes/3.      % interface: the analyst's instrument
-#defined covertClass/1.   % interface: the topic's hidden classes
-#defined postcondition/4. % the compiled task's effect table
+#defined believes/3.
+#defined covertClass/1.
+#defined postcondition/4.
 #defined precondition/3.
 #defined numVariable/1.
-#defined worldMoved/2.    % environment.lp
+#defined worldMoved/2.
 
-%% ========================================================================
 #program base.
 
-% well-formedness, loud: a belief must name a principal and a compiled
-% boolean variable
 :- believes(A,_,_), not agent(A).
 :- believes(_,V,_), not variable(V).
 :- believes(_,V,_), numVariable(V).
 :- believes(_,_,B), B != true, B != false.
 
-% the watched set (sparse): declared divergences, plus every boolean a
-% covert class can write (@base folds compiled variant suffixes)
 beliefWatched(V) :- believes(_,V,_).
 covertAction(action((N,A1)))           :- action(action((N,A1))),
                                           C = @base(N), covertClass(C).
@@ -4215,44 +3458,31 @@ covertAction(action((N,A1,A2,A3,A4)))  :- action(action((N,A1,A2,A3,A4))),
 beliefWatched(V) :- covertAction(A), postcondition(A,_,V,_),
                     not numVariable(V).
 
-% SELF-KNOWLEDGE (round 2): an agent always perceives the variables
-% it OWNS -- the FIRST-argument position, the codebase's
-% first-parameter convention (a stance fluent (F,S,T) is S's stance).
-% You know your own posture; you misperceive OTHERS' (Jervis) -- and
-% deliberately NOT the second position: covert hostility TOWARD you
-% is exactly what you miss (covert operations work because standing
-% in the target seat grants no sight), and covertly planted unrest
-% in your streets (discontent(pop, country)) is missed by the
-% country until it manifests publicly. Governs the spontaneous
-% (covert-spawn) channel only: the analyst may still DECLARE denial
-% (believes/3 about an owned variable is honored -- leaders in
-% denial are an instrument, not an accident).
 selfFacing(A, variable((F,A)))   :- beliefWatched(variable((F,A))),   agent(A).
 selfFacing(A, variable((F,A,B))) :- beliefWatched(variable((F,A,B))), agent(A).
 
-% the declared divergence, standing from the open
 misperception(A,V,true,0)  :- believes(A,V,true),  agent(A),
                               not holds(V, value(V,true), 0).
 misperception(A,V,false,0) :- believes(A,V,false), agent(A),
                               holds(V, value(V,true), 0).
 
-%% ========================================================================
+believedHolds2(A,F,X,Y,0) :- holds2(F,X,Y,0), agent(A),
+                             not misperception(A, variable((F,X,Y)), false, 0).
+believedHolds2(A,F,X,Y,0) :- misperception(A, variable((F,X,Y)), true, 0).
+
 #program step(t).
 
-% default sight: the beat's initiator; the bus is open for the topic
-% (detection rules, intelligence-sharing, briefed allies)
 sees(A,t) :- actor(A,t).
 
-% a watched boolean actually changing at t, split covert / public
-% (exogenous change is public: everyone reads the contextual
-% environment)
+believedHolds2(A,F,X,Y,t) :- holds2(F,X,Y,t), agent(A),
+                             not misperception(A, variable((F,X,Y)), false, t).
+believedHolds2(A,F,X,Y,t) :- misperception(A, variable((F,X,Y)), true, t).
+
 flipped(V,t)    :- beliefWatched(V), caused(V,Val,t), not holds(V,Val,t-1).
 covertNow(t)    :- eventName(N,t), covertClass(N).
 covertFlip(V,t) :- flipped(V,t), covertNow(t), not worldMoved(V,t).
 publicFlip(V,t) :- flipped(V,t), not covertFlip(V,t).
 
-% what A believed coming into the step: its standing misperception,
-% else the truth as it stood
 priorBelief(A,V,B,t)     :- misperception(A,V,B,t-1).
 priorBelief(A,V,true,t)  :- beliefWatched(V), agent(A),
                             holds(V, value(V,true), t-1),
@@ -4261,155 +3491,79 @@ priorBelief(A,V,false,t) :- beliefWatched(V), agent(A),
                             not holds(V, value(V,true), t-1),
                             not misperception(A,V,_,t-1).
 
-% wrongness against the truth at t
 wrongAt(V,true,t)  :- beliefWatched(V), not holds(V, value(V,true), t).
 wrongAt(V,false,t) :- beliefWatched(V), holds(V, value(V,true), t).
 
-% BORN: an unseen covert change strands A on the old value -- unless
-% the variable is A's own state (self-knowledge)...
 misperception(A,V,B,t) :- covertFlip(V,t), agent(A), not sees(A,t),
                           priorBelief(A,V,B,t), wrongAt(V,B,t),
                           not selfFacing(A,V).
-% ...and INERTIA: a standing misperception persists while wrong and
-% uncorrected (a change that makes it accidentally right ends it
-% silently -- lucky is not informed)
+
 misperception(A,V,B,t) :- misperception(A,V,B,t-1), wrongAt(V,B,t),
                           not corrected(A,V,t).
 
-% DIES by observation: a public change is common knowledge; a
-% witnessed covert change informs the witness; contact with reality
-% corrects (the actor's own beat reads V)
 corrected(A,V,t) :- publicFlip(V,t), agent(A).
 corrected(A,V,t) :- covertFlip(V,t), sees(A,t).
 corrected(A,V,t) :- actor(A,t), occurs(Act,t), precondition(Act,V,_).
 
-% the surprise: the beat where A's world-model broke
 surprised(A,t) :- misperception(A,V,_,t-1), corrected(A,V,t).
 
-% the knowledge charge: the beat's precondition holds in truth, but
-% its actor believed otherwise about a variable it reads. Several
-% misread variables in one beat merge into the beat's one charge.
 implausibility(knowledge, unknowable(N,S), t, w_unknowable) :-
     occurs(Act,t), actor(S,t), eventName(N,t),
     precondition(Act,V,_), misperception(S,V,_,t-1).
 
-% covertNow/1 is a read-back (declared in interface.lp): topics use it
-% to exempt covert beats from answerability expectations -- a move the
-% target never saw owes no answer
 #show surprised/2.
 #show misperception/4.
 
 
 %% ------- polyscene/plausibility.lp -------
-%% plausibility.lp -- the generic implausibility families (v4).
-%%
-%% THE PLAUSIBILITY GATE'S CHARGE SIDE. The planner guarantees only
-%% causal POSSIBILITY (every beat executes); the scenario planning
-%% literature's plausibility bar -- would an informed audience accept
-%% this could happen? -- is higher, and this file is its model: every
-%% dramaturgical "that would not happen" charge, by family:
-%%
-%%   contact      bolt            a serious move between strangers
-%%   pacing       ladder_jump     a top-rung move with no prelude
-%%                bad_faith       stance down-and-back-up in a window
-%%                see_saw         a pair's stance reversing twice
-%%                drift_glut      net drift beyond the record's churn
-%%   repetition   stutter/retold  reruns read staged
-%%   motivation   thaw_from_nowhere   conciliation with no driver
-%%   selfinterest kick_when_down  a grave move on a ruined target
-%%                own_goal        moving the world against your stake
-%%   novelty      base_rate/unlisted   how rare is this class?
-%%
-%% Each charge is a reified implausibility/4 tuple on the shared bus
-%% that budget.lp reads: realism is a GATE, not a score -- the charges
-%% price a telling, the pool caps admit or refuse it, and no
-%% probability is attached to anything. Per-beat charges live in
-%% step(t) and are NOT query-gated; whole-story charges (drift_glut,
-%% see_saw) live in check(t) and ARE query-gated. Reads the interface,
-%% world and reification; depends on tuning.lp for every weight and
-%% threshold.
-
-%% ========================================================================
 #program base.
 
-% the rarity table's coverage (novelty family)
 rarityListed(N) :- rarity(N,_).
 
-%% ========================================================================
 #program step(t).
 
-% --- contact: no bolts from the blue --------------------------------------
 implausibility(contact, bolt(C,S,T), t, w_bolt) :-
     directed(C,S,T,t), actionSign(C,pos), actionIntensity(C,L), L >= 1,
     not tie(S,T,t-1), not recentlyInteracted(S,T,t).
 
-% --- pacing: escalation moves like a ladder --------------------------------
-% a top-rung move with no prelude: no earlier serious beat on the
-% pair and no standing pressure
 prelude(S,T,t) :- coerciveBeat(S,T,TT), TT < t.
 prelude(S,T,t) :- pressureStanding(S,T,t-1).
 implausibility(pacing, ladder_jump(C,S,T), t, w_ladder_jump) :-
     directed(C,S,T,t), actionIntensity(C,M), maxIntensity(M),
     not prelude(S,T,t).
 
-% the class-blind wiggle: the stance stepped down and back up on the
-% same pair within the window, via quiet moves (loud re-escalations
-% are the domain's flip-flop machinery's business)
 loudBeat(S,T,t) :- coerciveBeat(S,T,t).
 loudBeat(S,T,t) :- coerciveBeat(T,S,t).
 implausibility(pacing, bad_faith(S,T), t, w_bad_faith) :-
     shiftN(S,T,t,up), shiftN(S,T,TT,down), TT >= t-bad_faith_window, TT < t,
     not loudBeat(S,T,t).
 
-% --- repetition: dramaturgy -----------------------------------------------
-% the same action twice in a row
 repeatedAction(t) :- occurs(A,t), occurs(A,t-1).
 implausibility(repetition, stutter(N), t, w_stutter) :-
     repeatedAction(t), eventName(N,t), not sustainedClass(N).
 
-% retelling: the same event class on the same principals anywhere in
-% the telling reads staged. told/4 is the principals' normal form
-% (reification.lp), so one rule covers arities 2..4...
 implausibility(repetition, retold(N,A), t, w_retold) :-
     event1(N,A,t), event1(N,A,TT), TT < t, not sustainedClass(N).
 implausibility(repetition, retold(N,A,B), t, w_retold) :-
     told(N,A,B,t), told(N,A,B,TT), TT < t, not sustainedClass(N).
 
-% ...and direction-blind for the classes whose telling is symmetric:
-% the argument-swapped rerun is the same beat
 implausibility(repetition, retold(N,A,B), t, w_retold) :-
     told(N,A,B,t), told(N,B,A,TT), TT < t, symmetricClass(N).
-% the brokered pair swaps the same way under the same broker
+
 implausibility(repetition, retold(N,M,S,T), t, w_retold) :-
     event3(N,M,S,T,t), event3(N,M,T,S,TT), TT < t, brokerSymClass(N).
 
-% --- motivation: conciliation needs a reason -------------------------------
-% the gate: a sign-neg act the domain prices (gateWeight) pays unless
-% a driver was found (driven/3 -- topic-supplied until the driver
-% layers return). WHY a beat is driven is the drivenBy ledger.
 implausibility(motivation, thaw_from_nowhere(C,S,T), t, W) :-
     directed(C,S,T,t), actionSign(C,neg), gateWeight(C,W),
     not driven(S,T,t).
 
-% a beat this family did not price is motive-driven: motivation
-% propagates along the chain, and it looks strictly backwards, so the
-% recursion through negation is stratified by time
 motiveDriven(t) :- acted(t), not motivePriced(t).
 motivePriced(t) :- implausibility(motivation,_,t,_).
 
-% --- selfinterest: actors act in their own interest ------------------------
 implausibility(selfinterest, kick_when_down(C,S,T), t, w_kick) :-
     directed(C,S,T,t), actionIntensity(C,L), L >= grave_intensity,
     capacity(T,X,t-1), X <= capacity_floor.
 
-% an own goal: one action per beat means the beat's actor owns every
-% state change of the beat -- charge whoever moves the world against
-% their own stake, proportional to the stake and never free: the
-% ceiling division prices the smallest stake at 1, where a floor
-% would emit weight-0 charges (ledger noise, and a stake sold off
-% for nothing)
-% (an exogenous flip is the world's doing, not the beat's actor's --
-% worldMoved exempts it, or the actor on stage would answer for drift)
 stakeLost(C,V,t) :- motive(C,V,W), W > 0,
     holds(V, value(V,true), t-1), not holds(V, value(V,true), t),
     not worldMoved(V,t).
@@ -4420,14 +3574,6 @@ implausibility(selfinterest, own_goal(C,V), t, WW) :-
     stakeLost(C,V,t), actor(C,t), motive(C,V,W),
     WW = (|W|+stake_unit-1)/stake_unit.
 
-% --- novelty: how rare is this kind of event? ------------------------------
-% Two prices, and the SPECIFIC one wins. A topic that can say how rare a
-% class is ON THIS PAIR supplies rarityOn/4, and a beat whose first two
-% arguments are its acting pair is charged at that pair's own base rate
-% instead of the class-wide one. The pair is read off the beat through
-% told/4, reification's principals' normal form. A class whose leading
-% arguments are NOT an acting pair simply gets no rarityOn/4 fact and
-% falls back; so does every topic that never defines rarityOn/4 at all.
 dyadPriced(N,t) :- eventName(N,t), told(N,A,B,t), rarityOn(N,A,B,_).
 
 implausibility(novelty, base_rate(N), t, W) :-
@@ -4437,17 +3583,8 @@ implausibility(novelty, base_rate(N), t, W) :-
 implausibility(novelty, unlisted(N),  t, w_unlisted) :-
     eventName(N,t), not rarityListed(N), not dyadPriced(N,t).
 
-%% ========================================================================
 #program check(t).
 
-% --- pacing, judged whole -------------------------------------------------
-% net drift: a story may drift, net, only about as far as the record's
-% own churn admits. The TALLY is the normalized shifts (shiftN: one
-% count per world-shift, whichever direction the domain stores the
-% stance fluent in); the ALLOWANCE is calibrated in ORDERED-pair
-% instances -- pairCount ranges over ordered pairs, and driftRate's
-% pair-periods are counted the same way -- so the tally is doubled
-% (2*N) to meet it in the same unit.
 pairCount(P) :- query(t), P = #count{ S,T : agent(S), agent(T), S != T }.
 downshiftCount(D) :- query(t), D = #count{ S,T,TT : shiftN(S,T,TT,down) }.
 upshiftCount(U)   :- query(t), U = #count{ S,T,TT : shiftN(S,T,TT,up) }.
@@ -4455,8 +3592,6 @@ implausibility(pacing, drift_glut, t, (2*N-A)*2) :-
     query(t), downshiftCount(D), upshiftCount(U), N = |D-U|,
     driftRate(K,M), M > 0, pairCount(P), A = (P*t*K)/M + 2, 2*N > A.
 
-% the see-saw, spacing-immune: one direction reversal is a story arc;
-% every further reversal on the same pair pays wherever it lands
 shiftBetween(S,T,T1,T2) :- shiftN(S,T,T1,_), shiftN(S,T,T2,_),
                            shiftN(S,T,TM,_), T1 < TM, TM < T2.
 reversal(S,T,T2) :- shiftN(S,T,T1,D1), shiftN(S,T,T2,D2), D1 != D2,
@@ -4466,35 +3601,13 @@ implausibility(pacing, see_saw(S,T), TT, w_see_saw) :-
 
 
 %% ------- polyscene/reification.lp -------
-%% reification.lp -- pure vocabulary: occurs/2 and holds/3 unpacked (v4).
-%%
-%% Derives no charge and no objective. It turns the planner's occurs/2
-%% into name+arguments (event1..event4, eventName, involved, actor) and
-%% the planner's holds/3 into boolean fluents by name (holds1/holds2).
-%% Its one constraint is the arity canary at the bottom: a beat this
-%% schema cannot unpack must fail loudly, not escape judgment. This is
-%% what a topic file depends on most heavily, so it is a base module
-%% every subset keeps.
-%%
-%% told/4 is the principals' normal form -- any beat of two or more
-%% arguments keyed on its first two -- so a topic can key its own
-%% dramaturgy on one predicate instead of three.
-%%
-%% Reads planner predicates (occurs/2, holds/3) only. @base/1 (from
-%% runtime.lp) is called here, so runtime.lp is required whenever this
-%% module is loaded.
-
-%% ========================================================================
 #program base.
 
 holds1(N,A,0)   :- holds(variable((N,A)),   value(variable((N,A)),true),   0).
 holds2(N,A,B,0) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), 0).
 
-%% ========================================================================
 #program step(t).
 
-% occurs/2 unpacked by arity into name + args (@base strips the
-% compiled _N variant suffixes)
 event1(@base(N),A,t)       :- occurs(action((N,A)), t).
 event2(@base(N),A,B,t)     :- occurs(action((N,A,B)), t).
 event3(@base(N),A,B,C,t)   :- occurs(action((N,A,B,C)), t).
@@ -4505,11 +3618,6 @@ eventName(N,t) :- event2(N,_,_,t).
 eventName(N,t) :- event3(N,_,_,_,t).
 eventName(N,t) :- event4(N,_,_,_,_,t).
 
-% the principals' normal form: any beat of 2+ arguments, keyed on its
-% first two (the (actor, counterpart) convention). told/4 deliberately
-% forgets the arity: PDDL action names are unique per domain, so two
-% told atoms with the same name always came from the same schema and
-% no cross-arity join can arise
 told(N,A,B,t) :- event2(N,A,B,t).
 told(N,A,B,t) :- event3(N,A,B,_,t).
 told(N,A,B,t) :- event4(N,A,B,_,_,t).
@@ -4521,152 +3629,58 @@ involved(C,t) :- event3(_,_,_,C,t).
 involved(A,t) :- event4(_,A,_,_,_,t). involved(B,t) :- event4(_,_,B,_,_,t).
 involved(C,t) :- event4(_,_,_,C,_,t). involved(D,t) :- event4(_,_,_,_,D,t).
 
-% the initiator of each beat, by the first-parameter convention
 actor(A,t) :- event1(_,A,t).       actor(A,t) :- event2(_,A,_,t).
 actor(A,t) :- event3(_,A,_,_,t).   actor(A,t) :- event4(_,A,_,_,_,t).
 
 holds1(N,A,t)   :- holds(variable((N,A)),   value(variable((N,A)),true),   t).
 holds2(N,A,B,t) :- holds(variable((N,A,B)), value(variable((N,A,B)),true), t).
 
-% the arity canary: an action outside the event1..event4 schema (a
-% nullary action, or one of five or more arguments) reifies to nothing
-% -- no eventName, no actor, no involved -- and would silently escape
-% every family's judgment. The engine refuses to tell what it cannot
-% see; widen the schema before widening a domain past arity 4
 :- occurs(_,t), not eventName(_,t).
 
 
 %% ------- polyscene/relevance.lp -------
-%% relevance.lp -- relevance to the focal question (v4, NEW).
-%%
-%% The scenario literature's third quality requirement. Scenario work
-%% STARTS with a focal issue or decision (Schwartz's step one; CSF's
-%% focal question), and a scenario is valid only if it speaks to it
-%% (Wilson's relevance criterion). Nothing in the kernel represents
-%% the focal question, so a telling about entirely peripheral matters
-%% satisfies every other constraint. This layer models the question
-%% as DATA:
-%%
-%%   focal(V)   a compiled variable the focal question is about --
-%%                boolean or numeric, in the compiled spelling. Their
-%%                natural channel is the facts side of a run
-%%                (Topic.facts(), task.extra_facts); a topic may ship
-%%                standing ones. Inert when absent; a focal declaration naming
-%%                no compiled variable is UNSAT, the loud failure.
-%%
-%% Two grades of requirement:
-%%
-%%   THE FLOOR (always on when any focal variable is declared): the story
-%%   bears on the question -- at least one beat writes some focal variable
-%%   variable. Deliberately weaker than "the closing state differs":
-%%   a story where the feared thing rises and then subsides is highly
-%%   relevant despite closing where it opened.
-%%
-%%   THE STRICT FORM (-c relevance_strict=1): every beat earns its
-%%   telling -- every told beat lies in the backward closure over
-%%   chainEdge from the focal-writing beats. No irrelevant
-%%   subplots: the whole story is causally rooted in the focal
-%%   question. This is the signpost computation of v3's foresight
-%%   with the roles reversed -- there the closure was a read-out
-%%   ("watch these beats"), here membership is mandatory. Off by
-%%   default because it inherits the chain's known blind spots (see
-%%   chain.lp's numeric-sum seam): a genuinely relevant beat the
-%%   chain cannot see would be over-rejected.
-%%
-%% What this layer deliberately does NOT do: model relevance through
-%% objectives. An optimizer preference can make tellings MORE relevant
-%% but cannot guarantee anything -- with no admissible relevant story
-%% it happily returns an irrelevant one. The requirement is a
-%% constraint; the "prefer the most relevant" layers (stakes, depth)
-%% return later, above it.
-%%
-%% Reads planner facts (variable/1), chain.lp (written, wroteNumeric,
-%% chainEdge -- all #defined, so a subset load without chain.lp
-%% leaves only the floor's boolean half... see below) and core
-%% (acted). Depends on tuning.lp (relevance_strict).
+#defined written/2.
+#defined wroteNumeric/2.
+#defined chainEdge/2.
 
-#defined written/2.       % chain.lp
-#defined wroteNumeric/2.  % chain.lp
-#defined chainEdge/2.     % chain.lp + the topic's narrative edges
-
-%% ========================================================================
 #program base.
 
-% well-formedness: a focal declaration must name a compiled variable
 :- focal(V), not variable(V).
 
 someFocal :- focal(_).
 
-%% ========================================================================
 #program check(t).
 
-% the beats that write what the question is about. An EXOGENOUS write
-% is excluded: the floor asks whether the STORY bears on the question,
-% and a number drifting with no beat about it is a world with no story
 focalWrite(TT) :- query(t), focal(V), written(V,TT),
                     not worldMoved(V,TT).
 focalWrite(TT) :- query(t), focal(V), wroteNumeric(V,TT),
                     not worldMoved(V,TT).
 
-% --- the floor: the story bears on the question --------------------------
 focalMoved :- focalWrite(_).
 :- query(t), someFocal, not focalMoved.
 
-% --- the strict form: every beat earns its telling -----------------------
-% the closure, backwards over the chain's open edge bus: a beat is
-% relevant when it writes a focal variable or when a relevant beat leans on
-% it, however indirectly
 relevant(TT) :- focalWrite(TT).
 relevant(TT) :- relevant(T2), chainEdge(TT,T2), TT < T2.
 :- relevance_strict = 1, query(t), someFocal, acted(TT), not relevant(TT).
 
 
 %% ------- polyscene/runtime.lp -------
-%% runtime.lp -- the engine's one and only #script (python) block (v4).
-%%
-%% Split out because clingo script blocks share a single namespace and
-%% execute in load order: a second definition of main/1 (or of @base,
-%% @q, @pddl) would silently shadow the first. Keeping exactly one
-%% script block in the whole program removes that hazard.
-%%
-%% This file is MANDATORY, not optional: @base/1 is called during
-%% grounding of the reification rules (event1(@base(N),A,t) :- ...), so
-%% the program will not ground without it. @q and @pddl are the topic's
-%% spelling bridges to the driver. main/1 is the standalone CLI entry
-%% (`clingo <dump>.lp`); the multi-shot driver does its own grounding
-%% and never calls it.
-
 #script (python)
 import re
 from clingo.symbol import String, SymbolType
 
 def base(name):
-    """Fold a compiled action-variant name back to the lifted name:
-    the disjunctive-conditions remover splits or-preconditions into
-    "name_0", "name_1", ... variants."""
     return String(re.sub(r'_[0-9]+$', '', name.string))
 
 def q(name):
-    """A task name as the encoding spells it: dashes to underscores.
-    The driver dumps every task-vocabulary value wrapped in @q, so
-    its facts join the compiled task facts by spelling."""
     return String(name.string.replace('-', '_'))
 
 def pddl(term):
-    """constant("united_states") or "in_conflict" back to the task
-    vocabulary: united-states, in-conflict. The shown report atoms
-    go out through @pddl, so the driver reads them verbatim."""
     s = (term.string if term.type == SymbolType.String
          else term.arguments[0].string)
     return String(s.replace('_', '-'))
 
 def main(prg):
-    """CLI entry, so a dumped program is directly runnable (`clingo
-    sandbox/<date>.lp`): reproduce the driver's multi-shot protocol —
-    ground base + step(1..horizon) + check(horizon), horizon being
-    the dump's #const, raise the query external, solve. The driver
-    itself never calls this (the clingo API only runs main under the
-    clingo application)."""
     from clingo import Function, Number
     h = prg.get_const('horizon').number
     prg.ground([('base', []), ('check', [Number(h)])]
@@ -4677,101 +3691,40 @@ def main(prg):
 
 
 %% ------- polyscene/scenario-core.lp -------
-%% scenario-core.lp -- the irreducible core of the scenario machine (v4).
-%%
-%% Every constraint here is a HARD requirement: a telling that violates
-%% one is not a scenario at all, regardless of which judgment layers
-%% are loaded on top. The requirements:
-%%
-%%   1. a complete initial state (closed-world completion of the
-%%      compiled inits, so preconditions can read explicit falsity);
-%%   2. pacing: at most one beat per step -- this CHOICE rule replaces
-%%      the planner's exactly-one rule (the driver strips that rule
-%%      expecting the pacing choice to live here);
-%%   3. no vacuous beats: a beat must move the world;
-%%   4. one telling, not fragments: silence is absorbing -- once the
-%%      story stops, it stays stopped;
-%%   5. a minimum length (min_len, capped by the queried horizon);
-%%   6. the fence: the telling ends at the queried horizon, so no beat
-%%      escapes judgment;
-%%   7. the declared numeric scale: constant-delta effects saturate at
-%%      the topic's numBound/3 instead of running off the scale (this
-%%      restates the second planner rule the driver strips).
-%%
-%% Reads only planner predicates (holds/3, caused/3, occurs/2) and task
-%% facts (variable/1, initialState/2, numVariable/1, numEffect/3,
-%% numAssign/3) plus the interface's numBound/3. Depends on tuning.lp
-%% (min_len).
-
-% the numeric planner layer is loaded per task; a boolean-only topic
-% has none of these and the rules reading them must go quiet
 #defined numEffect/3.
 #defined numAssign/3.
 #defined numVariable/1.
-#defined worldMoved/2.      % environment.lp; absent, nothing is exempted
+#defined worldMoved/2.
 
-%% ========================================================================
 #program base.
 
-% closed-world completion: compiled inits list only true atoms, but
-% preconditions need explicit false values
 holds(V, value(V,false), 0) :-
     variable(V), not initialState(V, value(V,true)), not numVariable(V).
 
 #show occurs/2.
 
-% the declared numeric scale (see the step rules below)
 bounded(V) :- numBound(V, _, _).
 
-% a scale must be a scale: one interval per variable, low end first
 :- numBound(V, LB, UB), LB > UB.
 :- numBound(V, LB, UB), numBound(V, LB2, UB2), (LB, UB) != (LB2, UB2).
 
-%% ========================================================================
 #program step(t).
 
-% one beat per step at most; the driver strips the base encoding's
-% exactly-one rule expecting the pacing choice to live here
 {occurs(Action, t) : action(Action)} 1.
 acted(t)   :- occurs(_, t).
 stopped(t) :- not acted(t).
 
-% no vacuous steps: a beat must move the world -- some fluent flips or
-% a number moves; without this a beat can retell a standing fact as
-% news. A nonzero delta counts as movement only on an UNBOUNDED
-% variable: on a declared scale the delta saturates, so a beat pounding
-% a number already at its bound moved nothing -- there the first clause
-% judges it, by whether the caused value was already standing. An
-% EXOGENOUS write (environment.lp) is the world's motion, not the
-% beat's: a beat cannot hide its vacuity behind a drift tick that
-% happens to share its step.
 beatMoved(t) :- caused(V,Val,t), not holds(V,Val,t-1), not worldMoved(V,t).
 beatMoved(t) :- occurs(A,t), numEffect(A,V,D), D != 0, not bounded(V).
 beatMoved(t) :- occurs(A,t), numAssign(A,V,K), not holds(V,value(V,K),t-1).
 :- acted(t), not beatMoved(t).
 
-% story shape: silence is absorbing
 :- acted(t), stopped(t-1), t > 1.
 
-% --- the numeric scale ---------------------------------------------------
-% The planner applies a constant numeric delta unboundedly; the driver
-% strips that rule (the same seam that swaps the exactly-one action
-% rule for the pacing choice) and this block re-states it: verbatim
-% for a variable with no declared scale, SATURATING where the topic
-% states numBound/3. Declaring a bound is a SEMANTIC claim -- an
-% economy measured 0..9 stays 0..9, a further blow at the floor is
-% absorbed -- and it also collapses the grounder's value range for V
-% from O(horizon) to the scale's width. Constant-delta effects
-% (numEffect/3) only: numAssign/3 is already O(1) for the grounder,
-% and the expression forms keep the planner's own rules.
-
-% the planner's own rule, restated for the undeclared variables
 caused(V, value(V, X + D), t) :- occurs(A, t), numEffect(A, V, D),
                                  holds(V, value(V, X), t - 1),
                                  not bounded(V).
 
-% the declared ones saturate: in range the delta applies, past an end
-% it lands on the end
 caused(V, value(V, X + D), t) :- occurs(A, t), numEffect(A, V, D),
                                  holds(V, value(V, X), t - 1),
                                  numBound(V, LB, UB),
@@ -4783,106 +3736,35 @@ caused(V, value(V, UB), t)    :- occurs(A, t), numEffect(A, V, D),
                                  holds(V, value(V, X), t - 1),
                                  numBound(V, _, UB), X + D > UB.
 
-%% ========================================================================
 #program check(t).
 
-% minimum length, capped by the queried horizon: a telling runs at
-% least min_len beats -- or fills the whole window when the window
-% itself is shorter. Without the cap a horizon below min_len asks for
-% a beat at a step that was never grounded and is silently UNSAT
 :- query(t), t >= min_len, not acted(min_len).
 :- query(t), t <  min_len, not acted(t).
 
-% the telling ends at the QUERIED horizon: the story is judged at
-% whichever horizon query/1 raises, and a beat past it would escape
-% every family's check(t) judgment
 :- query(t), occurs(_,TT), TT > t.
 
 
 %% ------- polyscene/strategy.lp -------
-%% strategy.lp -- the strategy under test: wind-tunnelling, from
-%% scripted moves to standing policies (v4, NEW).
-%%
-%% The scenario literature wind-tunnels a strategy by exploring it
-%% "within a fictional scenario game" (CSF): pin what the strategy
-%% commits to, bar what it forswears, then generate -- the futures
-%% that come back are the tunnel. v3 had the SCRIPTED half; this
-%% module restores it under plain names and adds the half war-gaming
-%% actually needs: a strategy is not a fixed move list but a STANDING
-%% POLICY -- a conditional commitment ("if X mobilizes, sanction
-%% within two beats"). Deterrence doctrine gives the vocabulary: a
-%% RED LINE, and the RESPONSE its crossing demands.
-%%
-%% All instruments are per-run analyst facts, inert when absent, and
-%% CONSTRAINTS: a strategy the world cannot execute is UNSAT -- the
-%% strategy does not survive contact, which is what the tunnel is
-%% for. Two policy halves that do not name each other are a loud
-%% authoring error.
-%%
-%% The scripted moves:
-%%
-%%   commit(A, TT)         the exact compiled action A is the beat at
-%%                         TT -- A in occurs/2 spelling,
-%%                         action((@q("class"), args...)).
-%%   commitOn(C, S, T, TT) the class-level form: some C-class beat by
-%%                         S on T at beat TT (told/4, the principals'
-%%                         normal form).
-%%   refrain(C)            the forsworn move: no C-class beat is told.
-%%   refrainOn(C, S, T)    ...none by S on T.
-%%   sitsOut(A)            the benched actor: A initiates no beat
-%%                         (the withdrawal probe).
-%%
-%% The standing policy (NEW):
-%%
-%%   redLine(P, C, S, T)     policy P's trigger: a C-class beat by S
-%%                           on T crosses the line.
-%%   response(P, C, X, Y, K) crossing P demands a C-class beat by X
-%%                           on Y within K beats of the crossing.
-%%
-%% Every telling in which the line is crossed must contain the
-%% response inside the window -- HARD: a telling where the strategy
-%% does not respond is not testing that strategy. A crossing so late
-%% that its window runs past the horizon is unjudgeable and waived
-%% (the same mercy the dangling charge shows the last beats). Each
-%% crossing opens its own window; one response beat inside two
-%% overlapping windows serves both. A policy conflicting with a
-%% refrain -- or with the world -- is UNSAT: the strategy is
-%% incoherent, and that verdict is the finding.
-%%
-%% Read-back: crossed(P, TT) -- which red lines this telling crossed,
-%% and when. Shown, so the tunnel's report carries the triggers.
-%%
-%% Reads reification (told/4, eventName, actor) and the planner's
-%% occurs/2. Needs no consts; windows arrive in the data.
-
-%% ========================================================================
 #program base.
 
-% a policy must have both halves -- loud, not inert
 :- redLine(P,_,_,_),    not policyResponds(P).
 :- response(P,_,_,_,_), not policyTriggers(P).
 policyResponds(P) :- response(P,_,_,_,_).
 policyTriggers(P) :- redLine(P,_,_,_).
 
-%% ========================================================================
 #program check(t).
 
-%% ---- the scripted moves -------------------------------------------------
 :- query(t), commit(A,TT),        not occurs(A,TT).
 :- query(t), commitOn(C,S,T,TT),  not told(C,S,T,TT).
 :- query(t), refrain(C),          eventName(C,_).
 :- query(t), refrainOn(C,S,T),    told(C,S,T,_).
 :- query(t), sitsOut(A),          actor(A,_).
 
-%% ---- the standing policy ------------------------------------------------
-% the crossing: a red-line beat was told
 crossed(P,TT) :- query(t), redLine(P,C,S,T), told(C,S,T,TT).
 
-% the response arrived inside the crossing's window
 respondedTo(P,TT) :- crossed(P,TT), response(P,C,X,Y,K),
                      told(C,X,Y,TR), TT < TR, TR <= TT+K.
 
-% a judgeable crossing (window inside the horizon) must be answered
 :- query(t), crossed(P,TT), response(P,_,_,_,K), TT + K <= t,
    not respondedTo(P,TT).
 
@@ -4890,57 +3772,31 @@ respondedTo(P,TT) :- crossed(P,TT), response(P,C,X,Y,K),
 
 
 %% ------- polyscene/tuning.lp -------
-%% tuning.lp -- every #const the engine reads, and nothing else (v4).
-%%
-%% Split out because clingo rejects a #const declared in two files, and
-%% this is the file a topic author overrides from the command line
-%% (`clingo ... -c w_bolt=6`), so it is kept flat and unburied.
-%% Constants are global to the whole program; a -c override on the
-%% command line wins over the value here.
-%%
-%% The form of every threshold is generic; the right VALUE is the
-%% domain's to tune. As further layers are re-added, their thresholds
-%% and weights come home to this file.
+#const min_len          = 3.
 
-%% ---- story thresholds (scenario-core.lp, world.lp) ----------------------
-#const min_len          = 3.   % fewest told beats a story may have
-                               % (capped by the queried horizon)
-#const contact_window   = 3.   % pair-contact memory, in beats
-#const serious_intensity = 2.  % "serious" coercion
-#const grave_intensity  = 3.   % "grave": kicking a ruined target
-#const capacity_floor   = 0.   % "ruined" means capacity at or below
-#const stake_unit       = 5.   % own_goal charges |stake|/stake_unit,
-                               % rounded UP (a lost stake is never free)
-#const bad_faith_window = 3.   % beats within which down-then-up pays
-#const hostile_rank     = 2.   % stance rung at/above which the pair's
-                               % standing is itself foe-hood (drivers)
-#const hurt_floor       = 3.   % capacity at/below = "hurting"
-                               % (the mutual_hurt driver)
-#const strain_floor     = 1.   % capacity at/below = "strained"
-                               % (the strain driver)
-#const strict_pools     = 0.   % 1: a family charged outside every
-                               % declared budget pool is a hard error
-                               % (budget.lp's canary; 0 = shown only)
+#const contact_window   = 3.
+#const serious_intensity = 2.
+#const grave_intensity  = 3.
+#const capacity_floor   = 0.
+#const stake_unit       = 5.
 
-%% ---- internal consistency and relevance (chain.lp, consistency.lp,
-%% relevance.lp) -----------------------------------------------------------
-#const chain_or         = 1.   % 1: a beat licensed through a
-                               % disjunctive precondition grounds
-                               % support edges from its holding
-                               % disjuncts; 0: conjunctive-only chain
-#const connected        = 1.   % diachronic consistency's regime:
-                               % 1 = HARD, an ungrounded non-opening
-                               % beat is not a scenario; 0 = the
-                               % budgeted v3 `episodic` charge in the
-                               % `continuity` family instead
-#const w_loose_thread   = 4.   % the episodic charge's weight
-                               % (connected=0 only)
-#const relevance_strict = 0.   % 1: every told beat must lie in the
-                               % backward chain-closure from the
-                               % focal-writing beats (no irrelevant
-                               % subplots); 0: the floor only
+#const bad_faith_window = 3.
+#const hostile_rank     = 2.
 
-%% ---- charge weights (plausibility.lp) ----------------------------------------
+#const hurt_floor       = 3.
+
+#const strain_floor     = 1.
+
+#const strict_pools     = 0.
+
+#const chain_or         = 1.
+
+#const connected        = 1.
+
+#const w_loose_thread   = 4.
+
+#const relevance_strict = 0.
+
 #const w_bolt           = 8.
 #const w_ladder_jump    = 5.
 #const w_bad_faith      = 5.
@@ -4948,107 +3804,39 @@ respondedTo(P,TT) :- crossed(P,TT), response(P,C,X,Y,K),
 #const w_stutter        = 2.
 #const w_retold         = 4.
 #const w_kick           = 5.
-#const w_unlisted       = 3.   % a class the rarity table forgot
+#const w_unlisted       = 3.
 
-%% ---- the plausibility knobs (budget.lp) ---------------------------------
-#const stress       = 100. % the plausibility leash, in percent:
-                           % reads every declared poolCap as
-                           % (B*stress)/100. 100 = the domain's budgets
-                           % exactly; 0 = no pooled implausibility at
-                           % all (the most conventional telling the
-                           % world admits -- or UNSAT, itself a
-                           % finding); 300 = triple leash, the
-                           % wild-card sweep.
-#const polish_sign  = 1.   % the ordinariness tiebreak's direction:
-                           % 1 = among otherwise-tied tellings prefer
-                           % the LEAST implausible (the default); -1 =
-                           % prefer the MOST implausible the budgets
-                           % still admit -- the black-swan hunt.
+#const stress       = 100.
 
-%% ---- the objective tiers ------------------------------------------------
-%% Only the bottom tier exists so far: the ordinariness tiebreak. The
-%% story tiers return with their layers, above it.
-#const tier_polish    = -1.  % ordinariness tiebreak (budget.lp)
+#const polish_sign  = 1.
 
-%% ---- perception (perception.lp) -----------------------------------------
-#const w_unknowable = 6.   % acting on what the actor could not know
-                           % (the knowledge family's one charge)
+#const tier_polish    = -1.
+
+#const w_unknowable = 6.
 
 
 %% ------- polyscene/world.lp -------
-%% world.lp -- the table-driven world projection, and shared shapes (v4).
-%%
-%% The v3 file, TRIMMED to what the plausibility layer (plausibility.lp)
-%% actually reads. Two jobs remain:
-%%
-%% 1. PROJECTION. The judgment layer reads world predicates (tie,
-%%    stanceAt, pressureStanding, capacity, directed); the rules
-%%    deriving them are the same in every topic -- only the fluent
-%%    NAMES differ -- so the rules live here and the names arrive as
-%%    interface tables (tieRel, ladderRank, pressureMark,
-%%    settlingClass, capacityFluent, dyadExempt). A topic that fills
-%%    the tables gets the projection for free; one that supplies the
-%%    projection predicates directly is untouched -- identical
-%%    derivations are idempotent.
-%%
-%% 2. SHARED SHAPES. The derived vocabulary plausibility.lp and the topic
-%%    read: the ladders' top rungs, pair-contact memory, serious
-%%    coercion, stance motion (raw and direction-normalized), and the
-%%    live-pressure ledger (a pressure mark the pair's own settlement
-%%    stepped over stops counting as pressure). No charge, no
-%%    objective -- just vocabulary.
-%%
-%% Still dropped from v3, with their readers: the campaign shape,
-%% settledSince, pressed (readers: patterns.lp) -- each returns with
-%% its layer. Back with theirs: resourceOf (chain.lp); warmBeat,
-%% quarrelClosed, the derived stakes and brokered (drivers.lp).
-%%
-%% Reads the interface tables, reification (holds2, event2/3,
-%% involved, numval via the planner) and the interface's directed/
-%% actionSign/actionIntensity. Depends on tuning.lp (contact_window,
-%% serious_intensity).
+#defined numval/3.
 
-#defined numval/3.        % the planner's numeric layer; absent in a
-                          % boolean-only task, so the capacity rules
-                          % below must go quiet rather than not ground
-
-%% ========================================================================
 #program base.
 
-% the ladder's top rung, from the interface's own facts
 maxIntensity(M) :- M = #max{ L : actionIntensity(_,L) }, actionIntensity(_,M).
 
-% ...and the stance ladder's, from the ranked-relation table
 maxStanceRank(M) :- M = #max{ R : ladderRank(_,R) }, ladderRank(_,M).
 
-%% ---- the projection at the initial state -------------------------------
-
-% tie := any listed standing relation on the pair, either direction
 tie(S,T,0) :- holds2(F,S,T,0), tieRel(F).
 tie(S,T,0) :- holds2(F,T,S,0), tieRel(F).
 
-% stanceAt := the pair's rung on the ranked relation ladder
 stanceAt(S,T,R,0) :- holds2(F,S,T,0), ladderRank(F,R).
 
-% the pressure marks' standing at the open (the ledger proper is below)
 liveMark(F,S,T,0) :- holds2(F,S,T,0), pressureMark(F).
 
-% pressureStanding := a live mark, or the pair standing at the
-% ladder's top rung (open hostilities)
 pressureStanding(S,T,0) :- liveMark(_,S,T,0).
 pressureStanding(S,T,0) :- stanceAt(S,T,R,0), maxStanceRank(R).
 
-% capacity := the declared health function, per agent; each agent's
-% capacity variable is its OWN resource (the causal chain's
-% self-inflicted exclusion reads this)
 capacity(A,X,0) :- capacityFluent(F), agent(A), numval(variable((F,A)), X, 0).
 resourceOf(variable((F,A)), A) :- capacityFluent(F), agent(A).
 
-%% ---- the derived stakes (motive/3 read structurally) --------------------
-% affiliative: a positive motive on a bond fluent reads "S wants good
-% relations with T" -- coercing T attacks the relationship S plays for.
-% adversarial: a reason S might coerce T -- S plays against something
-% of T's, or for a non-bond dyadic variable on the pair.
 affiliativeStake(S,T) :- motive(S, variable((F,S,T)), W), tieFluent(F), W > 0.
 affiliativeStake(S,T) :- motive(S, variable((F,T,S)), W), tieFluent(F), W > 0.
 adversarialStake(S,T) :- motive(S, variable((_,T,_)), W), W < 0, agent(T).
@@ -5056,10 +3844,7 @@ adversarialStake(S,T) :- motive(S, variable((_,_,T)), W), W < 0, agent(T).
 adversarialStake(S,T) :- motive(S, variable((F,S,T)), W), W > 0, not tieFluent(F).
 adversarialStake(S,T) :- motive(S, variable((_,T)),   W), W > 0, agent(T).
 
-%% ========================================================================
 #program step(t).
-
-%% ---- the projection at each state / beat -------------------------------
 
 tie(S,T,t) :- holds2(F,S,T,t), tieRel(F).
 tie(S,T,t) :- holds2(F,T,S,t), tieRel(F).
@@ -5068,59 +3853,34 @@ stanceAt(S,T,R,t) :- holds2(F,S,T,t), ladderRank(F,R).
 
 capacity(A,X,t) :- capacityFluent(F), agent(A), numval(variable((F,A)), X, t).
 
-% directed := the actor-on-actor default: a 2- or 3-argument beat
-% whose first two arguments are principals, unless the class is
-% exempt. A class whose pair sits elsewhere (a 4-argument schema, an
-% actor->beneficiary reading) is exempted (dyadExempt) and mapped by
-% the topic's own directed/4 rows -- the bus is open. Broker classes
-% (brokerSymClass: arguments broker, side, side) are exempt by
-% construction -- reading the broker as an actor on one side would
-% feed every dyadic charge a beat that is not a dyad.
 directed(N,S,T,t) :- event2(N,S,T,t),   agent(S), agent(T), not dyadExempt(N).
 directed(N,S,T,t) :- event3(N,S,T,_,t), agent(S), agent(T), not dyadExempt(N),
                      not brokerSymClass(N).
 
-%% ---- shared shapes ------------------------------------------------------
-
-% symmetric pair-interaction memory over a short window
 interacted(S,T,t) :- involved(S,t), involved(T,t), S != T, agent(S), agent(T).
 recentlyInteracted(S,T,t) :- interacted(S,T,TT), TT < t, TT >= t-contact_window.
 
-% serious coercion
 coerciveBeat(S,T,t) :- directed(C,S,T,t), actionIntensity(C,L),
                        L >= serious_intensity.
 
-% ...and the conciliatory register: any sign-neg move on the pair
 warmBeat(S,T,t) :- directed(C,S,T,t), actionSign(C,neg).
 
-% stance motion, raw (topics read these)...
 downshift(S,T,t) :- stanceAt(S,T,R1,t-1), stanceAt(S,T,R2,t), R2 < R1.
 upshift(S,T,t)   :- stanceAt(S,T,R1,t-1), stanceAt(S,T,R2,t), R2 > R1.
 
-% ...and normalized (S < T), which the engine's own shape-of-change
-% templates read: motion counts whichever direction the domain stores
-% the stance fluent in
 shiftN(S,T,t,up)   :- upshift(S,T,t),   S < T.
 shiftN(S,T,t,up)   :- upshift(T,S,t),   S < T.
 shiftN(S,T,t,down) :- downshift(S,T,t), S < T.
 shiftN(S,T,t,down) :- downshift(T,S,t), S < T.
 
-%% ---- the settlement ledger ----------------------------------------------
-% the pair made peace on stage at t, either direction
 pairCalm(S,T,t) :- directed(N,S,T,t), settlingClass(N).
 pairCalm(S,T,t) :- directed(N,T,S,t), settlingClass(N).
 
-% a pressure told at TT whose pair has SINCE settled is closed as of t
 quarrelClosed(A,B,TT,t) :- coerciveBeat(A,B,TT), pairCalm(A,B,TS), TT < TS, TS < t.
 
-%% ---- mediation ----------------------------------------------------------
-% M brokered the (S,T) pair at t, read off the broker-class table
-% (arguments broker, side, side -- the brokerSymClass convention)
 brokered(M,S,T,t) :- event3(N,M,S,T,t), brokerSymClass(N).
 brokered(M,S,T,t) :- event3(N,M,T,S,t), brokerSymClass(N).
 
-% a mark that stood through the pair's settling beat and untouched
-% since is STEPPED OVER: it no longer reads as live pressure
 steppedOver(F,S,T,t) :- pairCalm(S,T,t), holds2(F,S,T,t), pressureMark(F).
 steppedOver(F,S,T,t) :- steppedOver(F,S,T,t-1), holds2(F,S,T,t).
 liveMark(F,S,T,t)    :- holds2(F,S,T,t), pressureMark(F), not steppedOver(F,S,T,t).

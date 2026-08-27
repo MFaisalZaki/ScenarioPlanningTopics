@@ -84,13 +84,6 @@ endState(variable(("in_conflict", constant("russia"), constant("ukraine"))), tru
 trend(variable(("economy", constant("russia"))), down).
 %% the predetermined element: the event in the pipeline
 inevitable("mobilize").
-%% the perception probe: the telling must contain a covert operation
-inevitable("covert_op").
-%% the strategy under test (wind tunnel): if russia attacks ukraine,
-%% the united states sanctions russia within two weeks
-redLine(us_deterrence, "attack", constant("russia"), constant("ukraine")).
-response(us_deterrence, "impose_sanctions",
-         constant("united_states"), constant("russia"), 2).
 
 %% read-backs so the report can SHOW each instrument was met (SAT
 %% already implies it -- these make it visible)

@@ -1,243 +1,106 @@
-# The Polyscene Encodings, v4
+# The Polyscene Encodings, Version 4
 
-A rework that starts over from the **bare minimum**: where v2 and v3
-grew by accretion, v4 begins with only the HARD requirements a
-scenario must satisfy, and everything else waits outside until it is
-deliberately re-admitted.
+One ambition of scenario planning is for a machine to tell a plausible story about how the future might unfold. This engine is our attempt at that problem. It is given a description of the world's current state, the actions available to the actors in it, and a set of standing questions from an analyst, and it searches for a telling (i.e., a sequence of events, one per time step, that the world as modelled could actually produce) that answers those questions. Such a telling is called a scenario. We deliberately attach no probability to what the engine tells: following the scenario planning literature, a scenario is a realistic story rather than a forecast, and realism is enforced as a gate rather than computed as a score.
 
-The engine reads its layer from `ScenarioEngine.ENCODINGS_DIR`, so
-selecting v4 is a one-line subclass, no engine edits:
+The scenario planning literature requires three qualities of any scenario: plausibility (i.e., an informed audience would accept that the story could happen), internal consistency (i.e., the story does not contradict itself, either within a single moment or across its causal structure), and relevance (i.e., the story bears on the question the analyst actually asked). Version 4 of these encodings was rebuilt from the bare minimum so that each of these qualities is modelled explicitly, as a constraint, in its own file. Everything else, including the world's autonomous dynamics, the actors' beliefs, and the strategies under test, arrives as data through one interface file, so that swapping the topic (i.e., the domain the engine tells stories about) requires no engine edits.
+
+This document explains, first, how the engine works and how it projects a future; second, the purpose of every file in this directory, with the explanation mapped to the rules the file contains. Throughout, we use one running example: the six-power board of the cameo topic (china, iran, israel, russia, ukraine, and the united states), compiled from the observed week of 2026-01-01, with the analyst asking one question: how does a war between russia and ukraine arrive within five weeks? The analyst states this question as three instruments: an end state (the conflict fluent between russia and ukraine must close true), a trend (russia's economy must close below its opening value of 7), and an inevitable event (a mobilisation must occur somewhere in the window). The topic's world model adds attrition (each belligerent's economy decays by 1 every two weeks while the war stands) and a scheduled shock (protests erupt in russia at week 3).
+
+## How the engine works
+
+The engine is a layered answer set program solved by clingo. A compiled planning task supplies the physics (i.e., the actions, their preconditions and effects, and the initial state); the engine layer, the files in this directory, supplies everything a scenario needs beyond physics; and the topic supplies the vocabulary that makes the engine's generic judgments meaningful, such as which action classes count as coercive and how rare each class is. The engine never names a fluent or an action class. Everything it knows about the world arrives through the declarations in `interface.lp`, which is the seam of the whole design.
+
+The division of labour is as follows. Hard requirements are integrity constraints: a telling that violates one is not a scenario at all, and the solver discards it. Soft judgments are charges (i.e., reified implausibility atoms, each carrying a family, a reason, a beat, and a weight) that accumulate against budget pools the topic declares; a telling that exceeds a pool's cap is likewise discarded, but within the caps a story may spend, which is what allows rare events to be told at all. The one optimisation criterion, at the bottom of the stack, prefers the telling that spends the least. This arrangement has a cost worth stating: because plausibility is a gate rather than a score, the engine cannot rank two admissible scenarios by likelihood, only by how much implausibility each carries. We accept this cost because it is exactly the stance the literature takes.
+
+An analyst's instruments are constraints and therefore fail loudly: a mis-spelled variable in an end state produces unsatisfiability rather than a silently unconstrained run. Unsatisfiability itself is an answer. In the running example, asking for the war, a covert operation, and a forced negotiation all within five weeks returns UNSAT, which should be read as the record refusing the combination: no telling can carry that much rarity inside a five-week budget.
+
+## How a future is projected
+
+The engine projects a future as a single trajectory of states, from state 0 to the queried horizon. Four writers build it, and everything else judges it.
+
+State 0 is the compiled initial state, completed under the closed-world assumption (i.e., every boolean the compiled task does not list as true is made explicitly false, because preconditions need explicit falsity to read). On the running example, state 0 records that russia and ukraine are mutually hostile, that sanctions stand in both directions, and that russia's economy is 7 and ukraine's is 5.
+
+At each step t, the state advances through one shared bus, the planner's `caused/3` predicate, fed by three writers. First, the beat: the solver chooses at most one action, and the planner's effect tables write its changes, with numeric deltas saturating at any scale the topic declares. Second, the environment: drift that is due this step, and any scheduled event, write autonomously; the beat wins any conflict over the same variable, because agency outranks momentum. Third, inertia: everything untouched persists. A fourth writer shadows all of this without touching the world: the perception layer updates each actor's beliefs, so that public changes become common knowledge while covert changes strand every non-witness on a stale value.
+
+The story may stop before the horizon (silence is absorbing, so a stopped telling stays stopped), but the world does not: drift and the calendar run to the horizon, so the closing state can differ from the state the last beat produced. At the queried horizon the future-facing instruments are checked: the end state, the trends, the consistency matrix (which has in fact been checked at every intermediate state), the red-line policies, and the relevance floor.
+
+On the running example the projection unfolds as follows. At beat 1 russia mobilises against ukraine, licensed by its stake against ukraine and by ukraine's standing sanctions. At beat 2 russia attacks; the attack's precondition reads the mobilisation's standing mark, so the causal chain records that beat 2 answers beat 1. At beat 3 the united states offers mediation, which reads the now-standing conflict. At beat 4 ukraine rejects the mediation, and the telling stops. The world continues: attrition fires at week 4 (the conflict stood at week 3), the scheduled protests erupt in russia at week 3 and persist, and the close finds russia's economy at 3, ukraine's at 0, and the conflict standing. All three instruments are met, the four beats form one connected chain, and the telling's whole implausibility spend is 16, all of it rarity, which is exactly the novelty pool's cap at this horizon. The story is proven optimal in a few seconds; without the end state, the same programme runs for its full time budget without proof, because the anchor prunes most of the search space. Note that the three instruments leave the war's direction unpinned: the conflict fluent, the trend, and the class-level inevitability are all satisfied whichever side mobilises first, the two directions tie on spend, and the solver is free to return either. An analyst who means russia's war specifically should say so, with `inevitableOn("mobilize", russia, ukraine)`, which is one reason the directed form of the instrument exists.
+
+## The files
+
+We describe the files in dependency order: the kernel, the world projection, the judgment layers, and the instrument layers. For each file we state its purpose, illustrate it on the running example, and map the explanation to the rules the file contains. The comments were removed from the programs themselves, so this section is the documentation of record.
+
+### runtime.lp
+
+This file holds the engine's single `#script (python)` block, and it is mandatory rather than optional, because the reification rules call `@base/1` during grounding. It defines three term functions and one entry point. The function `base` folds a compiled action-variant name back to its lifted name (the compiler splits disjunctive preconditions into `name_0`, `name_1` variants, and every judgment layer should see one class). The function `q` maps task spellings to encoding spellings (dashes to underscores), and `pddl` maps them back, which is how the shown report reaches the driver verbatim. The function `main` makes a dumped programme directly runnable by a stand-alone clingo: it grounds the base, the steps up to the dumped horizon, and the check, raises the query external, and solves. Keeping exactly one script block in the whole programme is deliberate, since clingo script blocks share a namespace and a second definition would silently shadow the first.
+
+### reification.lp
+
+This file is pure vocabulary: it unpacks the planner's `occurs/2` into events by arity (`event1` to `event4`, giving name plus arguments), derives `eventName/2`, `involved/2`, and `actor/2` (the initiator, by the first-parameter convention), derives `told/4` (i.e., the principals' normal form: any beat of two or more arguments keyed on its first two, which lets one rule cover arities two to four), and unpacks `holds/3` into boolean fluents by name (`holds1`, `holds2`). On the running example, russia's attack at beat 2 becomes `event3("attack", russia, ukraine, ukraine_pop, 2)`, and therefore `told("attack", russia, ukraine, 2)`, which is the form the repetition family and the strategy instruments key on. The file's one constraint is the arity canary at the bottom: a beat outside the schema reifies to nothing and would escape every judgment, so `:- occurs(_,t), not eventName(_,t)` refuses to tell what the engine cannot see.
+
+### scenario-core.lp
+
+This file is the irreducible core: every constraint in it is a hard requirement of being a scenario. The choice rule `{occurs(Action,t) : action(Action)} 1` allows at most one beat per step (the driver strips the planner's exactly-one rule expecting this choice to replace it), and `acted/1` and `stopped/1` record the pulse. The `beatMoved` rules demand that every beat change the world (i.e., flip a fluent or move a number), with the guard `not worldMoved(V,t)` ensuring a beat cannot claim the environment's motion as its own; the constraint `:- acted(t), not beatMoved(t)` enforces it. The constraint `:- acted(t), stopped(t-1)` makes silence absorbing, so a telling is one contiguous run of beats rather than fragments. The check-time constraints enforce the minimum length (capped by the horizon, since a window shorter than `min_len` should fill itself rather than fail) and the fence (no beat past the queried horizon, where it would escape judgment). Finally, the `caused` rules at the bottom restate the planner's numeric-delta rule, verbatim for unbounded variables and saturating at declared `numBound/3` scales. On the running example, the attack's damage to ukraine's economy applies in full while the economy is inside its scale, and would be absorbed at the floor rather than driving the number negative, had the topic declared bounds.
+
+### interface.lp
+
+This file is the seam between the engine and a domain, and it contains no rules at all, only `#defined` declarations. Its purpose is twofold. First, it documents the contract: what a topic supplies (the intensity and sign ladder, the world tables, the rarity rows, the budget pools), what an analyst supplies per run (the instruments), and what the engine derives for the topic to read back (the shapes, the ledger, the belief projection). Second, the declarations let any subset of the layers ground cleanly, because a `#defined` predicate that nothing supplies goes quiet instead of failing. The cost of this design is that a genuinely mis-spelled read-back also goes quiet; we accept it for read-backs and compensate for instruments, which are constraints and fail loudly by construction.
+
+### tuning.lp
+
+This file holds every `#const` the engine reads, and nothing else, because clingo rejects a constant declared in two files and because this is the surface an experimenter overrides from the command line (i.e., `-c w_bolt=6` rebalances a charge without editing an engine module). The constants divide into thresholds (such as `serious_intensity`, above which a move counts as coercion), charge weights (one per generic charge), the plausibility knobs (`stress`, which reads every declared pool cap at a percentage, and `polish_sign`, which flips the ordinariness tiebreak into a most-implausible hunt), and the regime switches for consistency and relevance (`connected`, `relevance_strict`). On the running example, `-c stress=0` demands a telling that spends nothing and returns UNSAT, itself a finding: on this board, every sound war story must spend.
+
+### world.lp
+
+This file derives the world projection (i.e., the predicates the judgment layers read) from tables the topic declares, so that the deriving rules, which were identical in every topic, live in the engine and only the fluent names arrive as data. The rules for `tie/3` read the `tieRel` table in both directions; `stanceAt/4` reads the ranked ladder (`ladderRank`); `capacity/3` reads the declared health function; and `directed/4` maps two- and three-argument beats onto an actor-on-actor normal form, exempting broker classes whose first argument is a mediator rather than a side. The shared shapes follow: contact memory (`interacted`, `recentlyInteracted`), serious coercion (`coerciveBeat`), the conciliatory register (`warmBeat`), stance motion raw and direction-normalised (`shiftN`), the settlement ledger (`pairCalm`, `quarrelClosed`), mediation (`brokered`), the derived stakes (`affiliativeStake`, `adversarialStake`, read structurally off `motive/3`), and the live-pressure ledger, in which a pressure mark that a settlement stepped over stops counting as pressure (`steppedOver`, `liveMark`, `pressureStanding`). On the running example, russia's mobilisation leaves a live mark on ukraine, so the pair's standing pressure licenses the escalation judgments that follow.
+
+### plausibility.lp
+
+This file is the charge side of the plausibility gate. The planner guarantees only causal possibility; the literature's plausibility bar is higher, and this file models it as six generic families of "that would not happen" charges. The contact family (`bolt`) charges a serious move between strangers, read off the absence of ties and recent interaction. The pacing family charges a top-rung move with no prelude (`ladder_jump`), a stance dip-and-recovery inside a window (`bad_faith`), repeated stance reversals (`see_saw`), and net drift beyond the record's own churn (`drift_glut`). The repetition family charges consecutive reruns (`stutter`) and same-class-same-principals retellings (`retold`, written once on `told/4`). The motivation family (`thaw_from_nowhere`) charges a priced conciliatory beat with no driver, and derives `motiveDriven/1` for the drivers to lean on. The self-interest family charges a grave move on a ruined target (`kick_when_down`) and an actor moving the world against its own stake (`own_goal`), with the guard `not worldMoved(V,t)` ensuring drift is not billed to the actor on stage. The novelty family prices every beat's rarity from the record (`base_rate`, with the pair-specific `rarityOn` overriding the class-wide rate, and `unlisted` as the default for classes the table forgot). On the running example, the war telling's only charges are novelty: mobilisation and attack are rare, and everything else about the story is clean, which is the signature of a well-built backcast.
+
+### budget.lp
+
+This file is the admitting side of the gate and the sole reader of the charge bus. Its one constraint sums charges per pool (`inPool` maps families to pools, `poolCap` caps each pool at the queried horizon) and rejects any telling over a cap, read at `stress` percent. Families never trade off across pools, which is deliberate: a story cannot buy an extra bolt from the blue by being unusually consistent elsewhere. The `#minimize` at `tier_polish` is the layer's single preference, the ordinariness tiebreak, and `polish_sign` flips it for the wild-card hunt. The canary (`unpooledFamily/1`) names any family that fired outside every declared pool, since such charges count toward nothing and would otherwise be free; `-c strict_pools=1` hardens the canary into an error. On the running example the novelty pool's cap at horizon 5 is 16, and the war telling spends exactly 16, which the analyst should read as the story sitting at the edge of what the record admits.
+
+### chain.lp
+
+This file derives the causal chain, mechanism only: no charge and no objective. A beat is `grounded` when it reads a standing mark an earlier beat wrote (`supports`, via `standingWrite`, which carries the writing step as provenance that the planner's own inertia does not), when a disjunctive precondition is satisfied through a holding disjunct's mark, or when a numeric guard reads a number an earlier beat moved (`wroteNumeric`), excluding the self-inflicted case in which a repeat actor reads its own resource. Every mechanical edge also lands on `chainEdge/2`, an open bus to which the drivers and the topic add narrative edges. On the running example the chain is `supports(1,2)` (the attack reads the mobilisation's mark), `supports(2,3)`, `supports(2,4)`, and `supports(3,4)`: one connected story, with the rejection leaning on both the war and the mediation.
+
+### consistency.lp
+
+This file models internal consistency in its two halves. The synchronic half is the consistency matrix of the German school: `incompatible(V1,B1,V2,B2)` declares that no state may hold the two boolean readings together, and `incompatibleAtLeast` is the numeric both-high form. The `at/3` projection materialises only the watched variables, so the matrix costs little; it is checked at every state including 0, because an inconsistent initial state is a finding about the world model. The well-formedness constraints at the top fail loudly on an unknown variable or a value outside true and false, and, as a free service, the matrix cross-checks the analyst's other declarations: an end state that contradicts a declared incompatibility is UNSAT before any story is told. The diachronic half is causal connectedness: `firstBeat` finds the opener, and under the default regime (`connected=1`) the constraint rejects any later beat that is not grounded, while under `connected=0` the same condition instead emits the v3 `episodic` charge into the `continuity` family, for domains whose support edges the chain cannot yet see. On the running example the war telling passes the hard regime, whereas a telling that inserted an unrelated flourish (a beat nothing answers and nothing grounds) would not be a scenario at all.
+
+### relevance.lp
+
+This file models relevance by making the focal question data: `focal(V)` names a compiled variable the exercise is about, loudly checked to exist. Declared, it switches on the floor: `focalWrite` collects the beats that write a focal variable, excluding the environment's writes (a number drifting with no beat about it is a world with no story), and the constraint demands at least one. Under `-c relevance_strict=1`, the `relevant` closure walks `chainEdge` backwards from the focal writes and every told beat must lie inside it, which forbids irrelevant subplots at the cost of inheriting the chain's known blind spots, and is therefore off by default. Note that relevance is deliberately a constraint rather than an objective, because an optimiser preference can prefer relevant tellings but cannot guarantee one.
+
+### driving-forces.lp
+
+This file inherits the literature's central classification of driving forces by impact and uncertainty, as per-run analyst facts. Predetermined elements (i.e., forces already in motion that hold in every scenario) take two forms: `trend(V, up|down)` demands that a numeric variable close strictly above or below its opening value, with the `trendMet` rules constructed so that a trend naming no numeric variable is UNSAT rather than silently satisfied; and `inevitable(C)` with `inevitableOn(C,S,T)` demand that some beat of the named class be told, leaving the when to the solver, which is what separates a predetermined element from a scripted one. Critical uncertainties resolved to one outcome are the `endState` family (boolean, at-least, and at-most forms), each a hard condition on the closing state; one engine run per outcome generates the literature's contrasting set, and the classic two-by-two matrix is two end states crossed. On the running example, all three instruments of the analyst's question live in this file's vocabulary, and the end state alone collapses the solve from minutes to seconds because it prunes every future that does not arrive at the named tomorrow.
+
+### environment.lp
+
+This file gives the world its own motion, separating the topic's world model (mechanism, quiet) from the analyst's claims (constraints, loud). The tables are `drift(V,D,P)` (a numeric variable moves by D every P steps), `driftWhile(V,D,P,W)` (the same, gated on a boolean read at the previous state), and `scheduledEvent(E,TT)` with `eventSets` and `eventAdds` (the calendar). The rules write through the shared `caused/3` bus, so inertia, the numeric valuation, scale saturation, and chain grounding all work without edits; the `beatWrote` rules implement the beat-wins policy by reading the compiled effect tables; the saturation clauses mirror the core's; and `worldMoved/2` is the read-back by which three other layers subtract the world's motion from the story's. Same-value boolean writes are suppressed, so a scheduled event that re-asserts a standing truth neither severs chain provenance nor reads as change. Nothing here is charged, because nothing here chose. On the running example, attrition is a `driftWhile` row per belligerent economy gated on the conflict fluent, and the week-3 protests are one `scheduledEvent` with one `eventSets` row; the protests fire whether or not any actor attends to them.
+
+### drivers.lp
+
+This file is motivation with provenance. One write on the bus, `driver(S,T,Reason,Cites,t)`, fans out into the three things a reason must do: silence the conciliation gate (`driven/3`), sign the shown ledger (`drivenBy/2`), and, when the reason cites an earlier told beat, thread the causal chain (`chainEdge/2`). The generic menu, switched on by `enable(drivers)`, holds every driver expressible in interface vocabulary alone: answered pressure (`told_pressure`, `own_campaign`), standing pressure (`under_pressure`), the bond, reciprocity, the hurting stalemate and its one-sided readings (`mutual_hurt`, `told_losses`, `strain`), the board's geometry (`common_foe`, `encircled`, `second_front`), the running thread, and the brokered channel. Since the perception layer, the four drivers that read fluent state are evaluated against the acting actor's believed world (the `believedPressure` and `believedFoe` projections built on `believedHolds2`): when the believed condition and the true condition agree the reason is plain, when the condition holds only in the actor's head the reason is emitted marked as `believed(...)`, and when the condition is true but unseen no driver fires at all, which closes the side door by which motivation could smuggle in unknowable facts. The cost is a near doubling of the menu's rules; with no perception data declared, every rule is bit-identical to its truth-based original. On the running example, russia's attack is driven by its stake against ukraine and by ukraine's standing sanctions, both of which russia can see; in the misperception probe, iran's negotiation was driven by `believed(under_pressure(israel, iran))`, a reason true only in iran's head and marked as such on the ledger.
+
+### perception.lp
+
+This file models the actors' beliefs as a sparse divergence ledger. In a told scenario, seeing is believing: public beats are common knowledge, so belief equals truth by default, and the engine represents only the divergences, `misperception(A,V,B,t)`. A misperception is born in one of two ways: declared (the analyst's `believes(A,V,B)`, which stands from the open where it diverges from the initial state, and fails loudly on an unknown actor or variable), or spawned (a `covertClass` beat flips a variable, and every agent that did not see the beat is stranded on the old value, computed through `priorBelief` and guarded by `wrongAt` so that a change which makes a stale belief accidentally right ends it silently). Sight defaults to the beat's initiator (`sees(A,t) :- actor(A,t)`), because even the target of a covert operation may not know, and the bus is open for the topic to add detection. Self-knowledge exempts the owner position: `selfFacing` covers variables whose first argument is the agent, so an actor never spontaneously misperceives its own posture, while covert hostility toward it remains exactly what it can miss. A misperception dies by observation (`corrected`: a public flip, a witnessed covert flip, or the actor's own beat reading the variable), and the moment of correction is the read-back `surprised(A,t)`. The one charge, in the `knowledge` family, prices a beat whose precondition reads a variable its actor misperceives; it is a charge rather than a constraint because a misperceiving actor can stumble into the right move. The file also derives `believedHolds2/5`, the believed world the drivers read. On the running example with the covert probe, iran's covert operation planted discontent that five powers could not see, thirty-five misperception atoms stood at the close, and no knowledge charge fired, because no actor acted on what it could not know.
+
+### strategy.lp
+
+This file wind-tunnels the strategy under test. The scripted moves are constraints: `commit(A,TT)` pins the exact compiled action to a beat, `commitOn` pins a class on a pair, `refrain` and `refrainOn` forswear a class, and `sitsOut(A)` benches an actor. A pin the world cannot execute is UNSAT, which is the tunnel's verdict that the strategy does not survive contact. The standing policy is the new half, in deterrence vocabulary: `redLine(P,C,S,T)` names the trigger and `response(P,C,X,Y,K)` the answer its crossing demands within K beats; `crossed/2` records the crossings, `respondedTo` checks the window, and the constraint rejects any telling with a judgeable unanswered crossing. A crossing whose window runs past the horizon is waived. Note that the waiver has proven gameable: in our experiments the solver twice placed the triggering attack at the final beat precisely so the window ran off the horizon, and demanding a response within the remaining window is the known refinement. The two well-formedness constraints make half a policy a loud error. On the running example, declaring that an attack by russia demands sanctions from the united states within two weeks produced the tunnel's most useful verdict without forcing anything: the optimal telling arrived at the anchored war by the one path the declared deterrent did not cover.
+
+## Selecting this layer
+
+The engine reads its encodings directory from `ScenarioEngine.ENCODINGS_DIR`, so selecting version 4 is a one-line subclass:
 
 ```python
 class V4Engine(ScenarioEngine):
     ENCODINGS_DIR = os.path.join(ScenarioEngine.HERE, 'encodings-v4')
 ```
 
-## What a scenario MUST have
-
-Four files, and every constraint in them is an integrity constraint —
-a telling that violates one is not a scenario at all:
-
-| file | hard requirement |
-|---|---|
-| `runtime.lp` | the mandatory `#script` block: `@base` (reification cannot ground without it), the `@q`/`@pddl` spelling bridges, the standalone-dump `main` |
-| `reification.lp` | the vocabulary (event1..event4, told/4, eventName, involved, actor, holds1/holds2) and the **arity canary**: a beat the schema cannot unpack fails loudly instead of escaping judgment |
-| `scenario-core.lp` | a complete initial state (closed-world completion); **at most one beat per step** (the pacing choice that replaces the planner rule the driver strips); **no vacuous beats** (a beat must move the world); **silence is absorbing** (one telling, not fragments); **minimum length** (`min_len`, capped by the horizon); **the fence** (no beat past the queried horizon); the **numeric scale** (deltas saturate at the topic's declared `numBound/3`) |
-| `interface.lp` | the trimmed seam: `numBound/3` is the one topic-supplied declaration the core reads; the read-backs the core derives are documented and `#defined` |
-
-`tuning.lp` carries the one constant the core reads (`min_len`).
-
-## The driving-forces layer (`driving-forces.lp`)
-
-The first layer re-admitted on top of the kernel, inherited from the
-scenario planning literature's central move (Wack; Schwartz, *The Art
-of the Long View*; van der Heijden; Schoemaker): rank the driving
-forces behind the focal question by **impact × uncertainty**, and let
-the two surviving classes shape the scenario set. Both classes are
-hard conditions, so they belong in a hard-requirements baseline, and
-both arrive as **data** — per-run facts, inert when absent, LOUD
-(UNSAT) when mis-spelled:
-
-| literature concept | instrument | constraint |
-|---|---|---|
-| predetermined element (numeric trend) — Wack's "rain that has already fallen in the mountains" | `trend(V, up\|down)` | V closes strictly above/below its opening value, in every telling |
-| predetermined element (event in the pipeline) | `inevitable(C)`, `inevitableOn(C,S,T)` | some C-class beat is told somewhere in the window; the *when* stays the solver's |
-| critical uncertainty, resolved to one outcome | `endState(V, true\|false)`, `endStateAtLeast/2`, `endStateAtMost/2` | the telling closes in that outcome — one run per outcome generates the classic contrasting set (the 2×2 matrix is two end states crossed) |
-
-## The plausibility layer (`world.lp`, `plausibility.lp`, `budget.lp`)
-
-Of the scenario literature's three quality requirements — plausibility,
-internal consistency, relevance — this layer models **plausibility**.
-The planner guarantees only causal *possibility* (every beat
-executes); the plausibility bar — would an informed audience accept
-this could happen? — is higher, and it is modeled as a **gate, not a
-score**: no probability is attached to anything.
-
-- `plausibility.lp` — the charge side: the six generic implausibility
-  families (contact, pacing, repetition, motivation, selfinterest,
-  novelty), each charge a reified `implausibility/4` tuple on the
-  shared bus. Taken whole from v3.
-- `budget.lp` — the admitting side: charges summed per domain-declared
-  pool (`inPool`/`poolCap`), hard-capped; families never trade off
-  across pools. Plus the canary (`unpooledFamily/1`, hard under
-  `-c strict_pools=1`) and this layer's one preference, the
-  ordinariness tiebreak (`tier_polish`), with the `stress` /
-  `polish_sign` wild-card knobs.
-- `world.lp` — the projection and shapes the plausibility layer reads, **trimmed**
-  to what now has a reader: the ladders, tie/stance/capacity
-  projection, `directed/4`, contact memory, coercive beats, stance
-  motion, the live-pressure ledger. Dropped with their still-absent
-  readers: campaign, warmBeat, the settlement-closure predicates,
-  pressed, the derived stakes, brokered (drivers/patterns) and
-  resourceOf (chain) — each returns with its layer.
-
-A topic drives the layer entirely through data: the intensity/sign
-ladder, the world tables, rarity rows, gate weights, and its pool map.
-A topic that declares none of it gets no charges and no gate — the
-kernel behavior, unchanged.
-
-## The consistency and relevance layers (`consistency.lp`, `relevance.lp`, `chain.lp`)
-
-The literature's other two quality requirements, completing the
-triple. Both are hard requirements with escape valves, and both ride
-the causal chain, so `chain.lp` returns **mechanism-only**
-(`supports`/`grounded`/`chainEdge`; the depth objective stays out
-until roles return).
-
-**Internal consistency** (`consistency.lp`) has two halves:
-
-- *Synchronic* — the German school's consistency matrix (von
-  Reibnitz, Gausemeier): `incompatible(V1,B1,V2,B2)` and the numeric
-  `incompatibleAtLeast(V1,K1,V2,K2)`, declared as data, checked at
-  **every** state including t=0 (an inconsistent initial state is a
-  world-model finding, delivered as UNSAT). Well-formedness is
-  enforced loudly, and the matrix cross-checks the analyst's other
-  declarations for free — an end state or trend contradicting a declared
-  incompatibility is UNSAT before any story is told.
-- *Diachronic* — causal connectedness (van der Heijden's cause–effect
-  logic; Aristotle's anti-episodic charge): every beat past the
-  opener must be **grounded** in the chain. `-c connected=1` (default)
-  makes it hard; `-c connected=0` falls back to the v3 `episodic`
-  charge in the `continuity` family (pool it like any other) — for
-  domains whose support edges the chain cannot yet see.
-
-**Relevance** (`relevance.lp`): the focal question as data —
-`focal(V)`, the compiled variables the exercise is about. Declared,
-it switches on the **floor**: some beat must write some focal variable (a
-story where the feared thing rises then subsides still counts).
-`-c relevance_strict=1` adds the strict form: every told beat must
-lie in the backward chain-closure from the focal-writing beats — no
-irrelevant subplots; v3's signpost closure with membership made
-mandatory. Off by default, since it inherits the chain's known blind
-spots. Relevance is deliberately a constraint, not an objective: an
-optimizer preference cannot *guarantee* the story bears on the
-question.
-
-## The environment layer (`environment.lp`)
-
-The world's own motion. Until this layer, every state change rode a
-beat — but the literature's driving forces are substantially
-*exogenous*: economies drift, elections arrive on schedule, attrition
-accumulates whether or not anyone acts. The doctrine split:
-**driving-forces.lp is the analyst's claims about the future** (constraints,
-loud); **environment.lp is the world model of autonomous change**
-(mechanism, quiet, judged by nothing — nothing chose). A
-predetermined element is then typically both: a drift row (the
-mechanism) and a trend row (the analyst's check that it plays out).
-
-Declared as data — `drift(V,D,P)`, `driftWhile(V,D,P,W)`,
-`scheduledEvent(E,TT)` + `eventSets`/`eventAdds` — and usable by two
-authors: the topic's standing dynamics, or the analyst's injected
-per-run shock (the wild card as an *event*). Semantics: the beat wins
-any same-step write conflict (agency over momentum); the world does
-not pause when the telling stops (the close includes trailing drift);
-exogenous change writes through `caused/3`, so inertia, `numval`,
-`numBound` saturation and chain grounding all work unedited. The
-`worldMoved/2` read-back lets three layers subtract the world's motion
-from the story's: a beat cannot hide its vacuity behind a drift tick
-(scenario-core), an actor is not charged an own-goal for drift
-(plausibility.lp), and drift on a focal variable does not satisfy the relevance
-floor (a number drifting with no beat about it is a world with no
-story).
-
-## The perception layer (`perception.lp`)
-
-Actors' beliefs — Wack's "gentle art of reperceiving," van der
-Heijden's mental models, Jervis's misperception, war-gaming's hidden
-information — as a **sparse divergence ledger**: in a told scenario,
-seeing is believing, so belief equals truth by default and the engine
-represents only the divergences (`misperception(A,V,B,t)`). Born by
-analyst declaration (`believes(A,V,B)`, loud on mis-spelling) or by an
-unseen covert change (`covertClass(C)`; default sight is the beat's
-initiator only, `sees/2` an open bus for detection and briefings).
-Dies by observation — a public change is common knowledge, a witnessed
-covert change informs the witness, and contact with reality corrects —
-and the correction moment is machine-marked: `surprised(A,t)`, the
-beat where A's world-model broke. A change that makes a false belief
-accidentally right ends it silently (lucky is not informed).
-
-One charge, one new family (`knowledge`, pool it like any other):
-`unknowable(N,S)` at `w_unknowable` — the beat's precondition holds in
-truth but its actor believed otherwise about a variable it reads. A
-charge, not a hard constraint (a misperceiving actor can stumble into
-the right move), and generative in reverse: the solver steers
-misperceiving actors into beats consistent with their false beliefs,
-so a declared blind spot makes the actor behave believably wrong.
-Round-1 limits, deliberate: booleans only; no nested beliefs; no
-deception classes; the driver menu still reads the true world.
-
-## The strategy layer (`strategy.lp`)
-
-Wind-tunnelling completed: the scripted moves return under plain
-names — `commit/commitOn` (the pinned move), `refrain/refrainOn` (the
-forsworn one), `sitsOut` (the benched actor) — and the half
-war-gaming actually needs is new: a strategy as a **standing
-policy**, in deterrence vocabulary. `redLine(P,C,S,T)` names the
-trigger; `response(P,C,X,Y,K)` the answer its crossing demands,
-within K beats. Every telling that crosses the line must contain the
-response (hard — a telling where the strategy does not respond is
-not testing that strategy); a crossing too late to judge is waived;
-a policy conflicting with a refrain or with the world is UNSAT, and
-that verdict is the finding. `crossed(P,TT)` is the read-back: the
-tunnel's report carries its triggers. Self-knowledge also landed in
-perception.lp this round: an agent never spontaneously misperceives
-a variable it *owns* (first-argument position — you know your own
-posture; covert hostility *toward* you, or covertly planted unrest
-in your streets, is exactly what you miss until it manifests).
-Declared denial via `believes/3` is still honored, and `covertNow/1`
-is exposed so topics can exempt covert beats from answerability
-expectations.
-
-What the literature has that is **deliberately not inherited here**:
-
-- **Driving forces as standing pressures** (the STEEP/PESTLE forces
-  pushing actors' behaviour): in this machinery those are `motive/3`
-  rows and driver citations. With `drivers.lp` re-admitted the
-  beat-level half now exists (the bus and the generic menu); the
-  consequence-side reader of `motive/3` (the stakes objective) is
-  still out. The force *classification* (this file) remains separable
-  from the force *dynamics*.
-- **Automated contrast across a scenario set** (the spread): v3's
-  `features.lp` + `spreadAxis` + ban-and-re-solve. Until it is
-  re-admitted, the set is generated deductively — one run per end-state
-  outcome — instead of inductively.
-- **Godet's probabilistic cross-impact (SMIC)**: off-doctrine — this
-  engine attaches no probability to what it tells; plausibility is a gate,
-  not a score.
-
-## What was removed, and why
-
-Everything that judges, prefers, or reads out rather than *requires* —
-each is soft (weights, objectives, charges against a budget) or opt-in
-in v3 already, so none is a hard requirement of scenariohood:
-
-| v3 file | what it was | why it is out of the minimum |
-|---|---|---|
-| `world.lp` | table-driven world projection + shared shapes | **re-admitted** (trimmed) with the plausibility layer — see below |
-| `plausibility.lp` | the implausibility families (bolt, ladder_jump, retold, ...) | **re-admitted** as the plausibility layer — see below |
-| `budget.lp` | the pool caps + ordinariness tiebreak | **re-admitted** as the plausibility layer — see below |
-| `chain.lp` | the causal chain + the episodic charge | **re-admitted** mechanism-only with the consistency layer — see below |
-| `roles.lp` | protagonist depth, exchange objectives, role tickets | objectives; the tickets are hard only once roles are declared |
-| `consequence.lp` | stakes / breadth / cast objectives | pure optimization |
-| `abduction.lp` | the premise-positing license | an opt-in mechanism |
-| `drivers.lp` | the driver bus + generic driver menu | **re-admitted** whole: the beat-level *why* — the driver/5 bus fans one write into `driven/3` (gate), `drivenBy/2` (ledger) and `chainEdge/2` (chain); the generic menu stays opt-in behind `enable(drivers)`. world.lp regained its readers (warmBeat, quarrelClosed, the stakes, brokered) |
-| `patterns.lp` | sequence templates + coherence/dynamics packs | opt-in packs |
-| `foresight.lp` | anchors, pins, signposts | the analyst's opt-in instruments (the anchor family returns in `driving-forces.lp` as `endState`, re-read as uncertainty resolution; pins and signposts wait) |
-| `features.lp` | the diversity fingerprint | pure read-out |
-
-Removal here means removal from the **baseline**, not a verdict that
-the layer is worthless: the v3 sources remain in `../encodings-v3/`,
-and any layer that earns its place comes back in a later v4 commit —
-its `#defined` seams were designed for exactly that subset loading.
-
-## What the minimum yields
-
-With only these files, the engine tells *sound, well-formed* stories:
-every beat executes (the planner's own semantics), the telling is one
-contiguous run of 1-beat steps of at least `min_len` beats ending by
-the queried horizon, every beat changes the world, and numbers respect
-their declared scales. The kernel itself carries no optimization
-vector — the honest baseline to measure every re-added layer against.
-(With the plausibility layer loaded, the one objective so far is its
-ordinariness tiebreak: among admissible tellings, the least
-implausible.)
+The layers still absent from this version, deliberately, are the story-quality objectives (roles and consequence, so the only optimisation is the ordinariness tiebreak), the sequence-template and coherence packs, abduction, the signpost read-out, and the diversity machinery, which we intend as a plug-in above single-scenario generation. Numeric and nested beliefs, deception classes, and a validation loop against the record are open research directions rather than omissions.

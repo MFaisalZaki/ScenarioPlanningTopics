@@ -7,7 +7,7 @@
   "optimality_proven": false,
   "cost": [
    -9,
-   28
+   30
   ],
   "focal": "israel",
   "antagonists": [
@@ -16,17 +16,6 @@
   "beats": [
    {
     "beat": 1,
-    "action": "provide-aid",
-    "args": [
-     "russia",
-     "israel"
-    ],
-    "drivenBy": [
-     "record-momentum(russia, israel)"
-    ]
-   },
-   {
-    "beat": 2,
     "action": "provide-aid",
     "args": [
      "israel",
@@ -39,19 +28,7 @@
     ]
    },
    {
-    "beat": 3,
-    "action": "mediate",
-    "args": [
-     "russia",
-     "iran",
-     "israel"
-    ],
-    "drivenBy": [
-     "broker-tie(russia, israel)"
-    ]
-   },
-   {
-    "beat": 4,
+    "beat": 2,
     "action": "arm-ally",
     "args": [
      "united-states",
@@ -66,15 +43,40 @@
     ]
    },
    {
-    "beat": 5,
-    "action": "impose-sanctions",
+    "beat": 3,
+    "action": "sustain-ally",
     "args": [
      "ukraine",
-     "iran",
-     "iran-pop"
+     "israel",
+     "iran"
     ],
     "drivenBy": [
-     "ally-solidarity(israel)"
+     "common-foe(iran)",
+     "trade-tie(ukraine, israel)"
+    ]
+   },
+   {
+    "beat": 4,
+    "action": "provide-aid",
+    "args": [
+     "israel",
+     "russia"
+    ],
+    "drivenBy": [
+     "record-momentum(israel, russia)"
+    ]
+   },
+   {
+    "beat": 5,
+    "action": "mediate",
+    "args": [
+     "russia",
+     "israel",
+     "iran"
+    ],
+    "drivenBy": [
+     "broker-crisis(israel, iran)",
+     "broker-tie(russia, israel)"
     ]
    }
   ],
@@ -86,52 +88,46 @@
     "weight": 4
    },
    {
-    "family": "novelty",
-    "reason": "base_rate(\"provide_aid\")",
-    "beat": 2,
-    "weight": 4
-   },
-   {
-    "family": "coher",
-    "reason": "prop_mediation(constant(\"russia\"),constant(\"iran\"),constant(\"israel\"))",
-    "beat": 3,
-    "weight": 4
-   },
-   {
-    "family": "novelty",
-    "reason": "base_rate(\"mediate\")",
-    "beat": 3,
-    "weight": 1
-   },
-   {
     "family": "dynam",
     "reason": "dangling(\"arm_ally\",constant(\"united_states\"),constant(\"israel\"))",
-    "beat": 4,
-    "weight": 2
+    "beat": 2,
+    "weight": 5
    },
    {
     "family": "novelty",
     "reason": "base_rate(\"arm_ally\")",
-    "beat": 4,
+    "beat": 2,
     "weight": 3
    },
    {
     "family": "rational",
     "reason": "cross_purposes(constant(\"united_states\"),constant(\"iran\"),warmth)",
-    "beat": 4,
+    "beat": 2,
     "weight": 5
    },
    {
-    "family": "dynam",
-    "reason": "dangling(\"impose_sanctions\",constant(\"ukraine\"),constant(\"iran\"))",
-    "beat": 5,
-    "weight": 2
+    "family": "novelty",
+    "reason": "base_rate(\"sustain_ally\")",
+    "beat": 3,
+    "weight": 4
    },
    {
     "family": "novelty",
-    "reason": "base_rate(\"impose_sanctions\")",
+    "reason": "base_rate(\"provide_aid\")",
+    "beat": 4,
+    "weight": 4
+   },
+   {
+    "family": "coher",
+    "reason": "prop_mediation(constant(\"russia\"),constant(\"israel\"),constant(\"iran\"))",
     "beat": 5,
-    "weight": 3
+    "weight": 4
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mediate\")",
+    "beat": 5,
+    "weight": 1
    }
   ],
   "unpooled": [],
@@ -139,7 +135,99 @@
   "verdict": "incumbent (budget hit)"
  },
  "forces": {
-  "verdict": "UNSATISFIABLE",
-  "seconds": 1.7
+  "seconds": 4.9,
+  "optimality_proven": true,
+  "cost": [
+   -5,
+   16
+  ],
+  "focal": "ukraine",
+  "antagonists": [
+   "russia"
+  ],
+  "beats": [
+   {
+    "beat": 1,
+    "action": "mobilize",
+    "args": [
+     "ukraine",
+     "russia"
+    ],
+    "drivenBy": [
+     "against-stake(ukraine, russia)",
+     "under-sanctions(russia, ukraine)"
+    ]
+   },
+   {
+    "beat": 2,
+    "action": "attack",
+    "args": [
+     "ukraine",
+     "russia",
+     "russia-pop"
+    ],
+    "drivenBy": [
+     "against-stake(ukraine, russia)",
+     "under-sanctions(russia, ukraine)"
+    ]
+   },
+   {
+    "beat": 3,
+    "action": "mediate-conflict",
+    "args": [
+     "china",
+     "russia",
+     "ukraine"
+    ],
+    "drivenBy": [
+     "broker-crisis(russia, ukraine)",
+     "broker-neighbor(china, russia)",
+     "broker-stake(china, russia)",
+     "broker-tie(china, russia)"
+    ]
+   },
+   {
+    "beat": 4,
+    "action": "reject-mediation",
+    "args": [
+     "russia",
+     "ukraine"
+    ],
+    "drivenBy": []
+   }
+  ],
+  "implausibility": [
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mobilize\")",
+    "beat": 1,
+    "weight": 6
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"attack\")",
+    "beat": 2,
+    "weight": 5
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mediate_conflict\")",
+    "beat": 3,
+    "weight": 1
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"reject_mediation\")",
+    "beat": 4,
+    "weight": 4
+   }
+  ],
+  "unpooled": [],
+  "forces_check": [
+   "end-state-met(variable((in-conflict, russia, ukraine)))",
+   "inevitable-met(mobilize)",
+   "trend-met(variable((economy, russia)), down)"
+  ],
+  "verdict": "OPTIMUM"
  }
 }
