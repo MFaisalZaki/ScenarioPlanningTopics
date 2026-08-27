@@ -71,9 +71,6 @@ eventSets(russia_protests,
           variable(("protesting", constant("russia_pop"), constant("russia"))),
           true).
 
-%% ------- perception world model -------
-%% covert operations are hidden: only the initiating power sees them
-covertClass("covert_op").
 '''
 
 FORCES = '''
@@ -97,10 +94,13 @@ forcesCheck(inevitable_met(C)) :- query(t), inevitable(C), classTold(C).
 
 
 def program(with_forces):
-    """The shipped dump's board and topic around the v4 engine."""
+    """The shipped dump's board facts around the v4 engine and the
+    LIVE topic rules (topics/cameo/geopolitics.lp) -- the board stays
+    frozen and offline, the topic model stays editable."""
     text = (V2_RESULTS / f'{STAMP}-h{HORIZON}.lp').read_text()
     prefix = text[:text.index(ENGINE_MARK)]
-    topic = text[text.index(TOPIC_MARK):]
+    topic = (TOPIC_MARK + '\n'
+             + (REPO / 'topics/cameo/geopolitics.lp').read_text())
     engine = '\n'.join(
         f'\n%% ------- polyscene/{p.name} -------\n{p.read_text()}'
         for p in sorted(ENCODINGS.glob('*.lp')))

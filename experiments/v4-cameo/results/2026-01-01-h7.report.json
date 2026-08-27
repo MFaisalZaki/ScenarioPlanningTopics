@@ -9,22 +9,20 @@
    -10,
    34
   ],
-  "focal": "ukraine",
+  "focal": "russia",
   "antagonists": [
-   "russia"
+   "ukraine"
   ],
   "beats": [
    {
     "beat": 1,
-    "action": "forge-ties",
+    "action": "provide-aid",
     "args": [
-     "ukraine",
+     "russia",
      "israel"
     ],
     "drivenBy": [
-     "common-foe(iran)",
-     "mutual-friend(united-states)",
-     "record-momentum(ukraine, israel)"
+     "record-momentum(russia, israel)"
     ]
    },
    {
@@ -32,38 +30,28 @@
     "action": "arm-partner",
     "args": [
      "israel",
-     "ukraine",
-     "russia"
+     "russia",
+     "ukraine"
     ],
     "drivenBy": [
-     "trade-tie(israel, ukraine)"
+     "trade-tie(israel, russia)"
     ]
    },
    {
     "beat": 3,
     "action": "attack",
     "args": [
-     "ukraine",
      "russia",
-     "russia-pop"
+     "ukraine",
+     "ukraine-pop"
     ],
     "drivenBy": [
-     "against-stake(ukraine, russia)",
-     "under-sanctions(russia, ukraine)"
+     "against-stake(russia, ukraine)",
+     "under-sanctions(ukraine, russia)"
     ]
    },
    {
     "beat": 4,
-    "action": "appeal-for-support",
-    "args": [
-     "ukraine",
-     "israel",
-     "russia"
-    ],
-    "drivenBy": []
-   },
-   {
-    "beat": 5,
     "action": "mediate-conflict",
     "args": [
      "china",
@@ -78,46 +66,56 @@
     ]
    },
    {
-    "beat": 6,
+    "beat": 5,
     "action": "reject-mediation",
     "args": [
-     "russia",
-     "ukraine"
+     "ukraine",
+     "russia"
     ],
     "drivenBy": []
    },
    {
-    "beat": 7,
+    "beat": 6,
     "action": "mediate-conflict",
     "args": [
      "united-states",
-     "ukraine",
-     "russia"
+     "russia",
+     "ukraine"
     ],
     "drivenBy": [
-     "broker-crisis(ukraine, russia)",
+     "broker-crisis(russia, ukraine)",
      "broker-stake(united-states, russia)",
      "broker-stake(united-states, ukraine)",
      "broker-tie(united-states, ukraine)"
     ]
+   },
+   {
+    "beat": 7,
+    "action": "appeal-for-support",
+    "args": [
+     "russia",
+     "israel",
+     "ukraine"
+    ],
+    "drivenBy": []
    }
   ],
   "implausibility": [
    {
     "family": "novelty",
-    "reason": "base_rate(\"forge_ties\")",
+    "reason": "base_rate(\"provide_aid\")",
     "beat": 1,
     "weight": 4
    },
    {
     "family": "coher",
-    "reason": "moot_demand(\"arm_partner\",constant(\"israel\"),constant(\"ukraine\"))",
+    "reason": "moot_demand(\"arm_partner\",constant(\"israel\"),constant(\"russia\"))",
     "beat": 2,
     "weight": 5
    },
    {
     "family": "dynam",
-    "reason": "flip_flop(constant(\"israel\"),constant(\"ukraine\"))",
+    "reason": "flip_flop(constant(\"israel\"),constant(\"russia\"))",
     "beat": 2,
     "weight": 4
    },
@@ -129,7 +127,7 @@
    },
    {
     "family": "rational",
-    "reason": "cross_purposes(constant(\"israel\"),constant(\"russia\"),warmth)",
+    "reason": "cross_purposes(constant(\"israel\"),constant(\"ukraine\"),warmth)",
     "beat": 2,
     "weight": 5
    },
@@ -141,27 +139,27 @@
    },
    {
     "family": "novelty",
-    "reason": "base_rate(\"appeal_for_support\")",
-    "beat": 4,
-    "weight": 2
-   },
-   {
-    "family": "novelty",
     "reason": "base_rate(\"mediate_conflict\")",
-    "beat": 5,
+    "beat": 4,
     "weight": 1
    },
    {
     "family": "novelty",
     "reason": "base_rate(\"reject_mediation\")",
-    "beat": 6,
+    "beat": 5,
     "weight": 4
    },
    {
     "family": "novelty",
     "reason": "base_rate(\"mediate_conflict\")",
-    "beat": 7,
+    "beat": 6,
     "weight": 1
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"appeal_for_support\")",
+    "beat": 7,
+    "weight": 2
    }
   ],
   "unpooled": [],
@@ -169,11 +167,11 @@
   "verdict": "incumbent (budget hit)"
  },
  "forces": {
-  "seconds": 241.2,
+  "seconds": 1151.0,
   "optimality_proven": false,
   "cost": [
    -9,
-   22
+   25
   ],
   "focal": "russia",
   "antagonists": [
@@ -207,6 +205,18 @@
    },
    {
     "beat": 3,
+    "action": "impose-sanctions",
+    "args": [
+     "iran",
+     "ukraine",
+     "ukraine-pop"
+    ],
+    "drivenBy": [
+     "diversion(iran)"
+    ]
+   },
+   {
+    "beat": 4,
     "action": "mediate-conflict",
     "args": [
      "china",
@@ -221,7 +231,7 @@
     ]
    },
    {
-    "beat": 4,
+    "beat": 5,
     "action": "reject-mediation",
     "args": [
      "russia",
@@ -230,31 +240,18 @@
     "drivenBy": []
    },
    {
-    "beat": 5,
+    "beat": 6,
     "action": "mediate-conflict",
     "args": [
      "united-states",
-     "russia",
-     "ukraine"
+     "ukraine",
+     "russia"
     ],
     "drivenBy": [
-     "broker-crisis(russia, ukraine)",
+     "broker-crisis(ukraine, russia)",
      "broker-stake(united-states, russia)",
      "broker-stake(united-states, ukraine)",
      "broker-tie(united-states, ukraine)"
-    ]
-   },
-   {
-    "beat": 6,
-    "action": "impose-sanctions",
-    "args": [
-     "iran",
-     "ukraine",
-     "ukraine-pop"
-    ],
-    "drivenBy": [
-     "diversion(iran)",
-     "opportunism(iran, ukraine)"
     ]
    }
   ],
@@ -272,34 +269,34 @@
     "weight": 5
    },
    {
+    "family": "dynam",
+    "reason": "dangling(\"impose_sanctions\",constant(\"iran\"),constant(\"ukraine\"))",
+    "beat": 3,
+    "weight": 5
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"impose_sanctions\")",
+    "beat": 3,
+    "weight": 3
+   },
+   {
     "family": "novelty",
     "reason": "base_rate(\"mediate_conflict\")",
-    "beat": 3,
+    "beat": 4,
     "weight": 1
    },
    {
     "family": "novelty",
     "reason": "base_rate(\"reject_mediation\")",
-    "beat": 4,
+    "beat": 5,
     "weight": 4
    },
    {
     "family": "novelty",
     "reason": "base_rate(\"mediate_conflict\")",
-    "beat": 5,
+    "beat": 6,
     "weight": 1
-   },
-   {
-    "family": "dynam",
-    "reason": "dangling(\"impose_sanctions\",constant(\"iran\"),constant(\"ukraine\"))",
-    "beat": 6,
-    "weight": 2
-   },
-   {
-    "family": "novelty",
-    "reason": "base_rate(\"impose_sanctions\")",
-    "beat": 6,
-    "weight": 3
    }
   ],
   "unpooled": [],
