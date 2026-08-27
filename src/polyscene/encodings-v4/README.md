@@ -8,17 +8,21 @@ This document explains, first, how the engine works and how it projects a future
 
 ## The toy world: two farms and a stream
 
-The toy world has three actors: two neighbouring farms, `ada` and `bo`, that share a stream, and a village council, `cy`, that can step between them. The compiled planning task (i.e., the PDDL domain and problem, ground and translated into `action/1`, `variable/1`, `precondition/3`, `postcondition/4`, `numEffect/3`, and `initialState/2` facts) supplies the physics. In the toy the physics are as follows. The boolean fluents are `trade(X,Y)` (the farms exchange produce), `dispute(X,Y)` and `feud(X,Y)` (two grades of quarrel, `X` quarrelling with `Y`), `fine(X,Y)` (`X` has imposed a fine on `Y`, and the fine stands), and `tampered(X,Y)` (`X` has secretly damaged `Y`'s sluice gate). The numeric fluent `water(X)` is each farm's reserve. The action classes are `accuse` (a public complaint, opening a dispute), `fine` (a formal penalty, leaving a standing fine), `divert` (turning the stream away from the neighbour, which opens a feud, ends the trade, and costs the victim two units of water), `settle` (closing the quarrel), `mediate(M,X,Y)` (the council brokering between the farms), and `tamper` (the covert sluice damage, seen only by its perpetrator). Diverting requires one's own fine to be standing (i.e., the quarrel must have been formalised first); mediating requires a standing feud. Initially `trade(ada,bo)` holds, `water(ada)` is 5 and `water(bo)` is 6, and everything else is false.
+The toy world has three actors: two neighbouring farms, `ada` and `bo`, that share a stream, and a village council, `cy`, that can step between them. It is not merely an illustration: it ships as a runnable file, `examples/toy.lp`, with the analyst's questions in sibling files, and every solver output quoted in this document is reproduced by the commands shown.
+
+The compiled planning task (i.e., the PDDL domain and problem, ground and translated into `action/1`, `variable/1`, `precondition/3`, `postcondition/4`, `numEffect/3`, and `initialState/2` facts) supplies the physics; `examples/toy.lp` plays this role with a dozen hand-compiled actions. The boolean fluents are `trade(X,Y)` (the farms exchange produce), `dispute(X,Y)` and `feud(X,Y)` (two grades of quarrel, `X` quarrelling with `Y`), `fine(X,Y)` (`X` has imposed a fine on `Y`, and the fine stands), and `tampered(X,Y)` (`X` has secretly damaged `Y`'s sluice gate). The numeric fluent `water(X)` is each farm's reserve. The action classes are `accuse` (a public complaint, opening a dispute), `fine` (a formal penalty, leaving a standing fine), `divert` (turning the stream away from the neighbour, which opens a feud, ends the trade, and costs the victim two units of water), `settle` (paying off a standing fine), `mediate(M,X,Y)` (the council brokering between the farms), `tamper` (the covert sluice damage, seen only by its perpetrator), and `inspect` (a farm examining its own sluice, which reads the covert variable and opens a dispute with the culprit). Diverting requires one's own fine to be standing (i.e., the quarrel must have been formalised first); mediating requires a standing feud, and so does the council's own fine, because the council acts only once a quarrel is public. Initially `trade(ada,bo)` holds, `water(ada)` is 5 and `water(bo)` is 6, and everything else is false.
 
 The engine sees none of these names. What it sees is the topic's vocabulary, a set of plain facts that tell the engine what the physics mean:
 
 ```prolog
 agent(ada).  agent(bo).  agent(cy).
 
-actionIntensity("accuse", 1).  actionSign("accuse", pos).
-actionIntensity("fine",   2).  actionSign("fine",   pos).
-actionIntensity("divert", 3).  actionSign("divert", pos).
-actionIntensity("settle", 0).  actionSign("settle", neg).
+actionIntensity("accuse",  1).  actionSign("accuse",  pos).
+actionIntensity("fine",    2).  actionSign("fine",    pos).
+actionIntensity("divert",  3).  actionSign("divert",  pos).
+actionIntensity("settle",  0).  actionSign("settle",  neg).
+actionIntensity("tamper",  2).  actionSign("tamper",  pos).
+actionIntensity("inspect", 1).  actionSign("inspect", pos).
 
 ladderRank("dispute", 1).  ladderRank("feud", 2).
 tieRel("trade").           tieFluent("trade").
@@ -28,8 +32,10 @@ covertClass("tamper").     gateWeight("settle", 6).
 
 motive(ada, variable(("trade", ada, bo)), 4).
 
-rarity("accuse", 1).  rarity("fine",   2).  rarity("settle", 1).
-rarity("mediate", 2). rarity("divert", 6).  rarity("tamper", 8).
+rarity("accuse", 1).  rarity("fine",   2).  rarity("settle",  1).
+rarity("mediate", 2). rarity("divert", 6).  rarity("tamper",  8).
+rarity("inspect", 1).
+rarityOn("fine", cy, ada, 4).
 
 inPool(novelty, surprise).      inPool(contact, surprise).
 inPool(pacing, conduct).        inPool(repetition, conduct).
@@ -47,7 +53,7 @@ eventAdds(dry_spell, variable(("water", ada)), -1).
 eventAdds(dry_spell, variable(("water", bo)),  -1).
 ```
 
-Reading these top to bottom: diverting the stream is the gravest thing a farm can do (intensity 3) and the rarest thing the record has seen (rarity 6); a standing fine is pressure; the trade is a tie, and ada values it (the `motive` row); the two quarrel grades form a ladder; the council's mediation is a symmetric broker move; tampering is covert; a settling move with no reason behind it costs 6; charges pool into `surprise` (how unusual the events are) and `conduct` (how oddly the actors behave), capped at 12 and 6 respectively for a five week horizon; trading and feuding cannot both hold; and the world has its own motion, because a feud dries both farms by one unit every two weeks, and a dry spell costs each farm one unit at week 3 regardless of what anyone does.
+Reading these top to bottom: diverting the stream is the gravest thing a farm can do (intensity 3) and the rarest thing the record has seen short of tampering (rarity 6); a standing fine is pressure; the trade is a tie, and ada values it (the `motive` row); the two quarrel grades form a ladder; the council's mediation is a symmetric broker move; tampering is covert; a settling move with no reason behind it costs 6; a fine is ordinary between the farms but rare from the council (the `rarityOn` row, a pair-specific override of the class rate); charges pool into `surprise` (how unusual the events are) and `conduct` (how oddly the actors behave), capped at 12 and 6 respectively for a five week horizon; trading and feuding cannot both hold; and the world has its own motion, because a feud dries both farms by one unit every two weeks, and a dry spell costs each farm one unit at week 3 regardless of what anyone does.
 
 The analyst then asks one question, as four facts:
 
@@ -90,7 +96,74 @@ Week 1 reifies to `event2("fine",ada,bo,1)` and therefore `told("fine",ada,bo,1)
 
 Then the story stops, but the world does not, and this separation is the point of the environment layer. The dry spell was scheduled for week 3 and fires whether or not anyone attends to it, taking both farms down one unit; the feud drift is due at week 4 (every second week, and the feud stood the week before), taking both down another. The close finds `water(ada)` at 3, `water(bo)` at 2, and the feud standing. Every instrument is now checked at the horizon: the end state holds, the trend holds (2 is below the opening 6, and note that the story's own beat contributed only 2 of the 4 units lost, the world contributed the rest), and the inevitable diversion was told. Relevance holds because every beat is in the focal web: weeks 1 and 2 are ancestors of the focal write and week 3 is its aftermath. Consistency holds at every state, because the diversion ended the trade in the same breath as it opened the feud; had the compiled `divert` not done so, the matrix would have rejected the telling at week 2, which would be a finding about the domain model rather than about the story. The total spend is 10 of 12 in the `surprise` pool and 1 of 6 in `conduct`.
 
-It is worth asking why the solver tells this story rather than a shorter route. Diverting at week 1, with no fine first, is also a telling the physics admit if the fine precondition were relaxed, and it would spend less novelty; but a top-intensity move with no prelude draws the `ladder_jump` charge at weight 5, and the total spend rises to 15 against this telling's 11. The engine prefers patience not because any rule demands a prelude, but because impatience is priced. That is the general character of the layer stack: the hard files decide what is a scenario at all, and the charges decide which scenario is told.
+That is the projection; what remains is why this telling and no other came out of the solver. The general character of the layer stack is that the hard files decide what is a scenario at all, and the charges decide which scenario is told; the next section shows both halves at work, on the solver's actual output.
+
+## Behind the solver: why this telling and no other
+
+Everything in this section is real output. The toy is solved by handing clingo the physics, the question, and the engine layer together; the `runtime.lp` script grounds the base once, then the five step programmes, then the check, raises the `query(5)` external, and calls the solver:
+
+```
+$ cd src/polyscene/encodings-v4
+$ clingo examples/toy.lp examples/toy-question.lp ./*.lp
+```
+
+What happens next is ordinary answer set solving, and it helps to name the two phases. Grounding turns every rule in this directory into its finite instances over the toy's atoms; from here on there is no narrative machinery left, only a propositional constraint problem in which one choice atom per week (`occurs(A,t)`) is open and everything else is consequence. Solving is conflict-driven search over those choices: the hard constraints (the physics' preconditions, the scenario core, consistency, relevance, the instruments, the budget caps) prune candidate futures, and the single `#minimize` statement turns the survivors into an optimisation problem, solved by branch and bound (i.e., each time a model is found, its spend becomes a ceiling, and the search continues for a strictly cheaper one until none exists). The run prints, reformatted here one atom per line:
+
+```
+Answer: 1
+occurs(action(("fine",ada,bo)),1)
+occurs(action(("divert",ada,bo)),2)
+occurs(action(("mediate",cy,ada,bo)),3)
+happened(dry_spell,3)
+implausibility(novelty,base_rate("fine"),1,2)
+implausibility(novelty,base_rate("divert"),2,6)
+implausibility(selfinterest,own_goal(ada,variable(("trade",ada,bo))),2,1)
+implausibility(novelty,base_rate("mediate"),3,2)
+Optimization: 11
+OPTIMUM FOUND
+```
+
+This is the telling of the previous section, found in 67 milliseconds, and the answer is self-documenting: the three `occurs` atoms are the story, `happened` is the calendar firing whether or not anyone attends to it, and the four `implausibility` atoms are the itemised bill, summing to the printed 11. `OPTIMUM FOUND` is the solver's proof that no admissible telling spends less.
+
+Why is there no cheaper or different telling? The hard layers have already forced most of the story's shape. The end state names `feud(ada,bo)`, and the only writer of that variable is `divert(ada,bo)`, whose precondition demands ada's standing fine; the fine's own precondition reads only the initial state, and causal connectedness (`consistency.lp`) permits an initial-state-only beat solely at the opening; so the fine must be week 1 and the diversion week 2, and the solver never had a choice about either. The one genuinely open decision is the third act (`min_len` is 3), and each rival for it dies to a different layer:
+
+| third act | fate | which layer kills it |
+|-----------|------|----------------------|
+| `settle(bo,ada)` | thaw with no reason, gate charge 6, `conduct` reaches 7 of 6 | plausibility gate (motivation), budget |
+| `fine(cy,ada)` | a stranger's coercion, `bolt` charge 8, `surprise` reaches 20 of 12 | plausibility gate (contact), budget |
+| `accuse(bo,ada)` | reads only initial values, so no earlier beat supports it | causal connectedness |
+| `divert(ada,bo)` again | `stutter` 2 and `retold` 4 and another 6 of rarity | both pools burst |
+| `mediate(cy,ada,bo)` | rarity 2, grounded by the feud | survives, at 11 |
+
+That the table is exhaustive is itself checkable, because instruments are constraints: adding `refrain("mediate").` to the run returns UNSATISFIABLE, which is the engine agreeing that without the mediation no admissible story reaches the feud at all. The same one-line experiment at `-c stress=0` is also UNSATISFIABLE: no telling of this question spends nothing. Both refusals are answers, and both cost milliseconds to obtain.
+
+The optimisation phase is easier to watch when the solver has real room to descend, and enabling the driver menu provides it, because a driven settle no longer pays the gate. Running with `examples/toy-drivers.lp` added prints four models, each strictly cheaper than the last:
+
+```
+Answer: 1   Optimization: 16
+Answer: 2   Optimization: 12
+Answer: 3   Optimization: 11
+Answer: 4   Optimization: 10
+OPTIMUM FOUND
+```
+
+The first incumbent is whatever admissible telling the search stumbles into first, and it is a visibly clumsy one: ada fines, bo settles the fine off, ada fines again (paying `retold` 4 for the rerun), and only then diverts, at week 4, for a total of 16. The second incumbent drops the rerun and reverts to the mediation ending with the settle appended at week 4, at 12; its ledger is worth quoting, because the settle now carries six reasons, among them `drivenBy(4, brokered_channel(cy))`, the settle leaning on the mediation channel opened one week earlier. The third incumbent notices the settle was optional and drops it, rediscovering the driverless optimum at 11. The fourth notices something better: the settle can replace the mediation as the third act, because bo settling under ada's standing fine is driven (`drivenBy(3, under_pressure(ada,bo))`, alongside `told_pressure`, `bond`, `told_losses`, and `thread`), pays no gate, and its rarity 1 undercuts the mediation's 2. The optimum falls to 10, and the story itself has changed: under the driver menu, the cheapest future is not the council stepping in but bo capitulating. This is the answer to why a scenario was generated, in general: it is the cheapest story the gates admit, and the sequence of incumbents is the solver's own record of the costlier stories it abandoned on the way.
+
+The remaining instruments show up in the same outputs. Declaring the red-line policy of `examples/toy-redline.lp` (a diversion by ada demands the council's fine within two weeks) returns UNSATISFIABLE at the default budget, and the table above already says why: the response the policy demands is a stranger's coercion, and buying the council into contact first, through a mediation, pushes novelty past the cap. The tunnel's verdict is that this deterrent cannot be executed on this record's budget. At `-c stress=150` the story exists and costs 15: the crossing at week 2 (`crossed(p1,2)` is shown), the mediation at week 3, and the council's fine at week 4, inside the window, priced at the `rarityOn` rate of 4 rather than the class rate of 2. Asking instead the covert question of `examples/toy-covert.lp` (with `-c min_len=2`) produces the perception ledger in the raw:
+
+```
+occurs(action(("tamper",ada,bo)),1)
+occurs(action(("inspect",bo,ada)),2)
+misperception(bo,variable(("tampered",ada,bo)),false,1)
+misperception(cy,variable(("tampered",ada,bo)),false,1)   ... through week 5
+surprised(bo,2)
+implausibility(knowledge,unknowable("inspect",bo),2,6)
+Optimization: 15
+```
+
+ada tampers in week 1 and both bystanders are stranded believing the sluice untouched; bo's own inspection reads the variable in week 2, which corrects its belief (`surprised(bo,2)`) but is priced 6 by the knowledge family, because bo acted on a fact it could not know; and cy, who never looks, stays wrong to the horizon. The `conduct` pool closes at exactly its cap of 6, so this story is admitted at the very edge of what the budget tolerates.
+
+Two closing remarks. First, nothing above involved reading the solver's internal data structures: the engine's `#show` directives (the beats, the bill, the ledger, the reasons, the crossings) were designed so that every atom needed to reconstruct why a telling won is in the answer itself. Second, the toy solves in milliseconds, so the branch-and-bound descent looks instantaneous; on the shipped topic at longer horizons the same descent takes minutes, the incumbents arrive one by one, and an interrupted run's best incumbent is still a valid, admissible scenario, only without the optimality proof.
 
 ## The files
 
@@ -122,7 +195,7 @@ This file derives the world projection (i.e., the predicates the judgment layers
 
 ### plausibility.lp
 
-This file is the charge side of the plausibility gate. The planner guarantees only causal possibility; the literature's plausibility bar is higher, and this file models it as six generic families of "that would not happen" charges. The contact family (`bolt`) charges a serious move between strangers, read off the absence of ties and recent interaction: on the toy it stays quiet, because the farms trade, but a fine arriving from a farm bo had never dealt with would cost 8. The pacing family charges a top-rung move with no prelude (`ladder_jump`, the charge that makes diverting at week 1 dearer than fining first), a stance dip-and-recovery inside a window (`bad_faith`), repeated stance reversals (`see_saw`), and net drift beyond the record's own churn (`drift_glut`). The repetition family charges consecutive reruns (`stutter`) and same-class-same-principals retellings (`retold`, written once on `told/4`): fining bo twice would pay the second time. The motivation family (`thaw_from_nowhere`) charges a priced conciliatory beat with no driver, and derives `motiveDriven/1` for the drivers to lean on; it is why a settle out of nowhere costs the toy 6. The self-interest family charges a grave move on a ruined target (`kick_when_down`: had `water(bo)` already been at the floor, the diversion would pay 5 more) and an actor moving the world against its own stake (`own_goal`, the 1 unit ada pays for destroying its own trade), with the guard `not worldMoved(V,t)` ensuring drift is not billed to the actor on stage. The novelty family prices every beat's rarity from the record (`base_rate`, with the pair-specific `rarityOn` overriding the class-wide rate, and `unlisted` as the default for classes the table forgot); it is where 9 of the toy telling's 11 units go.
+This file is the charge side of the plausibility gate. The planner guarantees only causal possibility; the literature's plausibility bar is higher, and this file models it as six generic families of "that would not happen" charges. The contact family (`bolt`) charges a serious move between strangers, read off the absence of ties and recent interaction: on the toy it stays quiet, because the farms trade, but a fine arriving from a farm bo had never dealt with would cost 8. The pacing family charges a top-rung move with no prelude (`ladder_jump`; the toy's physics already force a fine before a diversion, so the charge never fires there, and it exists precisely for domains whose physics are more permissive), a stance dip-and-recovery inside a window (`bad_faith`), repeated stance reversals (`see_saw`), and net drift beyond the record's own churn (`drift_glut`). The repetition family charges consecutive reruns (`stutter`) and same-class-same-principals retellings (`retold`, written once on `told/4`): fining bo twice would pay the second time. The motivation family (`thaw_from_nowhere`) charges a priced conciliatory beat with no driver, and derives `motiveDriven/1` for the drivers to lean on; it is why a settle out of nowhere costs the toy 6. The self-interest family charges a grave move on a ruined target (`kick_when_down`: had `water(bo)` already been at the floor, the diversion would pay 5 more) and an actor moving the world against its own stake (`own_goal`, the 1 unit ada pays for destroying its own trade), with the guard `not worldMoved(V,t)` ensuring drift is not billed to the actor on stage. The novelty family prices every beat's rarity from the record (`base_rate`, with the pair-specific `rarityOn` overriding the class-wide rate, and `unlisted` as the default for classes the table forgot); it is where 9 of the toy telling's 11 units go.
 
 ### budget.lp
 
@@ -154,7 +227,7 @@ This file is motivation with provenance. One write on the bus, `driver(S,T,Reaso
 
 ### perception.lp
 
-This file models the actors' beliefs as a sparse divergence ledger. In a told scenario, seeing is believing: public beats are common knowledge, so belief equals truth by default, and the engine represents only the divergences, `misperception(A,V,B,t)`. In the main toy telling every beat is public and the ledger stays empty for all three actors at every step, at no representational cost, which is the point of sparseness. A misperception is born in one of two ways: declared (the analyst's `believes(A,V,B)`, which stands from the open where it diverges from the initial state, and fails loudly on an unknown actor or variable), or spawned. The spawning case is the toy's covert class: let ada `tamper(ada,bo)` at week 2 instead. The beat flips `tampered(ada,bo)`, `covertNow(2)` holds, and every agent that did not see the beat is stranded on the old value: `misperception(bo, variable(("tampered",ada,bo)), false, 2)` and the same for cy, computed through `priorBelief` and guarded by `wrongAt` so that a change which makes a stale belief accidentally right ends it silently. Sight defaults to the beat's initiator (`sees(A,t) :- actor(A,t)`), because even the target of a covert operation may not know, and the bus is open for the topic to add detection. Self-knowledge exempts the owner position: `selfFacing` covers variables whose first argument is the agent, so ada never spontaneously misperceives its own tampering, while bo's ignorance of what was done to it is exactly what the ledger records. A misperception dies by observation (`corrected`: a public flip, a witnessed covert flip, or the actor's own beat reading the variable), and the moment of correction is the read-back `surprised(A,t)`: the week bo's own beat first reads the tampered sluice is the week bo finds out. The one charge, in the `knowledge` family, prices a beat whose precondition reads a variable its actor misperceives; it is a charge rather than a constraint because a misperceiving actor can stumble into the right move. The file also derives `believedHolds2/5`, the believed world the drivers read.
+This file models the actors' beliefs as a sparse divergence ledger. In a told scenario, seeing is believing: public beats are common knowledge, so belief equals truth by default, and the engine represents only the divergences, `misperception(A,V,B,t)`. In the main toy telling every beat is public and the ledger stays empty for all three actors at every step, at no representational cost, which is the point of sparseness. A misperception is born in one of two ways: declared (the analyst's `believes(A,V,B)`, which stands from the open where it diverges from the initial state, and fails loudly on an unknown actor or variable), or spawned. The spawning case is the toy's covert class, run for real in the covert question behind the solver: ada tampers at week 1, the beat flips `tampered(ada,bo)`, `covertNow(1)` holds, and every agent that did not see the beat is stranded on the old value, `misperception(bo, variable(("tampered",ada,bo)), false, 1)` and the same for cy, computed through `priorBelief` and guarded by `wrongAt` so that a change which makes a stale belief accidentally right ends it silently. Sight defaults to the beat's initiator (`sees(A,t) :- actor(A,t)`), because even the target of a covert operation may not know, and the bus is open for the topic to add detection. Self-knowledge exempts the owner position: `selfFacing` covers variables whose first argument is the agent, so ada never spontaneously misperceives its own tampering, while bo's ignorance of what was done to it is exactly what the ledger records. A misperception dies by observation (`corrected`: a public flip, a witnessed covert flip, or the actor's own beat reading the variable), and the moment of correction is the read-back `surprised(A,t)`: the week bo's own beat first reads the tampered sluice is the week bo finds out. The one charge, in the `knowledge` family, prices a beat whose precondition reads a variable its actor misperceives; it is a charge rather than a constraint because a misperceiving actor can stumble into the right move. The file also derives `believedHolds2/5`, the believed world the drivers read.
 
 ### strategy.lp
 
@@ -165,7 +238,7 @@ redLine(p1, "divert", ada, bo).
 response(p1, "fine", cy, ada, 2).
 ```
 
-The main telling now fails, because the crossing at week 2 is followed by mediation rather than a fine, and the engine must reroute: the cheapest admissible telling under the policy brings the council onstage with `fine(cy,ada)` by week 4, and the story the analyst reads is what the declared deterrent actually costs. The enforcement constraint demands a response within the remaining window (i.e., by the earlier of the declared deadline and the horizon): its guard is `TT < t`, so every crossing with at least one beat of room after it must be answered, and only a crossing at the literal final beat, with no room left at all, is waived. An earlier version waived any crossing whose full window ran past the horizon, and the solver exploited it: in two experiments on the shipped topic it placed the triggering attack at the final beats precisely so the window ran off the horizon and the response was never owed. The present rule closes that loophole, at a cost worth stating: a crossing near the horizon is held to a shorter deadline than the K the policy declared, which we consider the right trade because the alternative lets the trigger's timing decide whether the strategy is tested at all. The two well-formedness constraints make half a policy a loud error.
+The main telling now fails, because the crossing at week 2 is followed by mediation rather than a fine, and the run behind the solver showed what happens next: at the default budget the policy is UNSATISFIABLE, because the response it demands is a stranger's coercion whose `bolt` charge, or the mediation needed to buy the council into contact first, pushes the pools past their caps; at `-c stress=150` the story exists at 15 against the undeterred 11, with the council mediating at week 3 and fining at week 4, inside the window. Either way the analyst learns what the declared deterrent actually costs, and whether the record can afford it at all. The enforcement constraint demands a response within the remaining window (i.e., by the earlier of the declared deadline and the horizon): its guard is `TT < t`, so every crossing with at least one beat of room after it must be answered, and only a crossing at the literal final beat, with no room left at all, is waived. An earlier version waived any crossing whose full window ran past the horizon, and the solver exploited it: in two experiments on the shipped topic it placed the triggering attack at the final beats precisely so the window ran off the horizon and the response was never owed. The present rule closes that loophole, at a cost worth stating: a crossing near the horizon is held to a shorter deadline than the K the policy declared, which we consider the right trade because the alternative lets the trigger's timing decide whether the strategy is tested at all. The two well-formedness constraints make half a policy a loud error.
 
 ## Selecting this layer
 
