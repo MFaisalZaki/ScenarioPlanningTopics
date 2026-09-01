@@ -1,0 +1,230 @@
+{
+ "board": "2026-01-01-h5 (shipped v2 dump, sectioned)",
+ "encodings": "encodings-v4",
+ "consts": [],
+ "control": {
+  "seconds": 240.6,
+  "optimality_proven": false,
+  "cost": [
+   -9,
+   27
+  ],
+  "focal": "china",
+  "antagonists": [
+   "israel"
+  ],
+  "beats": [
+   {
+    "beat": 1,
+    "action": "provide-aid",
+    "args": [
+     "israel",
+     "ukraine"
+    ],
+    "drivenBy": [
+     "common-foe(iran)",
+     "mutual-friend(united-states)",
+     "record-momentum(israel, ukraine)"
+    ]
+   },
+   {
+    "beat": 2,
+    "action": "impose-sanctions",
+    "args": [
+     "iran",
+     "israel",
+     "israel-pop"
+    ],
+    "drivenBy": [
+     "ally-solidarity(china)",
+     "arming-enemy(israel, ukraine)",
+     "diversion(iran)"
+    ]
+   },
+   {
+    "beat": 3,
+    "action": "mediate",
+    "args": [
+     "ukraine",
+     "israel",
+     "china"
+    ],
+    "drivenBy": [
+     "broker-tie(ukraine, israel)"
+    ]
+   },
+   {
+    "beat": 4,
+    "action": "divert",
+    "args": [
+     "russia",
+     "israel",
+     "russia-pop"
+    ],
+    "drivenBy": []
+   },
+   {
+    "beat": 5,
+    "action": "targeted-sanctions",
+    "args": [
+     "russia",
+     "israel",
+     "israel-pop"
+    ],
+    "drivenBy": [
+     "ally-solidarity(china)",
+     "arming-enemy(israel, ukraine)"
+    ]
+   }
+  ],
+  "implausibility": [
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"provide_aid\")",
+    "beat": 1,
+    "weight": 4
+   },
+   {
+    "family": "dynam",
+    "reason": "dangling(\"impose_sanctions\",constant(\"iran\"),constant(\"israel\"))",
+    "beat": 2,
+    "weight": 5
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"impose_sanctions\")",
+    "beat": 2,
+    "weight": 3
+   },
+   {
+    "family": "coher",
+    "reason": "prop_mediation(constant(\"ukraine\"),constant(\"israel\"),constant(\"china\"))",
+    "beat": 3,
+    "weight": 4
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mediate\")",
+    "beat": 3,
+    "weight": 1
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"divert\")",
+    "beat": 4,
+    "weight": 5
+   },
+   {
+    "family": "dynam",
+    "reason": "dangling(\"targeted_sanctions\",constant(\"russia\"),constant(\"israel\"))",
+    "beat": 5,
+    "weight": 2
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"targeted_sanctions\")",
+    "beat": 5,
+    "weight": 3
+   }
+  ],
+  "unpooled": [],
+  "forces_check": [],
+  "verdict": "incumbent (budget hit)"
+ },
+ "forces": {
+  "seconds": 5.2,
+  "optimality_proven": true,
+  "cost": [
+   -5,
+   16
+  ],
+  "focal": "ukraine",
+  "antagonists": [
+   "russia"
+  ],
+  "beats": [
+   {
+    "beat": 1,
+    "action": "mobilize",
+    "args": [
+     "ukraine",
+     "russia"
+    ],
+    "drivenBy": [
+     "against-stake(ukraine, russia)",
+     "under-sanctions(russia, ukraine)"
+    ]
+   },
+   {
+    "beat": 2,
+    "action": "attack",
+    "args": [
+     "ukraine",
+     "russia",
+     "russia-pop"
+    ],
+    "drivenBy": [
+     "against-stake(ukraine, russia)",
+     "under-sanctions(russia, ukraine)"
+    ]
+   },
+   {
+    "beat": 3,
+    "action": "mediate-conflict",
+    "args": [
+     "china",
+     "russia",
+     "ukraine"
+    ],
+    "drivenBy": [
+     "broker-crisis(russia, ukraine)",
+     "broker-neighbor(china, russia)",
+     "broker-stake(china, russia)",
+     "broker-tie(china, russia)"
+    ]
+   },
+   {
+    "beat": 4,
+    "action": "reject-mediation",
+    "args": [
+     "russia",
+     "ukraine"
+    ],
+    "drivenBy": []
+   }
+  ],
+  "implausibility": [
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mobilize\")",
+    "beat": 1,
+    "weight": 6
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"attack\")",
+    "beat": 2,
+    "weight": 5
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"mediate_conflict\")",
+    "beat": 3,
+    "weight": 1
+   },
+   {
+    "family": "novelty",
+    "reason": "base_rate(\"reject_mediation\")",
+    "beat": 4,
+    "weight": 4
+   }
+  ],
+  "unpooled": [],
+  "forces_check": [
+   "end-state-met(variable((in-conflict, russia, ukraine)))",
+   "inevitable-met(mobilize)",
+   "trend-met(variable((economy, russia)), down)"
+  ],
+  "verdict": "OPTIMUM"
+ }
+}

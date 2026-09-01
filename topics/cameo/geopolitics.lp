@@ -168,6 +168,11 @@ symmetricClass("negotiate"). symmetricClass("consult"). symmetricClass("summit")
 symmetricClass("ceasefire"). symmetricClass("forge_ties"). symmetricClass("form_alliance").
 brokerSymClass("mediate"). brokerSymClass("mediate_conflict").
 
+% hidden classes: a covert operation is seen only by its initiator
+% (the v4 perception layer runs the fog-of-war ledger over it; on
+% engines without that layer the declaration is inert)
+covertClass("covert_op").
+
 % base-rate rarity (novelty family): the record's per-root weight,
 % joined per class through the news-feed table, plus the within-root
 % severity offset. Unlisted classes pay the engine's default.
@@ -790,12 +795,16 @@ implausibility(coher, prop_mediation(M,S,T), TT, 4) :-
 % escalation that dangles: a coercive move the target never answers.
 % The last two beats get a REDUCED rate (their answer may fall past the
 % horizon).
+% ...a COVERT move is exempt: the target never saw it, so it owes no
+% answer (covertNow/1 is the v4 perception layer's read-back; #defined
+% below keeps the exemption inert on engines without that layer)
+#defined covertNow/1.
 implausibility(dynam, dangling(N,S,T), TT, 5) :-
     query(t), dyad(N,S,T,TT), escalationLevel(N,L), L >= 2,
-    not answered(S,T,TT), TT <= t-2.
+    not answered(S,T,TT), not covertNow(TT), TT <= t-2.
 implausibility(dynam, dangling(N,S,T), TT, 2) :-
     query(t), dyad(N,S,T,TT), escalationLevel(N,L), L >= 2,
-    not answered(S,T,TT), TT > t-2.
+    not answered(S,T,TT), not covertNow(TT), TT > t-2.
 
 % the loaded gun: the pair made peace on stage, yet forces massed
 % BEFORE the settlement still stand trained at the close
