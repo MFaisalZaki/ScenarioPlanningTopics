@@ -33,7 +33,7 @@ class ScenarioEngine:
 
     # the engine layer, shipped with the package: without these there is
     # no engine, only a driver
-    ENCODINGS_DIR = os.path.join(HERE, 'encodings')
+    ENCODINGS_DIR = os.path.join(HERE, 'encodings-v4')
 
     def __init__(self, topic, horizon=5, solver_args=()):
         """Ground the topic's instance and compile the solver. `horizon`
