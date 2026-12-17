@@ -1,5 +1,0 @@
-method           diversity  plausibility  comprehensiveness  implausible
----------------  ---------  ------------  -----------------  -----------
-polyscene           0.2250        1.0000              12.5%            0
-scenario search     0.6169        1.0000              91.7%            0
-clustering          0.4396        0.9467              36.5%            5
