@@ -1,0 +1,72 @@
+{
+  "topic": "pandemic",
+  "title": "a novel pathogen reaches the UK",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 risk 56"
+  },
+  "objects": {
+    "agency": [
+      "ukhsa",
+      "government",
+      "nhs"
+    ]
+  },
+  "init": [
+    "(economy_open)"
+  ],
+  "actors": [
+    "ukhsa",
+    "government",
+    "nhs"
+  ],
+  "preferences": [
+    [
+      "ukhsa",
+      "(detected)",
+      true,
+      1
+    ],
+    [
+      "ukhsa",
+      "(vaccine_ready)",
+      true,
+      1
+    ],
+    [
+      "government",
+      "(transmission_high)",
+      false,
+      2
+    ],
+    [
+      "government",
+      "(economy_open)",
+      true,
+      1
+    ],
+    [
+      "nhs",
+      "(hospitals_overwhelmed)",
+      false,
+      2
+    ],
+    [
+      "nhs",
+      "(spreading)",
+      false,
+      1
+    ]
+  ],
+  "concerns": [
+    "(spreading)",
+    "(hospitals_overwhelmed)",
+    "(economy_open)"
+  ],
+  "conventional": {
+    "(spreading)": false,
+    "(hospitals_overwhelmed)": false,
+    "(economy_open)": true
+  },
+  "budget": 5
+}

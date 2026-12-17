@@ -1,0 +1,70 @@
+{
+  "topic": "terrorism",
+  "title": "a plot against a city arena",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 risk 3"
+  },
+  "objects": {
+    "cell": [
+      "cell_a"
+    ],
+    "force": [
+      "ct_police"
+    ],
+    "operator": [
+      "arena_operator"
+    ],
+    "venue": [
+      "arena"
+    ]
+  },
+  "init": [
+    "(runs arena_operator arena)"
+  ],
+  "actors": [
+    "cell_a",
+    "ct_police",
+    "arena_operator"
+  ],
+  "preferences": [
+    [
+      "cell_a",
+      "(attacked arena)",
+      true,
+      3
+    ],
+    [
+      "ct_police",
+      "(disrupted cell_a)",
+      true,
+      2
+    ],
+    [
+      "ct_police",
+      "(cordoned arena)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(threat_severe)",
+      true,
+      1
+    ],
+    [
+      "arena_operator",
+      "(secured arena)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(attacked arena)",
+    "(transport_closed)"
+  ],
+  "conventional": {
+    "(attacked arena)": false
+  },
+  "budget": 5
+}

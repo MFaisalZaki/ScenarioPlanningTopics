@@ -1,0 +1,101 @@
+{
+  "topic": "water_supply",
+  "title": "treatment works lost, hospital and town at risk",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 risk 38 and 'cyber attack: water infrastructure'"
+  },
+  "objects": {
+    "company": [
+      "water_co"
+    ],
+    "agency": [
+      "lrf"
+    ],
+    "group": [
+      "hostile_group"
+    ],
+    "place": [
+      "town",
+      "hospital"
+    ]
+  },
+  "init": [
+    "(treatment_ok)",
+    "(supply_ok town)",
+    "(supply_ok hospital)",
+    "(safe town)",
+    "(safe hospital)"
+  ],
+  "actors": [
+    "water_co",
+    "lrf",
+    "hostile_group"
+  ],
+  "preferences": [
+    [
+      "water_co",
+      "(treatment_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe town)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(safe hospital)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok town)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok hospital)",
+      true,
+      1
+    ],
+    [
+      "lrf",
+      "(alt_water town)",
+      true,
+      1
+    ],
+    [
+      "lrf",
+      "(alt_water hospital)",
+      true,
+      2
+    ],
+    [
+      "lrf",
+      "(evacuated town)",
+      true,
+      1
+    ],
+    [
+      "hostile_group",
+      "(treatment_ok)",
+      false,
+      3
+    ]
+  ],
+  "concerns": [
+    "(safe town)",
+    "(safe hospital)",
+    "(supply_ok hospital)"
+  ],
+  "conventional": {
+    "(safe town)": true,
+    "(safe hospital)": true
+  },
+  "budget": 5
+}

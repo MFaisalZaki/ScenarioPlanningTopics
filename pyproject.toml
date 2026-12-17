@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nrr-topics"
+version = "0.1.0"
+description = "Risks of the UK National Risk Register 2026 as polyscene scenario planning topics"
+requires-python = ">=3.10"
+# polyscene is not on PyPI: install it from its repository or a local checkout
+# (scripts/setup.sh does `pip install -e ../main[asp,compiled,test]`).
+dependencies = ["unified-planning>=1.3", "polyscene"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

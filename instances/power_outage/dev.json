@@ -1,0 +1,71 @@
+{
+  "topic": "power_outage",
+  "title": "national blackout after a voltage surge",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 risk 25a"
+  },
+  "objects": {
+    "operator": [
+      "neso",
+      "water_co",
+      "telecom"
+    ],
+    "agency": [
+      "cabinet_office"
+    ]
+  },
+  "init": [
+    "(grid_up)",
+    "(system_operator neso)",
+    "(service_up water_co)",
+    "(service_up telecom)"
+  ],
+  "actors": [
+    "neso",
+    "water_co",
+    "telecom",
+    "cabinet_office"
+  ],
+  "preferences": [
+    [
+      "neso",
+      "(grid_up)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(service_up water_co)",
+      true,
+      2
+    ],
+    [
+      "telecom",
+      "(service_up telecom)",
+      true,
+      2
+    ],
+    [
+      "cabinet_office",
+      "(service_up water_co)",
+      true,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(cobr_active)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(grid_up)",
+    "(service_up water_co)",
+    "(service_up telecom)"
+  ],
+  "conventional": {
+    "(grid_up)": true
+  },
+  "budget": 5
+}

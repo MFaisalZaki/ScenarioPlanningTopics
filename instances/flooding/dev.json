@@ -1,0 +1,105 @@
+{
+  "topic": "flooding",
+  "title": "river flood in a city centre and an estate",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 risk 53b"
+  },
+  "objects": {
+    "agency": [
+      "environment_agency",
+      "lrf"
+    ],
+    "operator": [
+      "dno"
+    ],
+    "area": [
+      "city_centre",
+      "riverside_estate"
+    ]
+  },
+  "init": [
+    "(power_on city_centre)",
+    "(power_on riverside_estate)"
+  ],
+  "actors": [
+    "environment_agency",
+    "lrf",
+    "dno"
+  ],
+  "preferences": [
+    [
+      "environment_agency",
+      "(flooded city_centre)",
+      false,
+      2
+    ],
+    [
+      "environment_agency",
+      "(flooded riverside_estate)",
+      false,
+      1
+    ],
+    [
+      "environment_agency",
+      "(warned city_centre)",
+      true,
+      1
+    ],
+    [
+      "environment_agency",
+      "(warned riverside_estate)",
+      true,
+      1
+    ],
+    [
+      "lrf",
+      "(evacuated riverside_estate)",
+      true,
+      2
+    ],
+    [
+      "lrf",
+      "(evacuated city_centre)",
+      true,
+      1
+    ],
+    [
+      "dno",
+      "(power_on city_centre)",
+      true,
+      1
+    ],
+    [
+      "dno",
+      "(power_on riverside_estate)",
+      true,
+      1
+    ],
+    [
+      "environment_agency",
+      "(defended city_centre)",
+      true,
+      1
+    ],
+    [
+      "environment_agency",
+      "(defended riverside_estate)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(flooded city_centre)",
+    "(flooded riverside_estate)",
+    "(power_on riverside_estate)",
+    "(power_on city_centre)"
+  ],
+  "conventional": {
+    "(flooded city_centre)": false,
+    "(flooded riverside_estate)": false,
+    "(power_on riverside_estate)": true,
+    "(power_on city_centre)": true
+  },
+  "budget": 5
+}

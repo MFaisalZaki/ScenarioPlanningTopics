@@ -1,0 +1,95 @@
+{
+  "topic": "state_threats",
+  "title": "undersea cable sabotage with a disinformation campaign",
+  "source": {
+    "kind": "hand-written",
+    "notes": "development instance, after NRR 2026 spotlight 2 and risk 10"
+  },
+  "objects": {
+    "state": [
+      "hostile_state"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "asset": [
+      "undersea_cable",
+      "gas_pipeline"
+    ]
+  },
+  "init": [
+    "(asset_ok undersea_cable)",
+    "(asset_ok gas_pipeline)",
+    "(services_ok)",
+    "(trust_high)"
+  ],
+  "actors": [
+    "hostile_state",
+    "uk_government"
+  ],
+  "preferences": [
+    [
+      "hostile_state",
+      "(services_ok)",
+      false,
+      2
+    ],
+    [
+      "hostile_state",
+      "(trust_high)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(asset_ok undersea_cable)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(asset_ok gas_pipeline)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(services_ok)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(trust_high)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(asset_ok undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(asset_ok gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(sanctioned hostile_state)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(services_ok)",
+    "(trust_high)"
+  ],
+  "conventional": {
+    "(services_ok)": true,
+    "(trust_high)": true
+  },
+  "budget": 5
+}
