@@ -1,0 +1,230 @@
+{
+  "topic": "pandemic",
+  "title": "the first wave breaks in England before any restrictions",
+  "source": {
+    "kind": "hand-written",
+    "notes": "a disease X at the point England reached with COVID-19 in early March 2020: cases untraced, no restrictions yet, PPE short, a vaccine candidate in the laboratory"
+  },
+  "objects": {
+    "nation": [
+      "england"
+    ],
+    "agency": [
+      "ukhsa"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "health_service": [
+      "nhs_england"
+    ],
+    "treasury": [
+      "hm_treasury"
+    ],
+    "developer": [
+      "vaccine_developer"
+    ],
+    "regulator": [
+      "mhra"
+    ]
+  },
+  "init": [
+    "(buys_vaccine uk_government)",
+    "(serves ukhsa england)",
+    "(serves uk_government england)",
+    "(serves nhs_england england)",
+    "(spreading england)",
+    "(strain_identified)",
+    "(importation_risk england)",
+    "(vaccine_matched)",
+    "(travel_open england)",
+    "(mixing england)",
+    "(schools_open england)",
+    "(economy_open england)",
+    "(incomes_secure england)",
+    "(electives_running england)",
+    "(vaccine_confidence england)",
+    "(adherence england)"
+  ],
+  "actors": [
+    "england",
+    "ukhsa",
+    "uk_government",
+    "nhs_england",
+    "hm_treasury",
+    "vaccine_developer",
+    "mhra"
+  ],
+  "preferences": [
+    [
+      "ukhsa",
+      "(strain_identified)",
+      true,
+      1
+    ],
+    [
+      "ukhsa",
+      "(held_down england)",
+      true,
+      1
+    ],
+    [
+      "ukhsa",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(transmission_high england)",
+      false,
+      4
+    ],
+    [
+      "uk_government",
+      "(economy_open england)",
+      true,
+      3
+    ],
+    [
+      "uk_government",
+      "(importation_risk england)",
+      false,
+      2
+    ],
+    [
+      "uk_government",
+      "(travel_open england)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(schools_open england)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(shielded england)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(hospitals_overwhelmed england)",
+      false,
+      2
+    ],
+    [
+      "uk_government",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(outbreak_in_care_homes england)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(inquiry_demanded england)",
+      false,
+      1
+    ],
+    [
+      "nhs_england",
+      "(hospitals_overwhelmed england)",
+      false,
+      3
+    ],
+    [
+      "nhs_england",
+      "(electives_running england)",
+      true,
+      1
+    ],
+    [
+      "nhs_england",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(mixing england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(incomes_secure england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(inquiry_open england)",
+      true,
+      1
+    ],
+    [
+      "hm_treasury",
+      "(incomes_secure england)",
+      true,
+      2
+    ],
+    [
+      "hm_treasury",
+      "(furlough england)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(vaccine_ordered)",
+      true,
+      1
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_matched)",
+      true,
+      1
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_ordered)",
+      true,
+      2
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_authorised)",
+      true,
+      2
+    ],
+    [
+      "mhra",
+      "(vaccine_authorised)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(hospitals_overwhelmed england)",
+    "(economy_open england)",
+    "(schools_open england)",
+    "(excess_deaths england)",
+    "(electives_running england)"
+  ],
+  "conventional": {
+    "(hospitals_overwhelmed england)": false,
+    "(economy_open england)": true,
+    "(schools_open england)": true,
+    "(excess_deaths england)": false
+  },
+  "budget": 5
+}

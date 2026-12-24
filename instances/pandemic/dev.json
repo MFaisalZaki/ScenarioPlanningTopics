@@ -6,67 +6,224 @@
     "notes": "development instance, after NRR 2026 risk 56"
   },
   "objects": {
+    "nation": [
+      "england"
+    ],
     "agency": [
-      "ukhsa",
-      "government",
-      "nhs"
+      "ukhsa"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "health_service": [
+      "nhs_england"
+    ],
+    "treasury": [
+      "hm_treasury"
+    ],
+    "developer": [
+      "vaccine_developer"
+    ],
+    "regulator": [
+      "mhra"
     ]
   },
   "init": [
-    "(economy_open)"
+    "(buys_vaccine uk_government)",
+    "(serves ukhsa england)",
+    "(serves uk_government england)",
+    "(serves nhs_england england)",
+    "(importation_risk england)",
+    "(ppe_stocked england)",
+    "(travel_open england)",
+    "(mixing england)",
+    "(schools_open england)",
+    "(economy_open england)",
+    "(incomes_secure england)",
+    "(electives_running england)",
+    "(vaccine_confidence england)",
+    "(adherence england)"
   ],
   "actors": [
+    "england",
     "ukhsa",
-    "government",
-    "nhs"
+    "uk_government",
+    "nhs_england",
+    "hm_treasury",
+    "vaccine_developer",
+    "mhra"
   ],
   "preferences": [
     [
       "ukhsa",
-      "(detected)",
+      "(strain_identified)",
       true,
       1
     ],
     [
       "ukhsa",
-      "(vaccine_ready)",
+      "(held_down england)",
       true,
       1
     ],
     [
-      "government",
-      "(transmission_high)",
+      "ukhsa",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(transmission_high england)",
+      false,
+      4
+    ],
+    [
+      "uk_government",
+      "(economy_open england)",
+      true,
+      3
+    ],
+    [
+      "uk_government",
+      "(importation_risk england)",
       false,
       2
     ],
     [
-      "government",
-      "(economy_open)",
+      "uk_government",
+      "(travel_open england)",
       true,
       1
     ],
     [
-      "nhs",
-      "(hospitals_overwhelmed)",
+      "uk_government",
+      "(schools_open england)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(shielded england)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(hospitals_overwhelmed england)",
       false,
       2
     ],
     [
-      "nhs",
-      "(spreading)",
+      "uk_government",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(outbreak_in_care_homes england)",
       false,
+      1
+    ],
+    [
+      "uk_government",
+      "(inquiry_demanded england)",
+      false,
+      1
+    ],
+    [
+      "nhs_england",
+      "(hospitals_overwhelmed england)",
+      false,
+      3
+    ],
+    [
+      "nhs_england",
+      "(electives_running england)",
+      true,
+      1
+    ],
+    [
+      "nhs_england",
+      "(vaccinated england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(mixing england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(incomes_secure england)",
+      true,
+      2
+    ],
+    [
+      "england",
+      "(inquiry_open england)",
+      true,
+      1
+    ],
+    [
+      "hm_treasury",
+      "(incomes_secure england)",
+      true,
+      2
+    ],
+    [
+      "hm_treasury",
+      "(furlough england)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(vaccine_ordered)",
+      true,
+      1
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_matched)",
+      true,
+      1
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_ordered)",
+      true,
+      2
+    ],
+    [
+      "vaccine_developer",
+      "(vaccine_authorised)",
+      true,
+      2
+    ],
+    [
+      "mhra",
+      "(vaccine_authorised)",
+      true,
       1
     ]
   ],
   "concerns": [
-    "(spreading)",
-    "(hospitals_overwhelmed)",
-    "(economy_open)"
+    "(spreading england)",
+    "(hospitals_overwhelmed england)",
+    "(economy_open england)",
+    "(schools_open england)",
+    "(travel_open england)",
+    "(excess_deaths england)"
   ],
   "conventional": {
-    "(spreading)": false,
-    "(hospitals_overwhelmed)": false,
-    "(economy_open)": true
+    "(spreading england)": false,
+    "(hospitals_overwhelmed england)": false,
+    "(economy_open england)": true,
+    "(schools_open england)": true
   },
   "budget": 5
 }
