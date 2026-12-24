@@ -1,6 +1,6 @@
 {
   "topic": "water_supply",
-  "title": "treatment works lost, hospital and town at risk",
+  "title": "treatment works lost or attacked, hospital and town at risk",
   "source": {
     "kind": "hand-written",
     "notes": "development instance, after NRR 2026 risk 38 and 'cyber attack: water infrastructure'"
@@ -9,45 +9,86 @@
     "company": [
       "water_co"
     ],
-    "agency": [
-      "lrf"
-    ],
     "group": [
       "hostile_group"
     ],
-    "place": [
+    "cyber_agency": [
+      "ncsc"
+    ],
+    "forum": [
+      "lrf"
+    ],
+    "site_operator": [
+      "nhs_trust"
+    ],
+    "zone": [
       "town",
+      "hillside"
+    ],
+    "site": [
       "hospital"
     ]
   },
   "init": [
+    "(linked hillside town)",
+    "(in_zone hospital town)",
+    "(operates nhs_trust hospital)",
     "(treatment_ok)",
+    "(controls_ok)",
+    "(wastewater_ok)",
+    "(crews_free)",
+    "(tankers_free)",
+    "(bottled_stock)",
+    "(trust)",
     "(supply_ok town)",
-    "(supply_ok hospital)",
+    "(supply_ok hillside)",
     "(safe town)",
-    "(safe hospital)"
+    "(safe hillside)",
+    "(tested town)",
+    "(tested hillside)",
+    "(site_open hospital)"
   ],
   "actors": [
     "water_co",
+    "hostile_group",
+    "ncsc",
     "lrf",
-    "hostile_group"
+    "nhs_trust"
   ],
   "preferences": [
     [
       "water_co",
       "(treatment_ok)",
       true,
+      3
+    ],
+    [
+      "water_co",
+      "(controls_ok)",
+      true,
       2
     ],
     [
       "water_co",
-      "(safe town)",
+      "(wastewater_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(foothold)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(hardened)",
       true,
       1
     ],
     [
       "water_co",
-      "(safe hospital)",
+      "(trust)",
       true,
       1
     ],
@@ -55,47 +96,162 @@
       "water_co",
       "(supply_ok town)",
       true,
-      1
+      2
     ],
     [
       "water_co",
-      "(supply_ok hospital)",
-      true,
-      1
-    ],
-    [
-      "lrf",
-      "(alt_water town)",
-      true,
-      1
-    ],
-    [
-      "lrf",
-      "(alt_water hospital)",
+      "(safe town)",
       true,
       2
     ],
     [
-      "lrf",
-      "(evacuated town)",
-      true,
+      "water_co",
+      "(exposed town)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water town)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice town)",
+      false,
       1
+    ],
+    [
+      "water_co",
+      "(do_not_use town)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed town)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok hillside)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe hillside)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(exposed hillside)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water hillside)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice hillside)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(do_not_use hillside)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed hillside)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(site_dry hospital)",
+      false,
+      2
     ],
     [
       "hostile_group",
       "(treatment_ok)",
       false,
       3
+    ],
+    [
+      "ncsc",
+      "(foothold)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(controls_ok)",
+      true,
+      2
+    ],
+    [
+      "lrf",
+      "(without_water town)",
+      false,
+      3
+    ],
+    [
+      "lrf",
+      "(evacuated town)",
+      false,
+      1
+    ],
+    [
+      "lrf",
+      "(without_water hillside)",
+      false,
+      3
+    ],
+    [
+      "lrf",
+      "(evacuated hillside)",
+      false,
+      1
+    ],
+    [
+      "nhs_trust",
+      "(site_dry hospital)",
+      false,
+      2
+    ],
+    [
+      "nhs_trust",
+      "(site_open hospital)",
+      true,
+      1
     ]
   ],
   "concerns": [
+    "(treatment_ok)",
+    "(wastewater_ok)",
+    "(trust)",
     "(safe town)",
-    "(safe hospital)",
-    "(supply_ok hospital)"
+    "(supply_ok town)",
+    "(supply_ok hillside)",
+    "(site_open hospital)"
   ],
   "conventional": {
+    "(treatment_ok)": true,
+    "(supply_ok town)": true,
     "(safe town)": true,
-    "(safe hospital)": true
+    "(site_open hospital)": true,
+    "(controls_ok)": true
   },
   "budget": 5
 }
