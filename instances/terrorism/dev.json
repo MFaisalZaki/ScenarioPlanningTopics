@@ -3,29 +3,56 @@
   "title": "a plot against a city arena",
   "source": {
     "kind": "hand-written",
-    "notes": "development instance, after NRR 2026 risk 3"
+    "notes": "development instance, after NRR 2026 risk 3; nothing has happened yet"
   },
   "objects": {
     "cell": [
       "cell_a"
     ],
-    "force": [
-      "ct_police"
+    "assessor": [
+      "jtac"
+    ],
+    "responder": [
+      "ct_police",
+      "ambulance_service"
+    ],
+    "nhs": [
+      "nhs_trusts"
     ],
     "operator": [
       "arena_operator"
     ],
     "venue": [
       "arena"
+    ],
+    "regulator": [
+      "sia"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "council": [
+      "city_council"
     ]
   },
   "init": [
-    "(runs arena_operator arena)"
+    "(police ct_police)",
+    "(ambulance ambulance_service)",
+    "(officers_free ct_police)",
+    "(planned_care)",
+    "(runs arena_operator arena)",
+    "(open arena)"
   ],
   "actors": [
     "cell_a",
+    "jtac",
     "ct_police",
-    "arena_operator"
+    "ambulance_service",
+    "nhs_trusts",
+    "arena_operator",
+    "sia",
+    "uk_government",
+    "city_council"
   ],
   "preferences": [
     [
@@ -35,36 +62,189 @@
       3
     ],
     [
+      "cell_a",
+      "(tensions)",
+      true,
+      1
+    ],
+    [
+      "cell_a",
+      "(plotting cell_a)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(threat_severe)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(threat_critical)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(secured arena)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
       "ct_police",
       "(disrupted cell_a)",
       true,
+      3
+    ],
+    [
+      "ct_police",
+      "(transport_closed arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(crowd_in_danger arena)",
+      false,
       2
     ],
     [
       "ct_police",
-      "(cordoned arena)",
+      "(scene_examined arena)",
       true,
       1
     ],
     [
       "ct_police",
-      "(threat_severe)",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(patrolled arena)",
       true,
       1
+    ],
+    [
+      "ambulance_service",
+      "(casualties arena)",
+      false,
+      3
+    ],
+    [
+      "ambulance_service",
+      "(crews_exposed)",
+      false,
+      1
+    ],
+    [
+      "nhs_trusts",
+      "(awaiting_surgery arena)",
+      false,
+      3
+    ],
+    [
+      "nhs_trusts",
+      "(planned_care)",
+      true,
+      1
+    ],
+    [
+      "sia",
+      "(protection_plan arena)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(lessons_identified)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(public_answers arena)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(diverted cell_a)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(tensions)",
+      false,
+      2
+    ],
+    [
+      "city_council",
+      "(survivors_supported arena)",
+      true,
+      2
+    ],
+    [
+      "arena_operator",
+      "(crowd_in_danger arena)",
+      false,
+      3
+    ],
+    [
+      "arena_operator",
+      "(open arena)",
+      true,
+      2
     ],
     [
       "arena_operator",
       "(secured arena)",
       true,
       1
+    ],
+    [
+      "arena_operator",
+      "(protection_plan arena)",
+      true,
+      1
     ]
   ],
   "concerns": [
     "(attacked arena)",
-    "(transport_closed)"
+    "(transport_closed arena)",
+    "(crowd_in_danger arena)",
+    "(tensions)",
+    "(diverted cell_a)",
+    "(disrupted cell_a)",
+    "(threat_severe)"
   ],
   "conventional": {
-    "(attacked arena)": false
+    "(attacked arena)": false,
+    "(open arena)": true,
+    "(diverted cell_a)": false,
+    "(disrupted cell_a)": false,
+    "(threat_severe)": false
   },
-  "budget": 5
+  "budget": 6
 }

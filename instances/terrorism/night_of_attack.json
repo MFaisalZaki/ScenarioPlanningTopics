@@ -1,0 +1,361 @@
+{
+  "topic": "terrorism",
+  "title": "the night of an attack on an arena, attacker at large",
+  "source": {
+    "kind": "hand-written",
+    "notes": "an arena has just been attacked and the attacker has fled; armed officers are all at the scene, and a busy station is open and unprotected"
+  },
+  "objects": {
+    "cell": [
+      "cell_a"
+    ],
+    "assessor": [
+      "jtac"
+    ],
+    "responder": [
+      "ct_police",
+      "ambulance_service"
+    ],
+    "nhs": [
+      "nhs_trusts"
+    ],
+    "operator": [
+      "arena_operator",
+      "station_operator"
+    ],
+    "venue": [
+      "arena",
+      "station"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "council": [
+      "city_council"
+    ]
+  },
+  "init": [
+    "(police ct_police)",
+    "(ambulance ambulance_service)",
+    "(planned_care)",
+    "(runs arena_operator arena)",
+    "(runs station_operator station)",
+    "(open arena)",
+    "(open station)",
+    "(protection_plan station)",
+    "(attacked arena)",
+    "(attacked_by arena cell_a)",
+    "(at_large cell_a)",
+    "(casualties arena)",
+    "(crowd_in_danger arena)",
+    "(patrolled arena)",
+    "(threat_severe)"
+  ],
+  "actors": [
+    "cell_a",
+    "jtac",
+    "ct_police",
+    "ambulance_service",
+    "nhs_trusts",
+    "arena_operator",
+    "station_operator",
+    "uk_government",
+    "city_council"
+  ],
+  "preferences": [
+    [
+      "cell_a",
+      "(attacked arena)",
+      true,
+      3
+    ],
+    [
+      "cell_a",
+      "(attacked station)",
+      true,
+      3
+    ],
+    [
+      "cell_a",
+      "(tensions)",
+      true,
+      1
+    ],
+    [
+      "cell_a",
+      "(plotting cell_a)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(threat_severe)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(threat_critical)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(secured arena)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(secured station)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(patrolled station)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(disrupted cell_a)",
+      true,
+      3
+    ],
+    [
+      "ct_police",
+      "(transport_closed arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(crowd_in_danger arena)",
+      false,
+      2
+    ],
+    [
+      "ct_police",
+      "(scene_examined arena)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(transport_closed station)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(crowd_in_danger station)",
+      false,
+      2
+    ],
+    [
+      "ct_police",
+      "(scene_examined station)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(casualties station)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(patrolled station)",
+      true,
+      1
+    ],
+    [
+      "ambulance_service",
+      "(casualties arena)",
+      false,
+      3
+    ],
+    [
+      "ambulance_service",
+      "(casualties station)",
+      false,
+      3
+    ],
+    [
+      "ambulance_service",
+      "(crews_exposed)",
+      false,
+      1
+    ],
+    [
+      "nhs_trusts",
+      "(awaiting_surgery arena)",
+      false,
+      3
+    ],
+    [
+      "nhs_trusts",
+      "(awaiting_surgery station)",
+      false,
+      3
+    ],
+    [
+      "nhs_trusts",
+      "(planned_care)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(casualties station)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(patrolled station)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(lessons_identified)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(public_answers arena)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(public_answers station)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(diverted cell_a)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(tensions)",
+      false,
+      2
+    ],
+    [
+      "city_council",
+      "(survivors_supported arena)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(survivors_supported station)",
+      true,
+      2
+    ],
+    [
+      "arena_operator",
+      "(crowd_in_danger arena)",
+      false,
+      3
+    ],
+    [
+      "arena_operator",
+      "(open arena)",
+      true,
+      2
+    ],
+    [
+      "arena_operator",
+      "(secured arena)",
+      true,
+      1
+    ],
+    [
+      "arena_operator",
+      "(protection_plan arena)",
+      true,
+      1
+    ],
+    [
+      "station_operator",
+      "(crowd_in_danger station)",
+      false,
+      3
+    ],
+    [
+      "station_operator",
+      "(open station)",
+      true,
+      2
+    ],
+    [
+      "station_operator",
+      "(secured station)",
+      true,
+      1
+    ],
+    [
+      "station_operator",
+      "(protection_plan station)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(casualties arena)",
+    "(attacked station)",
+    "(disrupted cell_a)",
+    "(avoidable_deaths arena)",
+    "(transport_closed arena)",
+    "(transport_closed station)",
+    "(troops_deployed)",
+    "(patrolled station)"
+  ],
+  "conventional": {
+    "(attacked station)": false,
+    "(avoidable_deaths arena)": false,
+    "(troops_deployed)": false,
+    "(disrupted cell_a)": false,
+    "(planned_care)": true
+  },
+  "budget": 6
+}
