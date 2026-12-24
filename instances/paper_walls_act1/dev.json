@@ -3,559 +3,113 @@
   "title": "act one: plan weeks 40 and 41",
   "source": {
     "kind": "game",
-    "notes": "Paper Walls, Polyscene-Games prototypes/paper-walls-branches-concept"
+    "notes": "Paper Walls, Polyscene-Games prototypes/paper-walls-branches-concept; the act's opening, before the courier's night"
   },
   "objects": {
-    "archivist": [
-      "vera"
-    ],
-    "dissident": [
-      "jan"
-    ],
-    "conscript": [
-      "tomas"
-    ],
-    "bunkmate": [
-      "ondra"
-    ],
-    "officer": [
-      "rybar"
-    ],
-    "informer": [
-      "kastan"
-    ],
-    "widow": [
-      "marta"
-    ],
-    "daughter": [
-      "ilona"
-    ],
-    "colleague": [
-      "berta"
-    ],
-    "person": [
-      "marek"
-    ],
-    "crossing": [
-      "border"
-    ],
-    "town": [
-      "city"
-    ]
+    "archivist": ["vera"],
+    "dissident": ["jan"],
+    "conscript": ["tomas"],
+    "bunkmate": ["ondra"],
+    "officer": ["rybar"],
+    "informer": ["kastan"],
+    "widow": ["marta"],
+    "daughter": ["ilona"],
+    "colleague": ["berta"],
+    "crossing": ["border"],
+    "town": ["city"]
   },
   "init": [
     "(report-received vera)",
     "(review-pending ilona)",
-    "(= (unrest city) 1)",
-    "(= (stability city) 9)",
     "(= (breath marta) 3)",
     "(= (attention jan) 1)",
     "(= (attention marta) 1)"
   ],
-  "actors": [
-    "vera",
-    "jan",
-    "tomas",
-    "ondra",
-    "rybar",
-    "kastan",
-    "marta",
-    "ilona",
-    "berta"
-  ],
+  "actors": ["vera", "jan", "tomas", "ondra", "rybar", "kastan", "marta", "ilona", "berta"],
   "preferences": [
-    [
-      "vera",
-      "(household-complete vera)",
-      true,
-      4
-    ],
-    [
-      "vera",
-      "(under-observation vera)",
-      false,
-      3
-    ],
-    [
-      "vera",
-      "(admitted ilona)",
-      true,
-      4
-    ],
-    [
-      "vera",
-      "(implicated berta)",
-      false,
-      3
-    ],
-    [
-      "vera",
-      "(under-observation marta)",
-      false,
-      1
-    ],
-    [
-      "vera",
-      "(breath marta)",
-      "up",
-      2
-    ],
-    [
-      "vera",
-      "(has-file jan)",
-      true,
-      3
-    ],
-    [
-      "vera",
-      "(attention vera)",
-      "down",
-      1
-    ],
-    [
-      "vera",
-      "(carbon-missing vera)",
-      false,
-      1
-    ],
-    [
-      "vera",
-      "(burned marta)",
-      true,
-      4
-    ],
-    [
-      "vera",
-      "(knows-parcel vera)",
-      true,
-      1
-    ],
-    [
-      "vera",
-      "(warned marta)",
-      true,
-      4
-    ],
-    [
-      "vera",
-      "(household-flagged vera)",
-      false,
-      2
-    ],
-    [
-      "vera",
-      "(took-blame vera)",
-      true,
-      4
-    ],
-    [
-      "jan",
-      "(leaflets-distributed jan)",
-      true,
-      3
-    ],
-    [
-      "jan",
-      "(leaflets-printed jan)",
-      true,
-      3
-    ],
-    [
-      "jan",
-      "(exposed kastan)",
-      true,
-      3
-    ],
-    [
-      "jan",
-      "(arrested jan)",
-      false,
-      4
-    ],
-    [
-      "jan",
-      "(asked-carbon jan)",
-      true,
-      3
-    ],
-    [
-      "jan",
-      "(border-tightened border)",
-      false,
-      1
-    ],
-    [
-      "jan",
-      "(under-observation jan)",
-      false,
-      2
-    ],
-    [
-      "jan",
-      "(recanted jan)",
-      false,
-      1
-    ],
-    [
-      "jan",
-      "(at-risk ilona)",
-      false,
-      2
-    ],
-    [
-      "jan",
-      "(source-traced jan)",
-      false,
-      2
-    ],
-    [
-      "jan",
-      "(has-medicine marta)",
-      true,
-      1
-    ],
-    [
-      "jan",
-      "(attention jan)",
-      "down",
-      1
-    ],
-    [
-      "jan",
-      "(has-paper jan)",
-      true,
-      2
-    ],
-    [
-      "jan",
-      "(has-file jan)",
-      true,
-      2
-    ],
-    [
-      "jan",
-      "(cut ilona)",
-      false,
-      1
-    ],
-    [
-      "tomas",
-      "(courier-detained border)",
-      false,
-      2
-    ],
-    [
-      "tomas",
-      "(on-report tomas)",
-      false,
-      3
-    ],
-    [
-      "tomas",
-      "(liable ondra)",
-      false,
-      3
-    ],
-    [
-      "tomas",
-      "(route-burned border)",
-      false,
-      1
-    ],
-    [
-      "tomas",
-      "(family-detained border)",
-      false,
-      2
-    ],
-    [
-      "tomas",
-      "(unit-commended border)",
-      true,
-      3
-    ],
-    [
-      "tomas",
-      "(confessed tomas)",
-      true,
-      1
-    ],
-    [
-      "tomas",
-      "(courier-through border)",
-      true,
-      4
-    ],
-    [
-      "tomas",
-      "(family-through border)",
-      true,
-      4
-    ],
-    [
-      "tomas",
-      "(line-held border)",
-      true,
-      3
-    ],
-    [
-      "marta",
-      "(breath marta)",
-      "up",
-      4
-    ],
-    [
-      "marta",
-      "(route-burned border)",
-      false,
-      3
-    ],
-    [
-      "marta",
-      "(admitted ilona)",
-      true,
-      2
-    ],
-    [
-      "marta",
-      "(under-observation marta)",
-      false,
-      1
-    ],
-    [
-      "marta",
-      "(hospitalised marta)",
-      false,
-      2
-    ],
-    [
-      "marta",
-      "(route-paused marta)",
-      false,
-      2
-    ],
-    [
-      "marta",
-      "(son-safe marta)",
-      true,
-      3
-    ],
-    [
-      "marta",
-      "(treated marta)",
-      true,
-      4
-    ],
-    [
-      "marta",
-      "(attention marta)",
-      "down",
-      1
-    ],
-    [
-      "marta",
-      "(has-medicine marta)",
-      true,
-      2
-    ],
-    [
-      "ilona",
-      "(admitted ilona)",
-      true,
-      3
-    ],
-    [
-      "ilona",
-      "(in-circle ilona)",
-      true,
-      2
-    ],
-    [
-      "ilona",
-      "(under-observation vera)",
-      false,
-      2
-    ],
-    [
-      "ilona",
-      "(arrested jan)",
-      false,
-      2
-    ],
-    [
-      "ilona",
-      "(renounced ilona)",
-      false,
-      1
-    ],
-    [
-      "ilona",
-      "(at-risk ilona)",
-      false,
-      1
-    ],
-    [
-      "ilona",
-      "(has-file jan)",
-      true,
-      2
-    ],
-    [
-      "ilona",
-      "(carbon-missing vera)",
-      false,
-      1
-    ],
-    [
-      "ilona",
-      "(review-deferred ilona)",
-      false,
-      3
-    ],
-    [
-      "ilona",
-      "(under-observation ilona)",
-      false,
-      2
-    ],
-    [
-      "berta",
-      "(implicated berta)",
-      false,
-      4
-    ],
-    [
-      "berta",
-      "(ledger-reconciled vera)",
-      true,
-      3
-    ],
-    [
-      "berta",
-      "(under-observation vera)",
-      false,
-      1
-    ],
-    [
-      "berta",
-      "(reported berta)",
-      false,
-      1
-    ],
-    [
-      "berta",
-      "(liable berta)",
-      false,
-      2
-    ],
-    [
-      "berta",
-      "(cleared berta)",
-      true,
-      3
-    ],
-    [
-      "kastan",
-      "(under-observation jan)",
-      true,
-      2
-    ],
-    [
-      "kastan",
-      "(under-observation vera)",
-      true,
-      2
-    ],
-    [
-      "kastan",
-      "(rewarded kastan)",
-      true,
-      3
-    ],
-    [
-      "kastan",
-      "(exposed kastan)",
-      false,
-      4
-    ],
-    [
-      "kastan",
-      "(knows-ilona-circle vera)",
-      true,
-      2
-    ],
-    [
-      "rybar",
-      "(ledger-reconciled vera)",
-      true,
-      3
-    ],
-    [
-      "rybar",
-      "(under-observation jan)",
-      true,
-      3
-    ],
-    [
-      "rybar",
-      "(arrested jan)",
-      true,
-      4
-    ],
-    [
-      "rybar",
-      "(courier-listed border)",
-      true,
-      2
-    ],
-    [
-      "rybar",
-      "(unrest city)",
-      "down",
-      1
-    ],
-    [
-      "rybar",
-      "(review-sat ilona)",
-      true,
-      2
-    ],
-    [
-      "rybar",
-      "(under-observation vera)",
-      true,
-      1
-    ],
-    [
-      "rybar",
-      "(review-deferred ilona)",
-      true,
-      1
-    ],
-    [
-      "ondra",
-      "(liable ondra)",
-      false,
-      4
-    ],
-    [
-      "ondra",
-      "(on-report tomas)",
-      false,
-      2
-    ],
-    [
-      "ondra",
-      "(unit-commended border)",
-      true,
-      1
-    ],
-    [
-      "ondra",
-      "(log-covered border)",
-      true,
-      5
-    ]
+    ["vera", "(household-complete vera)", true, 4],
+    ["vera", "(under-observation vera)", false, 3],
+    ["vera", "(admitted ilona)", true, 4],
+    ["vera", "(implicated berta)", false, 3],
+    ["vera", "(under-observation marta)", false, 1],
+    ["vera", "(breath marta)", "up", 2],
+    ["vera", "(has-file jan)", true, 3],
+    ["vera", "(attention vera)", "down", 1],
+    ["vera", "(carbon-missing vera)", false, 1],
+    ["vera", "(burned marta)", true, 4],
+    ["vera", "(knows-parcel vera)", true, 1],
+    ["vera", "(warned marta)", true, 4],
+    ["vera", "(household-flagged vera)", false, 2],
+    ["vera", "(took-blame vera)", true, 4],
+    ["jan", "(leaflets-printed jan)", true, 3],
+    ["jan", "(leaflets-distributed jan)", true, 3],
+    ["jan", "(exposed kastan)", true, 3],
+    ["jan", "(has-paper jan)", true, 2],
+    ["jan", "(has-file jan)", true, 2],
+    ["jan", "(asked-carbon jan)", true, 3],
+    ["jan", "(arrested jan)", false, 4],
+    ["jan", "(under-observation jan)", false, 3],
+    ["jan", "(press-hidden jan)", true, 2],
+    ["jan", "(silent jan)", true, 2],
+    ["jan", "(gave-name jan)", false, 1],
+    ["jan", "(recanted jan)", false, 1],
+    ["jan", "(source-traced vera)", false, 2],
+    ["jan", "(at-risk ilona)", false, 2],
+    ["jan", "(cut ilona)", false, 1],
+    ["jan", "(has-medicine marta)", true, 1],
+    ["jan", "(border-tightened border)", false, 1],
+    ["tomas", "(courier-through border)", true, 4],
+    ["tomas", "(family-through border)", true, 4],
+    ["tomas", "(courier-detained border)", false, 2],
+    ["tomas", "(family-detained border)", false, 2],
+    ["tomas", "(courier-turned-back border)", true, 1],
+    ["tomas", "(unit-commended border)", true, 3],
+    ["tomas", "(liable ondra)", false, 3],
+    ["tomas", "(on-report tomas)", false, 3],
+    ["tomas", "(confessed tomas)", true, 1],
+    ["tomas", "(route-burned border)", false, 1],
+    ["ondra", "(liable ondra)", false, 4],
+    ["ondra", "(on-report tomas)", false, 2],
+    ["ondra", "(log-covered border)", true, 3],
+    ["ondra", "(unit-commended border)", true, 1],
+    ["rybar", "(ledger-reconciled vera)", true, 3],
+    ["rybar", "(arrested jan)", true, 4],
+    ["rybar", "(under-observation jan)", true, 3],
+    ["rybar", "(under-observation vera)", true, 1],
+    ["rybar", "(courier-listed border)", true, 2],
+    ["rybar", "(review-sat ilona)", true, 2],
+    ["rybar", "(review-deferred ilona)", true, 1],
+    ["kastan", "(rewarded kastan)", true, 3],
+    ["kastan", "(exposed kastan)", false, 4],
+    ["kastan", "(under-observation jan)", true, 1],
+    ["kastan", "(under-observation vera)", true, 1],
+    ["kastan", "(knows-ilona-circle vera)", true, 2],
+    ["marta", "(breath marta)", "up", 4],
+    ["marta", "(has-medicine marta)", true, 2],
+    ["marta", "(son-safe marta)", true, 3],
+    ["marta", "(route-paused marta)", false, 2],
+    ["marta", "(route-burned border)", false, 3],
+    ["marta", "(hospitalised marta)", false, 2],
+    ["marta", "(under-observation marta)", false, 1],
+    ["marta", "(attention marta)", "down", 1],
+    ["marta", "(admitted ilona)", true, 2],
+    ["ilona", "(admitted ilona)", true, 3],
+    ["ilona", "(review-deferred ilona)", false, 3],
+    ["ilona", "(in-circle ilona)", true, 2],
+    ["ilona", "(at-risk ilona)", false, 1],
+    ["ilona", "(under-observation ilona)", false, 3],
+    ["ilona", "(under-observation vera)", false, 1],
+    ["ilona", "(arrested jan)", false, 2],
+    ["ilona", "(has-file jan)", true, 2],
+    ["ilona", "(carbon-missing vera)", false, 1],
+    ["ilona", "(renounced ilona)", false, 1],
+    ["ilona", "(approached ilona)", false, 2],
+    ["berta", "(implicated berta)", false, 4],
+    ["berta", "(cleared berta)", true, 3],
+    ["berta", "(ledger-reconciled vera)", true, 3],
+    ["berta", "(liable berta)", false, 2],
+    ["berta", "(reported berta)", false, 1],
+    ["berta", "(under-observation vera)", false, 1]
   ],
   "concerns": [
     "(under-observation marta)",
@@ -563,7 +117,9 @@
     "(arrested jan)",
     "(hospitalised marta)",
     "(admitted ilona)",
-    "(route-burned border)"
+    "(route-burned border)",
+    "(border-tightened border)",
+    "(on-report tomas)"
   ],
   "conventional": {
     "(filed marta)": true,
