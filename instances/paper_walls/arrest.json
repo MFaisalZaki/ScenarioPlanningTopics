@@ -1,0 +1,412 @@
+{
+  "topic": "paper_walls",
+  "title": "week four: the printer is in a cell and the city is stirring",
+  "source": {
+    "kind": "game",
+    "notes": "Paper Walls, Polyscene-Games prototypes/paper-walls-branches-concept; the situation is ours"
+  },
+  "objects": {
+    "archivist": [
+      "vera"
+    ],
+    "dissident": [
+      "jan"
+    ],
+    "informer": [
+      "kastan"
+    ],
+    "person": [
+      "marta"
+    ],
+    "pastor": [
+      "matej"
+    ],
+    "officer": [
+      "rybar"
+    ],
+    "commander": [
+      "strazny"
+    ],
+    "conscript": [
+      "tomas"
+    ],
+    "place": [
+      "border"
+    ]
+  },
+  "init": [
+    "(report-received vera marta)",
+    "(knows-parcel vera)",
+    "(loyal kastan)",
+    "(willing kastan)",
+    "(vindictive rybar)",
+    "(garrison-wavers border)",
+    "(under-observation jan)",
+    "(arrested jan)",
+    "(press-raided jan)",
+    "(leaflets-out border)",
+    "(= (unrest border) 3)",
+    "(= (attention jan) 2)"
+  ],
+  "actors": [
+    "vera",
+    "jan",
+    "kastan",
+    "marta",
+    "matej",
+    "rybar",
+    "strazny",
+    "tomas"
+  ],
+  "preferences": [
+    [
+      "vera",
+      "(household-complete vera)",
+      true,
+      4
+    ],
+    [
+      "vera",
+      "(under-observation marta)",
+      false,
+      1
+    ],
+    [
+      "vera",
+      "(burned marta)",
+      true,
+      2
+    ],
+    [
+      "vera",
+      "(warned marta)",
+      true,
+      2
+    ],
+    [
+      "vera",
+      "(knows-parcel vera)",
+      true,
+      1
+    ],
+    [
+      "vera",
+      "(has-file jan)",
+      true,
+      3
+    ],
+    [
+      "vera",
+      "(under-observation vera)",
+      false,
+      3
+    ],
+    [
+      "vera",
+      "(discrepancy vera)",
+      false,
+      1
+    ],
+    [
+      "vera",
+      "(files-destroyed vera)",
+      true,
+      1
+    ],
+    [
+      "vera",
+      "(files-saved vera)",
+      true,
+      3
+    ],
+    [
+      "vera",
+      "(attention vera)",
+      "down",
+      1
+    ],
+    [
+      "jan",
+      "(leaflets-printed jan)",
+      true,
+      2
+    ],
+    [
+      "jan",
+      "(leaflets-out border)",
+      true,
+      3
+    ],
+    [
+      "jan",
+      "(informer-exposed kastan)",
+      true,
+      2
+    ],
+    [
+      "jan",
+      "(arrested jan)",
+      false,
+      4
+    ],
+    [
+      "jan",
+      "(under-observation jan)",
+      false,
+      2
+    ],
+    [
+      "jan",
+      "(recanted jan)",
+      false,
+      1
+    ],
+    [
+      "jan",
+      "(turned jan)",
+      false,
+      3
+    ],
+    [
+      "jan",
+      "(refused jan)",
+      true,
+      2
+    ],
+    [
+      "jan",
+      "(released jan)",
+      true,
+      3
+    ],
+    [
+      "jan",
+      "(attention jan)",
+      "down",
+      1
+    ],
+    [
+      "kastan",
+      "(under-observation jan)",
+      true,
+      2
+    ],
+    [
+      "kastan",
+      "(under-observation vera)",
+      true,
+      2
+    ],
+    [
+      "kastan",
+      "(informer-exposed kastan)",
+      false,
+      2
+    ],
+    [
+      "kastan",
+      "(confessed kastan)",
+      true,
+      3
+    ],
+    [
+      "marta",
+      "(crossed marta)",
+      true,
+      3
+    ],
+    [
+      "marta",
+      "(exit-granted marta)",
+      true,
+      2
+    ],
+    [
+      "marta",
+      "(under-observation marta)",
+      false,
+      1
+    ],
+    [
+      "marta",
+      "(under-observation jan)",
+      false,
+      1
+    ],
+    [
+      "matej",
+      "(sheltered jan)",
+      true,
+      3
+    ],
+    [
+      "matej",
+      "(arrested jan)",
+      false,
+      2
+    ],
+    [
+      "matej",
+      "(vigil-held border)",
+      true,
+      3
+    ],
+    [
+      "matej",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "matej",
+      "(church-pressed matej)",
+      false,
+      1
+    ],
+    [
+      "rybar",
+      "(unrest border)",
+      "down",
+      1
+    ],
+    [
+      "rybar",
+      "(arrested jan)",
+      true,
+      2
+    ],
+    [
+      "rybar",
+      "(interrogated jan)",
+      true,
+      1
+    ],
+    [
+      "rybar",
+      "(turned jan)",
+      true,
+      4
+    ],
+    [
+      "rybar",
+      "(filed marta)",
+      true,
+      1
+    ],
+    [
+      "rybar",
+      "(under-observation vera)",
+      true,
+      2
+    ],
+    [
+      "rybar",
+      "(strike-on border)",
+      false,
+      2
+    ],
+    [
+      "rybar",
+      "(files-destroyed vera)",
+      true,
+      3
+    ],
+    [
+      "rybar",
+      "(crowd-at border)",
+      false,
+      3
+    ],
+    [
+      "rybar",
+      "(border-open border)",
+      false,
+      3
+    ],
+    [
+      "strazny",
+      "(orders-requested border)",
+      true,
+      1
+    ],
+    [
+      "strazny",
+      "(ordered-fire tomas)",
+      true,
+      1
+    ],
+    [
+      "strazny",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "strazny",
+      "(border-open border)",
+      true,
+      3
+    ],
+    [
+      "strazny",
+      "(disobeyed strazny)",
+      false,
+      2
+    ],
+    [
+      "tomas",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "tomas",
+      "(stood-down border)",
+      true,
+      3
+    ],
+    [
+      "tomas",
+      "(unit-safe tomas)",
+      true,
+      2
+    ],
+    [
+      "tomas",
+      "(disobeyed tomas)",
+      false,
+      2
+    ],
+    [
+      "tomas",
+      "(log-short tomas)",
+      false,
+      1
+    ],
+    [
+      "tomas",
+      "(crossed marta)",
+      true,
+      3
+    ]
+  ],
+  "concerns": [
+    "(arrested jan)",
+    "(turned jan)",
+    "(refused jan)",
+    "(under-observation vera)",
+    "(crossed marta)",
+    "(informer-exposed kastan)",
+    "(vigil-held border)",
+    "(fired-on-crowd border)"
+  ],
+  "conventional": {
+    "(arrested jan)": true,
+    "(turned jan)": false,
+    "(refused jan)": false,
+    "(under-observation vera)": false,
+    "(crossed marta)": false,
+    "(fired-on-crowd border)": false
+  },
+  "budget": 5
+}

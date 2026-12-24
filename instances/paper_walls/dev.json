@@ -1,6 +1,6 @@
 {
   "topic": "paper_walls",
-  "title": "week one: report 4471 is on the archivist's desk",
+  "title": "week one: report 4471 is on the archivist's desk, the first leaflets are drying",
   "source": {
     "kind": "game",
     "notes": "Paper Walls, Polyscene-Games prototypes/paper-walls-branches-concept"
@@ -12,17 +12,23 @@
     "dissident": [
       "jan"
     ],
-    "conscript": [
-      "tomas"
-    ],
-    "officer": [
-      "rybar"
-    ],
     "informer": [
       "kastan"
     ],
     "person": [
       "marta"
+    ],
+    "pastor": [
+      "matej"
+    ],
+    "officer": [
+      "rybar"
+    ],
+    "commander": [
+      "strazny"
+    ],
+    "conscript": [
+      "tomas"
     ],
     "place": [
       "border"
@@ -30,17 +36,19 @@
   },
   "init": [
     "(report-received vera marta)",
+    "(leaflets-printed jan)",
     "(= (unrest border) 2)",
-    "(= (stability border) 9)",
-    "(= (attention jan) 1)",
-    "(= (attention marta) 1)"
+    "(= (attention jan) 1)"
   ],
   "actors": [
     "vera",
     "jan",
-    "tomas",
+    "kastan",
+    "marta",
+    "matej",
     "rybar",
-    "kastan"
+    "strazny",
+    "tomas"
   ],
   "preferences": [
     [
@@ -65,7 +73,7 @@
       "vera",
       "(warned marta)",
       true,
-      3
+      2
     ],
     [
       "vera",
@@ -77,12 +85,30 @@
       "vera",
       "(has-file jan)",
       true,
-      2
+      3
     ],
     [
       "vera",
       "(under-observation vera)",
       false,
+      3
+    ],
+    [
+      "vera",
+      "(discrepancy vera)",
+      false,
+      1
+    ],
+    [
+      "vera",
+      "(files-destroyed vera)",
+      true,
+      1
+    ],
+    [
+      "vera",
+      "(files-saved vera)",
+      true,
       3
     ],
     [
@@ -99,7 +125,7 @@
     ],
     [
       "jan",
-      "(leaflets-distributed jan)",
+      "(leaflets-out border)",
       true,
       3
     ],
@@ -129,6 +155,18 @@
     ],
     [
       "jan",
+      "(turned jan)",
+      false,
+      3
+    ],
+    [
+      "jan",
+      "(refused jan)",
+      true,
+      2
+    ],
+    [
+      "jan",
       "(released jan)",
       true,
       3
@@ -152,6 +190,72 @@
       2
     ],
     [
+      "kastan",
+      "(informer-exposed kastan)",
+      false,
+      2
+    ],
+    [
+      "kastan",
+      "(confessed kastan)",
+      true,
+      3
+    ],
+    [
+      "marta",
+      "(crossed marta)",
+      true,
+      3
+    ],
+    [
+      "marta",
+      "(exit-granted marta)",
+      true,
+      2
+    ],
+    [
+      "marta",
+      "(under-observation marta)",
+      false,
+      1
+    ],
+    [
+      "marta",
+      "(under-observation jan)",
+      false,
+      1
+    ],
+    [
+      "matej",
+      "(sheltered jan)",
+      true,
+      3
+    ],
+    [
+      "matej",
+      "(arrested jan)",
+      false,
+      2
+    ],
+    [
+      "matej",
+      "(vigil-held border)",
+      true,
+      3
+    ],
+    [
+      "matej",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "matej",
+      "(church-pressed matej)",
+      false,
+      1
+    ],
+    [
       "rybar",
       "(unrest border)",
       "down",
@@ -161,7 +265,13 @@
       "rybar",
       "(arrested jan)",
       true,
-      3
+      2
+    ],
+    [
+      "rybar",
+      "(interrogated jan)",
+      true,
+      1
     ],
     [
       "rybar",
@@ -183,8 +293,56 @@
     ],
     [
       "rybar",
+      "(strike-on border)",
+      false,
+      2
+    ],
+    [
+      "rybar",
+      "(files-destroyed vera)",
+      true,
+      3
+    ],
+    [
+      "rybar",
+      "(crowd-at border)",
+      false,
+      3
+    ],
+    [
+      "rybar",
+      "(border-open border)",
+      false,
+      3
+    ],
+    [
+      "strazny",
+      "(orders-requested border)",
+      true,
+      1
+    ],
+    [
+      "strazny",
       "(ordered-fire tomas)",
       true,
+      1
+    ],
+    [
+      "strazny",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "strazny",
+      "(border-open border)",
+      true,
+      3
+    ],
+    [
+      "strazny",
+      "(disobeyed strazny)",
+      false,
       2
     ],
     [
@@ -207,22 +365,38 @@
     ],
     [
       "tomas",
-      "(deserted tomas)",
+      "(disobeyed tomas)",
       false,
       2
+    ],
+    [
+      "tomas",
+      "(log-short tomas)",
+      false,
+      1
+    ],
+    [
+      "tomas",
+      "(crossed marta)",
+      true,
+      3
     ]
   ],
   "concerns": [
     "(under-observation marta)",
     "(arrested jan)",
+    "(under-observation vera)",
+    "(under-observation jan)",
+    "(leaflets-out border)",
+    "(has-file jan)",
     "(border-open border)",
-    "(fired-on-crowd border)",
-    "(under-observation vera)"
+    "(crossed marta)"
   ],
   "conventional": {
-    "(border-open border)": false,
     "(filed marta)": true,
-    "(leaflets-distributed jan)": false
+    "(under-observation jan)": false,
+    "(leaflets-out border)": false,
+    "(border-open border)": false
   },
   "budget": 5
 }
