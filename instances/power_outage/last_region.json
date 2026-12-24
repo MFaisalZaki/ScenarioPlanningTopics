@@ -1,0 +1,240 @@
+{
+  "topic": "power_outage",
+  "title": "the grid restored but for one region",
+  "source": {
+    "kind": "hand-written",
+    "notes": "recovery: a weak skeleton network, one region still dark and without water; then a thin system, and the regulator's questions"
+  },
+  "objects": {
+    "system_operator": [
+      "neso"
+    ],
+    "network": [
+      "ukpn",
+      "northern_powergrid"
+    ],
+    "operator": [
+      "water_co",
+      "hospital"
+    ],
+    "government": [
+      "cabinet_office"
+    ],
+    "regulator": [
+      "ofgem"
+    ],
+    "region": [
+      "south_east",
+      "north_east"
+    ]
+  },
+  "init": [
+    "(skeleton_up)",
+    "(has_collapsed)",
+    "(reserve_used)",
+    "(cobr_active)",
+    "(public_informed)",
+    "(restored south_east)",
+    "(runs ukpn south_east)",
+    "(runs northern_powergrid north_east)",
+    "(serves water_co north_east)",
+    "(serves hospital south_east)",
+    "(water water_co)",
+    "(service_up hospital)",
+    "(fuelled hospital)",
+    "(protected water_co)",
+    "(protected hospital)"
+  ],
+  "actors": [
+    "neso",
+    "ukpn",
+    "northern_powergrid",
+    "water_co",
+    "hospital",
+    "cabinet_office",
+    "ofgem"
+  ],
+  "preferences": [
+    [
+      "neso",
+      "(grid_up)",
+      true,
+      4
+    ],
+    [
+      "neso",
+      "(restored south_east)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(restored north_east)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(generation_short)",
+      false,
+      2
+    ],
+    [
+      "neso",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(shed north_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(on_rota north_east)",
+      false,
+      1
+    ],
+    [
+      "ukpn",
+      "(restored south_east)",
+      true,
+      2
+    ],
+    [
+      "ukpn",
+      "(shed south_east)",
+      false,
+      2
+    ],
+    [
+      "ukpn",
+      "(on_rota south_east)",
+      false,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(restored north_east)",
+      true,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(shed north_east)",
+      false,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(on_rota north_east)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(service_up water_co)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(backup_on water_co)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(polluted north_east)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(emergency_water north_east)",
+      true,
+      1
+    ],
+    [
+      "hospital",
+      "(service_up hospital)",
+      true,
+      3
+    ],
+    [
+      "hospital",
+      "(backup_on hospital)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(grid_up)",
+      true,
+      3
+    ],
+    [
+      "cabinet_office",
+      "(generation_short)",
+      false,
+      2
+    ],
+    [
+      "cabinet_office",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(shed north_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(on_rota north_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(service_up hospital)",
+      true,
+      2
+    ],
+    [
+      "ofgem",
+      "(report_published)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(grid_up)",
+    "(restored south_east)",
+    "(restored north_east)",
+    "(service_up hospital)",
+    "(service_up water_co)"
+  ],
+  "conventional": {
+    "(grid_up)": false,
+    "(restored north_east)": false,
+    "(service_up hospital)": true
+  },
+  "budget": 6
+}

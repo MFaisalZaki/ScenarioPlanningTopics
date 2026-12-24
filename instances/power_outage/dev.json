@@ -3,29 +3,56 @@
   "title": "national blackout after a voltage surge",
   "source": {
     "kind": "hand-written",
-    "notes": "development instance, after NRR 2026 risk 25a"
+    "notes": "development instance, after NRR 2026 risk 25a: a winter evening on a sound grid; the water company's tanks are low"
   },
   "objects": {
-    "operator": [
-      "neso",
-      "water_co",
-      "telecom"
+    "system_operator": [
+      "neso"
     ],
-    "agency": [
+    "network": [
+      "ukpn"
+    ],
+    "operator": [
+      "water_co",
+      "telecom",
+      "hospital"
+    ],
+    "government": [
       "cabinet_office"
+    ],
+    "forum": [
+      "kent_lrf"
+    ],
+    "region": [
+      "south_east"
     ]
   },
   "init": [
     "(grid_up)",
-    "(system_operator neso)",
+    "(runs ukpn south_east)",
+    "(covers kent_lrf south_east)",
+    "(local_plant south_east)",
+    "(serves water_co south_east)",
+    "(serves telecom south_east)",
+    "(serves hospital south_east)",
+    "(water water_co)",
+    "(mobile telecom)",
     "(service_up water_co)",
-    "(service_up telecom)"
+    "(service_up telecom)",
+    "(service_up hospital)",
+    "(fuelled telecom)",
+    "(fuelled hospital)",
+    "(protected water_co)",
+    "(protected hospital)"
   ],
   "actors": [
     "neso",
+    "ukpn",
     "water_co",
     "telecom",
-    "cabinet_office"
+    "hospital",
+    "cabinet_office",
+    "kent_lrf"
   ],
   "preferences": [
     [
@@ -35,10 +62,88 @@
       3
     ],
     [
+      "neso",
+      "(generation_short)",
+      false,
+      2
+    ],
+    [
+      "neso",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(restored south_east)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(zone_on south_east)",
+      true,
+      1
+    ],
+    [
+      "ukpn",
+      "(shed south_east)",
+      false,
+      2
+    ],
+    [
+      "ukpn",
+      "(on_rota south_east)",
+      false,
+      2
+    ],
+    [
+      "ukpn",
+      "(restored south_east)",
+      true,
+      2
+    ],
+    [
+      "ukpn",
+      "(zone_on south_east)",
+      true,
+      2
+    ],
+    [
       "water_co",
       "(service_up water_co)",
       true,
-      2
+      3
+    ],
+    [
+      "water_co",
+      "(backup_on water_co)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(fuelled water_co)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(emergency_water south_east)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(polluted south_east)",
+      false,
+      1
     ],
     [
       "telecom",
@@ -47,6 +152,48 @@
       2
     ],
     [
+      "telecom",
+      "(backup_on telecom)",
+      false,
+      1
+    ],
+    [
+      "hospital",
+      "(service_up hospital)",
+      true,
+      3
+    ],
+    [
+      "hospital",
+      "(backup_on hospital)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(generation_short)",
+      false,
+      2
+    ],
+    [
+      "cabinet_office",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(service_up hospital)",
+      true,
+      2
+    ],
+    [
       "cabinet_office",
       "(service_up water_co)",
       true,
@@ -54,18 +201,35 @@
     ],
     [
       "cabinet_office",
-      "(cobr_active)",
+      "(public_informed)",
       true,
       1
+    ],
+    [
+      "kent_lrf",
+      "(cared_for south_east)",
+      true,
+      2
+    ],
+    [
+      "kent_lrf",
+      "(disorder south_east)",
+      false,
+      2
     ]
   ],
   "concerns": [
     "(grid_up)",
+    "(shed south_east)",
+    "(on_rota south_east)",
     "(service_up water_co)",
-    "(service_up telecom)"
+    "(service_up telecom)",
+    "(service_up hospital)"
   ],
   "conventional": {
-    "(grid_up)": true
+    "(grid_up)": true,
+    "(shed south_east)": false,
+    "(on_rota south_east)": false
   },
   "budget": 5
 }

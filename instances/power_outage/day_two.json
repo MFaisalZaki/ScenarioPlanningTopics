@@ -1,0 +1,213 @@
+{
+  "topic": "power_outage",
+  "title": "the second day of a national blackout",
+  "source": {
+    "kind": "hand-written",
+    "notes": "mid-crisis: the grid is down, COBR sits, the first generators run low; the south west has local plant, the north east only the skeleton network to come"
+  },
+  "objects": {
+    "system_operator": [
+      "neso"
+    ],
+    "network": [
+      "nged",
+      "northern_powergrid"
+    ],
+    "operator": [
+      "water_co",
+      "telecom",
+      "hospital"
+    ],
+    "government": [
+      "cabinet_office"
+    ],
+    "forum": [
+      "devon_lrf"
+    ],
+    "region": [
+      "south_west",
+      "north_east"
+    ]
+  },
+  "init": [
+    "(generation_short)",
+    "(has_collapsed)",
+    "(reserve_used)",
+    "(cobr_active)",
+    "(runs nged south_west)",
+    "(runs northern_powergrid north_east)",
+    "(covers devon_lrf south_west)",
+    "(local_plant south_west)",
+    "(serves water_co south_west)",
+    "(serves telecom south_west)",
+    "(serves hospital south_west)",
+    "(water water_co)",
+    "(mobile telecom)",
+    "(service_up telecom)",
+    "(service_up hospital)",
+    "(backup_on hospital)",
+    "(fuelled hospital)",
+    "(protected water_co)",
+    "(protected hospital)"
+  ],
+  "actors": [
+    "neso",
+    "nged",
+    "northern_powergrid",
+    "water_co",
+    "telecom",
+    "hospital",
+    "cabinet_office",
+    "devon_lrf"
+  ],
+  "preferences": [
+    [
+      "neso",
+      "(grid_up)",
+      true,
+      3
+    ],
+    [
+      "neso",
+      "(restored south_west)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(zone_on south_west)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(restored north_east)",
+      true,
+      1
+    ],
+    [
+      "nged",
+      "(restored south_west)",
+      true,
+      2
+    ],
+    [
+      "nged",
+      "(zone_on south_west)",
+      true,
+      2
+    ],
+    [
+      "nged",
+      "(cared_for south_west)",
+      true,
+      1
+    ],
+    [
+      "northern_powergrid",
+      "(restored north_east)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(service_up water_co)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(backup_on water_co)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(emergency_water south_west)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(polluted south_west)",
+      false,
+      1
+    ],
+    [
+      "telecom",
+      "(service_up telecom)",
+      true,
+      2
+    ],
+    [
+      "telecom",
+      "(backup_on telecom)",
+      false,
+      1
+    ],
+    [
+      "hospital",
+      "(service_up hospital)",
+      true,
+      3
+    ],
+    [
+      "hospital",
+      "(backup_on hospital)",
+      false,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(service_up hospital)",
+      true,
+      2
+    ],
+    [
+      "cabinet_office",
+      "(service_up water_co)",
+      true,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(public_informed)",
+      true,
+      1
+    ],
+    [
+      "cabinet_office",
+      "(cared_for south_west)",
+      true,
+      1
+    ],
+    [
+      "devon_lrf",
+      "(cared_for south_west)",
+      true,
+      2
+    ],
+    [
+      "devon_lrf",
+      "(disorder south_west)",
+      false,
+      2
+    ]
+  ],
+  "concerns": [
+    "(restored south_west)",
+    "(zone_on south_west)",
+    "(restored north_east)",
+    "(service_up hospital)",
+    "(service_up water_co)",
+    "(cared_for south_west)"
+  ],
+  "conventional": {
+    "(restored south_west)": false,
+    "(zone_on south_west)": false,
+    "(service_up hospital)": true,
+    "(service_up water_co)": false,
+    "(cared_for south_west)": false
+  },
+  "budget": 5
+}
