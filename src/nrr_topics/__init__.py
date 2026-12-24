@@ -1,12 +1,13 @@
 """
-Topics for polyscene: risks of the UK National Risk Register 2026 as scenario
-planning problems.
+Topics for polyscene: risks of the UK National Risk Register 2026, and the
+worlds of games, as scenario planning problems.
 
     from nrr_topics import TOPICS, load
     problem, criteria = load("power_outage")              # the dev instance
     problem, criteria = load("flooding", "instances/flooding/dev.json")
 
-Each topic builds its domain with the unified_planning API; an instance (a
+A risk builds its domain with the unified_planning API and a game world reads
+its own from PDDL; an instance (a
 JSON file now, news coverage later) fills in who is involved, what holds and
 what each actor wants. The pair runs through any polyscene backend.
 """
@@ -16,6 +17,8 @@ from typing import Dict, Optional, Tuple, Type
 from polyscene.criteria import Criteria
 from unified_planning.model import Problem
 
+from nrr_topics.games.paper_walls import PaperWalls
+from nrr_topics.games.paper_walls_act1 import PaperWallsActOne
 from nrr_topics.risks.flooding import Flooding
 from nrr_topics.risks.pandemic import Pandemic
 from nrr_topics.risks.power_outage import PowerOutage
@@ -23,12 +26,11 @@ from nrr_topics.risks.state_threats import StateThreats
 from nrr_topics.risks.terrorism import Terrorism
 from nrr_topics.risks.water_supply import WaterSupply
 from nrr_topics.sources import FileSource, InstanceSource
-from nrr_topics.topic import Instance, RiskTopic
+from nrr_topics.topic import Instance, PddlTopic, RiskTopic, Topic
 
-TOPICS: Dict[str, Type[RiskTopic]] = {
-    t.key: t
-    for t in (PowerOutage, WaterSupply, Flooding, Pandemic, Terrorism, StateThreats)
-}
+RISKS = (PowerOutage, WaterSupply, Flooding, Pandemic, Terrorism, StateThreats)
+GAMES = (PaperWalls, PaperWallsActOne)
+TOPICS: Dict[str, Type[Topic]] = {t.key: t for t in (*RISKS, *GAMES)}
 """Every topic, by key."""
 
 
@@ -44,4 +46,15 @@ def load(
     return topic.problem((source or FileSource()).instance(key, "dev"))
 
 
-__all__ = ["TOPICS", "FileSource", "Instance", "InstanceSource", "RiskTopic", "load"]
+__all__ = [
+    "GAMES",
+    "RISKS",
+    "TOPICS",
+    "FileSource",
+    "Instance",
+    "InstanceSource",
+    "PddlTopic",
+    "RiskTopic",
+    "Topic",
+    "load",
+]

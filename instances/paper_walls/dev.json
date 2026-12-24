@@ -1,0 +1,228 @@
+{
+  "topic": "paper_walls",
+  "title": "week one: report 4471 is on the archivist's desk",
+  "source": {
+    "kind": "game",
+    "notes": "Paper Walls, Polyscene-Games prototypes/paper-walls-branches-concept"
+  },
+  "objects": {
+    "archivist": [
+      "vera"
+    ],
+    "dissident": [
+      "jan"
+    ],
+    "conscript": [
+      "tomas"
+    ],
+    "officer": [
+      "rybar"
+    ],
+    "informer": [
+      "kastan"
+    ],
+    "person": [
+      "marta"
+    ],
+    "place": [
+      "border"
+    ]
+  },
+  "init": [
+    "(report-received vera marta)",
+    "(= (unrest border) 2)",
+    "(= (stability border) 9)",
+    "(= (attention jan) 1)",
+    "(= (attention marta) 1)"
+  ],
+  "actors": [
+    "vera",
+    "jan",
+    "tomas",
+    "rybar",
+    "kastan"
+  ],
+  "preferences": [
+    [
+      "vera",
+      "(household-complete vera)",
+      true,
+      4
+    ],
+    [
+      "vera",
+      "(under-observation marta)",
+      false,
+      1
+    ],
+    [
+      "vera",
+      "(burned marta)",
+      true,
+      2
+    ],
+    [
+      "vera",
+      "(warned marta)",
+      true,
+      3
+    ],
+    [
+      "vera",
+      "(knows-parcel vera)",
+      true,
+      1
+    ],
+    [
+      "vera",
+      "(has-file jan)",
+      true,
+      2
+    ],
+    [
+      "vera",
+      "(under-observation vera)",
+      false,
+      3
+    ],
+    [
+      "vera",
+      "(attention vera)",
+      "down",
+      1
+    ],
+    [
+      "jan",
+      "(leaflets-printed jan)",
+      true,
+      2
+    ],
+    [
+      "jan",
+      "(leaflets-distributed jan)",
+      true,
+      3
+    ],
+    [
+      "jan",
+      "(informer-exposed kastan)",
+      true,
+      2
+    ],
+    [
+      "jan",
+      "(arrested jan)",
+      false,
+      4
+    ],
+    [
+      "jan",
+      "(under-observation jan)",
+      false,
+      2
+    ],
+    [
+      "jan",
+      "(recanted jan)",
+      false,
+      1
+    ],
+    [
+      "jan",
+      "(released jan)",
+      true,
+      3
+    ],
+    [
+      "jan",
+      "(attention jan)",
+      "down",
+      1
+    ],
+    [
+      "kastan",
+      "(under-observation jan)",
+      true,
+      2
+    ],
+    [
+      "kastan",
+      "(under-observation vera)",
+      true,
+      2
+    ],
+    [
+      "rybar",
+      "(unrest border)",
+      "down",
+      1
+    ],
+    [
+      "rybar",
+      "(arrested jan)",
+      true,
+      3
+    ],
+    [
+      "rybar",
+      "(turned jan)",
+      true,
+      4
+    ],
+    [
+      "rybar",
+      "(filed marta)",
+      true,
+      1
+    ],
+    [
+      "rybar",
+      "(under-observation vera)",
+      true,
+      2
+    ],
+    [
+      "rybar",
+      "(ordered-fire tomas)",
+      true,
+      2
+    ],
+    [
+      "tomas",
+      "(fired-on-crowd border)",
+      false,
+      4
+    ],
+    [
+      "tomas",
+      "(stood-down border)",
+      true,
+      3
+    ],
+    [
+      "tomas",
+      "(unit-safe tomas)",
+      true,
+      2
+    ],
+    [
+      "tomas",
+      "(deserted tomas)",
+      false,
+      2
+    ]
+  ],
+  "concerns": [
+    "(under-observation marta)",
+    "(arrested jan)",
+    "(border-open border)",
+    "(fired-on-crowd border)",
+    "(under-observation vera)"
+  ],
+  "conventional": {
+    "(border-open border)": false,
+    "(filed marta)": true,
+    "(leaflets-distributed jan)": false
+  },
+  "budget": 5
+}
