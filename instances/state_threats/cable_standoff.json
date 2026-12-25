@@ -1,0 +1,336 @@
+{
+  "topic": "state_threats",
+  "title": "a cut cable, a suspect ship and a stand-off at sea",
+  "source": {
+    "kind": "hand-written",
+    "notes": "mid-crisis: the cable is cut and its load is carried by other cables; the interconnector has no alternative and is surveyed, a suspect ship lies in UK waters and tension is high; expected: a slow repair and lasting tension"
+  },
+  "objects": {
+    "state": [
+      "hostile_state"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "cyber_centre": [
+      "ncsc"
+    ],
+    "police": [
+      "ct_policing"
+    ],
+    "operator": [
+      "cable_operator",
+      "interconnector_operator"
+    ],
+    "ally": [
+      "nordic_ally"
+    ],
+    "asset": [
+      "undersea_cable",
+      "power_interconnector"
+    ]
+  },
+  "init": [
+    "(offshore undersea_cable)",
+    "(offshore power_interconnector)",
+    "(spare_route undersea_cable)",
+    "(owns cable_operator undersea_cable)",
+    "(owns interconnector_operator power_interconnector)",
+    "(asset_ok power_interconnector)",
+    "(service_up undersea_cable)",
+    "(service_up power_interconnector)",
+    "(rerouted undersea_cable)",
+    "(mapped undersea_cable)",
+    "(mapped power_interconnector)",
+    "(ship_suspected hostile_state)",
+    "(tension_high)",
+    "(trust_high)",
+    "(ship_free)",
+    "(forces_free)",
+    "(channel_open hostile_state)"
+  ],
+  "actors": [
+    "hostile_state",
+    "uk_government",
+    "ncsc",
+    "ct_policing",
+    "cable_operator",
+    "interconnector_operator",
+    "nordic_ally"
+  ],
+  "preferences": [
+    [
+      "hostile_state",
+      "(service_up undersea_cable)",
+      false,
+      2
+    ],
+    [
+      "hostile_state",
+      "(service_up power_interconnector)",
+      false,
+      2
+    ],
+    [
+      "hostile_state",
+      "(asset_ok undersea_cable)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(asset_ok power_interconnector)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(trust_high)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(sanctioned hostile_state)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(proxies hostile_state)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(service_up undersea_cable)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(service_up power_interconnector)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(asset_ok undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(asset_ok power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(trust_high)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(tension_high)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(attributed hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(sanctioned hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(expelled hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(talks hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state undersea_cable)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state power_interconnector)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(evidence hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ct_policing",
+      "(proxies hostile_state)",
+      false,
+      2
+    ],
+    [
+      "ct_policing",
+      "(charged hostile_state)",
+      true,
+      2
+    ],
+    [
+      "cable_operator",
+      "(service_up undersea_cable)",
+      true,
+      3
+    ],
+    [
+      "cable_operator",
+      "(asset_ok undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "cable_operator",
+      "(hardened undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "cable_operator",
+      "(foothold hostile_state undersea_cable)",
+      false,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(service_up power_interconnector)",
+      true,
+      3
+    ],
+    [
+      "interconnector_operator",
+      "(asset_ok power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(hardened power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(foothold hostile_state power_interconnector)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(proxies hostile_state)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(tension_high)",
+      false,
+      2
+    ],
+    [
+      "nordic_ally",
+      "(attributed hostile_state)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(service_up undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(guarded undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(service_up power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(guarded power_interconnector)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(asset_ok undersea_cable)",
+    "(service_up power_interconnector)",
+    "(trust_high)",
+    "(tension_high)",
+    "(channel_open hostile_state)"
+  ],
+  "conventional": {
+    "(asset_ok undersea_cable)": false,
+    "(service_up power_interconnector)": true,
+    "(trust_high)": true,
+    "(tension_high)": true,
+    "(channel_open hostile_state)": true
+  },
+  "budget": 5
+}

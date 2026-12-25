@@ -1,0 +1,265 @@
+{
+  "topic": "power_outage",
+  "title": "a winter with too little generation",
+  "source": {
+    "kind": "hand-written",
+    "notes": "the north east is already cut off, the reserve is spent and more plant has just tripped: automatic or ordered disconnection, a planned rota, recovery or collapse; the regulator watches"
+  },
+  "objects": {
+    "system_operator": [
+      "neso"
+    ],
+    "network": [
+      "ukpn",
+      "northern_powergrid"
+    ],
+    "operator": [
+      "water_co",
+      "telecom",
+      "hospital"
+    ],
+    "government": [
+      "desnz"
+    ],
+    "regulator": [
+      "ofgem"
+    ],
+    "region": [
+      "south_east",
+      "north_east"
+    ]
+  },
+  "init": [
+    "(grid_up)",
+    "(generation_short)",
+    "(shed north_east)",
+    "(reserve_used)",
+    "(runs ukpn south_east)",
+    "(runs northern_powergrid north_east)",
+    "(serves water_co north_east)",
+    "(serves hospital south_east)",
+    "(serves telecom south_east)",
+    "(water water_co)",
+    "(mobile telecom)",
+    "(service_up telecom)",
+    "(fuelled telecom)",
+    "(service_up water_co)",
+    "(service_up hospital)",
+    "(fuelled hospital)",
+    "(protected water_co)",
+    "(protected hospital)"
+  ],
+  "actors": [
+    "neso",
+    "ukpn",
+    "northern_powergrid",
+    "water_co",
+    "telecom",
+    "hospital",
+    "desnz",
+    "ofgem"
+  ],
+  "preferences": [
+    [
+      "neso",
+      "(grid_up)",
+      true,
+      4
+    ],
+    [
+      "neso",
+      "(generation_short)",
+      false,
+      3
+    ],
+    [
+      "neso",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(shed north_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(on_rota north_east)",
+      false,
+      1
+    ],
+    [
+      "neso",
+      "(restored south_east)",
+      true,
+      1
+    ],
+    [
+      "neso",
+      "(restored north_east)",
+      true,
+      1
+    ],
+    [
+      "ukpn",
+      "(shed south_east)",
+      false,
+      2
+    ],
+    [
+      "ukpn",
+      "(on_rota south_east)",
+      false,
+      2
+    ],
+    [
+      "ukpn",
+      "(restored south_east)",
+      true,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(shed north_east)",
+      false,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(on_rota north_east)",
+      false,
+      2
+    ],
+    [
+      "northern_powergrid",
+      "(restored north_east)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(service_up water_co)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(backup_on water_co)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(fuelled water_co)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(emergency_water north_east)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(polluted north_east)",
+      false,
+      1
+    ],
+    [
+      "telecom",
+      "(service_up telecom)",
+      true,
+      2
+    ],
+    [
+      "telecom",
+      "(backup_on telecom)",
+      false,
+      1
+    ],
+    [
+      "hospital",
+      "(service_up hospital)",
+      true,
+      3
+    ],
+    [
+      "hospital",
+      "(backup_on hospital)",
+      false,
+      1
+    ],
+    [
+      "desnz",
+      "(generation_short)",
+      false,
+      3
+    ],
+    [
+      "desnz",
+      "(shed south_east)",
+      false,
+      1
+    ],
+    [
+      "desnz",
+      "(on_rota south_east)",
+      false,
+      1
+    ],
+    [
+      "desnz",
+      "(shed north_east)",
+      false,
+      1
+    ],
+    [
+      "desnz",
+      "(on_rota north_east)",
+      false,
+      1
+    ],
+    [
+      "desnz",
+      "(service_up hospital)",
+      true,
+      2
+    ],
+    [
+      "desnz",
+      "(service_up water_co)",
+      true,
+      1
+    ],
+    [
+      "ofgem",
+      "(report_published)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(grid_up)",
+    "(shed south_east)",
+    "(shed north_east)",
+    "(on_rota south_east)",
+    "(service_up water_co)",
+    "(service_up hospital)"
+  ],
+  "conventional": {
+    "(grid_up)": true,
+    "(shed south_east)": false,
+    "(on_rota south_east)": false,
+    "(shed north_east)": true
+  },
+  "budget": 5
+}

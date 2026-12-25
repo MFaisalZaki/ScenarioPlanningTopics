@@ -1,0 +1,344 @@
+{
+  "topic": "terrorism",
+  "title": "weeks after an attack, a city reopens and asks why",
+  "source": {
+    "kind": "hand-written",
+    "notes": "the attacker is in custody and the wounded are treated, but the arena is still cordoned, planned hospital care is still cut back, and a theatre nearby has no protection plan"
+  },
+  "objects": {
+    "cell": [
+      "cell_a"
+    ],
+    "assessor": [
+      "jtac"
+    ],
+    "responder": [
+      "ct_police",
+      "ambulance_service"
+    ],
+    "nhs": [
+      "nhs_trusts"
+    ],
+    "operator": [
+      "arena_operator",
+      "theatre_operator"
+    ],
+    "venue": [
+      "arena",
+      "theatre"
+    ],
+    "regulator": [
+      "sia"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "council": [
+      "city_council"
+    ]
+  },
+  "init": [
+    "(police ct_police)",
+    "(ambulance ambulance_service)",
+    "(runs arena_operator arena)",
+    "(runs theatre_operator theatre)",
+    "(open theatre)",
+    "(attacked arena)",
+    "(attacked_by arena cell_a)",
+    "(disrupted cell_a)",
+    "(detected cell_a)",
+    "(cordoned arena)",
+    "(transport_closed arena)",
+    "(officers_free ct_police)",
+    "(scene_examined arena)",
+    "(avoidable_deaths arena)",
+    "(survivors_supported arena)",
+    "(threat_severe)",
+    "(tensions)"
+  ],
+  "actors": [
+    "cell_a",
+    "jtac",
+    "ct_police",
+    "ambulance_service",
+    "nhs_trusts",
+    "arena_operator",
+    "theatre_operator",
+    "sia",
+    "uk_government",
+    "city_council"
+  ],
+  "preferences": [
+    [
+      "jtac",
+      "(threat_severe)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(threat_critical)",
+      false,
+      1
+    ],
+    [
+      "jtac",
+      "(secured arena)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(secured theatre)",
+      true,
+      1
+    ],
+    [
+      "jtac",
+      "(patrolled theatre)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(transport_closed arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(crowd_in_danger arena)",
+      false,
+      2
+    ],
+    [
+      "ct_police",
+      "(scene_examined arena)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(transport_closed theatre)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(crowd_in_danger theatre)",
+      false,
+      2
+    ],
+    [
+      "ct_police",
+      "(scene_examined theatre)",
+      true,
+      1
+    ],
+    [
+      "ct_police",
+      "(casualties theatre)",
+      false,
+      1
+    ],
+    [
+      "ct_police",
+      "(patrolled theatre)",
+      true,
+      1
+    ],
+    [
+      "ambulance_service",
+      "(casualties arena)",
+      false,
+      3
+    ],
+    [
+      "ambulance_service",
+      "(casualties theatre)",
+      false,
+      3
+    ],
+    [
+      "ambulance_service",
+      "(crews_exposed)",
+      false,
+      1
+    ],
+    [
+      "nhs_trusts",
+      "(awaiting_surgery arena)",
+      false,
+      3
+    ],
+    [
+      "nhs_trusts",
+      "(awaiting_surgery theatre)",
+      false,
+      3
+    ],
+    [
+      "nhs_trusts",
+      "(planned_care)",
+      true,
+      1
+    ],
+    [
+      "sia",
+      "(protection_plan arena)",
+      true,
+      1
+    ],
+    [
+      "sia",
+      "(protection_plan theatre)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(casualties arena)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(casualties theatre)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(patrolled arena)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(patrolled theatre)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(lessons_identified)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(public_answers arena)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(public_answers theatre)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(tensions)",
+      false,
+      2
+    ],
+    [
+      "city_council",
+      "(survivors_supported arena)",
+      true,
+      2
+    ],
+    [
+      "city_council",
+      "(survivors_supported theatre)",
+      true,
+      2
+    ],
+    [
+      "arena_operator",
+      "(crowd_in_danger arena)",
+      false,
+      3
+    ],
+    [
+      "arena_operator",
+      "(open arena)",
+      true,
+      2
+    ],
+    [
+      "arena_operator",
+      "(secured arena)",
+      true,
+      1
+    ],
+    [
+      "arena_operator",
+      "(protection_plan arena)",
+      true,
+      1
+    ],
+    [
+      "theatre_operator",
+      "(crowd_in_danger theatre)",
+      false,
+      3
+    ],
+    [
+      "theatre_operator",
+      "(open theatre)",
+      true,
+      2
+    ],
+    [
+      "theatre_operator",
+      "(secured theatre)",
+      true,
+      1
+    ],
+    [
+      "theatre_operator",
+      "(protection_plan theatre)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(open arena)",
+    "(transport_closed arena)",
+    "(public_answers arena)",
+    "(protection_plan theatre)",
+    "(tensions)",
+    "(open theatre)",
+    "(planned_care)",
+    "(threat_severe)"
+  ],
+  "conventional": {
+    "(open arena)": false,
+    "(tensions)": true,
+    "(public_answers arena)": false,
+    "(planned_care)": false,
+    "(open theatre)": true,
+    "(protection_plan theatre)": false
+  },
+  "budget": 5
+}

@@ -1,0 +1,321 @@
+{
+  "topic": "state_threats",
+  "title": "hired proxies and a hidden foothold threaten the power system",
+  "source": {
+    "kind": "hand-written",
+    "notes": "hybrid campaign on land: the state has hired proxies and surveyed a substation, and has an undiscovered foothold in the interconnector's control systems"
+  },
+  "objects": {
+    "state": [
+      "hostile_state"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "cyber_centre": [
+      "ncsc"
+    ],
+    "police": [
+      "ct_policing"
+    ],
+    "operator": [
+      "grid_operator",
+      "interconnector_operator"
+    ],
+    "ally": [
+      "nordic_ally"
+    ],
+    "asset": [
+      "grid_substation",
+      "power_interconnector"
+    ]
+  },
+  "init": [
+    "(offshore power_interconnector)",
+    "(spare_route grid_substation)",
+    "(spare_route power_interconnector)",
+    "(owns grid_operator grid_substation)",
+    "(owns interconnector_operator power_interconnector)",
+    "(asset_ok grid_substation)",
+    "(asset_ok power_interconnector)",
+    "(service_up grid_substation)",
+    "(service_up power_interconnector)",
+    "(mapped grid_substation)",
+    "(proxies hostile_state)",
+    "(foothold hostile_state power_interconnector)",
+    "(trust_high)",
+    "(ship_free)",
+    "(forces_free)",
+    "(channel_open hostile_state)"
+  ],
+  "actors": [
+    "hostile_state",
+    "uk_government",
+    "ncsc",
+    "ct_policing",
+    "grid_operator",
+    "interconnector_operator",
+    "nordic_ally"
+  ],
+  "preferences": [
+    [
+      "hostile_state",
+      "(service_up grid_substation)",
+      false,
+      2
+    ],
+    [
+      "hostile_state",
+      "(service_up power_interconnector)",
+      false,
+      2
+    ],
+    [
+      "hostile_state",
+      "(asset_ok grid_substation)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(asset_ok power_interconnector)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(trust_high)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(sanctioned hostile_state)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(proxies hostile_state)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped grid_substation)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state grid_substation)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(service_up grid_substation)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(service_up power_interconnector)",
+      true,
+      2
+    ],
+    [
+      "uk_government",
+      "(asset_ok grid_substation)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(asset_ok power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded grid_substation)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(trust_high)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(tension_high)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(attributed hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(sanctioned hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(expelled hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(talks hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state grid_substation)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state power_interconnector)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(evidence hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ct_policing",
+      "(proxies hostile_state)",
+      false,
+      2
+    ],
+    [
+      "ct_policing",
+      "(charged hostile_state)",
+      true,
+      2
+    ],
+    [
+      "grid_operator",
+      "(service_up grid_substation)",
+      true,
+      3
+    ],
+    [
+      "grid_operator",
+      "(asset_ok grid_substation)",
+      true,
+      1
+    ],
+    [
+      "grid_operator",
+      "(hardened grid_substation)",
+      true,
+      1
+    ],
+    [
+      "grid_operator",
+      "(foothold hostile_state grid_substation)",
+      false,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(service_up power_interconnector)",
+      true,
+      3
+    ],
+    [
+      "interconnector_operator",
+      "(asset_ok power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(hardened power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "interconnector_operator",
+      "(foothold hostile_state power_interconnector)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(proxies hostile_state)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(tension_high)",
+      false,
+      2
+    ],
+    [
+      "nordic_ally",
+      "(attributed hostile_state)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(service_up power_interconnector)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(guarded power_interconnector)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(service_up grid_substation)",
+    "(service_up power_interconnector)",
+    "(trust_high)",
+    "(channel_open hostile_state)"
+  ],
+  "conventional": {
+    "(service_up grid_substation)": true,
+    "(service_up power_interconnector)": true,
+    "(trust_high)": true,
+    "(channel_open hostile_state)": true
+  },
+  "budget": 5
+}

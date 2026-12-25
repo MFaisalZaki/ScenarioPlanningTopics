@@ -1,12 +1,15 @@
 # nrr-topics
 
-Risks from the UK **National Risk Register 2026** (NRR), written as scenario
-planning problems for [polyscene](https://github.com/MFaisalZaki/polyscene).
+Scenario planning problems for
+[polyscene](https://github.com/MFaisalZaki/polyscene): six risks from the UK
+**National Risk Register 2026** (NRR), two worlds from the game
+*Paper Walls*, and one of conflict between countries.
 
-Each topic is one risk. Its domain (what *can* happen) is built with the
-unified_planning API. An instance (what *is* the case, and what each actor
-wants) fills it in. The result is a unified_planning `Problem` plus polyscene
-`Criteria`, which every polyscene backend takes.
+Each topic is one domain (what *can* happen). An instance (what *is* the
+case, and what each actor wants) fills it in. The result is a
+unified_planning `Problem` plus polyscene `Criteria`, which every polyscene
+backend takes. A risk's domain is built with the unified_planning API; the others
+are PDDL files.
 
 ```python
 from unified_planning.shortcuts import AnytimePlanner
@@ -21,40 +24,75 @@ with AnytimePlanner(name="polyscene", params=params) as planner:
 
 ## The topics
 
+### Risks
+
 The six risks the NRR 2026 spotlights. Impact and likelihood are the
 register's: likelihood band 3 is 1–5% and band 4 is 5–25%, over 5 years for
 non-malicious risks and 2 years for malicious ones.
 
-| Key | NRR risk | Impact, likelihood | Happenings (the world's moves) | Actors |
+| Key | NRR risk | Impact, likelihood | Actions | What it covers |
 |---|---|---|---|---|
-| `power_outage` | 25a National power outage | catastrophic, 1–5% | voltage surge, an operator's service fails, a generator runs out of fuel | system operator, water company, telecoms, Cabinet Office |
-| `water_supply` | 38 Water infrastructure failure; cyber attack: water infrastructure | catastrophic, 5–25% | treatment failure, contamination, main burst | water company, local resilience forum, hostile group |
-| `flooding` | 53b Fluvial flooding | significant, 1–5% | heavy rain, overtopping, substation floods, river falls | Environment Agency, resilience forum, distribution network operator |
-| `pandemic` | 56 Pandemic ("disease X") | catastrophic, 5–25% | emergence, hospital surge | UKHSA, government, NHS |
-| `terrorism` | 3 Terrorist attack in a publicly accessible location | significant, >25% | radicalisation, tip-off | a cell, counter-terrorism police, venue operator |
-| `state_threats` | 10 Attacks on infrastructure (threats from states) | significant, 1–5% | services degrade | hostile state, UK government |
+| `power_outage` | 25a National power outage | catastrophic, 1–5% | 37 | shortage, demand control or a planned rota, collapse, black start, reconnection, backup power, military aid, the regulator |
+| `water_supply` | 38 Water infrastructure failure; cyber attack: water infrastructure | catastrophic, 5–25% | 34 | works and mains failing, an attack on the controls, contamination, notices, bottled water and tankers, evacuation, compensation and enforcement |
+| `flooding` | 53b Fluvial flooding | significant, 1–5% | 34 | alerts and warnings, barriers, evacuation, rescue, substations, the hospital, recovery and the investigation |
+| `pandemic` | 56 Pandemic ("disease X") | catastrophic, 5–25% | 31 | tracing, restrictions and reopening, hospitals, care homes, vaccines, income support, public fatigue, an inquiry |
+| `terrorism` | 3 Terrorist attack in a publicly accessible location | significant, >25% | 34 | prevention, threat levels, protecting venues, the emergency response, recovery and the inquiry. The attacker's side is abstract |
+| `state_threats` | 10 Attacks on infrastructure (threats from states) | significant, 1–5% | 32 | sabotage, hired proxies, cyber footholds and disinformation, against attribution, warnings, arrests, repair and an ally |
 
-Each module's docstring in `src/nrr_topics/risks/` gives the register's
-reasonable worst case it follows, and what each action stands for.
+### Geopolitics
+
+| Key | Actions | What it covers |
+|---|---|---|
+| `cameo` | 65 | countries that demand, threaten, sanction, mobilize, strike, occupy, mediate, settle, aid and ally, and their people at home, after the [CAMEO](https://www.gdeltproject.org/data/lookups/CAMEO.eventcodes.txt) event codes |
+
+Its `dev` instance is set between six countries in the week of 25 to 31 December
+2020. How hostile each pair is, who talks, where the street is discontented and
+most trade ties were read from GDELT; alliances, borders, sanctions, economies,
+who is revisionist and many stakes are the topic's own editorial assumptions.
+What it tells is what the criteria admit, not a claim about these countries or a
+forecast. `three_capitals` is the same week cut to three; `restive_street` and
+`occupied_border` are set between invented countries.
+
+### Games
+
+From the prototypes of [Polyscene-Games](https://github.com/MFaisalZaki/Polyscene-Games)
+(branch `claude/engine-setup`, `prototypes/paper-walls-branches-concept`).
+
+| Key | Actions | What it covers |
+|---|---|---|
+| `paper_walls` | 41 | an archivist, an informer, a dissident and an officer in the last weeks of a one-party state |
+| `paper_walls_act1` | 66 | act one of the game: plan weeks 40 and 41, nine people around one ledger |
+
+The prototypes, and the original `cameo`, also have rules written for the ASP
+engine alone (laws, licences, unknowns, drifts and axes). The criteria language
+cannot state these. Where they matter, the game topics express them as
+preconditions, opening facts and happenings; `cameo` keeps its domain as it was.
+Each module's docstring says what was kept.
+
+Each module's docstring says what the topic follows (for a risk, the
+register's reasonable worst case) and what its actions stand for.
 
 ## Layout
 
 ```
 src/nrr_topics/
-  topic.py        RiskTopic (the domain builder) and Instance (one situation)
-  risks/          one module per risk: its domain, built with unified_planning
+  topic.py        Topic (a domain and its criteria), RiskTopic (built in Python),
+                  PddlTopic (read from PDDL), Instance (one situation)
+  risks/          one module per risk
+  games/          one module and one PDDL domain per game world
+  geopolitics/    the same for conflict between countries
   sources/        where instances come from
     __init__.py   InstanceSource, FileSource (the JSON files below)
     news.py       GdeltSource, GoogleNewsSource: the planned news sources (not built)
-  check.py        judged_scenarios: the judge's answer by brute force (small instances)
-instances/<topic>/dev.json   the hand-written development instances
-tests/            every topic through both backends
+  check.py        python -m nrr_topics.check: one topic through the judge and both backends
+instances/<topic>/  the instances; dev.json is the default one
+tests/            every instance of every topic through both backends
 ```
 
 ## Writing a domain
 
 A topic subclasses `RiskTopic`, names its happenings, and builds its domain
-in `build`:
+in `build` (shortened from `power_outage.py`):
 
 ```python
 class PowerOutage(RiskTopic):
@@ -65,7 +103,7 @@ class PowerOutage(RiskTopic):
         operator = self.type("operator")
         grid_up = self.fluent("grid_up")
         backup_on = self.fluent("backup_on", o=operator)
-        self.action("switch_to_backup", {"o": operator},
+        self.action("start_backup", {"o": operator},
                     pre=lambda o: [Not(grid_up()), Not(backup_on(o))],
                     eff=lambda o: [(backup_on(o), True)])
 ```
@@ -80,14 +118,32 @@ Rules that keep a domain readable by both backends and the judge:
   An action with no parameters has no actor, so it must be a happening.
 - **A happening must matter to an actor.** Some later actor action must read
   what it changed, or the judge refuses the telling.
-- **Keep it small.** Domains have boolean fluents and 7–9 action schemas, and
-  instances have a budget of 5. That keeps the brute-force check in
-  `check.py` to seconds.
+- **Every action must be told somewhere.** An action that appears in no
+  scenario of any instance is dead: `check` lists it.
+- **Keep it searchable.** The risks have 31–37 action schemas and at most
+  about 60 ground actions per instance, with a budget of 5 or 6. `cameo` has
+  about 430 with three countries, and takes minutes to check.
+
+`check` compares the asp backend with the judge at a small budget, so run it
+after every change. Without
+[polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3), which is not
+merged yet, the asp backend misses scenarios without a warning on some shapes.
+Avoid them only if you use a polyscene that lacks it:
+
+- a schema in `principals` that has no ground action in an instance, or whose
+  name ends in `_<digits>`: the instance tells nothing at all;
+- `Or` in an actor's precondition where only a false branch links to an
+  earlier action, and `Or` inside `Or`;
+- actions with more than four parameters;
+- `assign` on a number an actor has a preference on, and an increase or decrease
+  of one by a constant of the domain, as in `cameo`
+  (`(decrease (economy ?t) (heavy-toll))`), rather than by a literal number.
 
 ## Instances
 
 An instance is a JSON file of the topic's objects, opening facts and stakes.
-Facts and fluents are written as PDDL atoms.
+Facts and fluents are written as PDDL atoms, and a number as an equality:
+`"(= (breath marta) 3)"`. This one is cut down to show the shape:
 
 ```json
 {
@@ -109,9 +165,11 @@ criteria fields (polyscene's README, "The criteria file"). The topic adds
 `happenings` and `principals` from its domain. An instance whose names don't
 fit the domain is refused before any backend runs.
 
-**From the news, later.** The development instances are hand-written. A news
-source (`sources/news.py`) will fill the same fields from GDELT or Google
-News coverage:
+**From the news, later.** The instances are hand-written, but for the December
+2020 week of `cameo`: an earlier version of that topic read part of it from
+GDELT, and took the rest from hand-written tables. A news source
+(`sources/news.py`) will fill the same fields from GDELT or Google News
+coverage:
 - entities become typed objects;
 - reported events become opening facts;
 - `source` records the query and the articles each fact came from.
@@ -121,24 +179,61 @@ both sources currently raise `NotImplementedError`.
 
 ## Do the backends agree?
 
-On every development instance, the asp backend returns exactly the scenarios
-the judge finds by brute force, and the compiled backend returns one that the
-`polyscene-validator` accepts:
+```bash
+python -m nrr_topics.check flooding            # every instance of a topic
+python -m nrr_topics.check flooding dev        # one of them
+```
 
-| Topic | Scenarios (budget 5) | Judge by brute force | asp backend, all of them |
+For each instance, `check` compares the judge's brute force with both
+backends at budget 3 (2 for `paper_walls_act1` and `cameo dev`, see `BRUTE` in
+`check.py`; `--brute` sets another), has the judge pass the scenarios the asp
+backend tells at the full budget, and lists the actions told nowhere. The
+compiled backend is solved by
+[pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP),
+which gives one scenario per outcome, so outcomes are compared there.
+
+All instances pass. In no instance does the judge refuse a scenario the asp
+backend tells, and no topic has a dead action. Per instance, in alphabetical
+order:
+
+| Topic | Instances | Scenarios at budget 3, judge and asp alike | Outcomes at budget 3, judge and compiled alike |
 |---|---|---|---|
-| `power_outage` | 19 | 1.1 s | 0.1 s |
-| `water_supply` | 70 | 6.7 s | 0.1 s |
-| `flooding` | 64 | 5.7 s | 0.1 s |
-| `pandemic` | 32 | 2.9 s | 0.1 s |
-| `terrorism` | 14 | 0.2 s | 0.1 s |
-| `state_threats` | 38 | 1.4 s | 0.1 s |
+| `power_outage` | day_two, dev, last_region, tight_winter | 15, 4, 3, 17 | 6, 3, 1, 4 |
+| `water_supply` | dev, long_outage, tap_water_outbreak | 6, 19, 4 | 3, 4, 4 |
+| `flooding` | aftermath, dev, record_peak, rising_river | 22, 33, 22, 28 | 5, 4, 3, 4 |
+| `pandemic` | dev, exit_strategy, first_wave, new_variant | 4, 14, 16, 13 | 1, 3, 2, 5 |
+| `terrorism` | dev, night_of_attack, weeks_after | 2, 28, 41 | 2, 5, 11 |
+| `state_threats` | cable_standoff, dev, proxy_campaign | 9, 7, 14 | 4, 4, 5 |
+| `paper_walls` | arrest, dev, gate_night | 12, 21, 15 | 6, 5, 3 |
+| `paper_walls_act1` (budget 2) | dev, leaflets, review_week, seized_parcel | 1, 7, 2, 10 | timed out |
+| `cameo` (`dev` at budget 2) | dev, occupied_border, restive_street, three_capitals | 0, 36, 13, 9 | 0, 1, 2, 2 |
 
-`tests/test_topics.py` checks this for every topic.
+`paper_walls_act1` is too wide for the compiled backend: it finds nothing
+within the time limit, so only the asp backend is checked there.
+
+`cameo` takes about 13 minutes, 8 of them on `dev`: its 3,161 ground actions
+are brute-forced at budget 2, where the agreement is that nothing is told. With
+`--brute 3`, nine minutes more, the judge and asp find the same 11. The outcomes
+of its `occupied_border` and `restive_street` are those found with 400 seconds;
+within the 40 that `check` gives, the compiled backend may find only some of
+them, or none.
+
+At budget 4 the judge and asp agree on the three smaller instances too: 807
+scenarios on `occupied_border`, 173 on `restive_street` and 172 on
+`three_capitals`. This needs polyscene with #3 (not merged yet); without it asp
+misses 6, 9 and 10 of them, by the `Or` case above.
+
+`tests/test_topics.py` checks the same for every instance.
+
+polyscene's `benchmarks/` runs these instances on Slurm.
 
 ## Setup
 
 ```bash
-scripts/setup.sh        # venv with polyscene from ../main, then these topics
+scripts/setup.sh        # venv with polyscene from ../main (or POLYSCENE=<path>), then these topics
 venv/bin/python -m pytest
 ```
+
+The compiled backend's checks need pyBehaviourPlanningASP, a private
+repository: `scripts/setup.sh` installs it if it can, and without it they are
+skipped.

@@ -3,103 +3,104 @@
   "title": "river flood in a city centre and an estate",
   "source": {
     "kind": "hand-written",
-    "notes": "development instance, after NRR 2026 risk 53b"
+    "notes": "development instance, after NRR 2026 risk 53b: a high river on saturated ground, with the estate warned; the hospital is in the city centre"
   },
   "objects": {
-    "agency": [
-      "environment_agency",
-      "lrf"
-    ],
-    "operator": [
-      "dno"
-    ],
+    "agency": ["environment_agency"],
+    "police_force": ["police"],
+    "fire_service": ["fire_and_rescue"],
+    "council": ["city_council"],
+    "operator": ["dno"],
+    "hospital_trust": ["nhs_trust"],
+    "department": ["ministers"],
+    "insurer": ["insurers"],
     "area": [
       "city_centre",
       "riverside_estate"
     ]
   },
   "init": [
+    "(ground_saturated)",
+    "(river_high)",
+    "(alerted)",
+    "(warned riverside_estate)",
+    "(vulnerable_waiting riverside_estate)",
     "(power_on city_centre)",
-    "(power_on riverside_estate)"
+    "(phones_up city_centre)",
+    "(power_on riverside_estate)",
+    "(phones_up riverside_estate)",
+    "(hospital_open city_centre)",
+    "(barriers_in_store)",
+    "(crews_free)",
+    "(generators_free)"
   ],
   "actors": [
     "environment_agency",
-    "lrf",
-    "dno"
+    "police",
+    "fire_and_rescue",
+    "city_council",
+    "dno",
+    "nhs_trust",
+    "ministers",
+    "insurers"
   ],
   "preferences": [
-    [
-      "environment_agency",
-      "(flooded city_centre)",
-      false,
-      2
-    ],
-    [
-      "environment_agency",
-      "(flooded riverside_estate)",
-      false,
-      1
-    ],
-    [
-      "environment_agency",
-      "(warned city_centre)",
-      true,
-      1
-    ],
-    [
-      "environment_agency",
-      "(warned riverside_estate)",
-      true,
-      1
-    ],
-    [
-      "lrf",
-      "(evacuated riverside_estate)",
-      true,
-      2
-    ],
-    [
-      "lrf",
-      "(evacuated city_centre)",
-      true,
-      1
-    ],
-    [
-      "dno",
-      "(power_on city_centre)",
-      true,
-      1
-    ],
-    [
-      "dno",
-      "(power_on riverside_estate)",
-      true,
-      1
-    ],
-    [
-      "environment_agency",
-      "(defended city_centre)",
-      true,
-      1
-    ],
-    [
-      "environment_agency",
-      "(defended riverside_estate)",
-      true,
-      1
-    ]
+    ["environment_agency", "(river_record)", false, 1],
+    ["environment_agency", "(warned city_centre)", true, 1],
+    ["environment_agency", "(warned riverside_estate)", true, 1],
+    ["environment_agency", "(severe_warned city_centre)", true, 1],
+    ["environment_agency", "(severe_warned riverside_estate)", true, 1],
+    ["environment_agency", "(protected city_centre)", true, 1],
+    ["environment_agency", "(protected riverside_estate)", true, 1],
+    ["environment_agency", "(flooded city_centre)", false, 2],
+    ["environment_agency", "(flooded riverside_estate)", false, 2],
+    ["police", "(evacuated city_centre)", true, 2],
+    ["police", "(evacuated riverside_estate)", true, 2],
+    ["police", "(trapped city_centre)", false, 2],
+    ["police", "(trapped riverside_estate)", false, 2],
+    ["police", "(protected city_centre)", true, 1],
+    ["police", "(protected riverside_estate)", true, 1],
+    ["police", "(cordoned city_centre)", true, 1],
+    ["police", "(cordoned riverside_estate)", true, 1],
+    ["fire_and_rescue", "(trapped city_centre)", false, 2],
+    ["fire_and_rescue", "(trapped riverside_estate)", false, 2],
+    ["city_council", "(vulnerable_waiting city_centre)", false, 1],
+    ["city_council", "(vulnerable_waiting riverside_estate)", false, 1],
+    ["city_council", "(contaminated city_centre)", false, 2],
+    ["city_council", "(contaminated riverside_estate)", false, 2],
+    ["city_council", "(evacuated city_centre)", false, 2],
+    ["city_council", "(evacuated riverside_estate)", false, 2],
+    ["city_council", "(investigated city_centre)", true, 1],
+    ["city_council", "(investigated riverside_estate)", true, 1],
+    ["dno", "(power_on city_centre)", true, 2],
+    ["dno", "(power_on riverside_estate)", true, 2],
+    ["dno", "(substation_damaged city_centre)", false, 1],
+    ["dno", "(substation_damaged riverside_estate)", false, 1],
+    ["insurers", "(homes_wrecked city_centre)", false, 1],
+    ["insurers", "(homes_wrecked riverside_estate)", false, 1],
+    ["nhs_trust", "(patients_at_risk city_centre)", false, 2],
+    ["nhs_trust", "(hospital_open city_centre)", true, 1],
+    ["dno", "(generators_free)", true, 1],
+    ["ministers", "(council_overspent)", false, 1],
+    ["city_council", "(rest_centre_open)", true, 2],
+    ["city_council", "(council_overspent)", false, 1]
   ],
   "concerns": [
-    "(flooded city_centre)",
-    "(flooded riverside_estate)",
+    "(homes_wrecked city_centre)",
+    "(power_on city_centre)",
+    "(evacuated city_centre)",
+    "(homes_wrecked riverside_estate)",
     "(power_on riverside_estate)",
-    "(power_on city_centre)"
+    "(evacuated riverside_estate)",
+    "(hospital_open city_centre)"
   ],
   "conventional": {
-    "(flooded city_centre)": false,
-    "(flooded riverside_estate)": false,
+    "(homes_wrecked city_centre)": false,
+    "(power_on city_centre)": true,
+    "(evacuated city_centre)": false,
+    "(homes_wrecked riverside_estate)": false,
     "(power_on riverside_estate)": true,
-    "(power_on city_centre)": true
+    "(evacuated riverside_estate)": false
   },
   "budget": 5
 }

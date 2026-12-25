@@ -3,7 +3,7 @@
   "title": "undersea cable sabotage with a disinformation campaign",
   "source": {
     "kind": "hand-written",
-    "notes": "development instance, after NRR 2026 spotlight 2 and risk 10"
+    "notes": "development instance, after NRR 2026 spotlight 2 and risk 10; the cable's route is already surveyed"
   },
   "objects": {
     "state": [
@@ -12,33 +12,62 @@
     "government": [
       "uk_government"
     ],
+    "cyber_centre": [
+      "ncsc"
+    ],
+    "police": [
+      "ct_policing"
+    ],
+    "operator": [
+      "cable_operator",
+      "pipeline_operator"
+    ],
+    "ally": [
+      "nordic_ally"
+    ],
     "asset": [
       "undersea_cable",
       "gas_pipeline"
     ]
   },
   "init": [
+    "(offshore undersea_cable)",
+    "(offshore gas_pipeline)",
+    "(spare_route undersea_cable)",
+    "(spare_route gas_pipeline)",
+    "(owns cable_operator undersea_cable)",
+    "(owns pipeline_operator gas_pipeline)",
     "(asset_ok undersea_cable)",
     "(asset_ok gas_pipeline)",
-    "(services_ok)",
-    "(trust_high)"
+    "(service_up undersea_cable)",
+    "(service_up gas_pipeline)",
+    "(mapped undersea_cable)",
+    "(trust_high)",
+    "(ship_free)",
+    "(forces_free)",
+    "(channel_open hostile_state)"
   ],
   "actors": [
     "hostile_state",
-    "uk_government"
+    "uk_government",
+    "ncsc",
+    "ct_policing",
+    "cable_operator",
+    "pipeline_operator",
+    "nordic_ally"
   ],
   "preferences": [
     [
       "hostile_state",
-      "(services_ok)",
+      "(service_up undersea_cable)",
       false,
       2
     ],
     [
       "hostile_state",
-      "(trust_high)",
+      "(service_up gas_pipeline)",
       false,
-      1
+      2
     ],
     [
       "hostile_state",
@@ -53,16 +82,58 @@
       1
     ],
     [
+      "hostile_state",
+      "(trust_high)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(sanctioned hostile_state)",
+      false,
+      1
+    ],
+    [
+      "hostile_state",
+      "(proxies hostile_state)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(mapped gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "hostile_state",
+      "(foothold hostile_state gas_pipeline)",
+      true,
+      1
+    ],
+    [
       "uk_government",
-      "(services_ok)",
+      "(service_up undersea_cable)",
       true,
       2
     ],
     [
       "uk_government",
-      "(trust_high)",
+      "(service_up gas_pipeline)",
       true,
-      1
+      2
     ],
     [
       "uk_government",
@@ -73,6 +144,36 @@
     [
       "uk_government",
       "(asset_ok gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(guarded gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(trust_high)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(tension_high)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(attributed hostile_state)",
       true,
       1
     ],
@@ -81,15 +182,151 @@
       "(sanctioned hostile_state)",
       true,
       1
+    ],
+    [
+      "uk_government",
+      "(expelled hostile_state)",
+      true,
+      1
+    ],
+    [
+      "uk_government",
+      "(talks hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state undersea_cable)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(foothold hostile_state gas_pipeline)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(evidence hostile_state)",
+      true,
+      1
+    ],
+    [
+      "ct_policing",
+      "(proxies hostile_state)",
+      false,
+      2
+    ],
+    [
+      "ct_policing",
+      "(charged hostile_state)",
+      true,
+      2
+    ],
+    [
+      "cable_operator",
+      "(service_up undersea_cable)",
+      true,
+      3
+    ],
+    [
+      "cable_operator",
+      "(asset_ok undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "cable_operator",
+      "(hardened undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "cable_operator",
+      "(foothold hostile_state undersea_cable)",
+      false,
+      1
+    ],
+    [
+      "pipeline_operator",
+      "(service_up gas_pipeline)",
+      true,
+      3
+    ],
+    [
+      "pipeline_operator",
+      "(asset_ok gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "pipeline_operator",
+      "(hardened gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "pipeline_operator",
+      "(foothold hostile_state gas_pipeline)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(proxies hostile_state)",
+      false,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(tension_high)",
+      false,
+      2
+    ],
+    [
+      "nordic_ally",
+      "(attributed hostile_state)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(service_up undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(guarded undersea_cable)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(service_up gas_pipeline)",
+      true,
+      1
+    ],
+    [
+      "nordic_ally",
+      "(guarded gas_pipeline)",
+      true,
+      1
     ]
   ],
   "concerns": [
-    "(services_ok)",
-    "(trust_high)"
+    "(service_up undersea_cable)",
+    "(service_up gas_pipeline)",
+    "(trust_high)",
+    "(channel_open hostile_state)"
   ],
   "conventional": {
-    "(services_ok)": true,
-    "(trust_high)": true
+    "(service_up undersea_cable)": true,
+    "(service_up gas_pipeline)": true,
+    "(trust_high)": true,
+    "(channel_open hostile_state)": true
   },
   "budget": 5
 }

@@ -1,0 +1,69 @@
+{
+  "topic": "cameo",
+  "title": "the week of 25 December 2020, cut to Iran, Israel and the United States",
+  "source": {
+    "kind": "gdelt",
+    "week": "2020-12-25 to 2020-12-31",
+    "notes": "polyscene, tests/fixtures/cameo (problem.pddl and criteria.json, extracted from the board of the paper's conflict study). From GDELT, by the topic's old grounder: the rungs, talks, discontent, the trade ties but China's with Russia and the United States, and most stakes in trade ties (pairs with few events were read over four weeks). The topic's editorial assumptions: those two ties, alliances, borders, sanctions, major powers, strike reach, revisionists, economies, and every other stake. Not claims about these countries, nor forecasts. Cut from dev.json: every fact and stake that names no other country"
+  },
+  "objects": {
+    "country": ["iran", "israel", "united-states"],
+    "group": ["iran-pop", "israel-pop", "united-states-pop"]
+  },
+  "init": [
+    "(allied israel united-states)",
+    "(allied united-states israel)",
+    "(discontent iran-pop iran)",
+    "(discontent israel-pop israel)",
+    "(discontent united-states-pop united-states)",
+    "(hostile iran israel)",
+    "(hostile iran united-states)",
+    "(hostile israel iran)",
+    "(hostile united-states iran)",
+    "(major-power united-states)",
+    "(neutral israel united-states)",
+    "(neutral united-states israel)",
+    "(partners israel united-states)",
+    "(partners united-states israel)",
+    "(population-of iran-pop iran)",
+    "(population-of israel-pop israel)",
+    "(population-of united-states-pop united-states)",
+    "(revisionist iran)",
+    "(sanctions united-states iran)",
+    "(strike-reach iran)",
+    "(strike-reach israel)",
+    "(strike-reach united-states)",
+    "(talks iran united-states)",
+    "(talks united-states iran)",
+    "(= (economy iran) 5)",
+    "(= (economy israel) 5)",
+    "(= (economy united-states) 10)"
+  ],
+  "actors": ["iran", "israel", "united-states", "iran-pop", "israel-pop", "united-states-pop"],
+  "preferences": [
+    ["iran", "(sanctions united-states iran)", false, 15],
+    ["israel", "(partners israel united-states)", true, 10],
+    ["united-states", "(partners israel united-states)", true, 10],
+    ["united-states", "(reformed iran)", true, 10]
+  ],
+  "concerns": [
+    "(partners iran israel)",
+    "(partners iran united-states)",
+    "(partners israel iran)",
+    "(partners israel united-states)",
+    "(partners united-states iran)",
+    "(partners united-states israel)",
+    "(economy iran)",
+    "(economy israel)",
+    "(economy united-states)"
+  ],
+  "conventional": {
+    "(in-conflict iran israel)": false,
+    "(in-conflict iran united-states)": false,
+    "(in-conflict israel iran)": false,
+    "(in-conflict israel united-states)": false,
+    "(in-conflict united-states iran)": false,
+    "(in-conflict united-states israel)": false
+  },
+  "budget": 5
+}

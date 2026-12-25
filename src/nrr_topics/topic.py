@@ -1,11 +1,13 @@
 """
-A topic: one risk of the National Risk Register, as a scenario planning
-problem for polyscene.
+A topic: one world, as a scenario planning problem for polyscene. A
+`RiskTopic` is a risk of the National Risk Register, its domain built with the
+unified_planning API; a `PddlTopic` reads its domain from a PDDL file.
 
 A topic has two halves:
 
     domain      what CAN happen: types, fluents and actions, built with the
-                unified_planning API. Fixed per risk. It also says which
+                unified_planning API or read from PDDL. Fixed per topic. It
+                also says which
                 action schemas are happenings (the world's own moves, which
                 no actor performs).
     instance    what IS the case: the objects, the opening facts and the
@@ -21,12 +23,17 @@ takes: a unified_planning `Problem` and its `Criteria`.
 import json
 import re
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from polyscene.criteria import Criteria
 from unified_planning.exceptions import UPUsageError
+from unified_planning.io import PDDLReader
 from unified_planning.model import Fluent, FNode, InstantaneousAction, Object, Problem
 from unified_planning.shortcuts import BoolType, UserType
+
+NUMERIC_FACT = re.compile(r"\(\s*=\s*(\([^()]*\))\s*(-?\d+(?:\.\d+)?)\s*\)")
+"""A numeric opening fact, ``(= (breath marta) 3)``."""
 
 Effect = Union[Tuple[FNode, bool], Tuple[FNode, bool, FNode]]
 """A fluent expression and its new value, and optionally the condition under
@@ -45,7 +52,8 @@ class Instance:
 
     :param topic: The key of the topic this instance is for.
     :param objects: Per type of the domain, the names of its objects.
-    :param init: The facts true at the start; every other boolean is false.
+    :param init: The facts true at the start; every other boolean is false. A
+        numeric fluent starts at zero, or at what ``"(= (breath marta) 3)"`` says.
     :param actors: The objects that act for themselves.
     :param preferences: Rows ``[actor, fluent, value, weight]`` (see
         `polyscene.criteria.Criteria`).
@@ -82,7 +90,7 @@ class Instance:
             return cls.from_dict(json.load(f))
 
 
-class RiskTopic:
+class Topic:
     """
     The base of every topic. A subclass sets the class attributes and builds
     its domain in `build`, with the helpers `fluent` and `action`.
@@ -90,9 +98,7 @@ class RiskTopic:
 
     #: the topic's key, as instances name it
     key: str = ""
-    #: the risk's number in the National Risk Register 2026
-    nrr: str = ""
-    #: the risk's name in the register
+    #: the topic's name; for a risk, its name in the register
     title: str = ""
     #: the action schemas no actor performs
     happenings: Tuple[str, ...] = ()
@@ -169,7 +175,12 @@ class RiskTopic:
             for name in names:
                 problem.add_object(Object(name, self.types[type_name]))
         for fact in instance.init:
-            problem.set_initial_value(self.atom(problem, fact), True)
+            numeric = NUMERIC_FACT.fullmatch(fact.strip())
+            if numeric:
+                atom, value = self.atom(problem, numeric[1]), Fraction(numeric[2])
+            else:
+                atom, value = self.atom(problem, fact), True
+            problem.set_initial_value(atom, value)
         criteria = Criteria(
             actors=tuple(instance.actors),
             happenings=self.happenings,
@@ -191,3 +202,29 @@ class RiskTopic:
         if missing:
             raise UPUsageError(f"{text!r}: no objects {missing}")
         return problem.fluent(name)(*[problem.object(a) for a in args])
+
+
+class RiskTopic(Topic):
+    """A risk of the National Risk Register 2026."""
+
+    #: the risk's number in the register
+    nrr: str = ""
+
+
+class PddlTopic(Topic):
+    """A topic whose domain is a PDDL file. The file is the domain: the class
+    only adds what PDDL has no word for, the happenings and the principals."""
+
+    #: the path of the PDDL domain file
+    path: str = ""
+
+    def domain(self) -> Problem:
+        problem = PDDLReader().parse_problem(self.path)
+        assert isinstance(problem, Problem)
+        self._problem = problem
+        self.types = {t.name: t for t in problem.user_types}
+        for fluent in problem.fluents:
+            default = False if fluent.type.is_bool_type() else 0
+            em = problem.environment.expression_manager
+            (problem.fluents_defaults[fluent],) = em.auto_promote(default)
+        return problem

@@ -1,0 +1,103 @@
+{
+  "topic": "flooding",
+  "title": "high river on soaked ground, and nobody has been alerted",
+  "source": {
+    "kind": "hand-written",
+    "notes": "the preparedness phase, before any alert or warning, in the two areas that aftermath finds flooded; the hospital is in mill_lane"
+  },
+  "objects": {
+    "agency": ["environment_agency"],
+    "police_force": ["police"],
+    "fire_service": ["fire_and_rescue"],
+    "council": ["city_council"],
+    "operator": ["dno"],
+    "hospital_trust": ["nhs_trust"],
+    "department": ["ministers"],
+    "insurer": ["insurers"],
+    "area": [
+      "old_town",
+      "mill_lane"
+    ]
+  },
+  "init": [
+    "(ground_saturated)",
+    "(river_high)",
+    "(power_on old_town)",
+    "(phones_up old_town)",
+    "(power_on mill_lane)",
+    "(phones_up mill_lane)",
+    "(hospital_open mill_lane)",
+    "(barriers_in_store)",
+    "(crews_free)",
+    "(generators_free)"
+  ],
+  "actors": [
+    "environment_agency",
+    "police",
+    "fire_and_rescue",
+    "city_council",
+    "dno",
+    "nhs_trust",
+    "ministers",
+    "insurers"
+  ],
+  "preferences": [
+    ["environment_agency", "(river_record)", false, 1],
+    ["environment_agency", "(warned old_town)", true, 1],
+    ["environment_agency", "(warned mill_lane)", true, 1],
+    ["environment_agency", "(severe_warned old_town)", true, 1],
+    ["environment_agency", "(severe_warned mill_lane)", true, 1],
+    ["environment_agency", "(protected old_town)", true, 1],
+    ["environment_agency", "(protected mill_lane)", true, 1],
+    ["environment_agency", "(flooded old_town)", false, 2],
+    ["environment_agency", "(flooded mill_lane)", false, 2],
+    ["police", "(evacuated old_town)", true, 2],
+    ["police", "(evacuated mill_lane)", true, 2],
+    ["police", "(trapped old_town)", false, 2],
+    ["police", "(trapped mill_lane)", false, 2],
+    ["police", "(protected old_town)", true, 1],
+    ["police", "(protected mill_lane)", true, 1],
+    ["police", "(cordoned old_town)", true, 1],
+    ["police", "(cordoned mill_lane)", true, 1],
+    ["fire_and_rescue", "(trapped old_town)", false, 2],
+    ["fire_and_rescue", "(trapped mill_lane)", false, 2],
+    ["city_council", "(vulnerable_waiting old_town)", false, 1],
+    ["city_council", "(vulnerable_waiting mill_lane)", false, 1],
+    ["city_council", "(contaminated old_town)", false, 2],
+    ["city_council", "(contaminated mill_lane)", false, 2],
+    ["city_council", "(evacuated old_town)", false, 2],
+    ["city_council", "(evacuated mill_lane)", false, 2],
+    ["city_council", "(investigated old_town)", true, 1],
+    ["city_council", "(investigated mill_lane)", true, 1],
+    ["dno", "(power_on old_town)", true, 2],
+    ["dno", "(power_on mill_lane)", true, 2],
+    ["dno", "(substation_damaged old_town)", false, 1],
+    ["dno", "(substation_damaged mill_lane)", false, 1],
+    ["insurers", "(homes_wrecked old_town)", false, 1],
+    ["insurers", "(homes_wrecked mill_lane)", false, 1],
+    ["nhs_trust", "(patients_at_risk mill_lane)", false, 2],
+    ["nhs_trust", "(hospital_open mill_lane)", true, 1],
+    ["dno", "(generators_free)", true, 1],
+    ["ministers", "(council_overspent)", false, 1],
+    ["city_council", "(rest_centre_open)", true, 2],
+    ["city_council", "(council_overspent)", false, 1]
+  ],
+  "concerns": [
+    "(homes_wrecked old_town)",
+    "(power_on old_town)",
+    "(evacuated old_town)",
+    "(homes_wrecked mill_lane)",
+    "(power_on mill_lane)",
+    "(evacuated mill_lane)",
+    "(hospital_open mill_lane)"
+  ],
+  "conventional": {
+    "(homes_wrecked old_town)": false,
+    "(power_on old_town)": true,
+    "(evacuated old_town)": false,
+    "(homes_wrecked mill_lane)": false,
+    "(power_on mill_lane)": true,
+    "(evacuated mill_lane)": false
+  },
+  "budget": 5
+}

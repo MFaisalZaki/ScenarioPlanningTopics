@@ -1,0 +1,261 @@
+{
+  "topic": "water_supply",
+  "title": "a parasite in one supply zone, before anyone knows",
+  "source": {
+    "kind": "hand-written",
+    "notes": "a contaminated zone as in the 2024 Brixham cryptosporidium outbreak, for which the DWI prosecuted the company (section 70, Water Industry Act 1991; fined June 2026); Ofwat's part follows its powers, not that case"
+  },
+  "objects": {
+    "company": [
+      "water_co"
+    ],
+    "health_agency": [
+      "ukhsa"
+    ],
+    "inspectorate": [
+      "dwi"
+    ],
+    "economic_regulator": [
+      "ofwat"
+    ],
+    "site_operator": [
+      "school_trust"
+    ],
+    "zone": [
+      "harbour",
+      "old_town"
+    ],
+    "site": [
+      "school"
+    ]
+  },
+  "init": [
+    "(linked harbour old_town)",
+    "(in_zone school harbour)",
+    "(operates school_trust school)",
+    "(treatment_ok)",
+    "(controls_ok)",
+    "(wastewater_ok)",
+    "(crews_free)",
+    "(tankers_free)",
+    "(bottled_stock)",
+    "(trust)",
+    "(hardened)",
+    "(supply_ok harbour)",
+    "(supply_ok old_town)",
+    "(safe old_town)",
+    "(tested old_town)",
+    "(exposed harbour)",
+    "(site_open school)"
+  ],
+  "actors": [
+    "water_co",
+    "ukhsa",
+    "dwi",
+    "ofwat",
+    "school_trust"
+  ],
+  "preferences": [
+    [
+      "water_co",
+      "(treatment_ok)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(controls_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(wastewater_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(foothold)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(hardened)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(trust)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok harbour)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe harbour)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(exposed harbour)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water harbour)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice harbour)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(do_not_use harbour)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed harbour)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok old_town)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe old_town)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(exposed old_town)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water old_town)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice old_town)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(do_not_use old_town)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed old_town)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(site_dry school)",
+      false,
+      2
+    ],
+    [
+      "ukhsa",
+      "(exposed harbour)",
+      false,
+      3
+    ],
+    [
+      "ukhsa",
+      "(exposed old_town)",
+      false,
+      3
+    ],
+    [
+      "ukhsa",
+      "(ill harbour)",
+      false,
+      2
+    ],
+    [
+      "ukhsa",
+      "(ill old_town)",
+      false,
+      2
+    ],
+    [
+      "dwi",
+      "(prosecuted)",
+      true,
+      2
+    ],
+    [
+      "ofwat",
+      "(enforcement)",
+      true,
+      1
+    ],
+    [
+      "ofwat",
+      "(owed harbour)",
+      false,
+      2
+    ],
+    [
+      "ofwat",
+      "(owed old_town)",
+      false,
+      2
+    ],
+    [
+      "school_trust",
+      "(site_dry school)",
+      false,
+      2
+    ],
+    [
+      "school_trust",
+      "(site_open school)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(ill harbour)",
+    "(ill old_town)",
+    "(safe harbour)",
+    "(trust)",
+    "(site_open school)"
+  ],
+  "conventional": {
+    "(ill harbour)": false,
+    "(boil_notice harbour)": false,
+    "(trust)": true,
+    "(supply_ok old_town)": true,
+    "(site_open school)": true
+  },
+  "budget": 6
+}
