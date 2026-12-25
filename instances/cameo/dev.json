@@ -4,11 +4,12 @@
   "source": {
     "kind": "gdelt",
     "week": "2020-12-25 to 2020-12-31",
-    "notes": "polyscene, tests/fixtures/cameo (problem.pddl and criteria.json, extracted from the board of the paper's conflict study). From GDELT, by the topic's old grounder: the rungs, talks, discontent, the trade ties but China's with Russia and the United States, and most stakes in trade ties (pairs with few events were read over four weeks). The topic's editorial assumptions: those two ties, alliances, borders, sanctions, major powers, strike reach, revisionists, economies, and every other stake. Not claims about these countries, nor forecasts"
+    "notes": "polyscene, tests/fixtures/cameo (problem.pddl and criteria.json, extracted from the board of the paper's conflict study). From GDELT, by the topic's old grounder: the rungs, talks, discontent, the trade ties but China's with Russia and the United States, and most stakes in trade ties (pairs with few events were read over four weeks). The topic's editorial assumptions: those two ties, alliances, borders, sanctions, major powers, strike reach, revisionists, economies, and every other stake. Not claims about these countries, nor forecasts. Added since, by hand: the Security Council and who sits on it for good; that Iran's nuclear programme is disputed and that the IAEA inspects it, both on public record; that Iran is not `enriching`, which means here a step well beyond its level of late 2020, already over the limits of the 2015 deal (IAEA, GOV/2020/51: 2,442.9 kg against 202.8, up to 4.5% against 3.67%), editorial; the stakes of the Council, Israel and the United States against such a step, editorial; and that the sanctions of the United States on Iran are expected to stay"
   },
   "objects": {
     "country": ["china", "iran", "israel", "russia", "ukraine", "united-states"],
-    "group": ["china-pop", "iran-pop", "israel-pop", "russia-pop", "ukraine-pop", "united-states-pop"]
+    "group": ["china-pop", "iran-pop", "israel-pop", "russia-pop", "ukraine-pop", "united-states-pop"],
+    "body": ["un-security-council"]
   },
   "init": [
     "(adjacent china russia)",
@@ -30,6 +31,7 @@
     "(major-power china)",
     "(major-power russia)",
     "(major-power united-states)",
+    "(inspected iran)",
     "(neutral china iran)",
     "(neutral china israel)",
     "(neutral china russia)",
@@ -46,6 +48,7 @@
     "(neutral ukraine united-states)",
     "(neutral united-states israel)",
     "(neutral united-states ukraine)",
+    "(nuclear-programme iran)",
     "(partners china iran)",
     "(partners china israel)",
     "(partners china russia)",
@@ -64,6 +67,9 @@
     "(partners united-states china)",
     "(partners united-states israel)",
     "(partners united-states ukraine)",
+    "(permanent-member china)",
+    "(permanent-member russia)",
+    "(permanent-member united-states)",
     "(population-of china-pop china)",
     "(population-of iran-pop iran)",
     "(population-of israel-pop israel)",
@@ -104,9 +110,10 @@
     "(= (economy israel) 5)",
     "(= (economy russia) 7)",
     "(= (economy ukraine) 3)",
-    "(= (economy united-states) 10)"
+    "(= (economy united-states) 10)",
+    "(council un-security-council)"
   ],
-  "actors": ["china", "iran", "israel", "russia", "ukraine", "united-states", "china-pop", "iran-pop", "israel-pop", "russia-pop", "ukraine-pop", "united-states-pop"],
+  "actors": ["china", "iran", "israel", "russia", "ukraine", "united-states", "china-pop", "iran-pop", "israel-pop", "russia-pop", "ukraine-pop", "united-states-pop", "un-security-council"],
   "preferences": [
     ["china", "(partners china iran)", true, 10],
     ["china", "(partners china russia)", true, 10],
@@ -123,7 +130,10 @@
     ["united-states", "(partners china united-states)", true, 10],
     ["united-states", "(partners israel united-states)", true, 10],
     ["united-states", "(partners ukraine united-states)", true, 10],
-    ["united-states", "(reformed iran)", true, 10]
+    ["united-states", "(reformed iran)", true, 10],
+    ["israel", "(enriching iran)", false, 10],
+    ["united-states", "(enriching iran)", false, 10],
+    ["un-security-council", "(enriching iran)", false, 5]
   ],
   "concerns": [
     "(partners china iran)",
@@ -161,7 +171,9 @@
     "(economy israel)",
     "(economy russia)",
     "(economy ukraine)",
-    "(economy united-states)"
+    "(economy united-states)",
+    "(enriching iran)",
+    "(sanctions united-states iran)"
   ],
   "conventional": {
     "(in-conflict china iran)": false,
@@ -193,7 +205,8 @@
     "(in-conflict united-states iran)": false,
     "(in-conflict united-states israel)": false,
     "(in-conflict united-states russia)": false,
-    "(in-conflict united-states ukraine)": false
+    "(in-conflict united-states ukraine)": false,
+    "(sanctions united-states iran)": true
   },
   "budget": 5
 }

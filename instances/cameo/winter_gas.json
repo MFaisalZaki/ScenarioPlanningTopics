@@ -1,0 +1,81 @@
+{
+  "topic": "cameo",
+  "title": "Borel, an ally of Aterra that heats with its gas, turns to Cyra",
+  "source": {
+    "kind": "invented",
+    "notes": "Aterra, Borel and Cyra, the topic's invented countries, before their war: allies on paper, in a quarrel fought with gas, militias, networks and prisoners. All of it by hand"
+  },
+  "objects": {
+    "country": ["aterra", "borel", "cyra"],
+    "group": ["aterra-pop", "borel-pop", "cyra-pop"]
+  },
+  "init": [
+    "(tense aterra borel)",
+    "(tense borel aterra)",
+    "(neutral aterra cyra)",
+    "(neutral cyra aterra)",
+    "(neutral borel cyra)",
+    "(neutral cyra borel)",
+    "(partners aterra borel)",
+    "(partners borel aterra)",
+    "(partners aterra cyra)",
+    "(partners cyra aterra)",
+    "(partners borel cyra)",
+    "(partners cyra borel)",
+    "(talks aterra borel)",
+    "(talks borel aterra)",
+    "(allied aterra borel)",
+    "(allied borel aterra)",
+    "(dependent borel aterra)",
+    "(adjacent aterra borel)",
+    "(adjacent borel aterra)",
+    "(adjacent cyra borel)",
+    "(adjacent borel cyra)",
+    "(major-power aterra)",
+    "(major-power cyra)",
+    "(revisionist aterra)",
+    "(population-of aterra-pop aterra)",
+    "(population-of borel-pop borel)",
+    "(population-of cyra-pop cyra)",
+    "(= (economy aterra) 6)",
+    "(= (economy borel) 4)",
+    "(= (economy cyra) 8)"
+  ],
+  "actors": ["aterra", "borel", "cyra", "aterra-pop", "borel-pop", "cyra-pop"],
+  "preferences": [
+    ["aterra", "(allied borel cyra)", false, 4],
+    ["aterra", "(partners borel cyra)", false, 1],
+    ["aterra", "(dependent borel aterra)", true, 3],
+    ["aterra", "(economy aterra)", "up", 1],
+    ["aterra", "(economy borel)", "down", 2],
+    ["borel", "(energy-cut aterra borel)", false, 3],
+    ["borel", "(detained aterra borel)", false, 3],
+    ["borel", "(proxies aterra borel)", false, 4],
+    ["borel", "(dependent borel aterra)", false, 3],
+    ["borel", "(economy borel)", "up", 1],
+    ["cyra", "(partners borel cyra)", true, 3],
+    ["cyra", "(economy cyra)", "up", 1],
+    ["borel-pop", "(discontent borel-pop borel)", false, 2],
+    ["borel-pop", "(energy-cut aterra borel)", false, 2]
+  ],
+  "concerns": [
+    "(dependent borel aterra)",
+    "(energy-cut aterra borel)",
+    "(proxies aterra borel)",
+    "(detained aterra borel)",
+    "(partners aterra borel)",
+    "(partners borel cyra)",
+    "(economy aterra)",
+    "(economy borel)",
+    "(economy cyra)"
+  ],
+  "conventional": {
+    "(energy-cut aterra borel)": false,
+    "(dependent borel aterra)": true,
+    "(proxies aterra borel)": false,
+    "(detained aterra borel)": false,
+    "(hostile aterra borel)": false,
+    "(in-conflict aterra borel)": false
+  },
+  "budget": 5
+}

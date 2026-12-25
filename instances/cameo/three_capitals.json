@@ -4,11 +4,12 @@
   "source": {
     "kind": "gdelt",
     "week": "2020-12-25 to 2020-12-31",
-    "notes": "polyscene, tests/fixtures/cameo (problem.pddl and criteria.json, extracted from the board of the paper's conflict study). From GDELT, by the topic's old grounder: the rungs, talks, discontent, the trade ties but China's with Russia and the United States, and most stakes in trade ties (pairs with few events were read over four weeks). The topic's editorial assumptions: those two ties, alliances, borders, sanctions, major powers, strike reach, revisionists, economies, and every other stake. Not claims about these countries, nor forecasts. Cut from dev.json: every fact and stake that names no other country"
+    "notes": "polyscene, tests/fixtures/cameo (problem.pddl and criteria.json, extracted from the board of the paper's conflict study). From GDELT, by the topic's old grounder: the rungs, talks, discontent, the trade ties but China's with Russia and the United States, and most stakes in trade ties (pairs with few events were read over four weeks). The topic's editorial assumptions: those two ties, alliances, borders, sanctions, major powers, strike reach, revisionists, economies, and every other stake. Not claims about these countries, nor forecasts. Cut from dev.json: every fact and stake that names no other country. Added since, by hand: the Security Council and who sits on it for good; that Iran's nuclear programme is disputed and that the IAEA inspects it, both on public record; that Iran is not `enriching`, which means here a step well beyond its level of late 2020, already over the limits of the 2015 deal (IAEA, GOV/2020/51: 2,442.9 kg against 202.8, up to 4.5% against 3.67%), editorial; the stakes of the Council, Israel and the United States against such a step, editorial; and that the sanctions of the United States on Iran are expected to stay"
   },
   "objects": {
     "country": ["iran", "israel", "united-states"],
-    "group": ["iran-pop", "israel-pop", "united-states-pop"]
+    "group": ["iran-pop", "israel-pop", "united-states-pop"],
+    "body": ["un-security-council"]
   },
   "init": [
     "(allied israel united-states)",
@@ -21,10 +22,13 @@
     "(hostile israel iran)",
     "(hostile united-states iran)",
     "(major-power united-states)",
+    "(inspected iran)",
     "(neutral israel united-states)",
     "(neutral united-states israel)",
+    "(nuclear-programme iran)",
     "(partners israel united-states)",
     "(partners united-states israel)",
+    "(permanent-member united-states)",
     "(population-of iran-pop iran)",
     "(population-of israel-pop israel)",
     "(population-of united-states-pop united-states)",
@@ -37,14 +41,18 @@
     "(talks united-states iran)",
     "(= (economy iran) 5)",
     "(= (economy israel) 5)",
-    "(= (economy united-states) 10)"
+    "(= (economy united-states) 10)",
+    "(council un-security-council)"
   ],
-  "actors": ["iran", "israel", "united-states", "iran-pop", "israel-pop", "united-states-pop"],
+  "actors": ["iran", "israel", "united-states", "iran-pop", "israel-pop", "united-states-pop", "un-security-council"],
   "preferences": [
     ["iran", "(sanctions united-states iran)", false, 15],
     ["israel", "(partners israel united-states)", true, 10],
     ["united-states", "(partners israel united-states)", true, 10],
-    ["united-states", "(reformed iran)", true, 10]
+    ["united-states", "(reformed iran)", true, 10],
+    ["israel", "(enriching iran)", false, 10],
+    ["united-states", "(enriching iran)", false, 10],
+    ["un-security-council", "(enriching iran)", false, 5]
   ],
   "concerns": [
     "(partners iran israel)",
@@ -55,7 +63,9 @@
     "(partners united-states israel)",
     "(economy iran)",
     "(economy israel)",
-    "(economy united-states)"
+    "(economy united-states)",
+    "(enriching iran)",
+    "(sanctions united-states iran)"
   ],
   "conventional": {
     "(in-conflict iran israel)": false,
@@ -63,7 +73,8 @@
     "(in-conflict israel iran)": false,
     "(in-conflict israel united-states)": false,
     "(in-conflict united-states iran)": false,
-    "(in-conflict united-states israel)": false
+    "(in-conflict united-states israel)": false,
+    "(sanctions united-states iran)": true
   },
   "budget": 5
 }

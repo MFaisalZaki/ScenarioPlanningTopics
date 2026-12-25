@@ -43,15 +43,21 @@ non-malicious risks and 2 years for malicious ones.
 
 | Key | Actions | What it covers |
 |---|---|---|
-| `cameo` | 65 | countries that demand, threaten, sanction, mobilize, strike, occupy, mediate, settle, aid and ally, and their people at home, after the [CAMEO](https://www.gdeltproject.org/data/lookups/CAMEO.eventcodes.txt) event codes |
+| `cameo` | 100 | countries that demand, threaten, sanction, mobilize, strike, blockade, occupy, mediate, settle, aid and ally, and what goes on below the threshold of war (cyber attacks, militias, detained citizens, gas cut off, a nuclear programme); their people at home, in revolt and in flight; the Security Council, a court and a relief agency; after the [CAMEO](https://www.gdeltproject.org/data/lookups/CAMEO.eventcodes.txt) event codes |
 
 Its `dev` instance is set between six countries in the week of 25 to 31 December
 2020. How hostile each pair is, who talks, where the street is discontented and
 most trade ties were read from GDELT; alliances, borders, sanctions, economies,
 who is revisionist and many stakes are the topic's own editorial assumptions.
+The Security Council, its permanent members, and Iran's disputed and inspected
+nuclear programme are from the public record, and the stakes in them editorial. So
+is its opening as not `enriching`, which here means a step well beyond the level of
+late 2020, itself over the limits of the 2015 deal.
 What it tells is what the criteria admit, not a claim about these countries or a
-forecast. `three_capitals` is the same week cut to three; `restive_street` and
-`occupied_border` are set between invented countries.
+forecast. `three_capitals` is the same week cut to three. The other five are set
+between invented countries, along one conflict: `winter_gas` and
+`restive_street` before the war, `allied_war` and `occupied_border` in it, and
+`uneasy_truce` after it.
 
 ### Games
 
@@ -65,8 +71,8 @@ From the prototypes of [Polyscene-Games](https://github.com/MFaisalZaki/Polyscen
 
 The prototypes, and the original `cameo`, also have rules written for the ASP
 engine alone (laws, licences, unknowns, drifts and axes). The criteria language
-cannot state these. Where they matter, the game topics express them as
-preconditions, opening facts and happenings; `cameo` keeps its domain as it was.
+cannot state these. Where they matter, the topics express them as preconditions,
+opening facts and happenings.
 Each module's docstring says what was kept.
 
 Each module's docstring says what the topic follows (for a risk, the
@@ -122,7 +128,7 @@ Rules that keep a domain readable by both backends and the judge:
   scenario of any instance is dead: `check` lists it.
 - **Keep it searchable.** The risks have 31–37 action schemas and at most
   about 60 ground actions per instance, with a budget of 5 or 6. `cameo` has
-  about 430 with three countries, and takes minutes to check.
+  about 600 with three countries, and takes minutes to check.
 
 `check` compares the asp backend with the judge at a small budget, so run it
 after every change. Without
@@ -206,22 +212,20 @@ order:
 | `state_threats` | cable_standoff, dev, proxy_campaign | 9, 7, 14 | 4, 4, 5 |
 | `paper_walls` | arrest, dev, gate_night | 12, 21, 15 | 6, 5, 3 |
 | `paper_walls_act1` (budget 2) | dev, leaflets, review_week, seized_parcel | 1, 7, 2, 10 | timed out |
-| `cameo` (`dev` at budget 2) | dev, occupied_border, restive_street, three_capitals | 0, 36, 13, 9 | 0, 1, 2, 2 |
+| `cameo` (`dev` at budget 2) | allied_war, dev, occupied_border, restive_street, three_capitals, uneasy_truce, winter_gas | 70, 1, 51, 14, 31, 156, 438 | 4, 1, 1, 3, 3, 9, 11 (see below) |
 
 `paper_walls_act1` is too wide for the compiled backend: it finds nothing
 within the time limit, so only the asp backend is checked there.
 
-`cameo` takes about 13 minutes, 8 of them on `dev`: its 3,161 ground actions
-are brute-forced at budget 2, where the agreement is that nothing is told. With
-`--brute 3`, nine minutes more, the judge and asp find the same 11. The outcomes
-of its `occupied_border` and `restive_street` are those found with 400 seconds;
-within the 40 that `check` gives, the compiled backend may find only some of
-them, or none.
+`cameo` takes about 28 minutes on a 4-core machine, 10 of them on `dev`, whose
+4,142 ground actions are brute-forced at budget 2. The outcomes above are the
+judge's. Within the 40 seconds that `check` gives it, the compiled backend finds
+few of them or none, but no wrong one; given up to ten minutes it finds all of
+them on each of the six small instances. `dev` was not tried for longer.
 
-At budget 4 the judge and asp agree on the three smaller instances too: 807
-scenarios on `occupied_border`, 173 on `restive_street` and 172 on
-`three_capitals`. This needs polyscene with #3 (not merged yet); without it asp
-misses 6, 9 and 10 of them, by the `Or` case above.
+At budget 4 the judge and asp agree on the two instances tried: 849 scenarios on
+`occupied_border` and 617 on `three_capitals`. All of this needs polyscene with
+#3 (not merged yet).
 
 `tests/test_topics.py` checks the same for every instance.
 
