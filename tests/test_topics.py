@@ -100,7 +100,7 @@ def test_numeric_opening_facts():
 
 def test_a_country_of_cameo_opens_on_one_rung_with_every_other():
     rungs = ("neutral", "tense", "hostile", "in-conflict")
-    both_ways = (*rungs, "partners", "talks", "allied")
+    both_ways = (*rungs, "partners", "talks", "allied", "truce", "detente")
     for name in FileSource().names("cameo"):
         instance = FileSource().instance("cameo", name)
         problem, _ = TOPICS["cameo"]().problem(instance)
@@ -122,6 +122,121 @@ def test_cameos_constants_have_a_value():
     assert set(constants) == set(DOCTRINE)
     for name, value in DOCTRINE.items():
         assert problem.initial_value(constants[name]).constant_value() == value
+
+
+@lru_cache(maxsize=None)
+def cameo_judge(name, add=(), drop=()):
+    """A judge of the cameo instance `name`, with some opening facts changed."""
+    instance = FileSource().instance("cameo", name)
+    assert set(drop) <= set(instance.init)
+    init = [fact for fact in instance.init if fact not in drop] + list(add)
+    return Judge(*TOPICS["cameo"]().problem(replace(instance, init=init)))
+
+
+def physics_break(name, *steps, add=(), drop=()):
+    """Where a telling of the cameo instance `name` cannot happen; None if it can."""
+    broken = dict(cameo_judge(name, tuple(add), tuple(drop)).violations(steps, ()))
+    return broken.get("physics")
+
+
+def test_what_cameo_no_longer_tells():
+    war, truce = "occupied_border", "uneasy_truce"
+    ceasefire = "ceasefire_borel_aterra"
+    assert physics_break(war, ceasefire) is None
+    # who has just settled makes no demands
+    assert physics_break(war, ceasefire, "press-demands_aterra_borel") == 2
+    # a truce is reopened only by an army massed again
+    reopened = "break-truce_aterra_borel_borel-pop"
+    assert physics_break(truce, reopened) == 1
+    assert physics_break(truce, "mobilize_aterra_borel", reopened) is None
+    # the occupied country's army commits no atrocity abroad
+    assert physics_break(war, "atrocity_borel_aterra_aterra-pop") == 1
+    # nobody rebuilds in wartime, nor twice
+    assert physics_break(war, "recover_borel") == 1
+    assert physics_break(war, ceasefire, "recover_borel", "recover_borel") == 3
+
+
+@pytest.mark.parametrize("pair", ["aterra borel", "borel aterra"])
+@pytest.mark.parametrize("hold", ["proxies", "energy-cut", "blockades", "detained"])
+def test_no_pair_of_cameo_settles_while_one_coerces_the_other(hold, pair):
+    held = [f"({hold} {pair})"]
+    assert physics_break("winter_gas", "negotiate_aterra_borel", add=held) == 1
+    port = ["(blockades aterra borel)"]
+    treaty = "sign-peace-treaty_borel_aterra"
+    assert physics_break("uneasy_truce", treaty, drop=port) is None
+    assert physics_break("uneasy_truce", treaty, add=held, drop=port) == 1
+    if hold != "blockades":
+        step = "deescalate_borel_aterra"
+        assert physics_break("uneasy_truce", step, add=held) == 1
+
+
+@pytest.mark.parametrize("step", ["negotiate", "concede-demand", "sign-peace-treaty"])
+def test_a_truce_of_cameo_ends_in_a_treaty(step):
+    calmed = ["ease-blockade_aterra_borel_borel-pop", "deescalate_borel_aterra"]
+    broken = physics_break(
+        "uneasy_truce", *calmed, f"{step}_borel_aterra", add=["(demanded aterra borel)"]
+    )
+    assert broken == (None if step == "sign-peace-treaty" else 3)
+
+
+def test_an_ally_in_cameo_does_not_join_a_war_through_its_own_truce():
+    entry, massed = "join-war_cyra_aterra_borel_aterra-pop", "(mobilized cyra aterra)"
+    truce = ["(truce cyra aterra)", "(truce aterra cyra)"]
+    assert physics_break("allied_war", entry, add=[massed]) is None
+    assert physics_break("allied_war", entry, add=[massed, *truce]) == 1
+
+
+def test_a_broken_accord_of_cameo_brings_sanctions_back():
+    accord = [
+        "impose-sanctions_israel_iran_iran-pop",
+        "step-up-enrichment_iran_israel",
+        "admit-inspectors_iran",
+        "sign-nuclear-accord_united-states_iran_iran-pop",
+    ]
+    again, back = accord[1], "targeted-sanctions_united-states_iran_iran-pop"
+    assert physics_break("three_capitals", *accord, back) == 5
+    assert physics_break("three_capitals", *accord, again, back) is None
+
+
+def test_a_swap_of_prisoners_in_cameo_settles_nothing_else():
+    swap = "swap-prisoners_iran_united-states"
+    sanctions = "impose-sanctions_united-states_iran_iran-pop"
+    held = ["(detained iran united-states)"]
+    free = ["(sanctions united-states iran)"]
+    assert physics_break("three_capitals", swap, sanctions, add=held, drop=free) is None
+
+
+def test_cameo_drafts_no_resolution_without_a_council():
+    for drop in ((), ("(council security-council)",)):
+        physics = cameo_judge("uneasy_truce", drop=drop).reading.physics
+        drafts = [a for a in physics.actions if a.name.startswith("table-resolution")]
+        assert bool(drafts) == (not drop)
+
+
+def test_cameo_eases_no_repression_under_martial_law():
+    told = ["crackdown_borel_borel-pop", "ease-repression_borel_borel-pop"]
+    assert physics_break("restive_street", *told) is None
+    assert physics_break("restive_street", *told, add=["(martial-law borel)"]) == 2
+
+
+def test_convoys_in_cameo_pass_a_blockade_only_through_a_corridor():
+    relief = "deliver-relief_relief-corps_borel-pop_borel"
+    corridor = "allow-relief_aterra_borel_borel-pop"
+    escort = "escort-shipping_cyra_aterra_borel"
+    assert physics_break("uneasy_truce", relief) == 1
+    assert physics_break("uneasy_truce", corridor, relief) is None
+    assert physics_break("uneasy_truce", escort, relief) is None
+    rebuilding = "fund-reconstruction_cyra_borel_borel-pop"
+    assert physics_break("uneasy_truce", rebuilding) == 1
+    assert physics_break("uneasy_truce", escort, rebuilding) is None
+
+
+def test_an_army_of_cameo_that_has_left_commits_no_atrocity():
+    risen = "resist-occupation_borel-pop_aterra_borel"
+    left = "withdraw-relief_aterra_borel_borel-pop"
+    atrocity = "atrocity_aterra_borel_borel-pop"
+    assert physics_break("occupied_border", risen, atrocity) is None
+    assert physics_break("occupied_border", risen, left, atrocity) == 3
 
 
 def test_the_brute_force_judges_as_polyscene_does():

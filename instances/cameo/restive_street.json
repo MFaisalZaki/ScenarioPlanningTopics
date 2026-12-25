@@ -3,7 +3,7 @@
   "title": "Borel under sanctions, its people in the street",
   "source": {
     "kind": "invented",
-    "notes": "Aterra, Borel and Cyra, the topic's invented conflict (this repository at 4561b86^, examples/cameo/example/imaginary-conflict.lp). Added by hand: the protests; the two neutral rungs with Cyra; Aterra's stakes in reform in Borel and against its own sanctions; Borel's against protest and uprising and in its trade with Cyra; all three of Cyra's; all three of Borel's people"
+    "notes": "Aterra, Borel and Cyra, the topic's invented conflict (this repository at 4561b86^, examples/cameo/example/imaginary-conflict.lp). Added by hand: the protests; the two neutral rungs with Cyra; Aterra's stakes in reform in Borel and against its own sanctions; Borel's against protest and uprising and in its trade with Cyra; all three of Cyra's; all three of Borel's people. Added since: the stake of Borel's people against martial law"
   },
   "objects": {
     "country": ["aterra", "borel", "cyra"],
@@ -51,7 +51,8 @@
     ["cyra", "(in-conflict aterra borel)", false, 4],
     ["borel-pop", "(reformed borel)", true, 4],
     ["borel-pop", "(repressed borel-pop borel)", false, 3],
-    ["borel-pop", "(discontent borel-pop borel)", false, 2]
+    ["borel-pop", "(discontent borel-pop borel)", false, 2],
+    ["borel-pop", "(martial-law borel)", false, 2]
   ],
   "concerns": [
     "(partners aterra borel)",
@@ -74,7 +75,8 @@
     "(in-conflict borel aterra)": false,
     "(in-conflict borel cyra)": false,
     "(in-conflict cyra aterra)": false,
-    "(in-conflict cyra borel)": false
+    "(in-conflict cyra borel)": false,
+    "(martial-law borel)": false
   },
   "budget": 6
 }

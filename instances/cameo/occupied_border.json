@@ -3,11 +3,12 @@
   "title": "Aterra holds part of Borel, both are spent, and Cyra, the ally of both, has them talking",
   "source": {
     "kind": "invented",
-    "notes": "Aterra, Borel and Cyra, the topic's invented conflict (this repository at 4561b86^, examples/cameo/example/imaginary-conflict.lp), moved on by hand: the war and its fronts, the occupation, the talks, Cyra's alliances, Aterra's dependence on Cyra, the economies, and every stake but Borel's against the sanctions, which weighs less here; Aterra's in trade with Borel is dropped"
+    "notes": "Aterra, Borel and Cyra, the topic's invented conflict (this repository at 4561b86^, examples/cameo/example/imaginary-conflict.lp), moved on by hand: the war and its fronts, the occupation, the talks, Cyra's alliances, Aterra's dependence on Cyra, the economies, and every stake but Borel's against the sanctions, which weighs less here; Aterra's in trade with Borel is dropped. Added since, by hand: the three bodies, the need of Borel's people, Cyra's seat on the Council, the court's reach over Borel, and the stakes that go with them"
   },
   "objects": {
     "country": ["aterra", "borel", "cyra"],
-    "group": ["aterra-pop", "borel-pop", "cyra-pop"]
+    "group": ["aterra-pop", "borel-pop", "cyra-pop"],
+    "body": ["security-council", "criminal-court", "relief-corps"]
   },
   "init": [
     "(in-conflict aterra borel)",
@@ -33,6 +34,8 @@
     "(occupies aterra borel)",
     "(sanctions aterra borel)",
     "(discontent borel-pop borel)",
+    "(war-torn borel)",
+    "(in-need borel-pop borel)",
     "(adjacent aterra borel)",
     "(adjacent borel aterra)",
     "(adjacent cyra borel)",
@@ -45,9 +48,14 @@
     "(population-of cyra-pop cyra)",
     "(= (economy aterra) 2)",
     "(= (economy borel) 3)",
-    "(= (economy cyra) 8)"
+    "(= (economy cyra) 8)",
+    "(permanent-member cyra)",
+    "(court-reach borel)",
+    "(council security-council)",
+    "(court criminal-court)",
+    "(relief-agency relief-corps)"
   ],
-  "actors": ["aterra", "borel", "cyra", "aterra-pop", "borel-pop", "cyra-pop"],
+  "actors": ["aterra", "borel", "cyra", "aterra-pop", "borel-pop", "cyra-pop", "security-council", "criminal-court", "relief-corps"],
   "preferences": [
     ["aterra", "(occupies aterra borel)", true, 5],
     ["aterra", "(partners aterra cyra)", true, 4],
@@ -58,7 +66,17 @@
     ["cyra", "(talks aterra borel)", true, 2],
     ["cyra", "(in-conflict aterra borel)", false, 4],
     ["borel-pop", "(discontent borel-pop borel)", false, 2],
-    ["borel-pop", "(in-conflict aterra borel)", false, 3]
+    ["borel-pop", "(in-conflict aterra borel)", false, 3],
+    ["aterra", "(insurgency borel-pop aterra)", false, 3],
+    ["aterra", "(relief-access borel)", true, 1],
+    ["aterra", "(resolution aterra)", false, 3],
+    ["cyra", "(tabled borel aterra)", false, 2],
+    ["borel-pop", "(occupies aterra borel)", false, 4],
+    ["borel-pop", "(in-need borel-pop borel)", false, 3],
+    ["security-council", "(in-conflict aterra borel)", false, 3],
+    ["security-council", "(occupies aterra borel)", false, 2],
+    ["criminal-court", "(warrants aterra)", true, 1],
+    ["relief-corps", "(in-need borel-pop borel)", false, 2]
   ],
   "concerns": [
     "(partners aterra borel)",
@@ -75,7 +93,9 @@
     "(allied cyra borel)",
     "(economy aterra)",
     "(economy borel)",
-    "(economy cyra)"
+    "(economy cyra)",
+    "(occupies aterra borel)",
+    "(in-need borel-pop borel)"
   ],
   "conventional": {
     "(occupies aterra borel)": true,
