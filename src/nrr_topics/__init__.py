@@ -19,6 +19,7 @@ from unified_planning.model import Problem
 
 from nrr_topics.games.paper_walls import PaperWalls
 from nrr_topics.games.paper_walls_act1 import PaperWallsActOne
+from nrr_topics.geopolitics.cameo import Cameo
 from nrr_topics.risks.flooding import Flooding
 from nrr_topics.risks.pandemic import Pandemic
 from nrr_topics.risks.power_outage import PowerOutage
@@ -30,7 +31,8 @@ from nrr_topics.topic import Instance, PddlTopic, RiskTopic, Topic
 
 RISKS = (PowerOutage, WaterSupply, Flooding, Pandemic, Terrorism, StateThreats)
 GAMES = (PaperWalls, PaperWallsActOne)
-TOPICS: Dict[str, Type[Topic]] = {t.key: t for t in (*RISKS, *GAMES)}
+GEOPOLITICS = (Cameo,)
+TOPICS: Dict[str, Type[Topic]] = {t.key: t for t in (*RISKS, *GAMES, *GEOPOLITICS)}
 """Every topic, by key."""
 
 
@@ -48,6 +50,7 @@ def load(
 
 __all__ = [
     "GAMES",
+    "GEOPOLITICS",
     "RISKS",
     "TOPICS",
     "FileSource",

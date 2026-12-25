@@ -2,14 +2,14 @@
 
 Scenario planning problems for
 [polyscene](https://github.com/MFaisalZaki/polyscene): six risks from the UK
-**National Risk Register 2026** (NRR), and two worlds from the game
-*Paper Walls*.
+**National Risk Register 2026** (NRR), two worlds from the game
+*Paper Walls*, and one of conflict between countries.
 
 Each topic is one domain (what *can* happen). An instance (what *is* the
 case, and what each actor wants) fills it in. The result is a
 unified_planning `Problem` plus polyscene `Criteria`, which every polyscene
-backend takes. A risk's domain is built with the unified_planning API, a
-game's is a PDDL file.
+backend takes. A risk's domain is built with the unified_planning API; the others
+are PDDL files.
 
 ```python
 from unified_planning.shortcuts import AnytimePlanner
@@ -39,6 +39,20 @@ non-malicious risks and 2 years for malicious ones.
 | `terrorism` | 3 Terrorist attack in a publicly accessible location | significant, >25% | 34 | prevention, threat levels, protecting venues, the emergency response, recovery and the inquiry. The attacker's side is abstract |
 | `state_threats` | 10 Attacks on infrastructure (threats from states) | significant, 1–5% | 32 | sabotage, hired proxies, cyber footholds and disinformation, against attribution, warnings, arrests, repair and an ally |
 
+### Geopolitics
+
+| Key | Actions | What it covers |
+|---|---|---|
+| `cameo` | 65 | countries that demand, threaten, sanction, mobilize, strike, occupy, mediate, settle, aid and ally, and their people at home, after the [CAMEO](https://www.gdeltproject.org/data/lookups/CAMEO.eventcodes.txt) event codes |
+
+Its `dev` instance is set between six countries in the week of 25 to 31 December
+2020. How hostile each pair is, who talks, where the street is discontented and
+most trade ties were read from GDELT; alliances, borders, sanctions, economies,
+who is revisionist and many stakes are the topic's own editorial assumptions.
+What it tells is what the criteria admit, not a claim about these countries or a
+forecast. `three_capitals` is the same week cut to three; `restive_street` and
+`occupied_border` are set between invented countries.
+
 ### Games
 
 From the prototypes of [Polyscene-Games](https://github.com/MFaisalZaki/Polyscene-Games)
@@ -49,10 +63,11 @@ From the prototypes of [Polyscene-Games](https://github.com/MFaisalZaki/Polyscen
 | `paper_walls` | 41 | an archivist, an informer, a dissident and an officer in the last weeks of a one-party state |
 | `paper_walls_act1` | 66 | act one of the game: plan weeks 40 and 41, nine people around one ledger |
 
-The prototypes also have rules written for the ASP engine alone (laws,
-licences, unknowns, drifts and axes). The criteria language cannot state
-these. Where they matter, the topics express them as preconditions, opening
-facts and happenings; each module's docstring says what was kept.
+The prototypes, and the original `cameo`, also have rules written for the ASP
+engine alone (laws, licences, unknowns, drifts and axes). The criteria language
+cannot state these. Where they matter, the game topics express them as
+preconditions, opening facts and happenings; `cameo` keeps its domain as it was.
+Each module's docstring says what was kept.
 
 Each module's docstring says what the topic follows (for a risk, the
 register's reasonable worst case) and what its actions stand for.
@@ -65,11 +80,12 @@ src/nrr_topics/
                   PddlTopic (read from PDDL), Instance (one situation)
   risks/          one module per risk
   games/          one module and one PDDL domain per game world
+  geopolitics/    the same for conflict between countries
   sources/        where instances come from
     __init__.py   InstanceSource, FileSource (the JSON files below)
     news.py       GdeltSource, GoogleNewsSource: the planned news sources (not built)
   check.py        python -m nrr_topics.check: one topic through the judge and both backends
-instances/<topic>/  the hand-written instances; dev.json is the default one
+instances/<topic>/  the instances; dev.json is the default one
 tests/            every instance of every topic through both backends
 ```
 
@@ -105,18 +121,23 @@ Rules that keep a domain readable by both backends and the judge:
 - **Every action must be told somewhere.** An action that appears in no
   scenario of any instance is dead: `check` lists it.
 - **Keep it searchable.** The risks have 31–37 action schemas and at most
-  about 60 ground actions per instance, with a budget of 5 or 6.
+  about 60 ground actions per instance, with a budget of 5 or 6. `cameo` has
+  about 430 with three countries, and takes minutes to check.
 
-Some shapes make polyscene's asp backend miss scenarios without a warning.
-`check` compares it with the judge at a small budget, so run it after every
-change, and avoid:
+`check` compares the asp backend with the judge at a small budget, so run it
+after every change. Without
+[polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3), which is not
+merged yet, the asp backend misses scenarios without a warning on some shapes.
+Avoid them only if you use a polyscene that lacks it:
 
 - a schema in `principals` that has no ground action in an instance, or whose
   name ends in `_<digits>`: the instance tells nothing at all;
 - `Or` in an actor's precondition where only a false branch links to an
   earlier action, and `Or` inside `Or`;
 - actions with more than four parameters;
-- `assign` on a number an actor has a preference on: use increase or decrease.
+- `assign` on a number an actor has a preference on, and an increase or decrease
+  of one by a constant of the domain, as in `cameo`
+  (`(decrease (economy ?t) (heavy-toll))`), rather than by a literal number.
 
 ## Instances
 
@@ -144,9 +165,11 @@ criteria fields (polyscene's README, "The criteria file"). The topic adds
 `happenings` and `principals` from its domain. An instance whose names don't
 fit the domain is refused before any backend runs.
 
-**From the news, later.** The instances are hand-written. A news
-source (`sources/news.py`) will fill the same fields from GDELT or Google
-News coverage:
+**From the news, later.** The instances are hand-written, but for the December
+2020 week of `cameo`: an earlier version of that topic read part of it from
+GDELT, and took the rest from hand-written tables. A news source
+(`sources/news.py`) will fill the same fields from GDELT or Google News
+coverage:
 - entities become typed objects;
 - reported events become opening facts;
 - `source` records the query and the articles each fact came from.
@@ -162,7 +185,8 @@ python -m nrr_topics.check flooding dev        # one of them
 ```
 
 For each instance, `check` compares the judge's brute force with both
-backends at budget 3 (`--brute`; use 2 for `paper_walls_act1`), has the judge pass the scenarios the asp
+backends at budget 3 (2 for `paper_walls_act1` and `cameo dev`, see `BRUTE` in
+`check.py`; `--brute` sets another), has the judge pass the scenarios the asp
 backend tells at the full budget, and lists the actions told nowhere. The
 compiled backend is solved by
 [pyBehaviourPlanningASP](https://github.com/MFaisalZaki/pyBehaviourPlanningASP),
@@ -182,9 +206,22 @@ order:
 | `state_threats` | cable_standoff, dev, proxy_campaign | 9, 7, 14 | 4, 4, 5 |
 | `paper_walls` | arrest, dev, gate_night | 12, 21, 15 | 6, 5, 3 |
 | `paper_walls_act1` (budget 2) | dev, leaflets, review_week, seized_parcel | 1, 7, 2, 10 | timed out |
+| `cameo` (`dev` at budget 2) | dev, occupied_border, restive_street, three_capitals | 0, 36, 13, 9 | 0, 1, 2, 2 |
 
 `paper_walls_act1` is too wide for the compiled backend: it finds nothing
 within the time limit, so only the asp backend is checked there.
+
+`cameo` takes about 13 minutes, 8 of them on `dev`: its 3,161 ground actions
+are brute-forced at budget 2, where the agreement is that nothing is told. With
+`--brute 3`, nine minutes more, the judge and asp find the same 11. The outcomes
+of its `occupied_border` and `restive_street` are those found with 400 seconds;
+within the 40 that `check` gives, the compiled backend may find only some of
+them, or none.
+
+At budget 4 the judge and asp agree on the three smaller instances too: 807
+scenarios on `occupied_border`, 173 on `restive_street` and 172 on
+`three_capitals`. This needs polyscene with #3 (not merged yet); without it asp
+misses 6, 9 and 10 of them, by the `Or` case above.
 
 `tests/test_topics.py` checks the same for every instance.
 

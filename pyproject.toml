@@ -20,6 +20,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 nrr_topics = ["*.lp"]
 "nrr_topics.games" = ["*.pddl"]
+"nrr_topics.geopolitics" = ["*.pddl"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,80 @@
+{
+  "topic": "cameo",
+  "title": "Borel under sanctions, its people in the street",
+  "source": {
+    "kind": "invented",
+    "notes": "Aterra, Borel and Cyra, the topic's invented conflict (this repository at 4561b86^, examples/cameo/example/imaginary-conflict.lp). Added by hand: the protests; the two neutral rungs with Cyra; Aterra's stakes in reform in Borel and against its own sanctions; Borel's against protest and uprising and in its trade with Cyra; all three of Cyra's; all three of Borel's people"
+  },
+  "objects": {
+    "country": ["aterra", "borel", "cyra"],
+    "group": ["aterra-pop", "borel-pop", "cyra-pop"]
+  },
+  "init": [
+    "(hostile aterra borel)",
+    "(hostile borel aterra)",
+    "(neutral aterra cyra)",
+    "(neutral cyra aterra)",
+    "(neutral borel cyra)",
+    "(neutral cyra borel)",
+    "(partners cyra borel)",
+    "(partners borel cyra)",
+    "(partners cyra aterra)",
+    "(partners aterra cyra)",
+    "(adjacent aterra borel)",
+    "(adjacent borel aterra)",
+    "(adjacent cyra borel)",
+    "(adjacent borel cyra)",
+    "(sanctions aterra borel)",
+    "(discontent borel-pop borel)",
+    "(major-power cyra)",
+    "(major-power aterra)",
+    "(revisionist aterra)",
+    "(population-of aterra-pop aterra)",
+    "(population-of borel-pop borel)",
+    "(population-of cyra-pop cyra)",
+    "(protesting borel-pop borel)",
+    "(= (economy aterra) 7)",
+    "(= (economy borel) 2)",
+    "(= (economy cyra) 8)"
+  ],
+  "actors": ["aterra", "borel", "cyra", "aterra-pop", "borel-pop", "cyra-pop"],
+  "preferences": [
+    ["borel", "(sanctions aterra borel)", false, 6],
+    ["aterra", "(partners aterra borel)", true, 5],
+    ["aterra", "(reformed borel)", true, 3],
+    ["aterra", "(sanctions aterra borel)", false, 1],
+    ["borel", "(protesting borel-pop borel)", false, 2],
+    ["borel", "(uprising borel-pop borel)", false, 4],
+    ["borel", "(partners borel cyra)", true, 3],
+    ["cyra", "(repressed borel-pop borel)", false, 1],
+    ["cyra", "(hostile aterra borel)", false, 2],
+    ["cyra", "(in-conflict aterra borel)", false, 4],
+    ["borel-pop", "(reformed borel)", true, 4],
+    ["borel-pop", "(repressed borel-pop borel)", false, 3],
+    ["borel-pop", "(discontent borel-pop borel)", false, 2]
+  ],
+  "concerns": [
+    "(partners aterra borel)",
+    "(partners aterra cyra)",
+    "(partners borel aterra)",
+    "(partners borel cyra)",
+    "(partners cyra aterra)",
+    "(partners cyra borel)",
+    "(economy aterra)",
+    "(economy borel)",
+    "(economy cyra)",
+    "(sanctions aterra borel)",
+    "(discontent borel-pop borel)"
+  ],
+  "conventional": {
+    "(uprising borel-pop borel)": false,
+    "(reformed borel)": false,
+    "(in-conflict aterra borel)": false,
+    "(in-conflict aterra cyra)": false,
+    "(in-conflict borel aterra)": false,
+    "(in-conflict borel cyra)": false,
+    "(in-conflict cyra aterra)": false,
+    "(in-conflict cyra borel)": false
+  },
+  "budget": 6
+}
