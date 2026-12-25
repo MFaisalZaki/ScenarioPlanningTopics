@@ -131,10 +131,10 @@ Rules that keep a domain readable by both backends and the judge:
   about 600 with three countries, and takes minutes to check.
 
 `check` compares the asp backend with the judge at a small budget, so run it
-after every change. Without
-[polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3), which is not
-merged yet, the asp backend misses scenarios without a warning on some shapes.
-Avoid them only if you use a polyscene that lacks it:
+after every change. A polyscene from before
+[polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3) (merged on 25
+December 2026) misses scenarios without a warning on some shapes. Avoid them only
+if you use such a version:
 
 - a schema in `principals` that has no ground action in an instance, or whose
   name ends in `_<digits>`: the instance tells nothing at all;
@@ -225,7 +225,7 @@ them on each of the six small instances. `dev` was not tried for longer.
 
 At budget 4 the judge and asp agree on the two instances tried: 849 scenarios on
 `occupied_border` and 617 on `three_capitals`. All of this needs polyscene with
-#3 (not merged yet).
+#3.
 
 `tests/test_topics.py` checks the same for every instance.
 
