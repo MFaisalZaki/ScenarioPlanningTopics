@@ -19,7 +19,7 @@ who can evacuate or protect a property.
                  phones_fail(a)        without power the masts' batteries run
                                        flat: no warnings, no calls for help
                  looting(a)            emptied streets are burgled
-                 river_falls           the river recedes
+                 river_falls           the river recedes, and warnings are withdrawn
     actors       the Environment Agency (EA) puts out a flood alert (be
                  prepared), warnings (act now) and severe warnings (danger to
                  life); it has one set of temporary barriers to place, and can
@@ -51,7 +51,7 @@ who can evacuate or protect a property.
                  insurers pay for the repair of wrecked homes
 """
 
-from unified_planning.shortcuts import And, Not, Or
+from unified_planning.shortcuts import And, Not, Or, Variable
 
 from nrr_topics.topic import RiskTopic
 
@@ -165,7 +165,7 @@ class Flooding(RiskTopic):
             pre=lambda a: [evacuated(a), Not(cordoned(a)), Not(looted(a))],
             eff=lambda a: [(looted(a), True)],
         )
-        self.action(
+        self.falls = self.action(
             "river_falls",
             {},
             pre=lambda: [river_high()],
@@ -203,6 +203,10 @@ class Flooding(RiskTopic):
         warned = self.warned = self.fluent("warned", a=area)
         severe = self.severe = self.fluent("severe_warned", a=area)
         barriers_in_store = self.fluent("barriers_in_store")
+        # warnings are withdrawn as the river falls; a new peak needs new ones
+        told = Variable("told", area)
+        self.falls.add_effect(warned(told), False, forall=[told])
+        self.falls.add_effect(severe(told), False, forall=[told])
         storage_full = self.fluent("storage_full")
 
         self.action(

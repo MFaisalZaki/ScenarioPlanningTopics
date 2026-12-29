@@ -33,10 +33,10 @@ non-malicious risks and 2 years for malicious ones.
 | Key | NRR risk | Impact, likelihood | Actions | What it covers |
 |---|---|---|---|---|
 | `power_outage` | 25a National power outage | catastrophic, 1–5% | 37 | shortage, demand control or a planned rota, collapse, black start, reconnection, backup power, military aid, the regulator |
-| `water_supply` | 38 Water infrastructure failure; cyber attack: water infrastructure | catastrophic, 5–25% | 34 | works and mains failing, an attack on the controls, contamination, notices, bottled water and tankers, evacuation, compensation and enforcement |
+| `water_supply` | 38 Water infrastructure failure; cyber attack: water infrastructure | catastrophic, 5–25% | 35 | works and mains failing, an attack on the controls, contamination, notices, bottled water and tankers, evacuation, compensation and enforcement |
 | `flooding` | 53b Fluvial flooding | significant, 1–5% | 34 | alerts and warnings, barriers, evacuation, rescue, substations, the hospital, recovery and the investigation |
 | `pandemic` | 56 Pandemic ("disease X") | catastrophic, 5–25% | 31 | tracing, restrictions and reopening, hospitals, care homes, vaccines, income support, public fatigue, an inquiry |
-| `terrorism` | 3 Terrorist attack in a publicly accessible location | significant, >25% | 34 | prevention, threat levels, protecting venues, the emergency response, recovery and the inquiry. The attacker's side is abstract |
+| `terrorism` | 3 Terrorist attack in a publicly accessible location | significant, >25% | 35 | prevention, threat levels, protecting venues, the emergency response, recovery and the inquiry. The attacker's side is abstract |
 | `state_threats` | 10 Attacks on infrastructure (threats from states) | significant, 1–5% | 32 | sabotage, hired proxies, cyber footholds and disinformation, against attribution, warnings, arrests, repair and an ally |
 
 ### Geopolitics
@@ -92,7 +92,8 @@ src/nrr_topics/
     news.py       GdeltSource, GoogleNewsSource: the planned news sources (not built)
   check.py        python -m nrr_topics.check: one topic through the judge and both backends
 instances/<topic>/  the instances; dev.json is the default one
-tests/            every instance of every topic through both backends
+tests/            every instance of every topic through both backends, and what no
+                  topic may tell (test_plausibility.py)
 ```
 
 ## Writing a domain
@@ -131,7 +132,8 @@ Rules that keep a domain readable by both backends and the judge:
   about 600 with three countries, and takes minutes to check.
 
 `check` compares the asp backend with the judge at a small budget, so run it
-after every change. A polyscene from before
+after every change. It says that the backends agree, not that a telling makes
+sense: when one doesn't, add its steps to `tests/test_plausibility.py`. A polyscene from before
 [polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3) (merged on 25
 December 2026) misses scenarios without a warning on some shapes. Avoid them only
 if you use such a version:
@@ -205,14 +207,17 @@ order:
 | Topic | Instances | Scenarios at budget 3, judge and asp alike | Outcomes at budget 3, judge and compiled alike |
 |---|---|---|---|
 | `power_outage` | day_two, dev, last_region, tight_winter | 15, 4, 3, 17 | 6, 3, 1, 4 |
-| `water_supply` | dev, long_outage, tap_water_outbreak | 6, 19, 4 | 3, 4, 4 |
+| `water_supply` | dev, going_home, long_outage, tap_water_outbreak | 6, 25, 19, 4 | 3, 5 *, 4, 4 |
 | `flooding` | aftermath, dev, record_peak, rising_river | 22, 33, 22, 28 | 5, 4, 3, 4 |
 | `pandemic` | dev, exit_strategy, first_wave, new_variant | 4, 14, 16, 13 | 1, 3, 2, 5 |
-| `terrorism` | dev, night_of_attack, weeks_after | 2, 28, 41 | 2, 5, 11 |
+| `terrorism` | dev, night_of_attack, weeks_after | 2, 26, 41 | 2, 5 *, 11 |
 | `state_threats` | cable_standoff, dev, proxy_campaign | 9, 7, 14 | 4, 4, 5 |
 | `paper_walls` | arrest, dev, gate_night | 12, 21, 15 | 6, 5, 3 |
 | `paper_walls_act1` (budget 2) | dev, leaflets, review_week, seized_parcel | 1, 7, 2, 10 | timed out |
-| `cameo` (`dev` at budget 2) | allied_war, dev, occupied_border, restive_street, three_capitals, uneasy_truce, winter_gas | 70, 1, 51, 14, 31, 156, 438 | 4, 1, 1, 3, 3, 9, 11 (see below) |
+| `cameo` (`dev` at budget 2) | allied_war, dev, occupied_border, restive_street, three_capitals, uneasy_truce, winter_gas | 69, 1, 51, 14, 31, 156, 438 | 4, 1, 1, 3, 3, 9, 11 (see below) |
+
+\* The judge's: the compiled backend has not been run on `going_home`, nor on the
+other instances since the changes that `tests/test_plausibility.py` covers.
 
 `paper_walls_act1` is too wide for the compiled backend: it finds nothing
 within the time limit, so only the asp backend is checked there.

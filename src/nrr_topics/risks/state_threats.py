@@ -24,7 +24,8 @@ one force to spare for protection.
                  plants footholds in control systems; it can use them for
                  sabotage from a ship, sabotage by the proxies or a cyber
                  disruption, exploit a lost service with disinformation,
-                 retaliate against sanctions and expulsions, or pull back
+                 retaliate against sanctions and expulsions, or pull back,
+                 which holds until it is named in public
                  the government protects a site or a stretch of seabed (it has
                  forces for one), detains the suspect ship, and then chooses:
                  attribute in public, and so sanction the state and expel its
@@ -133,6 +134,8 @@ class StateThreats(RiskTopic):
         expelled = self.fluent("expelled", s=state)
         channel_open = self.fluent("channel_open", s=state)
         talks = self.fluent("talks", s=state)
+        # it has pulled back, and keeps to that until it is named in public
+        stood_down = self.fluent("stood_down", s=state)
         tension_high = self.fluent("tension_high")
         nato_consulted = self.fluent("nato_consulted")
         # the public
@@ -176,19 +179,24 @@ class StateThreats(RiskTopic):
         self.action(
             "recruit_proxies",
             {"s": state},
-            pre=lambda s: [Not(proxies(s))],
+            pre=lambda s: [Not(proxies(s)), Not(stood_down(s))],
             eff=lambda s: [(proxies(s), True)],
         )
         self.action(
             "pre_position",
             {"s": state, "a": asset},
-            pre=lambda s, a: [Not(foothold(s, a)), Not(network_secured(a))],
+            pre=lambda s, a: [
+                Not(foothold(s, a)),
+                Not(network_secured(a)),
+                Not(stood_down(s)),
+            ],
             eff=lambda s, a: [(foothold(s, a), True)],
         )
         self.action(
             "sabotage",
             {"s": state, "a": asset},
             pre=lambda s, a: [
+                Not(stood_down(s)),
                 offshore(a),
                 mapped(a),
                 asset_ok(a),
@@ -201,6 +209,7 @@ class StateThreats(RiskTopic):
             "sabotage_by_proxy",
             {"s": state, "a": asset},
             pre=lambda s, a: [
+                Not(stood_down(s)),
                 Not(offshore(a)),
                 proxies(s),
                 mapped(a),
@@ -215,6 +224,7 @@ class StateThreats(RiskTopic):
             {"s": state, "a": asset},
             # using a foothold gives it away
             pre=lambda s, a: [
+                Not(stood_down(s)),
                 foothold(s, a),
                 asset_ok(a),
                 service_up(a),
@@ -231,7 +241,11 @@ class StateThreats(RiskTopic):
             {"s": state, "a": asset},
             # a campaign exploits a crisis already under way, whoever caused it;
             # it falls flat once allies have jointly named the state
-            pre=lambda s, a: [Not(disinformation()), Not(service_up(a))],
+            pre=lambda s, a: [
+                Not(stood_down(s)),
+                Not(disinformation()),
+                Not(service_up(a)),
+            ],
             eff=lambda s, a: [
                 (disinformation(), True),
                 (trust_high(), False, Not(backed(s))),
@@ -256,6 +270,7 @@ class StateThreats(RiskTopic):
                 (proxies(s), False),
                 (disinformation(), False),
                 (talks(s), False),
+                (stood_down(s), True),
             ],
         )
 
@@ -292,6 +307,7 @@ class StateThreats(RiskTopic):
             ],
             eff=lambda g, s: [
                 (attributed(s), True),
+                (stood_down(s), False),
                 (backed(s), True, intel_shared(s)),
                 (talks(s), False),
             ],

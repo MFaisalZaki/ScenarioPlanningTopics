@@ -1,0 +1,303 @@
+{
+  "topic": "water_supply",
+  "title": "the city was evacuated; its people wait to go home",
+  "source": {
+    "kind": "hand-written",
+    "notes": "days after long_outage: the city stands empty, the suburb still has water"
+  },
+  "objects": {
+    "company": [
+      "water_co"
+    ],
+    "neighbour": [
+      "next_water_co"
+    ],
+    "cyber_agency": [
+      "ncsc"
+    ],
+    "forum": [
+      "lrf"
+    ],
+    "government": [
+      "uk_government"
+    ],
+    "economic_regulator": [
+      "ofwat"
+    ],
+    "site_operator": [
+      "nhs_trust"
+    ],
+    "zone": [
+      "city",
+      "suburb"
+    ],
+    "site": [
+      "hospital"
+    ]
+  },
+  "init": [
+    "(linked suburb city)",
+    "(in_zone hospital city)",
+    "(operates nhs_trust hospital)",
+    "(foothold)",
+    "(ot_isolated)",
+    "(aid_to_spare next_water_co)",
+    "(supply_ok suburb)",
+    "(safe city)",
+    "(safe suburb)",
+    "(tested city)",
+    "(tested suburb)",
+    "(owed city)",
+    "(site_open hospital)",
+    "(site_dry hospital)",
+    "(evacuated city)",
+    "(major_incident)"
+  ],
+  "actors": [
+    "water_co",
+    "next_water_co",
+    "ncsc",
+    "lrf",
+    "uk_government",
+    "ofwat",
+    "nhs_trust"
+  ],
+  "preferences": [
+    [
+      "water_co",
+      "(treatment_ok)",
+      true,
+      3
+    ],
+    [
+      "water_co",
+      "(controls_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(wastewater_ok)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(foothold)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(hardened)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(trust)",
+      true,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok city)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe city)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(exposed city)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water city)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice city)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(do_not_use city)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed city)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(supply_ok suburb)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(safe suburb)",
+      true,
+      2
+    ],
+    [
+      "water_co",
+      "(exposed suburb)",
+      false,
+      6
+    ],
+    [
+      "water_co",
+      "(without_water suburb)",
+      false,
+      2
+    ],
+    [
+      "water_co",
+      "(boil_notice suburb)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(do_not_use suburb)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(owed suburb)",
+      false,
+      1
+    ],
+    [
+      "water_co",
+      "(site_dry hospital)",
+      false,
+      2
+    ],
+    [
+      "next_water_co",
+      "(aid_to_spare next_water_co)",
+      true,
+      1
+    ],
+    [
+      "ncsc",
+      "(foothold)",
+      false,
+      2
+    ],
+    [
+      "ncsc",
+      "(controls_ok)",
+      true,
+      2
+    ],
+    [
+      "lrf",
+      "(without_water city)",
+      false,
+      3
+    ],
+    [
+      "lrf",
+      "(evacuated city)",
+      false,
+      1
+    ],
+    [
+      "lrf",
+      "(without_water suburb)",
+      false,
+      3
+    ],
+    [
+      "lrf",
+      "(evacuated suburb)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(without_water city)",
+      false,
+      2
+    ],
+    [
+      "uk_government",
+      "(without_water suburb)",
+      false,
+      2
+    ],
+    [
+      "uk_government",
+      "(evacuated city)",
+      false,
+      1
+    ],
+    [
+      "uk_government",
+      "(evacuated suburb)",
+      false,
+      1
+    ],
+    [
+      "ofwat",
+      "(enforcement)",
+      true,
+      1
+    ],
+    [
+      "ofwat",
+      "(owed city)",
+      false,
+      2
+    ],
+    [
+      "ofwat",
+      "(owed suburb)",
+      false,
+      2
+    ],
+    [
+      "nhs_trust",
+      "(site_dry hospital)",
+      false,
+      2
+    ],
+    [
+      "nhs_trust",
+      "(site_open hospital)",
+      true,
+      1
+    ]
+  ],
+  "concerns": [
+    "(supply_ok city)",
+    "(supply_ok suburb)",
+    "(evacuated city)",
+    "(without_water city)",
+    "(site_open hospital)"
+  ],
+  "conventional": {
+    "(supply_ok city)": true,
+    "(evacuated city)": false,
+    "(site_open hospital)": true,
+    "(trust)": true
+  },
+  "budget": 5
+}

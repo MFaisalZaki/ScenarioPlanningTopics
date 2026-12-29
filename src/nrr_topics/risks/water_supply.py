@@ -49,7 +49,8 @@ not known until someone tests it (`tested`).
                         bottled water, once
       resilience forum  its strategic group (SCG) declares a major incident;
                         with works and controls down and bottled water gone, it
-                        evacuates a zone
+                        evacuates a zone, and brings its residents back once
+                        the taps are
       government        sends troops to hand out water (military aid to the civil
                         authorities, MACA), when civil means have run out
       UKHSA             traces an illness to the water
@@ -60,7 +61,7 @@ not known until someone tests it (`tested`).
       Ofwat             opens an enforcement case over customers still unpaid
 """
 
-from unified_planning.shortcuts import And, Not, Or
+from unified_planning.shortcuts import And, Not, Or, Variable
 
 from nrr_topics.topic import RiskTopic
 
@@ -139,8 +140,13 @@ class WaterSupply(RiskTopic):
             return Or(Not(supply_ok(z)), do_not_use(z))
 
         def unprotected(z, chemical_in):
-            """No notice in force covers this water: boiling leaves a chemical."""
-            return And(Not(do_not_use(z)), Or(Not(boil_notice(z)), chemical_in))
+            """People are there to drink it, and no notice in force covers this
+            water: boiling leaves a chemical."""
+            return And(
+                Not(evacuated(z)),
+                Not(do_not_use(z)),
+                Or(Not(boil_notice(z)), chemical_in),
+            )
 
         def tampered():
             """The intruder still reaches the chemical dosing."""
@@ -296,7 +302,7 @@ class WaterSupply(RiskTopic):
             pre=lambda c: [Not(treatment_ok()), controls_ok()],
             eff=lambda c: [(treatment_ok(), True)],
         )
-        self.action(
+        restore = self.action(
             "restore_zone",
             {"c": company, "z": zone},
             pre=lambda c, z: [Not(supply_ok(z)), treatment_ok(), crews_free()],
@@ -305,7 +311,7 @@ class WaterSupply(RiskTopic):
                 + [(exposed(z), True, And(Not(safe(z)), unprotected(z, chemical(z))))]
             ),
         )
-        self.action(
+        rezone = self.action(
             "rezone",
             {"c": company, "a": zone, "b": zone},
             pre=lambda c, a, b: [
@@ -334,6 +340,17 @@ class WaterSupply(RiskTopic):
                 ]
             ),
         )
+
+        # the tankers leave a site once its taps are back
+        served = Variable("served", site)
+        for action, z in ((restore, "z"), (rezone, "b")):
+            z = action.parameter(z)
+            action.add_effect(
+                tankered(served),
+                False,
+                And(in_zone(served, z), Not(do_not_use(z))),
+                forall=[served],
+            )
 
         # --- making it safe ------------------------------------------------------
 
@@ -374,7 +391,7 @@ class WaterSupply(RiskTopic):
                 (exposed(z), False),
                 (owed(z), True),
                 (trust(), False),
-                (without_water(z), True, Not(alt_water(z))),
+                (without_water(z), True, Not(Or(alt_water(z), evacuated(z)))),
             ],
         )
         self.action(
@@ -400,6 +417,7 @@ class WaterSupply(RiskTopic):
                 (boil_notice(z), False),
                 (do_not_use(z), False),
                 (without_water(z), False, supply_ok(z)),
+                (alt_water(z), False, supply_ok(z)),
             ],
         )
 
@@ -480,6 +498,13 @@ class WaterSupply(RiskTopic):
                 Not(evacuated(z)),
             ],
             eff=lambda f, z: [(evacuated(z), True), (without_water(z), False)],
+        )
+        # nobody is brought back to taps that are dry or under a notice
+        self.action(
+            "bring_residents_back",
+            {"f": forum, "z": zone},
+            pre=lambda f, z: [evacuated(z), supply_ok(z), Not(noticed(z))],
+            eff=lambda f, z: [(evacuated(z), False)],
         )
         self.action(
             "close_site",

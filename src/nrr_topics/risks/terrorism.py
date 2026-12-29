@@ -26,7 +26,7 @@ only start after an implementation period of at least two years.
                  large, and spreads propaganda, which also gives it away.
                  JTAC, independent of ministers, sets the threat level:
                  severe, critical, and back down a step at a time once the
-                 cell is disrupted.
+                 cell is disrupted and no other is a live threat.
                  Responders are the police and the ambulance service, told
                  apart by `police` and `ambulance`; either may declare a major
                  incident (JESIP). Police arrest a known cell, send armed
@@ -43,7 +43,8 @@ only start after an implementation period of at least two years.
                  A venue operator adopts a protection plan with trained staff,
                  secures its venue when the threat is raised, answers danger
                  by evacuating (and closing) or, with a plan, by lockdown and
-                 first aid, and reopens.
+                 first aid, ends the lockdown once no attacker is at large,
+                 and reopens.
                  The regulator (the Security Industry Authority) serves a
                  compliance notice on a venue without a plan.
                  Government sends in troops (Operation Temperer) to free
@@ -149,6 +150,11 @@ class Terrorism(RiskTopic):
         v = Variable("w", self.type("venue"))
         return Forall(Not(fluent(v)), v)
 
+    def none_at_large(self):
+        """Every attacker is caught."""
+        c = Variable("loose", self.type("cell"))
+        return Forall(Not(self.at_large(c)), c)
+
     def plot(self):
         cell, venue = self.type("cell"), self.type("venue")
         council = self.type("council")
@@ -236,16 +242,28 @@ class Terrorism(RiskTopic):
             ],
             eff=lambda j, c: [(severe(), True), (critical(), True)],
         )
-        # one step at a time; the troops go home with the critical level
-        self.action(
+        # one step at a time, and only while no other cell is a live threat; the
+        # troops go home with the critical level, a venue's extra security with
+        # the severe one
+        other = Variable("other", cell)
+        live = Or(And(self.detected(other), plotting(other)), at_large(other))
+        lower = self.action(
             "lower_threat_level",
             {"j": jtac, "c": cell},
-            pre=lambda j, c: [self.disrupted(c), severe()],
+            pre=lambda j, c: [
+                self.disrupted(c),
+                severe(),
+                Forall(Not(live), other),
+            ],
             eff=lambda j, c: [
                 (severe(), False, Not(critical())),
                 (critical(), False),
                 (self.troops_deployed(), False),
             ],
+        )
+        relaxed = Variable("relaxed", self.type("venue"))
+        lower.add_effect(
+            self.secured(relaxed), False, Not(critical()), forall=[relaxed]
         )
 
     def policing(self):
@@ -304,6 +322,8 @@ class Terrorism(RiskTopic):
             pre=lambda r, v: [
                 police(r),
                 attacked(v),
+                # the danger is over, or armed officers have come to end it
+                Or(Not(self.crowd_in_danger(v)), self.patrolled(v)),
                 Not(cordoned(v)),
                 Not(self.examined(v)),
             ],
@@ -474,6 +494,17 @@ class Terrorism(RiskTopic):
                 (self.locked_down(v), True),
                 (self.first_aid(v), True, self.casualties(v)),
             ],
+        )
+        self.action(
+            "end_lockdown",
+            {"o": operator, "v": venue},
+            pre=lambda o, v: [
+                runs(o, v),
+                self.locked_down(v),
+                Not(self.casualties(v)),
+                self.none_at_large(),
+            ],
+            eff=lambda o, v: [(self.locked_down(v), False), (self.alarmed(v), False)],
         )
         self.action(
             "reopen_venue",
