@@ -304,7 +304,8 @@
                            (> (economy ?x) (+ (economy ?s) (deterrence-margin)))))
     :effect (and (war-torn ?s)
                  (in-conflict ?x ?s) (in-conflict ?s ?x)
-                 (initiated ?x ?s)
+                 ; joining the defence is not starting a war
+                 (when (not (initiated ?s ?t)) (initiated ?x ?s))
                  (not (hostile ?x ?s)) (not (hostile ?s ?x))
                  (not (talks ?x ?s)) (not (talks ?s ?x))
                  (not (partners ?x ?s)) (not (partners ?s ?x))
@@ -775,7 +776,7 @@
                        (forall (?x - country) (not (in-conflict ?t ?x)))
                        (not (warrants ?t))
                        (not (sanctions ?s ?t)) (not (sanctions ?t ?s))
-                       (> (economy ?s) (economy ?t)) (not (= ?s ?t)))
+                       (>= (economy ?s) (spare-point)) (> (economy ?s) (economy ?t)) (not (= ?s ?t)))
     :effect (and (not (war-torn ?t)) (not (in-need ?p ?t))
                  (forall (?x - country) (not (seeking-refuge ?p ?x)))
                  (aid ?s ?t) (partners ?s ?t) (partners ?t ?s)
@@ -1002,6 +1003,7 @@
   (:action sign-nuclear-accord
     :parameters (?s ?t - country ?p - group)
     :precondition (and (nuclear-programme ?t) (enriching ?t) (inspected ?t)
+                       (not (in-conflict ?s ?t))
                        (sanctions ?s ?t) (talks ?s ?t) (population-of ?p ?t)
                        (not (= ?s ?t)))
     :effect (and (not (enriching ?t)) (not (sanctions ?s ?t)) (not (discontent ?p ?t))

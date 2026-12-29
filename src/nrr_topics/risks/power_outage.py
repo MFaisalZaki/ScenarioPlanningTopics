@@ -148,8 +148,10 @@ class PowerOutage(RiskTopic):
             "automatic_disconnection",
             {"r": region},
             pre=lambda r: [grid_up(), generation_short(), Not(shed(r))],
+            # a clearance given before this cut does not cover it
             eff=lambda r: [
                 (shed(r), True),
+                (cleared(r), False),
                 (generation_short(), False),
                 (margin_thin(), True),
                 (demand_was_cut(), True),
@@ -162,7 +164,7 @@ class PowerOutage(RiskTopic):
             eff=lambda: [(margin_thin(), False)],
         )
         # one national collapse per scenario: `restored` counts from it
-        self.action(
+        collapse = self.action(
             "grid_collapses",
             {},
             pre=lambda: [grid_up(), generation_short(), Not(has_collapsed())],
@@ -172,6 +174,8 @@ class PowerOutage(RiskTopic):
                 (margin_thin(), False),
             ],
         )
+        lapsed = Variable("lapsed", region)
+        collapse.add_effect(cleared(lapsed), False, forall=[lapsed])
         self.action(
             "service_fails",
             {"o": operator, "r": region},
@@ -269,6 +273,7 @@ class PowerOutage(RiskTopic):
             ],
             eff=lambda s, n, r: [
                 (shed(r), True),
+                (cleared(r), False),
                 (generation_short(), False),
                 (margin_thin(), True),
                 (demand_was_cut(), True),

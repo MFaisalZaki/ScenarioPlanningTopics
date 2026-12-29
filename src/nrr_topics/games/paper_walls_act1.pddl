@@ -183,11 +183,11 @@
   (:action let-pass-family
     :parameters (?t - conscript ?o - bunkmate ?l - crossing)
     :precondition (and (family-at-gate ?l) (not (family-through ?l)) (not (family-detained ?l)))
-    :effect (and (family-through ?l) (log-gap ?l) (liable ?o) (when (border-tightened ?l) (inquiry ?l))))
+    :effect (and (family-through ?l) (not (family-at-gate ?l)) (log-gap ?l) (liable ?o) (when (border-tightened ?l) (inquiry ?l))))
   (:action detain-family
     :parameters (?t - conscript ?l - crossing)
     :precondition (and (family-at-gate ?l) (not (family-through ?l)) (not (family-detained ?l)))
-    :effect (and (family-detained ?l) (unit-commended ?l)))
+    :effect (and (family-detained ?l) (not (family-at-gate ?l)) (unit-commended ?l)))
   (:action confess-gap
     :parameters (?t - conscript ?o - bunkmate ?l - crossing)
     :precondition (and (log-gap ?l) (inquiry ?l) (liable ?o) (not (confessed ?t)))
@@ -352,11 +352,11 @@
     :precondition (and (review-called ?i) (review-pending ?i) (not (under-observation ?i))
                        (not (renounced ?i)) (not (delivered ?i))
                        (or (not (household-complete ?v)) (household-flagged ?v) (review-deferred ?i)))
-    :effect (and (review-deferred ?i) (review-sat ?i) (not (review-pending ?i))))
+    :effect (and (review-deferred ?i) (not (admitted ?i)) (review-sat ?i) (not (review-pending ?i))))
   (:action review-refuses
     :parameters (?r - officer ?i - daughter)
     :precondition (and (review-called ?i) (review-pending ?i) (under-observation ?i))
-    :effect (and (review-refused ?i) (review-sat ?i) (not (review-pending ?i))))
+    :effect (and (review-refused ?i) (not (admitted ?i)) (review-sat ?i) (not (review-pending ?i))))
 
   ;; ===== happenings: nobody's move =====================================================
   (:action ledger-called
@@ -392,5 +392,6 @@
                  (when (= (attention ?m) 1) (assign (attention ?m) 2))))
   (:action family-arrives
     :parameters (?l - crossing ?m - widow)
-    :precondition (and (not (family-at-gate ?l)) (or (border-tightened ?l) (route-paused ?m)))
+    :precondition (and (not (family-at-gate ?l)) (not (family-through ?l)) (not (family-detained ?l))
+                       (or (border-tightened ?l) (route-paused ?m)))
     :effect (family-at-gate ?l)))

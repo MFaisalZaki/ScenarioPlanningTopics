@@ -201,6 +201,8 @@ class Pandemic(RiskTopic):
                 (unsequenced(n), True),
                 (strain_identified(), False),
                 (matched(), False),
+                # nothing is authorised yet to vary: the update needs its own trial
+                (trial_passed(), False, Not(authorised())),
                 (vaccinated(n), False),
                 (held_down(n), False),
             ],
@@ -253,7 +255,8 @@ class Pandemic(RiskTopic):
                 serves(g, n),
                 strain_identified(),
                 transmission_high(n),
-                Not(restrictions(n)),
+                # or tightens those that people have stopped keeping to
+                Or(Not(restrictions(n)), mixing(n)),
             ],
             eff=lambda g, n: [
                 (restrictions(n), True),
@@ -363,6 +366,7 @@ class Pandemic(RiskTopic):
                 inquiry_demanded(n),
                 Not(restrictions(n)),
                 Not(transmission_high(n)),
+                Not(overwhelmed(n)),
                 Not(inquiry_open(n)),
             ],
             eff=lambda g, n: [(inquiry_open(n), True), (inquiry_demanded(n), False)],
