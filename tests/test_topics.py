@@ -1,6 +1,6 @@
 """
-Every topic, on every instance: it builds, it fits its criteria, and the
-backends agree with the judge.
+Every topic, on every instance and on changes of them: it builds, it fits its
+criteria, and the backends agree with the judge.
 
     within a small budget, the asp backend tells exactly the scenarios the
     judge passes, found by brute force over every applicable sequence; and
@@ -10,24 +10,24 @@ backends agree with the judge.
     pass the judge, and every action of the domain is told in some scenario
     of some instance.
 
-One test per topic and check, so they can be run apart: `pytest -k flooding`.
+Each instance is tried as it ships, and then with a few of its facts and stakes
+turned round (`strategies.changes`). One test per topic and check, so they can be
+run apart: `pytest -k flooding`.
 """
 
-import warnings
-from dataclasses import replace
+import json
+from dataclasses import asdict, replace
+from fractions import Fraction
 from functools import lru_cache
 from importlib.util import find_spec
-from itertools import permutations
 
 import pytest
-from polyscene.criteria import Reading, violations
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+from polyscene.criteria import CRITERIA, Reading, violations
 from unified_planning.exceptions import UPUsageError
-from unified_planning.shortcuts import (
-    Always,
-    Not,
-    SequentialSimulator,
-    get_environment,
-)
+from unified_planning.model.fluent import get_all_fluent_exp
+from unified_planning.shortcuts import Always, Not, SequentialSimulator
 
 from nrr_topics import RISKS, TOPICS, Instance, RiskTopic, load
 from nrr_topics.check import (
@@ -43,14 +43,19 @@ from nrr_topics.check import (
 )
 from nrr_topics.geopolitics.cameo import DOCTRINE
 from nrr_topics.sources import FileSource
-from nrr_topics.sources.news import GdeltSource
+from nrr_topics.sources.news import GdeltSource, GoogleNewsSource
+from strategies import AS_SHIPPED, changes, instances
 
-get_environment().credits_stream = None
-warnings.filterwarnings("ignore", category=UserWarning)
 needs_asp = pytest.mark.skipif(not find_spec("clingo"), reason="needs clingo")
 
 INSTANCES = [(key, name) for key in TOPICS for name in FileSource().names(key)]
 on_instances = pytest.mark.parametrize("key,name", INSTANCES)
+#: those that are quick enough to solve again and again
+on_small_instances = pytest.mark.parametrize(
+    "key,name", [(key, name) for key, name in INSTANCES if key != "cameo"]
+)
+any_topic = st.sampled_from(sorted(TOPICS))
+any_instance = any_topic.flatmap(instances)
 
 
 def small(key, name):
@@ -58,10 +63,21 @@ def small(key, name):
     return problem, replace(criteria, budget=brute_budget(key, name))
 
 
+def changed(key, name, change, budget=None):
+    """The problem and criteria of an instance with a change made to it."""
+    instance = change.of(FileSource().instance(key, name))
+    if budget:
+        instance = replace(instance, budget=budget)
+    return TOPICS[key]().problem(instance)
+
+
 @lru_cache(maxsize=None)
 def judged(key, name):
     """The judge's scenarios of an instance within the small budget."""
     return judged_scenarios(*small(key, name))
+
+
+# --- topics and instances ----------------------------------------------------
 
 
 @pytest.mark.parametrize("key", TOPICS)
@@ -75,174 +91,128 @@ def test_a_risk_names_its_number_in_the_register():
 
 
 @on_instances
-def test_the_criteria_fit_the_problem(key, name):
-    problem, criteria = TOPICS[key]().problem(FileSource().instance(key, name))
+@settings(max_examples=3)
+@example(AS_SHIPPED)
+@given(changes())
+def test_the_criteria_fit_the_problem(key, name, change):
+    problem, criteria = changed(key, name, change)
     Reading(problem, criteria)
     assert set(criteria.happenings) <= {a.name for a in problem.actions}
 
 
-def test_an_instance_must_fit_the_domain():
-    dev = FileSource().instance("power_outage", "dev")
-    wrong = Instance.from_dict({**dev.__dict__, "init": ["(grid_up nowhere)"]})
-    with pytest.raises(UPUsageError):
-        TOPICS["power_outage"]().problem(wrong)
-    with pytest.raises(UPUsageError):
-        TOPICS["flooding"]().problem(dev)
+numbers = st.integers(-99, 99) | st.decimals(-99, 99, places=2)
 
 
-def test_numeric_opening_facts():
-    problem, _ = load("paper_walls_act1")
-    breath = problem.fluent("breath")(problem.object("marta"))
-    unnoticed = problem.fluent("attention")(problem.object("berta"))
-    assert problem.initial_value(breath).constant_value() == 3
-    assert problem.initial_value(unnoticed).constant_value() == 0
-
-
-def test_a_country_of_cameo_opens_on_one_rung_with_every_other():
-    rungs = ("neutral", "tense", "hostile", "in-conflict")
-    both_ways = (*rungs, "partners", "talks", "allied", "truce", "detente")
-    for name in FileSource().names("cameo"):
-        instance = FileSource().instance("cameo", name)
-        problem, _ = TOPICS["cameo"]().problem(instance)
-        countries = [problem.object(c) for c in instance.objects["country"]]
-        for a, b in permutations(countries, 2):
-            held = {
-                (f, x, y)
-                for f in both_ways
-                for x, y in ((a, b), (b, a))
-                if problem.initial_value(problem.fluent(f)(x, y)).is_true()
-            }
-            assert sum(f in rungs for f, x, _ in held if x == a) == 1, (name, a, b)
-            assert {(f, y, x) for f, x, y in held} == held, (name, a, b)
-
-
-def test_cameos_constants_have_a_value():
-    problem, _ = load("cameo")
-    constants = {f.name: f() for f in problem.fluents if f.arity == 0}
-    assert set(constants) == set(DOCTRINE)
-    for name, value in DOCTRINE.items():
-        assert problem.initial_value(constants[name]).constant_value() == value
-
-
-@lru_cache(maxsize=None)
-def cameo_judge(name, add=(), drop=()):
-    """A judge of the cameo instance `name`, with some opening facts changed."""
-    instance = FileSource().instance("cameo", name)
-    assert set(drop) <= set(instance.init)
-    init = [fact for fact in instance.init if fact not in drop] + list(add)
-    return Judge(*TOPICS["cameo"]().problem(replace(instance, init=init)))
-
-
-def physics_break(name, *steps, add=(), drop=()):
-    """Where a telling of the cameo instance `name` cannot happen; None if it can."""
-    broken = dict(cameo_judge(name, tuple(add), tuple(drop)).violations(steps, ()))
-    return broken.get("physics")
-
-
-def test_what_cameo_no_longer_tells():
-    war, truce = "occupied_border", "uneasy_truce"
-    ceasefire = "ceasefire_borel_aterra"
-    assert physics_break(war, ceasefire) is None
-    # who has just settled makes no demands
-    assert physics_break(war, ceasefire, "press-demands_aterra_borel") == 2
-    # a truce is reopened only by an army massed again
-    reopened = "break-truce_aterra_borel_borel-pop"
-    assert physics_break(truce, reopened) == 1
-    assert physics_break(truce, "mobilize_aterra_borel", reopened) is None
-    # the occupied country's army commits no atrocity abroad
-    assert physics_break(war, "atrocity_borel_aterra_aterra-pop") == 1
-    # nobody rebuilds in wartime, nor twice
-    assert physics_break(war, "recover_borel") == 1
-    assert physics_break(war, ceasefire, "recover_borel", "recover_borel") == 3
-
-
-@pytest.mark.parametrize("pair", ["aterra borel", "borel aterra"])
-@pytest.mark.parametrize("hold", ["proxies", "energy-cut", "blockades", "detained"])
-def test_no_pair_of_cameo_settles_while_one_coerces_the_other(hold, pair):
-    held = [f"({hold} {pair})"]
-    assert physics_break("winter_gas", "negotiate_aterra_borel", add=held) == 1
-    port = ["(blockades aterra borel)"]
-    treaty = "sign-peace-treaty_borel_aterra"
-    assert physics_break("uneasy_truce", treaty, drop=port) is None
-    assert physics_break("uneasy_truce", treaty, add=held, drop=port) == 1
-    if hold != "blockades":
-        step = "deescalate_borel_aterra"
-        assert physics_break("uneasy_truce", step, add=held) == 1
-
-
-@pytest.mark.parametrize("step", ["negotiate", "concede-demand", "sign-peace-treaty"])
-def test_a_truce_of_cameo_ends_in_a_treaty(step):
-    calmed = ["ease-blockade_aterra_borel_borel-pop", "deescalate_borel_aterra"]
-    broken = physics_break(
-        "uneasy_truce", *calmed, f"{step}_borel_aterra", add=["(demanded aterra borel)"]
-    )
-    assert broken == (None if step == "sign-peace-treaty" else 3)
-
-
-def test_an_ally_in_cameo_does_not_join_a_war_through_its_own_truce():
-    entry, massed = "join-war_cyra_aterra_borel_aterra-pop", "(mobilized cyra aterra)"
-    truce = ["(truce cyra aterra)", "(truce aterra cyra)"]
-    assert physics_break("allied_war", entry, add=[massed]) is None
-    assert physics_break("allied_war", entry, add=[massed, *truce]) == 1
-
-
-def test_a_broken_accord_of_cameo_brings_sanctions_back():
-    accord = [
-        "impose-sanctions_israel_iran_iran-pop",
-        "step-up-enrichment_iran_israel",
-        "admit-inspectors_iran",
-        "sign-nuclear-accord_united-states_iran_iran-pop",
+@settings(max_examples=40)
+@given(any_instance, changes(), st.data())
+def test_a_problem_opens_on_the_facts_of_its_instance_and_no_others(
+    instance, change, data
+):
+    instance = change.of(instance)
+    opening = {
+        fact.strip("()"): True for fact in instance.init if not fact.startswith("(=")
+    }
+    problem, _ = TOPICS[instance.topic]().problem(instance)
+    counts = [
+        f"{f.name} {' '.join(str(a) for a in e.args)}".strip()
+        for f in problem.fluents
+        if not f.type.is_bool_type() and f.arity
+        for e in get_all_fluent_exp(problem, f)
     ]
-    again, back = accord[1], "targeted-sanctions_united-states_iran_iran-pop"
-    assert physics_break("three_capitals", *accord, back) == 5
-    assert physics_break("three_capitals", *accord, again, back) is None
+    init = [f"({fact})" for fact in opening]
+    if counts:
+        chosen = data.draw(st.dictionaries(st.sampled_from(counts), numbers))
+        init += [f"(= ({fluent}) {value})" for fluent, value in chosen.items()]
+        opening |= chosen
+    problem, _ = TOPICS[instance.topic]().problem(replace(instance, init=init))
+    for f in problem.fluents:
+        for e in get_all_fluent_exp(problem, f):
+            name = " ".join([f.name, *(str(a) for a in e.args)])
+            value = problem.initial_value(e).constant_value()
+            if instance.topic == "cameo" and not f.arity:
+                assert value == DOCTRINE[name]
+            else:
+                # what the instance leaves out is false, or zero
+                wanted = opening.get(name, 0)
+                assert value == (wanted if wanted is True else Fraction(str(wanted)))
 
 
-def test_a_swap_of_prisoners_in_cameo_settles_nothing_else():
-    swap = "swap-prisoners_iran_united-states"
-    sanctions = "impose-sanctions_united-states_iran_iran-pop"
-    held = ["(detained iran united-states)"]
-    free = ["(sanctions united-states iran)"]
-    assert physics_break("three_capitals", swap, sanctions, add=held, drop=free) is None
+MISFITS = {
+    "a fluent it has not": lambda i: {"init": [*i.init, "(no_such_fluent)"]},
+    "a number it has not": lambda i: {"init": [*i.init, "(= (no_such_number) 3)"]},
+    "a type it has not": lambda i: {"objects": {**i.objects, "no_such_type": ["x"]}},
+    "another topic": lambda i: {"topic": next(k for k in TOPICS if k != i.topic)},
+    "no topic": lambda i: {"topic": "no_such_topic"},
+}
 
 
-def test_cameo_drafts_no_resolution_without_a_council():
-    for drop in ((), ("(council security-council)",)):
-        physics = cameo_judge("uneasy_truce", drop=drop).reading.physics
-        drafts = [a for a in physics.actions if a.name.startswith("table-resolution")]
-        assert bool(drafts) == (not drop)
+@settings(max_examples=50)
+@given(any_instance, st.sampled_from(sorted(MISFITS)))
+def test_an_instance_must_fit_the_domain(instance, misfit):
+    wrong = replace(instance, **MISFITS[misfit](instance))
+    with pytest.raises(UPUsageError):
+        TOPICS[instance.topic]().problem(wrong)
 
 
-def test_cameo_eases_no_repression_under_martial_law():
-    told = ["crackdown_borel_borel-pop", "ease-repression_borel_borel-pop"]
-    assert physics_break("restive_street", *told) is None
-    assert physics_break("restive_street", *told, add=["(martial-law borel)"]) == 2
+@settings(max_examples=40)
+@given(any_instance, st.data())
+def test_a_fact_must_be_about_objects_of_the_instance(instance, data):
+    fact = data.draw(st.sampled_from(instance.init))
+    others = [f for f in instance.init if f != fact]
+    name = fact.strip("(= )").split()[0].strip("()")
+    wrong = replace(instance, init=[*others, f"({name} nobody_here)"])
+    with pytest.raises(UPUsageError):
+        TOPICS[instance.topic]().problem(wrong)
 
 
-def test_convoys_in_cameo_pass_a_blockade_only_through_a_corridor():
-    relief = "deliver-relief_relief-corps_borel-pop_borel"
-    corridor = "allow-relief_aterra_borel_borel-pop"
-    escort = "escort-shipping_cyra_aterra_borel"
-    assert physics_break("uneasy_truce", relief) == 1
-    assert physics_break("uneasy_truce", corridor, relief) is None
-    assert physics_break("uneasy_truce", escort, relief) is None
-    rebuilding = "fund-reconstruction_cyra_borel_borel-pop"
-    assert physics_break("uneasy_truce", rebuilding) == 1
-    assert physics_break("uneasy_truce", escort, rebuilding) is None
+@given(any_instance, st.text(min_size=1))
+def test_an_instance_has_no_field_unknown_to_it(instance, field):
+    raw = asdict(instance)
+    assert Instance.from_dict(raw) == instance
+    if field not in raw:
+        with pytest.raises(UPUsageError):
+            Instance.from_dict({**raw, field: []})
 
 
-def test_an_army_of_cameo_that_has_left_commits_no_atrocity():
-    risen = "resist-occupation_borel-pop_aterra_borel"
-    left = "withdraw-relief_aterra_borel_borel-pop"
-    atrocity = "atrocity_aterra_borel_borel-pop"
-    assert physics_break("occupied_border", risen, atrocity) is None
-    assert physics_break("occupied_border", risen, left, atrocity) == 3
+@settings(max_examples=15)
+@given(any_topic, st.data())
+def test_a_source_of_files_gives_back_what_was_written(tmp_path_factory, key, data):
+    root = tmp_path_factory.mktemp("instances")
+    source = FileSource(str(root))
+    assert source.names(key) == []
+    names = st.text("abcxyz_019", min_size=1, max_size=8)
+    drawn = st.builds(lambda i, change: change.of(i), instances(key), changes())
+    written = data.draw(st.dictionaries(names, drawn, min_size=1, max_size=3))
+    (root / key).mkdir()
+    for name, instance in written.items():
+        path = root / key / f"{name}.json"
+        path.write_text(json.dumps(asdict(instance)))
+    (root / key / "notes.txt").write_text("not an instance")
+    assert source.names(key) == sorted(written)
+    for name, instance in written.items():
+        assert source.instance(key, name) == instance
+        _, criteria = load(key, str(root / key / f"{name}.json"))
+        assert criteria == TOPICS[key]().problem(instance)[1]
 
 
-def test_the_brute_force_judges_as_polyscene_does():
+@given(st.sampled_from((GdeltSource, GoogleNewsSource)), any_topic, st.text())
+def test_news_sources_are_not_built_yet(source, key, name):
+    with pytest.raises(NotImplementedError):
+        source().names(key)
+    with pytest.raises(NotImplementedError):
+        source().instance(key, name)
+
+
+# --- the judge ---------------------------------------------------------------
+
+
+@settings(max_examples=25)
+@example(AS_SHIPPED, 3)
+@given(changes(), st.just(2))
+def test_the_brute_force_judges_as_polyscene_does(change, budget):
     """`check` prunes its walk and judges on a cut-down problem: neither may
     change what polyscene's own judge says of every sequence."""
-    problem, criteria = small("water_supply", "tap_water_outbreak")
+    problem, criteria = changed("water_supply", "tap_water_outbreak", change, budget)
     # no topic has a state invariant, which `consistent` judges: give it one
     dry = problem.fluent("site_dry")(problem.object("school"))
     problem.add_trajectory_constraint(Always(Not(dry)))
@@ -263,19 +233,18 @@ def test_the_brute_force_judges_as_polyscene_does():
 
     walk(simulator.get_initial_state(), ())
     passed = {names for names, broken in said.items() if not broken}
-    assert passed
     assert judged_scenarios(problem, criteria) == passed
-    # one telling for each set of criteria broken, those the walk prunes by too
+    # one telling for each set of criteria broken
     kinds = {frozenset(c for c, _ in broken): n for n, broken in said.items()}
-    assert BROKEN_FOR_GOOD <= frozenset.union(*kinds)
+    if (change, budget) == (AS_SHIPPED, 3):  # some pass, some it prunes by
+        assert passed
+        assert BROKEN_FOR_GOOD <= frozenset.union(*kinds)
     judge = Judge(problem, criteria)
     for names in kinds.values():
         assert judge.violations(names) == said[names]
 
 
-def test_news_sources_are_not_built_yet():
-    with pytest.raises(NotImplementedError):
-        GdeltSource().instance("flooding", "today")
+# --- the backends ------------------------------------------------------------
 
 
 @needs_asp
@@ -288,6 +257,19 @@ def test_asp_tells_exactly_the_judges_scenarios(key, name):
 
 
 @needs_asp
+@on_small_instances
+@settings(max_examples=5)
+@given(changes())
+def test_asp_tells_exactly_the_judges_scenarios_of_a_change(key, name, change):
+    problem, criteria = changed(key, name, change, budget=2)
+    told = told_scenarios(problem, criteria, 10**9)
+    assert len(told) == len(set(told))
+    # asp also refuses an action that changes nothing: the shipped facts leave
+    # none that can happen, but others may
+    assert set(told) == judged_scenarios(problem, criteria, (*CRITERIA, "effective"))
+
+
+@needs_asp
 @on_instances
 def test_the_judge_passes_what_asp_tells(key, name):
     problem, criteria = TOPICS[key]().problem(FileSource().instance(key, name))
@@ -295,6 +277,17 @@ def test_the_judge_passes_what_asp_tells(key, name):
     told = told_scenarios(problem, criteria, 100)
     assert told
     for telling in told:
+        assert judge.violations(telling) == []
+
+
+@needs_asp
+@on_small_instances
+@settings(max_examples=3)
+@given(changes())
+def test_the_judge_passes_what_asp_tells_of_a_change(key, name, change):
+    problem, criteria = changed(key, name, change)
+    judge = Judge(problem, criteria)
+    for telling in told_scenarios(problem, criteria, 20):
         assert judge.violations(telling) == []
 
 

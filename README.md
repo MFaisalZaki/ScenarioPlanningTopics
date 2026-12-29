@@ -92,8 +92,11 @@ src/nrr_topics/
     news.py       GdeltSource, GoogleNewsSource: the planned news sources (not built)
   check.py        python -m nrr_topics.check: one topic through the judge and both backends
 instances/<topic>/  the instances; dev.json is the default one
-tests/            every instance of every topic through both backends, and what no
-                  topic may tell (test_plausibility.py)
+tests/            properties, tested with Hypothesis
+  strategies.py       what they are tested on: changed instances, walks, states
+  test_topics.py      every instance of every topic, and changes of them,
+                      through the backends
+  test_plausibility.py  what no topic may tell
 ```
 
 ## Writing a domain
@@ -133,7 +136,8 @@ Rules that keep a domain readable by both backends and the judge:
 
 `check` compares the asp backend with the judge at a small budget, so run it
 after every change. It says that the backends agree, not that a telling makes
-sense: when one doesn't, add its steps to `tests/test_plausibility.py`. A polyscene from before
+sense: when one doesn't, state the rule it breaks as a property in
+`tests/test_plausibility.py`. A polyscene from before
 [polyscene#3](https://github.com/MFaisalZaki/polyscene/pull/3) (merged on 25
 December 2026) misses scenarios without a warning on some shapes. Avoid them only
 if you use such a version:
@@ -232,7 +236,8 @@ At budget 4 the judge and asp agree on the two instances tried: 849 scenarios on
 `occupied_border` and 617 on `three_capitals`. All of this needs polyscene with
 #3.
 
-`tests/test_topics.py` checks the same for every instance.
+`tests/test_topics.py` checks the same for every instance, and for all but `cameo`
+that the asp backend agrees with the judge when a few facts and stakes are changed.
 
 polyscene's `benchmarks/` runs these instances on Slurm.
 
@@ -242,6 +247,13 @@ polyscene's `benchmarks/` runs these instances on Slurm.
 scripts/setup.sh        # venv with polyscene from ../main (or POLYSCENE=<path>), then these topics
 venv/bin/python -m pytest
 ```
+
+The tests are properties: [Hypothesis](https://hypothesis.readthedocs.io) draws
+walks through the topics, states of `cameo` and changes to the instances, and
+shrinks what breaks a rule to a short telling. Before it is committed, put back
+the mistake that a new rule is about and see the rule fail: a walk may never get
+there. If so, name the actions that lead there in `toward`, or give the telling
+as an `@example`. `pytest -k "not cameo"` leaves out the slowest checks.
 
 The compiled backend's checks need pyBehaviourPlanningASP, a private
 repository: `scripts/setup.sh` installs it if it can, and without it they are
