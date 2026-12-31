@@ -41,7 +41,12 @@ BROKEN_FOR_GOOD = {"consistent", "connected", "loop_free"}
 beginning that breaks one is the beginning of no scenario."""
 USED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "used.lp")
 
-BRUTE = {"paper_walls_act1": 2, "cameo/dev": 2}
+BRUTE = {
+    "paper_walls_act1": 2,
+    "cameo/dev": 2,
+    "cameo/dev_with_cuba": 2,
+    "cameo/cuba_june_2026": 2,
+}
 """The budget of the brute force where 3 is too wide, by topic or instance."""
 
 
